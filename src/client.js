@@ -63,7 +63,7 @@
   document.getElementById('undo').addEventListener('click', () => {
     form.reset();
     // reset() goes back to what the page loaded with, which may include a draft.
-    for (const input of form.querySelectorAll('input')) input.value = '';
+    for (const input of form.querySelectorAll('input:not([type=hidden])')) input.value = '';
     for (const tile of document.querySelectorAll('.tile.on')) tile.classList.remove('on');
     update();
     hop();
@@ -249,7 +249,7 @@
 
   // Put a saved look back on.
   for (const button of document.querySelectorAll('.wear')) button.addEventListener('click', () => {
-    for (const input of form.querySelectorAll('input')) input.value = '';
+    for (const input of form.querySelectorAll('input:not([type=hidden])')) input.value = '';
     for (const [key, id] of Object.entries(JSON.parse(button.dataset.look))) {
       if (!FIXED.includes(key) && current[key] !== id) choose(key, id, true);
     }
@@ -289,7 +289,7 @@
   function replace(changes){
     const pairs=Object.entries(changes);
     if(pairs.some(([k,v])=>!allowed.has(k)||!ID.test(String(v))||!Number.isSafeInteger(Number(v))))return tell('This look contains unsupported fields.');
-    for(const input of form.querySelectorAll('input'))input.value='';
+    for(const input of form.querySelectorAll('input:not([type=hidden])'))input.value='';
     const other=[];
     for(const [key,value] of pairs){
       const input=form.querySelector('input[name="'+key+'"]');

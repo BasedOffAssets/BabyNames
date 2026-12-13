@@ -26,9 +26,11 @@ const previewUrl = ({ gender, style, option_ids }) => {
   return `${PREVIEW}/avatar-builder-v3/preview/body?${new URLSearchParams([['scale', 2], ['gender', gender], ['style', style], ['rotation', 0], ...ids])}`;
 };
 
-// The page's script lives in client.js. Its hash is allowed by the Content-Security-Policy.
-const SCRIPT = ['locker.js','studio.js','client.js'].map(name=>fs.readFileSync(path.join(__dirname,name),'utf8')).join('\n;\n');
-const SCRIPT_HASH = `'sha256-${sha(SCRIPT).toString('base64')}'`;
+// Only the fitting room uses the editor. Keep preferences on every page.
+const readScript = name => fs.readFileSync(path.join(__dirname, name), 'utf8');
+const SHARED = readScript('locker.js');
+const EDITOR = [SHARED, readScript('studio.js'), readScript('client.js')].join('\n;\n');
+const SCRIPT_HASHES = [SHARED, EDITOR].map(script => "'sha256-" + sha(script).toString('base64') + "'").join(' ');
 // Known item IDs, keyed by "gender-style".
 const CATALOG = require('./catalog.json');
 
@@ -83,12 +85,12 @@ function scanFinds(avatar) {
 
 const note = message => message ? `<p class="msg${/^(Bitmoji confirms|Token saved|Look saved|Look deleted)/.test(message) ? ' good' : ''}" role="status">${esc(message)}</p>` : '';
 
-const page = (body, { narrow = false, action = '' } = {}) => `<!doctype html><html lang="en"><head><meta charset="utf-8">
+const page = (body, { narrow = false, editor = false, action = '' } = {}) => `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 40 40%27%3E%3Crect width=%2740%27 height=%2740%27 rx=%278%27/%3E%3Cpath fill=%27white%27 d=%27M13 6h8l-7 21h15l-3 7H4zM25 6h8l-5 16h-8z%27/%3E%3C/svg%3E"><title>Locker · Bitmoji studio</title><meta name="description" content="A private panel for changing the item IDs on your own Bitmoji.">
 <style>${CSS}\n.panel:has(#finds:target) nav a[href="#finds"]{color:var(--accent);border-color:currentColor}</style></head><body>
 <header class="top"><div class="top-in"><h1><svg viewBox="0 0 36 32" width="36" height="32" fill="currentColor" aria-hidden="true"><path d="M10 2h9l-8 21h10l-3 7H0zm13 0h9l-6 17h-9zm3 21h9l-3 7h-9z"/></svg>LOCKER</h1><span class="brand">Studio / 03</span>${action}</div></header>
 <main${narrow ? ' class="narrow"' : ''}>
-${body}</main><script>${SCRIPT}</script></body></html>`;
+${body}</main><script>${editor ? EDITOR : SHARED}</script></body></html>`;
 
 const scanner = require('./scanner');
 const scanLink = '<a href="/scanner" style="margin-left:auto;padding:12px 4px">Scanner</a>';
@@ -289,7 +291,7 @@ ${state.token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) : ''
       : `<section><h2>Add your token</h2><p class="sub intro">You need this before you can change anything.</p>${tokenForm}</section>`}
 <section><h2>Token history</h2><ul class="history">${history || '<li class="sub">No tokens yet.</li>'}</ul></section></div>`;
     return page(`${note(message)}${look ? `<div class="bench">${look}${work}</div>` : work}`,
-    { action: scanLink + '<a class="secureLink" href="/security" aria-label="Security" title="Security"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6zM8 12l3 3 5-6"/></svg></a>' + '<form method="post" action="/logout"><button>Sign out</button></form>' });
+    { editor: Boolean(look), action: scanLink + '<a class="secureLink" href="/security" aria-label="Security" title="Security"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6zM8 12l3 3 5-6"/></svg></a>' + '<form method="post" action="/logout"><button>Sign out</button></form>' });
   };
 
   const currentAvatar = async () => {
@@ -335,7 +337,7 @@ ${state.token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) : ''
       'X-Frame-Options':'DENY',
       'Content-Type': 'text/html; charset=utf-8',
       'Cache-Control': 'no-store',
-      'Content-Security-Policy': `default-src 'none'; img-src ${PREVIEW} data:; connect-src 'self' ${PREVIEW}; script-src ${SCRIPT_HASH}; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
+      'Content-Security-Policy': `default-src 'none'; img-src ${PREVIEW} data:; connect-src 'self' ${PREVIEW}; script-src ${SCRIPT_HASHES}; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
       'Referrer-Policy': 'same-origin',
       'X-Content-Type-Options': 'nosniff',
       ...extra,

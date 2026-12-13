@@ -69,7 +69,10 @@ client.on('interactionCreate', async i => {
       if (!Object.keys(changes).length) throw new Error('Pick at least one thing to change.');
       const payload = await fetchAvatar(state.token); // starts from your real current look
       Object.assign(payload.option_ids, changes);
-      const result = await saveAvatar(payload, state.token);
+      let result = await saveAvatar(payload, state.token);
+      // Experiment: the editor's Save re-saves data that already exists, so save once more.
+      await new Promise(r => setTimeout(r, 2000));
+      result = await saveAvatar(payload, state.token);
       // What was sent for each changed item, including its colour (_tone) fields, to compare with the editor.
       const sent = Object.keys(payload.option_ids)
         .filter(k => Object.keys(changes).some(c => k === c || k.startsWith(`${c}_tone`)))

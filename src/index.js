@@ -1,5 +1,5 @@
 const { Client, GatewayIntentBits, REST, Routes, SlashCommandBuilder } = require('discord.js');
-const { parseChanges, applyChanges, buildPayload, saveAvatar } = require('./bitmoji');
+const { parseChanges, applyChanges, buildPayload, saveAvatar, fetchAvatar } = require('./bitmoji');
 
 const token = process.env.DISCORD_TOKEN;
 if (!token) { console.error('Set DISCORD_TOKEN in your environment.'); process.exit(1); }
@@ -19,7 +19,7 @@ for (const name of ITEMS) {
   saveCommand.addIntegerOption(o => o.setName(name).setDescription(`New ${name} ID`).setMinValue(0));
 }
 saveCommand.addStringOption(o => o.setName('other').setDescription('Anything else, e.g. hat_tone1=123 hair_tone=456'));
-saveCommand.addStringOption(o => o.setName('url').setDescription('Optional: reset the saved avatar from a builder URL'));
+saveCommand.addStringOption(o => o.setName('url').setDescription('Optional: use this builder URL as the starting look instead of the current one'));
 
 // Settings live in memory (seeded from env vars; /bitmoji-setup can change them).
 const state = {
@@ -30,7 +30,7 @@ const state = {
 
 const setupCommand = new SlashCommandBuilder()
   .setName('bitmoji-setup')
-  .setDescription('Set your Bitmoji token and current avatar URL (first user becomes owner)')
+  .setDescription('Set your Bitmoji token (first user becomes owner)')
   .addStringOption(o => o.setName('token').setDescription('Your bitmoji_bsauth_token cookie value'))
   .addStringOption(o => o.setName('url').setDescription('Your current sdk.bitmoji.com/web-builder URL'));
 
@@ -59,7 +59,7 @@ client.on('interactionCreate', async i => {
     return i.reply({ content: `Owner: you. Token: ${state.token ? 'set' : 'missing'}. Avatar URL: ${state.url ? 'set' : 'missing'}.`, ephemeral: true });
   }
   if (i.commandName === 'bitmoji-save') {
-    if (!state.owner || !state.token) return i.reply({ content: 'Not set up yet. Run /bitmoji-setup with your token and avatar url.', ephemeral: true });
+    if (!state.owner || !state.token) return i.reply({ content: 'Not set up yet. Run /bitmoji-setup with your token.', ephemeral: true });
     if (i.user.id !== state.owner) return i.reply({ content: 'Only the owner can use this.', ephemeral: true });
     await i.deferReply({ ephemeral: true });
     try {
@@ -71,11 +71,15 @@ client.on('interactionCreate', async i => {
       const other = i.options.getString('other');
       if (other) Object.assign(changes, parseChanges(other));
       if (!Object.keys(changes).length) throw new Error('Pick at least one thing to change.');
-      const base = i.options.getString('url') || state.url;
-      if (!base) throw new Error('No saved avatar yet. Run /bitmoji-setup with your avatar url.');
-      const url = applyChanges(base, changes);
-      await saveAvatar(buildPayload(url), state.token);
-      state.url = url;
+      const urlOpt = i.options.getString('url');
+      let payload;
+      if (urlOpt) {
+        payload = buildPayload(applyChanges(urlOpt, changes));
+      } else {
+        payload = await fetchAvatar(state.token); // always starts from your real current look
+        for (const [k, v] of Object.entries(changes)) payload.option_ids[k] = Number(v);
+      }
+      await saveAvatar(payload, state.token);
       return i.editReply(`Saved to your Bitmoji. Changed: ${Object.keys(changes).join(', ')}`);
     } catch (e) {
       return i.editReply(`Error: ${e.message}`);

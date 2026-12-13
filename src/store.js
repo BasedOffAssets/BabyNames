@@ -3,16 +3,19 @@
 const fs = require('fs');
 const path = require('path');
 
-const file = path.join(process.env.DATA_DIR || '/data', 'state.json');
+const dir = process.env.DATA_DIR || '/data';
+const file = path.join(dir, 'state.json');
+const scanFile = path.join(dir, 'scan.json');
 
-function load() {
-  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return {}; }
+function read(f) {
+  try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return {}; }
 }
+const load = () => read(file);
 
-function save(state) {
+function write(f, data) {
   try {
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, JSON.stringify(state), { mode: 0o600 });
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    fs.writeFileSync(f, JSON.stringify(data), { mode: 0o600 });
     return true;
   } catch (e) {
     console.error(`Could not save settings (${e.code || e.message}); they will be lost on restart.`);
@@ -20,4 +23,16 @@ function save(state) {
   }
 }
 
-module.exports = { load, save };
+const save = state => write(file, state);
+
+// Scan results, plus the item to put back if a scan was interrupted.
+const results = item => read(scanFile).results?.[item] ?? {};
+function record(item, id, status) {
+  const data = read(scanFile);
+  ((data.results ??= {})[item] ??= {})[id] = status;
+  return write(scanFile, data);
+}
+const getPending = () => read(scanFile).pending ?? null;
+const setPending = pending => write(scanFile, { ...read(scanFile), pending });
+
+module.exports = { load, save, results, record, getPending, setPending };

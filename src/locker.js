@@ -140,6 +140,8 @@ const Locker = (() => {
         location.reload();
       }
     }));
+    const securityLink=el('a','filter','Security & two-factor sign-in');
+    securityLink.href='/security';actions.append(securityLink);
     const account=accountNode;
     if(account)actions.append(button('Account',()=>{
       open('Account').append(account,accountHistory);
@@ -160,6 +162,7 @@ const Locker = (() => {
   if(!document.querySelector('.top-in'))return {};
   const api={$,el,button,read,write,tell,prefs,dialog,open,settings,copy,download};
   if(!document.querySelector('.top-in a'))return api;
+  window.addEventListener('pageshow',event=>{if(event.persisted)location.reload();});
   const head=document.querySelector('.top-in');
   const account=$('account');
   const accountNode=account, accountHistory=document.querySelector('.history')?.closest('section');
@@ -276,6 +279,8 @@ const Locker = (() => {
       if(!data.runs.length)runs.append(el('p','sub','Detailed history starts with your next scan. Previous runs are in the debug log.'));
       const controls=el('form','tools');controls.method='post';controls.action='/monitor';
       const pause=el('button','',data.paused?'Resume checks':'Pause checks');
+      const csrf=el('input');csrf.type='hidden';csrf.name='_csrf';
+      csrf.value=document.querySelector('meta[name="csrf"]').content;controls.append(csrf);
       pause.name='paused';pause.value=data.paused?'0':'1';controls.append(pause);
       for(const format of ['CSV','JSON'])controls.append(button(format,async()=>{
         try{

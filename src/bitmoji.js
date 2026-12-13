@@ -17,7 +17,6 @@ const headers = token => ({
 // Errors from a 401/403 are flagged so the bot can forget the dead token.
 function apiError(message, status) {
   const e = new Error(message);
-  e.status = status;
   e.auth = status === 401 || status === 403;
   return e;
 }

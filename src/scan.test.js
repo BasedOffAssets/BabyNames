@@ -33,6 +33,21 @@ test('bounds, deduplication, restart, categories and failure handling',async t=>
   await run(undefined);
   assert.equal(hits,1);
   assert.equal(scan.load().rows.at(-1).id,855555);
+  const csv = new URLSearchParams({from:'1',json:'category,id\nhat,880002\nhat,880002'});
+  await scan.run(csv,store);
+  assert.deepEqual(scan.wardrobe().hat,[880002,800005,800004]);
+  await scan.run(csv,{...store,seen:()=>({hat:[880002]})});
+  assert.equal(scan.wardrobe().hat[0],880002);
+  global.fetch=async url=>new Response(JSON.stringify(url.includes('archive.org/wayback')?
+    {archived_snapshots:{closest:{timestamp:'20210701000000'}}}:{outfits:[{id:99000001}]}));
+  await scan.run(new URLSearchParams({from:'1',year:'2021'}),store);
+  assert.equal(scan.wardrobe().outfit[0],99000001);
+  const state = scan.load();
+  assert.ok(state.history['outfit:99000001'].missing);
+  scan.observe(state,[{key:'outfit',id:99000001}],'Public',null,'2030-02-01');
+  assert.equal(state.history['outfit:99000001'].missing,undefined);
+  assert.equal(state.history['outfit:99000001'].first,'2021-07-01');
+  assert.equal(state.history['outfit:855555'].missing,'2030-02-01');
   fs.writeFileSync(path.join(dir,'scan-results.json'),'{');
   await assert.rejects(run(data));
   assert.equal(fs.readFileSync(path.join(dir,'scan-results.json'),'utf8'),'{');

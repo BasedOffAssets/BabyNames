@@ -23,9 +23,8 @@ function save(state) {
 }
 
 // Token history: when each token was added, last worked and was rejected.
-// Only the last 4 characters are kept, enough to tell tokens apart, never the token itself.
+// The full token is kept (file mode 0600, on your own volume), so you can see exactly which one changed.
 const MAX_TOKENS = 30;
-const fingerprint = token => `...${String(token).slice(-4)}`;
 
 function history() {
   try { return JSON.parse(fs.readFileSync(historyFile, 'utf8')); } catch { return []; }
@@ -35,10 +34,9 @@ function history() {
 function logToken(token, event, status, now = Date.now()) {
   if (!token) return;
   const list = history();
-  const fp = fingerprint(token);
-  let entry = list.find(e => e.fp === fp && !e.rejectedAt);
+  let entry = list.find(e => e.token === token && !e.rejectedAt);
   if (!entry) {
-    entry = { fp, addedAt: now };
+    entry = { token, addedAt: now };
     list.push(entry);
   }
   if (event === 'ok') entry.lastOkAt = now;

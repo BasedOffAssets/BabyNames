@@ -31,17 +31,26 @@ save.addStringOption(o => o.setName('other').setDescription('Anything else, e.g.
 
 const tokenHistory = new SlashCommandBuilder()
   .setName('bitmoji-tokens')
-  .setDescription('Show when your Bitmoji tokens were added, last worked and stopped working');
+  .setDescription('Show your Bitmoji tokens and when they were added, last worked and stopped working');
 
 const when = ms => `<t:${Math.floor(ms / 1000)}:f>`;
 const showHistory = () => {
-  const list = store.history().slice(-10).reverse();
-  if (!list.length) return 'No tokens recorded yet. Run /bitmoji-setup.';
-  return list.map(e => {
+  const all = store.history().reverse();
+  if (!all.length) return 'No tokens recorded yet. Run /bitmoji-setup.';
+  const lines = all.map(e => {
     const parts = [`added ${when(e.addedAt)}`, e.lastOkAt ? `last worked ${when(e.lastOkAt)}` : 'never confirmed working'];
     parts.push(e.rejectedAt ? `**rejected** ${when(e.rejectedAt)} (HTTP ${e.status ?? '?'})` : 'still valid as far as I know');
-    return `\`${e.fp}\`: ${parts.join(', ')}`;
-  }).join('\n');
+    return `\`${e.token ?? e.fp}\`\n${parts.join(', ')}`;
+  });
+  // Discord replies are capped at 2000 characters, so show as many as fit, newest first.
+  let out = '';
+  let shown = 0;
+  for (const line of lines) {
+    if ((out + line).length > 1850) break;
+    out += `${out ? '\n\n' : ''}${line}`;
+    shown++;
+  }
+  return shown < lines.length ? `${out}\n\n(${lines.length - shown} older not shown)` : out;
 };
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds] });

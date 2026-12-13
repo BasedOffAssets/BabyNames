@@ -8,7 +8,12 @@ const headers = token => ({
   Referer: 'https://www.bitmoji.com/',
 });
 
-const EXPIRED = ' (token expired? run /bitmoji-setup with a fresh one)';
+// Errors from a 401/403 are flagged so the bot can forget the dead token.
+function apiError(message, status) {
+  const e = new Error(message);
+  e.auth = status === 401 || status === 403;
+  return e;
+}
 
 // "hat_tone1=123 hair_tone=456" -> { hat_tone1: 123, hair_tone: 456 }
 function parseChanges(text) {
@@ -40,7 +45,7 @@ function findAvatar(node, parent = {}) {
 // Read your current avatar and return a save-ready payload.
 async function fetchAvatar(token) {
   const res = await fetch(API, { headers: headers(token) });
-  if (!res.ok) throw new Error(`Bitmoji returned ${res.status} when reading your avatar${[401, 403].includes(res.status) ? EXPIRED : ''}.`);
+  if (!res.ok) throw apiError(`Bitmoji returned ${res.status} when reading your avatar.`, res.status);
   let json;
   try { json = await res.json(); } catch { throw new Error('Bitmoji sent back something that is not JSON.'); }
   const found = findAvatar(json);
@@ -54,7 +59,7 @@ async function saveAvatar(payload, token) {
     headers: { ...headers(token), 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   });
-  if (!res.ok) throw new Error(`Bitmoji returned ${res.status}${[401, 403].includes(res.status) ? EXPIRED : ''}: ${(await res.text()).slice(0, 200)}`);
+  if (!res.ok) throw apiError(`Bitmoji returned ${res.status}: ${(await res.text()).slice(0, 200)}`, res.status);
 }
 
 module.exports = { parseChanges, findAvatar, fetchAvatar, saveAvatar };

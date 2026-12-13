@@ -8,7 +8,8 @@ Discord bot that changes item IDs (hat, hair, top, ...) on your own Bitmoji.
   Use `other:` for colours, e.g. `hat_tone1=123`.
 
 The bot reads your current avatar from Bitmoji, applies your changes and saves it.
-Settings are kept in memory, so run `/bitmoji-setup` again after a restart.
+The token is saved to `DATA_DIR` (default `/data`; mount a persistent volume there), so you only run
+`/bitmoji-setup` again if Bitmoji rejects the token. The bot tells you when that happens.
 
 ## Run
     npm install

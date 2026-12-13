@@ -1,11 +1,17 @@
 const { Client, GatewayIntentBits, MessageFlags, REST, Routes, SlashCommandBuilder } = require('discord.js');
 const { parseChanges, fetchAvatar, saveAvatar } = require('./bitmoji');
+const store = require('./store');
 
 const discordToken = process.env.DISCORD_TOKEN;
 if (!discordToken) { console.error('Set DISCORD_TOKEN in your environment.'); process.exit(1); }
 
-// Kept in memory; /bitmoji-setup sets them (env vars are optional starting values).
-const state = { owner: process.env.OWNER_ID || null, token: process.env.BITMOJI_TOKEN || null };
+// Saved to disk so they survive restarts; /bitmoji-setup sets them.
+const saved = store.load();
+const state = {
+  owner: saved.owner || process.env.OWNER_ID || null,
+  token: saved.token || process.env.BITMOJI_TOKEN || null,
+};
+const persist = () => store.save({ owner: state.owner, token: state.token });
 
 const ITEMS = ['hat', 'hair', 'top', 'bottom', 'footwear', 'outerwear', 'brow', 'eye', 'ear', 'nose', 'mouth', 'jaw'];
 
@@ -39,7 +45,8 @@ client.on('interactionCreate', async i => {
     if (!state.owner) state.owner = i.user.id;
     if (i.user.id !== state.owner) return reply(i, 'Only the owner can use this.');
     state.token = i.options.getString('token').trim();
-    return reply(i, 'Token saved. You can use /bitmoji-save now.');
+    const stored = persist();
+    return reply(i, `Token saved${stored ? '' : ' (for now only: no storage volume, so it will be lost on restart)'}. You can use /bitmoji-save now.`);
   }
 
   if (i.commandName === 'bitmoji-save') {
@@ -59,6 +66,11 @@ client.on('interactionCreate', async i => {
       await saveAvatar(payload, state.token);
       return reply(i, `Saved. Changed: ${Object.keys(changes).join(', ')}`);
     } catch (e) {
+      if (e.auth) {
+        state.token = null;
+        persist();
+        return reply(i, 'Your Bitmoji token is no longer valid. Run /bitmoji-setup with a fresh one.');
+      }
       return reply(i, `Error: ${e.message}`);
     }
   }

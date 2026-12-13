@@ -11,6 +11,7 @@ const state = {
   owner: saved.owner || process.env.OWNER_ID || null,
   token: saved.token || process.env.BITMOJI_TOKEN || null,
 };
+if (state.token) store.logToken(state.token, 'added'); // no-op if it is already in the history
 const persist = () => store.save({ owner: state.owner, token: state.token });
 
 const ITEMS = ['hat', 'hair', 'top', 'bottom', 'footwear', 'outerwear', 'brow', 'eye', 'ear', 'nose', 'mouth', 'jaw'];
@@ -28,11 +29,26 @@ for (const name of ITEMS) {
 }
 save.addStringOption(o => o.setName('other').setDescription('Anything else, e.g. hat_tone1=123 hair_tone=456'));
 
+const tokenHistory = new SlashCommandBuilder()
+  .setName('bitmoji-tokens')
+  .setDescription('Show when your Bitmoji tokens were added, last worked and stopped working');
+
+const when = ms => `<t:${Math.floor(ms / 1000)}:f>`;
+const showHistory = () => {
+  const list = store.history().slice(-10).reverse();
+  if (!list.length) return 'No tokens recorded yet. Run /bitmoji-setup.';
+  return list.map(e => {
+    const parts = [`added ${when(e.addedAt)}`, e.lastOkAt ? `last worked ${when(e.lastOkAt)}` : 'never confirmed working'];
+    parts.push(e.rejectedAt ? `**rejected** ${when(e.rejectedAt)} (HTTP ${e.status ?? '?'})` : 'still valid as far as I know');
+    return `\`${e.fp}\`: ${parts.join(', ')}`;
+  }).join('\n');
+};
+
 const client = new Client({ intents: [GatewayIntentBits.Guilds] });
 
 client.once('clientReady', async () => {
   const rest = new REST({ version: '10' }).setToken(discordToken);
-  await rest.put(Routes.applicationCommands(client.user.id), { body: [setup.toJSON(), save.toJSON()] });
+  await rest.put(Routes.applicationCommands(client.user.id), { body: [setup.toJSON(), save.toJSON(), tokenHistory.toJSON()] });
   console.log(`Logged in as ${client.user.tag}`);
 });
 
@@ -45,8 +61,14 @@ client.on('interactionCreate', async i => {
     if (!state.owner) state.owner = i.user.id;
     if (i.user.id !== state.owner) return reply(i, 'Only the owner can use this.');
     state.token = i.options.getString('token').trim();
+    store.logToken(state.token, 'added');
     const stored = persist();
     return reply(i, `Token saved${stored ? '' : ' (for now only: no storage volume, so it will be lost on restart)'}. You can use /bitmoji-save now.`);
+  }
+
+  if (i.commandName === 'bitmoji-tokens') {
+    if (i.user.id !== state.owner) return reply(i, 'Only the owner can use this.');
+    return reply(i, showHistory());
   }
 
   if (i.commandName === 'bitmoji-save') {
@@ -68,14 +90,16 @@ client.on('interactionCreate', async i => {
       await new Promise(r => setTimeout(r, 1500));
       const after = (await fetchAvatar(state.token)).option_ids;
       const missed = Object.entries(changes).filter(([k, v]) => after[k] !== v).map(([k, v]) => `${k} (wanted ${v}, now ${after[k]})`);
+      store.logToken(state.token, 'ok');
       const version = result.avatar_version_uuid ? ` Version ${result.avatar_version_uuid.slice(0, 8)}.` : '';
       if (missed.length) return reply(i, `Bitmoji accepted the save but did NOT apply: ${missed.join(', ')}.${version}`);
       return reply(i, `Bitmoji confirms: ${Object.keys(changes).join(', ')} changed.${version} If Snapchat still looks the same, close and reopen Snapchat to refresh it.`);
     } catch (e) {
       if (e.auth) {
+        store.logToken(state.token, 'rejected', e.status);
         state.token = null;
         persist();
-        return reply(i, 'Your Bitmoji token is no longer valid. Run /bitmoji-setup with a fresh one.');
+        return reply(i, `Bitmoji rejected your token (HTTP ${e.status}). Run /bitmoji-setup with a fresh one. /bitmoji-tokens shows the history.`);
       }
       return reply(i, `Error: ${e.message}`);
     }

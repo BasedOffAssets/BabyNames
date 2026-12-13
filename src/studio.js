@@ -84,7 +84,7 @@ function installStudio(ctx){
       if(!prefs.hover||e.pointerType!=='mouse')return;
       reset();hoverTimer=setTimeout(()=>{
         if(!tile.isConnected)return;
-        hover=preview({...typed(),[key]:id});hover.className='ghost';hover.onload=()=>hover?.classList.add('ready');$('stage').append(hover);
+        hover=preview({...typed(),[key]:id});hover.className='ghost';hover.onload=event=>event.currentTarget.classList.add('ready');$('stage').append(hover);
       },450);
     });
     for(const event of ['pointerleave','click','contextmenu'])tile.addEventListener(event,reset);
@@ -154,10 +154,59 @@ function installStudio(ctx){
     box.append(head('Outfit mixer'),desc('Styles use colour palettes and random listed pieces. Historical uses documented archive entries. Lock pieces in Studio.'),options,chips,toggles,group(button('Generate look',()=>generate(true),'primary'),button('Colours only',()=>generate(false))));
     const slots=el('div','tones');
     const match=select(Object.fromEntries(colours().map(([k])=>[k,words(k)])),'Match from');
+    const palette=el('div','paintShelf');
+    const pins=read('pins',[]), recent=read('recentColours',[]);
+    function refreshShelf(){
+      palette.replaceChildren();
+      for(const [label,values] of [['Pinned',pins],['Recent',recent]]){
+        if(!values.length)continue;
+        const row=group(el('span','sub',label));
+        for(const colour of values){
+          const chip=button('',()=>{
+            if(!match.value)return;
+            choose(match.value,parseInt(colour.slice(1),16));
+            const target=match.value;
+            render('lab');
+            const next=box.querySelector('[aria-label="Match from"]');
+            if(next)next.value=target;
+          });
+          chip.title='Apply '+colour;
+          chip.setAttribute('aria-label',chip.title);
+          chip.style.backgroundColor=colour;
+          row.append(chip);
+        }
+        palette.append(row);
+      }
+    }
+    refreshShelf();
     for(const [key,id] of colours()){
       const picker=input('color',hex(id),key),code=input('text',id<0?'Default':hex(id),key+' hex or RGB');
       const row=el('div','tone');
-      picker.onchange=()=>{code.value=picker.value;choose(key,parseInt(picker.value.slice(1),16));};
+      const pin=button('',()=>{
+        const index=pins.indexOf(picker.value);
+        if(index>=0)pins.splice(index,1);
+        else pins.unshift(picker.value);
+        pins.splice(16);
+        write('pins',pins);refreshShelf();syncPins();
+      });
+      pin.title='Pin or unpin '+words(key);
+      pin.setAttribute('aria-label',pin.title);
+      pin.dataset.pin=key;
+      function syncPins(){
+        for(const item of slots.querySelectorAll('[data-pin]')){
+          const active=pins.includes(item.closest('.tone').querySelector('input[type=color]').value);
+          item.textContent=active?'★':'☆';
+          item.setAttribute('aria-pressed',String(active));
+        }
+      }
+      pin.textContent=pins.includes(picker.value)?'★':'☆';
+      picker.onchange=()=>{
+        code.value=picker.value;
+        const i=recent.indexOf(picker.value);
+        if(i>=0)recent.splice(i,1);
+        recent.unshift(picker.value);recent.splice(10);write('recentColours',recent);
+        refreshShelf();syncPins();choose(key,parseInt(picker.value.slice(1),16));
+      };
       code.onchange=()=>{
         const rgb=code.value.split(',').map(x=>x.trim());
         if(rgb.length===3&&rgb.every(x=>/^\d{1,3}$/.test(x)&&Number(x)<=255))picker.value='#'+rgb.map(x=>Number(x).toString(16).padStart(2,'0')).join('');
@@ -165,10 +214,10 @@ function installStudio(ctx){
         else return tell('Use #112233 or 17,34,51');
         picker.onchange();
       };
-      row.append(el('span','',words(key)),picker,code,button('Reset',()=>{choose(key,current[key]);render('lab');}));slots.append(row);
+      const title=el('span','',words(key));title.append(pin);row.append(title,picker,code,button('Reset',()=>{choose(key,current[key]);render('lab');}));slots.append(row);
     }
-    box.append(head('Colour studio'),desc('Choose a swatch, HEX or RGB. Only the current avatar’s colour slots appear.'));
-    if(colours().length)box.append(group(match,button('Coordinate clothing',()=>{
+    box.append(head('Colour studio'),desc('Pin colours with ☆. Select a slot below to apply a pinned or recent colour. Only the current avatar’s colour slots appear.'));
+    if(colours().length)box.append(palette,group(match,button('Coordinate clothing',()=>{
       const values=valueMap(),base=values[match.value];
       if(base<0)return tell('Select a colour first.');
       let n=0;
@@ -314,6 +363,7 @@ function installStudio(ctx){
     const width=input('number',1080,'Width'),height=input('number',1080,'Height');
     const dimensions=group(field('Width',width),field('Height',height));
     const background=input('color','#24252a','Background'),transparent=input('checkbox','','Transparent');
+    const gradient=input('checkbox','','Gradient'),endColour=input('color','#825df5','Gradient end');
     const lighting=select({Studio:'Studio',Flat:'Flat',Rim:'Rim light'},'Lighting');
     const zoom=input('range',100,'Scale'),x=input('range',50,'Horizontal'),y=input('range',50,'Vertical'),blur=input('range',0,'Background blur');
     zoom.min=30;zoom.max=250;zoom.value=100;blur.max=40;
@@ -334,7 +384,9 @@ function installStudio(ctx){
       const [w,h]=sizes[format.value]||[clamp(width.value),clamp(height.value)];
       canvas.width=w;canvas.height=h;
       if(!transparent.checked){
-        c.fillStyle=background.value;c.fillRect(0,0,w,h);
+        const blend=c.createLinearGradient(0,0,w,h);
+        blend.addColorStop(0,background.value);blend.addColorStop(1,endColour.value);
+        c.fillStyle=gradient.checked?blend:background.value;c.fillRect(0,0,w,h);
         if(wall){
           const scale=Math.max(w/wall.width,h/wall.height);
           c.save();c.filter='blur('+blur.value+'px)';c.drawImage(wall,(w-wall.width*scale)/2,(h-wall.height*scale)/2,wall.width*scale,wall.height*scale);c.restore();
@@ -366,9 +418,9 @@ function installStudio(ctx){
       save.disabled=!avatar||(pair&&!original);
     }
     const save=button('Export PNG',()=>canvas.toBlob(blob=>blob?download('locker-'+format.value+'.png',blob):tell('Export unavailable.')),'primary');
-    for(const n of [format,width,height,lighting,background,transparent,zoom,x,y,blur])n.oninput=paint;
+    for(const n of [format,width,height,lighting,background,gradient,endColour,transparent,zoom,x,y,blur])n.oninput=paint;
     const source=el('a','filter','Open source image');source.href=img.src;source.target='_blank';source.rel='noreferrer';
-    box.append(canvas,status,group(format,lighting),dimensions,group(field('Background',background),field('Transparent',transparent)),field('Scale',zoom),field('Horizontal',x),field('Vertical',y),field('Local background',upload),field('Background blur',blur),field('Use local avatar image',fallback),group(save,source));
+    box.append(canvas,status,group(format,lighting),dimensions,group(field('Background',background),field('Gradient',gradient),field('End colour',endColour),field('Transparent',transparent)),field('Scale',zoom),field('Horizontal',x),field('Vertical',y),field('Local background',upload),field('Background blur',blur),field('Use local avatar image',fallback),group(save,source));
     paint();
     const image=async url=>{const r=await fetch(url,{credentials:'omit',cache:'force-cache'});if(!r.ok)throw Error();return createImageBitmap(await r.blob());};
     const url=img.src;
@@ -385,7 +437,7 @@ function installStudio(ctx){
     const seq=++revision;tab=name;cleanup?.();cleanup=null;
     for(const [key] of entries(names))if(key!==name)sections[key].replaceChildren();
     if(!Object.hasOwn(names,name))return;
-    const box=sections[name];box.replaceChildren(el('p','tag','Locker / 03'),el('h2','',names[name]));
+    const box=sections[name];box.replaceChildren(el('p','tag','Locker / 04'),el('h2','',names[name]));
     if(name==='lab')return lab(box);
     if(name==='photo'){cleanup=photo(box);return;}
     const wait=desc('Loading…');box.append(wait);
@@ -405,5 +457,9 @@ function installStudio(ctx){
   document.querySelector('.look-head').append(check);
   img.addEventListener('load',()=>check.textContent='Preview available');
   img.addEventListener('error',()=>check.textContent='Preview failed');
-  return {render,bind,annotate,edited(){check.textContent='';}};
+  function searchText(tag){
+    const entry=annotated[tag];
+    return entry ? [entry.note,entry.tags].join(' ').toLowerCase() : '';
+  }
+  return {render,bind,annotate,searchText,edited(){check.textContent='';}};
 }

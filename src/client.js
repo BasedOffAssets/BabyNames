@@ -35,9 +35,10 @@
     title.textContent = changed ? 'Preview' : 'Your Bitmoji now';
     hint.textContent = changed ? 'Not saved yet.' : '';
     document.getElementById('undo').hidden = !changed;
-    if (img.src !== url) img.src = url;
+    if (img.src !== url) {img.classList.add('pending');img.src = url;}
   };
   form.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(update, 400); });
+  for(const event of ['load','error'])img.addEventListener(event,()=>img.classList.remove('pending'));
   img.addEventListener('error', () => { hint.textContent = 'No picture for that combination. Try another ID.'; });
   img.addEventListener('load', () => { if (hint.textContent.startsWith('No picture')) hint.textContent = Object.keys(typed()).length ? 'Not saved yet.' : ''; });
 
@@ -234,8 +235,10 @@
   const real = key => (known[key] ?? []).filter(id => id >= 0);
   $('surprise').hidden = !real('outfit').length;
   $('surprise').addEventListener('click', () => {
-    if(!locked.has('outfit')) choose('outfit', pick(real('outfit')), true);
-    if (!locked.has('hat') && real('hat').length) choose('hat', Math.random() < .5 ? -1 : pick(real('hat')), true);
+    const changes=typed();
+    if(!locked.has('outfit')) changes.outfit=pick(real('outfit'));
+    if (!locked.has('hat') && real('hat').length) changes.hat=Math.random() < .5 ? -1 : pick(real('hat'));
+    replace(changes);
     hop();
   });
 
@@ -245,16 +248,6 @@
     if (!button) return;
     choose(button.dataset.find, Number(button.value));
     for (const tile of document.querySelectorAll('.tile.on')) tile.classList.remove('on');
-  });
-
-  // Put a saved look back on.
-  for (const button of document.querySelectorAll('.wear')) button.addEventListener('click', () => {
-    for (const input of form.querySelectorAll('input:not([type=hidden])')) input.value = '';
-    for (const [key, id] of Object.entries(JSON.parse(button.dataset.look))) {
-      if (!FIXED.includes(key) && current[key] !== id) choose(key, id, true);
-    }
-    update();
-    hop();
   });
 
   $('category').addEventListener('change', reset);
@@ -306,7 +299,7 @@
   const undoBtn=button('Undo',()=>travel(previous,future)),redoBtn=button('Redo',()=>travel(future,previous));
   undoBtn.disabled=redoBtn.disabled=true;
   const rack=el('div','rack'), bar=el('div','tools'), grid=el('div','tiles');
-  const field=el('input');field.placeholder='Search all items by category or ID';field.type='search';field.setAttribute('aria-label',field.placeholder);
+  const field=el('input');field.placeholder='Search categories, IDs, notes or tags';field.type='search';field.setAttribute('aria-label',field.placeholder);
   const more=button('Show more',()=>renderLibrary(true));
   const heading=el('h2','','Favourites');
   rack.append(heading,bar,grid,more);rack.hidden=true;
@@ -374,7 +367,13 @@
     }
     return cell;
   }
-  const matchPool=q=>pool.filter(x=>x.replaceAll('_',' ').includes(q.toLowerCase().replace('#','').trim()));
+  const matchPool=q=>{
+    const terms=q.toLowerCase().replace('#','').trim().split(/\s+/);
+    return pool.filter(x=>{
+      const title=x.replaceAll('_',' ').replace(':',' ')+' '+studio.searchText(x);
+      return terms.every(term=>title.includes(term));
+    });
+  };
   Locker.search=(list,q)=>{
     for(const t of matchPool(q).slice(0,40)){
       const [k,v]=t.split(':');list.append(button(words(k)+' · '+v,()=>inspect(k,Number(v))));
@@ -411,13 +410,7 @@
     img.style.transformOrigin='50% 10%';
   }
   const portrait=()=>frame(2.25);
-  function compare(){
-    const box=open('Compare looks'), pair=el('div','pair');
-    for(const [name,src] of [['Original',saved],['Preview',img.src]]){
-      const side=el('div','',name),pic=el('img');pic.src=src;pic.alt=name;side.append(pic);pair.append(side);
-    }
-    box.append(pair);
-  }
+  const compare=installCollection({Locker,saved,lookWith,typed,replace,current,allowed,words});
   async function png(){
     try{
       const res=await fetch(img.src,{credentials:'omit'});
@@ -490,6 +483,7 @@
   grip.onpointermove=e=>{if(grip.hasPointerCapture(e.pointerId))document.body.style.setProperty('--height',Math.max(205,Math.min(innerHeight*.62,e.clientY))+'px');};
   document.addEventListener('keydown',e=>{
     if(dialog.open||e.target.matches('input,textarea,select'))return;
+    if(e.key==='/'&&!e.metaKey&&!e.ctrlKey){e.preventDefault();route('#picker');field.focus();return;}
     if(e.key==='Escape')look.classList.remove('expanded','cinema');
     if(e.key==='ArrowLeft'||e.key==='ArrowRight')turn(e.key==='ArrowLeft'?-1:1);
     if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();(e.shiftKey?redoBtn:undoBtn).click();}

@@ -1,11 +1,17 @@
 // Talks to Bitmoji's avatar-builder API using your Bitmoji-Token.
 const API = 'https://us-east-1-bitmoji.api.snapchat.com/api/avatar-builder-v3/avatar';
 
+// Same headers the bitmoji.com editor sends, so the request looks like a normal browser save.
 const headers = token => ({
   Accept: 'application/json, text/plain, */*',
+  'Accept-Language': 'en-GB,en;q=0.8',
   'Bitmoji-Token': token,
   Origin: 'https://www.bitmoji.com',
   Referer: 'https://www.bitmoji.com/',
+  'Sec-Fetch-Dest': 'empty',
+  'Sec-Fetch-Mode': 'cors',
+  'Sec-Fetch-Site': 'cross-site',
+  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36',
 });
 
 // Errors from a 401/403 are flagged so the bot can forget the dead token.

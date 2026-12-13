@@ -91,7 +91,7 @@ const Locker = (() => {
     }
     box.append(el('h3','','Appearance'),swatches);
     refresh();
-    for(const [key,title] of Object.entries({accent:'Custom accent',bg:'Studio colour',customBg:'Use studio colour',portrait:'Automatic head zoom',compact:'Compact grid',still:'Reduce motion',sound:'Click sounds',hide:'Hide failed previews',draft:'Remember unfinished looks',alerts:'Discovery alerts while open'})){
+    for(const [key,title] of Object.entries({accent:'Custom accent',bg:'Studio colour',customBg:'Use studio colour',portrait:'Automatic head zoom',compact:'Compact grid',still:'Reduce motion',sound:'Click sounds',hover:'Hover to preview',hide:'Hide failed previews',draft:'Remember unfinished looks',alerts:'Discovery alerts while open'})){
       const row=el('label','setting',title), input=el('input');
       input.type=['accent','bg'].includes(key)?'color':'checkbox';
       if(input.type==='color')input.value=prefs[key]|| (key==='bg'?'#313236':'#baf6e1');
@@ -116,7 +116,7 @@ const Locker = (() => {
     locale.onchange=()=>{prefs.locale=locale.value;refresh();};
     const region=el('label','setting','Date and number format');region.append(locale);
     box.append(region,el('h3','','Privacy & storage'),el('p','sub','Preferences, favourites, folders, history and drafts stay in this browser. Backups exclude drafts and credentials.'));
-    const keys=['options','favourites','folders','recent','collections'];
+    const keys=['options','favourites','folders','recent','collections','annotations','presets'];
     const file=el('input');file.type='file';file.accept='.json';file.hidden=true;
     file.onchange=async()=>{
       try{
@@ -129,14 +129,14 @@ const Locker = (() => {
         }
         if(data.folders.some(f=>typeof f.name!=='string'||!Array.isArray(f.ids)))throw Error();
         if(confirm('Replace local preferences and collections with this backup?')){
-          for(const key of keys)write(key,data[key]??{});location.reload();
+          for(const key of keys)write(key,data[key]??(key==='presets'?[]:{}));location.reload();
         }
       }catch{tell('Could not import this backup.');}
     };
     const actions=el('div','tools');
-    actions.append(file,button('Back up',()=>download('locker.json',JSON.stringify({version:2,...Object.fromEntries(keys.map(k=>[k,read(k,k==='collections'?{}:[])]))}))),button('Restore',()=>file.click()),button('Clear local data',()=>{
+    actions.append(file,button('Back up',()=>download('locker.json',JSON.stringify({version:2,...Object.fromEntries(keys.map(k=>[k,read(k,['collections','annotations'].includes(k)?{}:[])]))}))),button('Restore',()=>file.click()),button('Clear local data',()=>{
       if(confirm('Clear this browser’s Locker preferences, collections and draft?')){
-        for(const key of [...keys,'draft','count'])localStorage.removeItem('locker2.'+key);
+        for(const key of [...keys,'draft','count','previews','scene','wardrobeCache'])localStorage.removeItem('locker2.'+key);
         location.reload();
       }
     }));
@@ -174,6 +174,14 @@ const Locker = (() => {
   const rail=el('aside','rail');
   const paths={Studio:'M12 2 22 12 12 22 2 12Z M12 8v8M8 12h8',Wardrobe:'M8 3 2 6v6l4-1v10h12V11l4 1V6l-6-3a4 4 0 0 1-8 0Z',Vault:'M3 4h18v16H3z M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0',Scanner:'M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6M2 12h20',Fits:'M5 3h14v18l-7-5-7 5z',Favourites:'M12 21 3 12C-2 5 7 0 12 7c5-7 14-2 9 5Z',Settings:'M3 6h18M3 12h18M3 18h18M7 3v6m9 0v6m-8 0v6'};
   const routes={Studio:'/#studio',Wardrobe:'/#picker',Vault:'/results',Scanner:'/scanner',Fits:'/#looks',Favourites:'/#stars',Settings:'#settings'};
+  Object.assign(paths,{
+    Lab:'M9 3h6M10 3v7L4 20h16l-6-10V3M8 14h8',
+    Database:'M4 5q8-5 16 0v14q-8 5-16 0zM4 5q8 6 16 0M4 12q8 6 16 0',
+    Photo:'M3 7h5l2-3h4l2 3h5v13H3zM8 13a4 4 0 1 0 8 0 4 4 0 1 0-8 0',
+    Backups:'M3 5v5h5M3 10a9 9 0 1 1 1 7M12 7v6l4 2',
+    Activity:'M2 12h5l3-8 4 16 3-8h5'
+  });
+  Object.assign(routes,{Lab:'/#lab',Database:'/#database',Photo:'/#photo',Backups:'/#backups',Activity:'/#activity'});
   function navigate(name){
     if(name==='Settings')return settings();
     if(location.pathname==='/' && $('avatar') && routes[name].startsWith('/#')){
@@ -204,7 +212,7 @@ const Locker = (() => {
     search.onkeydown=e=>{if(e.key==='Enter')list.firstElementChild?.click();};
     search.oninput();search.focus();
   }
-  const jump=button('Search  Ctrl K',commands,'jump');head.querySelector('.brand').after(jump);
+  const jump=button('Search   ⌘ / Ctrl K',commands,'jump');head.querySelector('.brand').after(jump);
   document.addEventListener('keydown',e=>{
     if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();commands();}
   });
@@ -277,6 +285,17 @@ const Locker = (() => {
       const runs=el('details');runs.append(el('summary','','Scan history'));
       for(const r of data.runs)runs.append(el('p','summaryline',new Date(r.time).toLocaleString(prefs.locale||'en-GB')+' · '+r.source+' · '+r.ms+' ms · '+r.duplicates+' duplicates · '+Object.entries(r.counts).map(([k,v])=>k+' +'+v).join(', ')));
       if(!data.runs.length)runs.append(el('p','sub','Detailed history starts with your next scan. Previous runs are in the debug log.'));
+      const counts=Object.entries(last?.counts||{}).sort((a,b)=>b[1]-a[1]);
+      const chart=el('div','barchart');
+      if(counts.length){
+        chart.append(el('h3','','Last discoveries'));
+        for(const [name,n] of counts){
+          const row=el('div','barrow');
+          const meter=el('meter');meter.min=0;meter.max=counts[0][1];meter.value=n;
+          meter.setAttribute('aria-label',name);
+          row.append(el('span','',name),meter,el('strong','',n));chart.append(row);
+        }
+      }
       const controls=el('form','tools');controls.method='post';controls.action='/monitor';
       const pause=el('button','',data.paused?'Resume checks':'Pause checks');
       const csrf=el('input');csrf.type='hidden';csrf.name='_csrf';
@@ -288,7 +307,11 @@ const Locker = (() => {
           download('vault.'+format.toLowerCase(),format==='CSV'?['category,id',...rows.map(r=>r.key+','+r.id)].join('\n'):JSON.stringify(rows.map(({key,...r})=>({category:key,...r}))));
         }catch{tell('Export failed. Check your session.');}
       }));
-      panel.append(stats,controls,runs);
+      const feed=el('div','newfeed');
+      for(const r of data.latest||[]){
+        const a=el('a','filter',r.key+' #'+r.id);a.href='/#try='+r.key+':'+r.id;feed.append(a);
+      }
+      panel.append(stats,chart,controls,runs,el('h3','','Latest finds'),feed);
       const vault=el('a','filter','View latest previews ↗');vault.href='/results';panel.append(vault);
       for(const source of ['Public','Archive']){
         const line=data.logs.find(l=>l.includes(' · '+source));

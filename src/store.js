@@ -31,14 +31,16 @@ function history() {
 }
 
 // event: 'added' | 'ok' | 'rejected'; status is the HTTP code for 'rejected'.
+// Returns true the first time a token is seen working.
 function logToken(token, event, status, now = Date.now()) {
-  if (!token) return;
+  if (!token) return false;
   const list = history();
   let entry = list.find(e => e.token === token && !e.rejectedAt);
   if (!entry) {
     entry = { token, addedAt: now };
     list.push(entry);
   }
+  const firstOk = event === 'ok' && !entry.lastOkAt;
   if (event === 'ok') entry.lastOkAt = now;
   if (event === 'rejected') { entry.rejectedAt = now; entry.status = status; }
   try {
@@ -47,6 +49,7 @@ function logToken(token, event, status, now = Date.now()) {
   } catch (e) {
     console.error(`Could not save token history (${e.code || e.message}).`);
   }
+  return firstOk;
 }
 
 module.exports = { load, save, history, logToken };

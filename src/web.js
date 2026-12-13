@@ -58,13 +58,40 @@ const previewUrl = ({ gender, style, option_ids }) => {
   return `${PREVIEW}/avatar-builder-v3/preview/body?${new URLSearchParams([['scale', 2], ['gender', gender], ['style', style], ['rotation', 0], ...ids])}`;
 };
 
+// Live preview: redraws the picture from what is typed. Nothing is saved until the form is submitted.
+const SCRIPT = `
+const img = document.getElementById('avatar'), form = document.getElementById('items');
+if (img && form) {
+  const saved = img.src, title = document.getElementById('look-title'), hint = document.getElementById('look-hint');
+  let timer;
+  const update = () => {
+    const url = new URL(saved);
+    const typed = [...form.querySelectorAll('input[type=number]')].map(i => [i.name, i.value.trim()]);
+    for (const part of form.elements.other.value.split(/[\\s,&]+/)) typed.push(part.toLowerCase().split('='));
+    let changed = false;
+    for (const [key, value] of typed) {
+      if (!url.searchParams.has(key) || ['scale', 'gender', 'style', 'rotation'].includes(key) || !/^[0-9]+$/.test(value ?? '')) continue;
+      url.searchParams.set(key, value);
+      changed = true;
+    }
+    title.textContent = changed ? 'Preview' : 'Your Bitmoji now';
+    hint.textContent = changed ? 'Not saved yet.' : '';
+    if (img.src !== url.href) img.src = url.href;
+  };
+  form.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(update, 400); });
+  img.addEventListener('error', () => { hint.textContent = 'No picture for that combination. Try another ID.'; });
+  img.addEventListener('load', () => { if (hint.textContent.startsWith('No picture')) hint.textContent = img.src === saved ? '' : 'Not saved yet.'; });
+}
+`;
+const SCRIPT_HASH = `'sha256-${sha(SCRIPT).toString('base64')}'`;
+
 const note = message => message ? `<p class="msg${/^(Bitmoji confirms|Token saved)/.test(message) ? ' good' : ''}" role="status">${esc(message)}</p>` : '';
 
 const page = (body, { narrow = false, action = '' } = {}) => `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Bitmoji ID changer</title>
 <style>${CSS}</style></head><body><main${narrow ? ' class="narrow"' : ''}>
 <header><div class="logo" aria-hidden="true">ID</div><div><h1>Bitmoji ID changer</h1><p class="sub">Your private wardrobe panel</p></div>${action}</header>
-${body}</main></body></html>`;
+${body}</main><script>${SCRIPT}</script></body></html>`;
 
 const loginForm = message => page(`${note(message)}<div class="card"><form method="post" action="/login"><label for="p">Password</label>
 <input id="p" name="password" type="password" autocomplete="current-password" required autofocus><button class="wide">Sign in</button></form></div>`, { narrow: true });
@@ -79,7 +106,7 @@ function startWeb({ password, port, items, state, persist, store }) {
 
   const dashboard = (message, avatar) => {
     const current = avatar?.option_ids;
-    const look = avatar ? `<section class="card look"><h2>Your Bitmoji now</h2><img src="${esc(previewUrl(avatar))}" alt="Your current Bitmoji"></section>` : '';
+    const look = avatar ? `<section class="card look"><h2 id="look-title">Your Bitmoji now</h2><p class="sub" id="look-hint" role="status"></p><img id="avatar" src="${esc(previewUrl(avatar))}" alt="Your current Bitmoji"></section>` : '';
     const fields = items.map(n => `<div><label for="${n}">${n[0].toUpperCase()}${n.slice(1)}${current?.[n] !== undefined ? ` <span>now ${esc(current[n])}</span>` : ''}</label>
 <input id="${n}" name="${n}" type="number" min="0" step="1" placeholder="Keep"></div>`).join('');
     const history = store.history().reverse().map(e => {
@@ -91,7 +118,7 @@ function startWeb({ password, port, items, state, persist, store }) {
 <input id="t" name="token" type="password" autocomplete="off" required><button class="wide">Save token</button></form>`;
     return page(`${note(message)}${look}
 ${state.token ? `<section class="card"><h2>Change items</h2><p class="sub">Fill in only what you want to change. Blank boxes stay as they are.</p>
-<form method="post" action="/save"><div class="grid">${fields}</div>
+<form id="items" method="post" action="/save"><div class="grid">${fields}</div>
 <label for="other">Other settings</label><input id="other" name="other" placeholder="hat_tone1=123 hair_tone=456"><button class="wide">Save to Bitmoji</button></form></section>
 <details class="card"><summary>Replace token</summary>${tokenForm}</details>`
       : `<section class="card"><h2>Add your token</h2><p class="sub">You need this before you can change anything.</p><br>${tokenForm}</section>`}
@@ -137,7 +164,7 @@ ${state.token ? `<section class="card"><h2>Change items</h2><p class="sub">Fill 
     res.writeHead(status, {
       'Content-Type': 'text/html; charset=utf-8',
       'Cache-Control': 'no-store',
-      'Content-Security-Policy': `default-src 'none'; img-src ${PREVIEW}; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
+      'Content-Security-Policy': `default-src 'none'; img-src ${PREVIEW}; script-src ${SCRIPT_HASH}; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
       'Referrer-Policy': 'same-origin',
       'X-Content-Type-Options': 'nosniff',
       ...extra,

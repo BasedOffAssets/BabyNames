@@ -138,7 +138,7 @@ const Locker = (() => {
     const actions=el('div','tools');
     actions.append(file,button('Back up',()=>download('locker.json',JSON.stringify({version:2,...Object.fromEntries(keys.map(k=>[k,read(k,['collections','annotations'].includes(k)?{}:[])]))}))),button('Restore',()=>file.click()),button('Clear local data',()=>{
       if(confirm('Clear this browser’s Locker preferences, collections and draft?')){
-        for(const key of [...keys,'draft','count','previews','scene','wardrobeCache','pins','recentColours','slim'])localStorage.removeItem('locker2.'+key);
+        for(const key of [...keys,'draft','count','previews','scene','wardrobeCache','mutations','pins','recentColours','slim'])localStorage.removeItem('locker2.'+key);
         location.reload();
       }
     }));
@@ -187,9 +187,10 @@ const Locker = (() => {
   Object.assign(paths,{
     Home:'M3 11 12 3l9 8v10h-6v-7H9v7H3z',
     Wishlist:'M12 21 3 12Q-2 3 7 3q3 0 5 4 2-4 5-4 9 0 4 9z',
+    Mutate:'M5 3c0 9 14 9 14 18M19 3C19 12 5 12 5 21M6 6h12M6 18h12M9 10h6M9 14h6',
     Journal:'M4 5h16v16H4zM4 10h16M8 3v4m8-4v4M8 14h2m4 0h2'
   });
-  Object.assign(routes,{Home:'/#home',Wishlist:'/#wishlist',Journal:'/#journal'});
+  Object.assign(routes,{Mutate:'/#mutation',Home:'/#home',Wishlist:'/#wishlist',Journal:'/#journal'});
   function navigate(name){
     if(name==='Settings')return settings();
     if(location.pathname==='/' && $('avatar') && routes[name].startsWith('/#')){

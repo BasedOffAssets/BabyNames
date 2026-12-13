@@ -523,3 +523,38 @@ main.narrow:before{content:"PRIVATE STUDIO";font:600 10px var(--mono);letter-spa
  .sixCalendar{gap:3px}
 }
 @media(max-width:375px){.sixTiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Mutation Lab */
+.rail button[data-name=Mutate]{order:-3}
+.mutationRange{display:grid;grid-template-columns:auto minmax(70px,1fr) auto;align-items:center;gap:12px;letter-spacing:normal;text-transform:none;font:500 14px system-ui}
+.mutationRange input{padding:0;accent-color:var(--accent)}
+.mutationRange p{margin:0;font-size:12px}
+.mutationGallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr));gap:10px;margin-block:18px}
+.mutationCard{display:grid;gap:6px;text-align:left;padding:10px;border-radius:14px;min-width:0;border:1px solid var(--line)}
+.mutationCard strong{font-size:15px}
+.mutationCard .sub{font-size:11px;font-weight:500}
+.mutationDots{display:flex;gap:4px}
+.mutationDots i{width:14px;height:14px;border-radius:50%;box-shadow:inset 0 0 0 1px #9995}
+.mutationPortrait{aspect-ratio:1;background:radial-gradient(ellipse,var(--line),transparent 72%);border-radius:10px;overflow:hidden}
+.mutationPortrait img{display:block;width:100%;height:100%;object-fit:contain}
+.mutationRow{display:grid;align-items:center;gap:8px;grid-template-columns:1fr minmax(92px,1fr) auto;padding:14px 0;border-top:1px solid var(--line)}
+.mutationRow strong{font-weight:500;overflow-wrap:anywhere}
+.mutationRow button,.mutationRow select{padding:7px;font-size:13px}
+.mutationShades{display:flex;overflow:auto;gap:6px;grid-column:1/-1;padding:5px;scrollbar-width:thin}
+.mutationShades button{flex:0 0 34px;min-height:34px;border-radius:50%;border:1px solid #9996}
+.mutationShades button[aria-pressed=true]{outline:2px solid var(--paper);outline-offset:2px}
+.workpage:has(.mutationGallery) .tools button[aria-pressed=true]{background:var(--accent);color:var(--contrast)}
+.workpage:has(.mutationGallery) .tools input[type=color]{width:48px;padding:3px}
+@media(max-width:760px){
+ .mutationGallery{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+ .mutationCard{padding:6px;gap:4px}
+ .mutationCard strong{font-size:13px;overflow-wrap:anywhere}
+ .mutationRange{grid-template-columns:auto 1fr}
+ .mutationRange p{grid-column:1/-1}
+ .mutationRow button{min-height:40px}
+}
+@media(max-width:360px){.mutationGallery{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.mutationRow small{display:block;font-size:11px;font-weight:400;margin-top:3px}
+.mutationRow .mutationBrowse{grid-column:1/-1;min-height:32px;background:transparent;border:1px solid var(--line);font-size:12px}
+.sheet .mutationGallery{grid-template-columns:repeat(auto-fill,minmax(min(102px,100%),1fr))}
+.sheet .mutationCard .sub{font-size:11px;margin:0}

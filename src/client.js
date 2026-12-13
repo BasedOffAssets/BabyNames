@@ -87,6 +87,7 @@
   const label = k => k[0].toUpperCase() + k.slice(1).replace(/_/g, ' ');
   // One tidy menu. Colour slots such as top_tone2 are not categories of their own.
   const CLOTHES = ['outfit', 'top', 'bottom', 'footwear', 'outerwear', 'sock'];
+  const baseCatalog={...known};
   const manual = new Set(Object.keys(discovered).filter(key => !known[key]));
   for (const [key, ids] of Object.entries(discovered)) {
     known[key] = [...new Set([...ids,...(known[key] || [])])];
@@ -507,14 +508,14 @@
   tabs.append(button('Items',()=>route('#picker')),button('Outfits',()=>route('#outfits')),button('Equipped',()=>route('#studio')),button('Exact IDs',()=>route('#manual')),button('Worn finds',()=>route('#finds')));
   panel.prepend(tabs);
   const sections={outfits:outfits.box,picker:$('picker'),looks:$('looks'),manual:$('manual'),finds:$('finds'),studio:equipped,stars:rack};
-  const studio=installStudio({Locker,form,el,button,read,write,tell,open,dialog,download,copy,allowed,lookWith,words,typed,replace,choose,current,locked,look,img,saved,thumb,panel,sections,route,known,discovered,styleKey,frame,inspect,confirmed});
+  const studio=installStudio({Locker,baseCatalog,form,el,button,read,write,tell,open,dialog,download,copy,allowed,lookWith,words,typed,replace,choose,current,locked,look,img,saved,thumb,panel,sections,route,known,discovered,styleKey,frame,inspect,confirmed});
   function route(hash){
     const name=Object.hasOwn(sections,hash.slice(1))?hash.slice(1):'picker';
     if(!hash.startsWith('#try=')&&location.hash!=='#'+name)history.replaceState(null,'','#'+name);
     for(const [key,node] of Object.entries(sections))if(node)node.hidden=key!==name;
     tabs.hidden=!['picker','outfits','studio','manual','finds'].includes(name);
     studio.render(name);
-    Locker.active(({home:'Home',wishlist:'Wishlist',journal:'Journal',studio:'Studio',looks:'Fits',stars:'Favourites',lab:'Lab',database:'Database',photo:'Photo',backups:'Backups',activity:'Activity'})[name]||'Wardrobe');
+    Locker.active(({mutation:'Mutate',home:'Home',wishlist:'Wishlist',journal:'Journal',studio:'Studio',looks:'Fits',stars:'Favourites',lab:'Lab',database:'Database',photo:'Photo',backups:'Backups',activity:'Activity'})[name]||'Wardrobe');
     mode='all';field.value='';$('picker').querySelector('.heading').after(field);
     if(name==='manual')$('manual').open=true;
     if(name==='outfits')outfits.show();
@@ -533,7 +534,7 @@
   document.addEventListener('keydown',e=>{
     if(dialog.open||e.target.matches('input,textarea,select,[contenteditable]'))return;
     if(!e.metaKey&&!e.ctrlKey&&!e.altKey&&!e.repeat){
-      const shortcut={h:'home',w:'picker',g:'lab',d:'database',j:'journal'}[e.key.toLowerCase()];
+      const shortcut={m:'mutation',h:'home',w:'picker',g:'lab',d:'database',j:'journal'}[e.key.toLowerCase()];
       if(shortcut){e.preventDefault();route('#'+shortcut);return;}
     }
     if(e.key==='/'&&!e.metaKey&&!e.ctrlKey){e.preventDefault();route('#picker');field.focus();return;}

@@ -80,7 +80,7 @@
 
   const dataTag = document.getElementById('catalog');
   if (!dataTag) return;
-  const { known, confirmed, current, discovered = {}, styleKey } = JSON.parse(dataTag.textContent);
+  const { known, confirmed, current, discovered = {}, legacyHair, styleKey } = JSON.parse(dataTag.textContent);
   const $ = id => document.getElementById(id);
   const PAGE = 24;
   const HEAD = /^(hair|hat|glasses|beard|brow|eye|ear|nose|mouth|jaw|face|cheek|lipstick|blush|pupil|skin)/;
@@ -508,14 +508,14 @@
   tabs.append(button('Items',()=>route('#picker')),button('Outfits',()=>route('#outfits')),button('Equipped',()=>route('#studio')),button('Exact IDs',()=>route('#manual')),button('Worn finds',()=>route('#finds')));
   panel.prepend(tabs);
   const sections={outfits:outfits.box,picker:$('picker'),looks:$('looks'),manual:$('manual'),finds:$('finds'),studio:equipped,stars:rack};
-  const studio=installStudio({Locker,baseCatalog,form,el,button,read,write,tell,open,dialog,download,copy,allowed,lookWith,words,typed,replace,choose,current,locked,look,img,saved,thumb,panel,sections,route,known,discovered,styleKey,frame,inspect,confirmed});
+  const studio=installStudio({Locker,legacyHair,baseCatalog,form,el,button,read,write,tell,open,dialog,download,copy,allowed,lookWith,words,typed,replace,choose,current,locked,look,img,saved,thumb,panel,sections,route,known,discovered,styleKey,frame,inspect,confirmed});
   function route(hash){
     const name=Object.hasOwn(sections,hash.slice(1))?hash.slice(1):'picker';
     if(!hash.startsWith('#try=')&&location.hash!=='#'+name)history.replaceState(null,'','#'+name);
     for(const [key,node] of Object.entries(sections))if(node)node.hidden=key!==name;
     tabs.hidden=!['picker','outfits','studio','manual','finds'].includes(name);
     studio.render(name);
-    Locker.active(({mutation:'Mutate',home:'Home',wishlist:'Wishlist',journal:'Journal',studio:'Studio',looks:'Fits',stars:'Favourites',lab:'Lab',database:'Database',photo:'Photo',backups:'Backups',activity:'Activity'})[name]||'Wardrobe');
+    Locker.active(({colours:'Mutate',features:'Mutate',experiments:'Mutate',mutation:'Mutate',home:'Home',wishlist:'Wishlist',journal:'Journal',studio:'Studio',looks:'Fits',stars:'Favourites',lab:'Lab',database:'Database',photo:'Photo',backups:'Backups',activity:'Activity'})[name]||'Wardrobe');
     mode='all';field.value='';$('picker').querySelector('.heading').after(field);
     if(name==='manual')$('manual').open=true;
     if(name==='outfits')outfits.show();

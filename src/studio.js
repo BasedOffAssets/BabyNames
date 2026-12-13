@@ -51,7 +51,7 @@ function installStudio(ctx){
     return r.json();
   }
   const post=body=>request('/backups',{method:'POST',body:new URLSearchParams({...body,_csrf:document.querySelector('meta[name="csrf"]').content})});
-  const names={mutation:'Mutation Lab',home:'Your locker',wishlist:'Wishlist',journal:'Journal',lab:'The Lab',database:'Item database',photo:'Photo studio',backups:'Backups',activity:'Activity'};
+  const names={colours:'Colour Lab',features:'Feature Explorer',experiments:'Experiments',mutation:'Mutation Lab',home:'Your locker',wishlist:'Wishlist',journal:'Journal',lab:'The Lab',database:'Item database',photo:'Photo studio',backups:'Backups',activity:'Activity'};
   for(const name of Object.keys(names)){const n=el('section','workpage');n.hidden=true;sections[name]=n;panel.append(n);}
   const paper=el('div','poster','LOCKER');paper.setAttribute('aria-hidden','true');look.prepend(paper);
   const scenes={Carbon:'#18191c',Chalk:'#787978',Merlot:'#4d202f',Harbour:'#24354b',Pine:'#20362f',Dusk:'#4c394b'};
@@ -488,16 +488,24 @@ function installStudio(ctx){
     }).catch(()=>{if(!avatar)status.textContent='The renderer did not provide an editable image. Open the source and load a saved image locally.';});
     return ()=>{active=false;avatar?.close();wall?.close();if(original!==avatar)original?.close();};
   }
-  let mutation,cleanup;
+  let mutation,appearance,cleanup;
   function render(name){
     const seq=++revision;tab=name;cleanup?.();cleanup=null;
     for(const [key] of entries(names))if(key!==name)sections[key].replaceChildren();
     if(!Object.hasOwn(names,name))return;
-    const box=sections[name];box.replaceChildren(el('p','tag','Locker / 07'),el('h2','',names[name]));
+    const box=sections[name];box.replaceChildren(el('p','tag','Locker / 08'),el('h2','',names[name]));
     if(['home','journal','wishlist'].includes(name))return personal[name](box);
-    if(name==='mutation'){
+    if(['mutation','colours','features','experiments'].includes(name)){
       mutation ||= installMutation(ctx);
-      cleanup=mutation.render(box);return;
+      const links=el('div','tools appearanceNav');
+      for(const [id,title] of Object.entries({mutation:'Mutate',colours:'Colours',features:'Features',experiments:'Tests'})){
+        const b=button(title,()=>route('#'+id));
+        b.setAttribute('aria-pressed',String(id===name));links.append(b);
+      }
+      box.append(links);
+      if(name==='mutation')cleanup=mutation.render(box);
+      else {appearance ||= installAppearance(ctx,mutation);cleanup=appearance.render(name,box);}
+      return;
     }
     if(name==='lab')return lab(box);
     if(name==='photo'){cleanup=photo(box);return;}
@@ -528,5 +536,5 @@ function installStudio(ctx){
     if(!index.size)return pool;
     return mergedPool ||= [...new Set([...pool,...[...index.keys()].filter(t=>allowed.has(t.split(':')[0]))])];
   };
-  return {personal,itemPool,loadIndex:()=>allRows().catch(()=>{}),render,bind,annotate,searchText,edited(){check.textContent='';mutation?.edited();}};
+  return {personal,itemPool,loadIndex:()=>allRows().catch(()=>{}),render,bind,annotate,searchText,edited(){check.textContent='';mutation?.edited();appearance?.edited();}};
 }

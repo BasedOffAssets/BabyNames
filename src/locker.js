@@ -138,7 +138,7 @@ const Locker = (() => {
     const actions=el('div','tools');
     actions.append(file,button('Back up',()=>download('locker.json',JSON.stringify({version:2,...Object.fromEntries(keys.map(k=>[k,read(k,['collections','annotations'].includes(k)?{}:[])]))}))),button('Restore',()=>file.click()),button('Clear local data',()=>{
       if(confirm('Clear this browser’s Locker preferences, collections and draft?')){
-        for(const key of [...keys,'draft','count','previews','scene','wardrobeCache','mutations','pins','recentColours','slim'])localStorage.removeItem('locker2.'+key);
+        for(const key of [...keys,'draft','count','previews','scene','wardrobeCache','mutations','colourSets','pins','recentColours','slim'])localStorage.removeItem('locker2.'+key);
         location.reload();
       }
     }));

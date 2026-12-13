@@ -558,3 +558,17 @@ main.narrow:before{content:"PRIVATE STUDIO";font:600 10px var(--mono);letter-spa
 .mutationRow .mutationBrowse{grid-column:1/-1;min-height:32px;background:transparent;border:1px solid var(--line);font-size:12px}
 .sheet .mutationGallery{grid-template-columns:repeat(auto-fill,minmax(min(102px,100%),1fr))}
 .sheet .mutationCard .sub{font-size:11px;margin:0}
+
+.appearanceNav button[aria-pressed=true]{background:var(--accent);color:#141414}
+.paintStrip,.paintMapping{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}
+.paintStrip button{flex:1;min-width:32px;height:68px;border-radius:12px}
+.paintStrip button[aria-pressed=true]{outline:2px solid currentColor;outline-offset:3px}
+.paintMatch,.paletteName{display:inline-flex;align-items:center;gap:6px;font-size:12px;overflow-wrap:anywhere}
+.paintMatch i,.paletteName i{display:inline-block;width:16px;height:16px;border-radius:50%;border:1px solid var(--line)}
+.faceGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(114px,1fr));gap:10px;margin:14px 0}
+.compareFaces{grid-template-columns:repeat(auto-fit,minmax(min(44%,160px),1fr))}
+.faceTile,.testRow{padding:12px;border-radius:16px;border:1px solid var(--line);margin-bottom:10px;min-width:0}
+.faceTile{display:flex;flex-direction:column;align-items:stretch;text-align:center;gap:6px;font-size:12px;padding:7px}
+.faceTile img{width:100%;aspect-ratio:1;object-fit:contain;background:#eeeef1;border-radius:10px;max-height:240px;color:#222}
+.faceTile strong{margin-bottom:auto}
+.faceTile button{padding:7px 3px;font-size:12px}

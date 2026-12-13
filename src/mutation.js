@@ -248,5 +248,5 @@ function installMutation(ctx){
     refresh();
     return ()=>{activeBox=null;refresh=null;img.removeEventListener('load',showStatus);img.removeEventListener('error',showStatus);};
   }
-  return {render,edited(){if(activeBox&&!updating)refresh?.();}};
+  return {engine,change,render,edited(){if(activeBox&&!updating)refresh?.();}};
 }

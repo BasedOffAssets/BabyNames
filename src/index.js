@@ -16,31 +16,54 @@ const saveCommand = new SlashCommandBuilder()
   .addStringOption(o => o.setName('changes').setDescription('e.g. hat=1234 top=5678').setRequired(true))
   .addStringOption(o => o.setName('url').setDescription('Optional: reset the saved avatar from a builder URL'));
 
-// Current avatar is remembered between commands (seeded from BASE_URL, kept in memory).
-let currentUrl = process.env.BASE_URL || null;
+// Settings live in memory (seeded from env vars; /bitmoji-setup can change them).
+const state = {
+  owner: process.env.OWNER_ID || null,
+  token: process.env.BITMOJI_TOKEN || null,
+  url: process.env.BASE_URL || null,
+};
+
+const setupCommand = new SlashCommandBuilder()
+  .setName('bitmoji-setup')
+  .setDescription('Set your Bitmoji token and current avatar URL (first user becomes owner)')
+  .addStringOption(o => o.setName('token').setDescription('Your bitmoji_bsauth_token cookie value'))
+  .addStringOption(o => o.setName('url').setDescription('Your current sdk.bitmoji.com/web-builder URL'));
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds] });
 
 client.once('ready', async () => {
   const rest = new REST({ version: '10' }).setToken(token);
-  await rest.put(Routes.applicationCommands(client.user.id), { body: [command.toJSON(), saveCommand.toJSON()] });
+  await rest.put(Routes.applicationCommands(client.user.id), { body: [command.toJSON(), saveCommand.toJSON(), setupCommand.toJSON()] });
   console.log(`Logged in as ${client.user.tag}`);
 });
 
 client.on('interactionCreate', async i => {
   if (!i.isChatInputCommand()) return;
+  if (i.commandName === 'bitmoji-setup') {
+    if (!state.owner) state.owner = i.user.id;
+    if (i.user.id !== state.owner) return i.reply({ content: 'Only the owner can use this.', ephemeral: true });
+    try {
+      const token = i.options.getString('token');
+      const url = i.options.getString('url');
+      if (url) applyChanges(url, {}); // validates host and format
+      if (token) state.token = token.trim();
+      if (url) state.url = url;
+    } catch (e) {
+      return i.reply({ content: `Error: ${e.message}`, ephemeral: true });
+    }
+    return i.reply({ content: `Owner: you. Token: ${state.token ? 'set' : 'missing'}. Avatar URL: ${state.url ? 'set' : 'missing'}.`, ephemeral: true });
+  }
   if (i.commandName === 'bitmoji-save') {
-    const { OWNER_ID, BITMOJI_TOKEN } = process.env;
-    if (!OWNER_ID || !BITMOJI_TOKEN) return i.reply({ content: 'Not configured: set OWNER_ID and BITMOJI_TOKEN.', ephemeral: true });
-    if (i.user.id !== OWNER_ID) return i.reply({ content: 'Only the owner can use this.', ephemeral: true });
+    if (!state.owner || !state.token) return i.reply({ content: 'Not set up yet. Run /bitmoji-setup with your token and avatar url.', ephemeral: true });
+    if (i.user.id !== state.owner) return i.reply({ content: 'Only the owner can use this.', ephemeral: true });
     await i.deferReply({ ephemeral: true });
     try {
       const changes = parseChanges(i.options.getString('changes'));
-      const base = i.options.getString('url') || currentUrl;
-      if (!base) throw new Error('No saved avatar yet. Run once with the url option, or set BASE_URL in Railway.');
+      const base = i.options.getString('url') || state.url;
+      if (!base) throw new Error('No saved avatar yet. Run /bitmoji-setup with your avatar url.');
       const url = applyChanges(base, changes);
-      await saveAvatar(buildPayload(url), BITMOJI_TOKEN);
-      currentUrl = url;
+      await saveAvatar(buildPayload(url), state.token);
+      state.url = url;
       return i.editReply(`Saved to your Bitmoji. Changed: ${Object.keys(changes).join(', ')}`);
     } catch (e) {
       return i.editReply(`Error: ${e.message}`);

@@ -213,6 +213,14 @@
     hop();
   });
 
+  // One delegated handler for every category in the local finds index.
+  $('finds')?.addEventListener('click', e => {
+    const button = e.target.closest('button[data-find]');
+    if (!button) return;
+    choose(button.dataset.find, Number(button.value));
+    for (const tile of document.querySelectorAll('.tile.on')) tile.classList.remove('on');
+  });
+
   // Put a saved look back on.
   for (const button of document.querySelectorAll('.wear')) button.addEventListener('click', () => {
     for (const input of form.querySelectorAll('input')) input.value = '';

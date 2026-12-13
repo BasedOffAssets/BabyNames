@@ -1,13 +1,8 @@
 {
   "name": "bitmoji-id-bot",
   "version": "1.0.0",
-  "description": "Discord bot that changes item IDs on your Bitmoji",
+  "description": "Discord bot that swaps item IDs in a Bitmoji avatar-builder URL",
   "main": "src/index.js",
-  "scripts": {
-    "start": "node src/index.js"
-  },
-  "dependencies": {
-    "discord.js": "^14.16.3",
-    "playwright": "^1.49.1"
-  }
+  "scripts": { "start": "node src/index.js" },
+  "dependencies": { "discord.js": "^14.16.3" }
 }

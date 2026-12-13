@@ -1,4 +1,4 @@
-const { Client, GatewayIntentBits, REST, Routes, SlashCommandBuilder } = require('discord.js');
+const { Client, GatewayIntentBits, MessageFlags, REST, Routes, SlashCommandBuilder } = require('discord.js');
 const { parseChanges, fetchAvatar, saveAvatar } = require('./bitmoji');
 
 const discordToken = process.env.DISCORD_TOKEN;
@@ -30,7 +30,7 @@ client.once('clientReady', async () => {
   console.log(`Logged in as ${client.user.tag}`);
 });
 
-const reply = (i, content) => (i.deferred ? i.editReply(content) : i.reply({ content, ephemeral: true }));
+const reply = (i, content) => (i.deferred ? i.editReply(content) : i.reply({ content, flags: MessageFlags.Ephemeral }));
 
 client.on('interactionCreate', async i => {
   if (!i.isChatInputCommand()) return;
@@ -45,7 +45,7 @@ client.on('interactionCreate', async i => {
   if (i.commandName === 'bitmoji-save') {
     if (!state.owner || !state.token) return reply(i, 'Not set up yet. Run /bitmoji-setup with your token.');
     if (i.user.id !== state.owner) return reply(i, 'Only the owner can use this.');
-    await i.deferReply({ ephemeral: true });
+    await i.deferReply({ flags: MessageFlags.Ephemeral });
     try {
       const changes = {};
       for (const name of ITEMS) {

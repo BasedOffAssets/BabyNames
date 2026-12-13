@@ -13,22 +13,61 @@ const sha = s => crypto.createHash('sha256').update(s).digest();
 const same = (a, b) => crypto.timingSafeEqual(sha(a), sha(b));
 const date = ms => new Date(ms).toLocaleString('en-GB', { timeZone: 'Europe/London', dateStyle: 'medium', timeStyle: 'short' });
 
-const page = body => `<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>Bitmoji ID changer</title>
-<style>
-:root{color-scheme:light dark}
-body{font:16px/1.5 system-ui,sans-serif;max-width:34rem;margin:0 auto;padding:1.5rem 1rem}
-h1{font-size:1.4rem}h2{font-size:1.1rem;margin-top:2rem}
-label{display:block;font-size:.9rem;text-transform:capitalize}
-input{box-sizing:border-box;width:100%;padding:.5rem;font:inherit}
-button{margin-top:.75rem;padding:.6rem 1.2rem;font:inherit;cursor:pointer}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(9rem,1fr));gap:.75rem}
-.msg{border:1px solid;border-radius:.5rem;padding:.75rem}
-</style></head><body><h1>Bitmoji ID changer</h1>${body}</body></html>`;
+const CSS = `
+:root{color-scheme:light dark;--bg:#f5f3fb;--card:#fff;--text:#1d1930;--muted:#6b6685;--line:#e3dff0;--field:#faf9fd;--accent:#6d4aff;--ok:#0f7a4f;--bad:#c0344d}
+@media (prefers-color-scheme:dark){:root{--bg:#121019;--card:#1c1926;--text:#efecf8;--muted:#a09bb8;--line:#302b41;--field:#15121e;--accent:#8b6dff;--ok:#4fd39b;--bad:#ff7d93}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;padding:2rem 1rem 3rem;font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--text);
+  background:radial-gradient(60rem 30rem at 50% -10rem,color-mix(in srgb,var(--accent) 28%,transparent),transparent),var(--bg)}
+main{max-width:42rem;margin:0 auto}
+main.narrow{max-width:22rem;padding-top:12vh}
+header{display:flex;align-items:center;gap:.8rem;margin-bottom:1.5rem}
+.logo{display:grid;place-items:center;width:2.75rem;height:2.75rem;border-radius:.9rem;background:linear-gradient(135deg,var(--accent),#e05cc0);color:#fff;font-weight:800;font-size:1.1rem}
+h1{font-size:1.35rem;margin:0;letter-spacing:-.02em}
+h2{font-size:1rem;margin:0 0 .25rem}
+.sub{margin:0;color:var(--muted);font-size:.85rem}
+header form{margin-left:auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:1.1rem;padding:1.4rem;margin-bottom:1rem;box-shadow:0 10px 30px -20px #0006}
+label{display:block;margin-bottom:.3rem;font-size:.8rem;font-weight:600}
+label span{float:right;font-weight:500;color:var(--muted)}
+input{width:100%;padding:.65rem .75rem;font:inherit;color:inherit;background:var(--field);border:1px solid var(--line);border-radius:.65rem}
+input:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button{padding:.65rem 1.2rem;font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0;border-radius:.65rem;cursor:pointer}
+button:hover{filter:brightness(1.1)}
+button.wide{width:100%;margin-top:1.1rem}
+button.ghost{color:var(--muted);background:transparent;border:1px solid var(--line);padding:.4rem .8rem;font-size:.85rem}
+.look{text-align:center}
+.look img{display:block;margin:.5rem auto 0;width:100%;max-width:15rem;height:20rem;object-fit:contain}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(8.5rem,1fr));gap:.9rem;margin:1.1rem 0}
+summary{cursor:pointer;font-weight:700}
+details form{margin-top:1rem}
+.msg{margin:0 0 1rem;padding:.8rem 1rem;border-radius:.8rem;border:1px solid var(--bad);background:color-mix(in srgb,var(--bad) 12%,var(--card))}
+.msg.good{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 12%,var(--card))}
+ul{list-style:none;margin:.5rem 0 0;padding:0}
+li{display:flex;justify-content:space-between;gap:1rem;padding:.75rem 0;border-top:1px solid var(--line)}
+li:first-child{border-top:0}
+code{font-weight:700}
+.pill{align-self:flex-start;white-space:nowrap;padding:.1rem .6rem;border-radius:99px;font-size:.75rem;font-weight:700;color:var(--muted);background:color-mix(in srgb,currentColor 14%,transparent)}
+.pill.good{color:var(--ok)}.pill.bad{color:var(--bad)}
+`;
 
-const loginForm = message => page(`${message ? `<p class="msg">${esc(message)}</p>` : ''}
-<form method="post" action="/login"><label for="p">Password</label>
-<input id="p" name="password" type="password" autocomplete="current-password" required><button>Sign in</button></form>`);
+// Bitmoji's own preview renderer draws an avatar from its item IDs. The token is not part of the address.
+const PREVIEW = 'https://preview.bitmoji.com';
+const previewUrl = ({ gender, style, option_ids }) => {
+  const ids = Object.entries(option_ids).filter(([, v]) => Number.isInteger(v));
+  return `${PREVIEW}/avatar-builder-v3/preview/body?${new URLSearchParams([['scale', 2], ['gender', gender], ['style', style], ['rotation', 0], ...ids])}`;
+};
+
+const note = message => message ? `<p class="msg${/^(Bitmoji confirms|Token saved)/.test(message) ? ' good' : ''}" role="status">${esc(message)}</p>` : '';
+
+const page = (body, { narrow = false, action = '' } = {}) => `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Bitmoji ID changer</title>
+<style>${CSS}</style></head><body><main${narrow ? ' class="narrow"' : ''}>
+<header><div class="logo" aria-hidden="true">ID</div><div><h1>Bitmoji ID changer</h1><p class="sub">Your private wardrobe panel</p></div>${action}</header>
+${body}</main></body></html>`;
+
+const loginForm = message => page(`${note(message)}<div class="card"><form method="post" action="/login"><label for="p">Password</label>
+<input id="p" name="password" type="password" autocomplete="current-password" required autofocus><button class="wide">Sign in</button></form></div>`, { narrow: true });
 
 function startWeb({ password, port, items, state, persist, store }) {
   const sessions = new Map(); // session id -> expiry
@@ -38,27 +77,31 @@ function startWeb({ password, port, items, state, persist, store }) {
   const sessionId = req => /(?:^|;\s*)sid=([a-f0-9]{64})/.exec(req.headers.cookie ?? '')?.[1];
   const signedIn = req => (sessions.get(sessionId(req)) ?? 0) > Date.now();
 
-  const dashboard = (message, current) => {
-    const fields = items.map(n => `<div><label for="${n}">${n}${current?.[n] !== undefined ? ` (now ${esc(current[n])})` : ''}</label>
-<input id="${n}" name="${n}" type="number" min="0" step="1"></div>`).join('');
-    const history = store.history().reverse().map(e => `<li>…${esc(String(e.token ?? e.fp).slice(-4))}: added ${date(e.addedAt)}, ${
-      e.lastOkAt ? `last worked ${date(e.lastOkAt)}` : 'never confirmed working'}${
-      e.rejectedAt ? `, rejected ${date(e.rejectedAt)} (HTTP ${esc(e.status ?? '?')})` : ''}</li>`).join('');
-    return page(`${message ? `<p class="msg">${esc(message)}</p>` : ''}
-<h2>Change items</h2>${state.token ? `<p>Fill in only what you want to change.</p>
+  const dashboard = (message, avatar) => {
+    const current = avatar?.option_ids;
+    const look = avatar ? `<section class="card look"><h2>Your Bitmoji now</h2><img src="${esc(previewUrl(avatar))}" alt="Your current Bitmoji"></section>` : '';
+    const fields = items.map(n => `<div><label for="${n}">${n[0].toUpperCase()}${n.slice(1)}${current?.[n] !== undefined ? ` <span>now ${esc(current[n])}</span>` : ''}</label>
+<input id="${n}" name="${n}" type="number" min="0" step="1" placeholder="Keep"></div>`).join('');
+    const history = store.history().reverse().map(e => {
+      const [kind, label] = e.rejectedAt ? ['bad', 'Rejected'] : e.lastOkAt ? ['good', 'Working'] : ['', 'Not tried yet'];
+      const detail = [`Added ${date(e.addedAt)}`, e.lastOkAt && `last worked ${date(e.lastOkAt)}`, e.rejectedAt && `rejected ${date(e.rejectedAt)} (HTTP ${esc(e.status ?? '?')})`].filter(Boolean);
+      return `<li><div><code>•••• ${esc(String(e.token ?? e.fp).slice(-4))}</code><p class="sub">${detail.join(' · ')}</p></div><span class="pill ${kind}">${label}</span></li>`;
+    }).join('');
+    const tokenForm = `<form method="post" action="/token"><label for="t">bitmoji_bsauth_token cookie value</label>
+<input id="t" name="token" type="password" autocomplete="off" required><button class="wide">Save token</button></form>`;
+    return page(`${note(message)}${look}
+${state.token ? `<section class="card"><h2>Change items</h2><p class="sub">Fill in only what you want to change. Blank boxes stay as they are.</p>
 <form method="post" action="/save"><div class="grid">${fields}</div>
-<label for="other">Other (e.g. hat_tone1=123 hair_tone=456)</label><input id="other" name="other"><button>Save to Bitmoji</button></form>`
-      : '<p>Add your token below first.</p>'}
-<h2>${state.token ? 'Replace token' : 'Add token'}</h2>
-<form method="post" action="/token"><label for="t">bitmoji_bsauth_token cookie value</label>
-<input id="t" name="token" type="password" autocomplete="off" required><button>Save token</button></form>
-<h2>Token history</h2><ul>${history || '<li>No tokens yet.</li>'}</ul>
-<form method="post" action="/logout"><button>Sign out</button></form>`);
+<label for="other">Other settings</label><input id="other" name="other" placeholder="hat_tone1=123 hair_tone=456"><button class="wide">Save to Bitmoji</button></form></section>
+<details class="card"><summary>Replace token</summary>${tokenForm}</details>`
+      : `<section class="card"><h2>Add your token</h2><p class="sub">You need this before you can change anything.</p><br>${tokenForm}</section>`}
+<section class="card"><h2>Token history</h2><ul>${history || '<li class="sub">No tokens yet.</li>'}</ul></section>`,
+    { action: '<form method="post" action="/logout"><button class="ghost">Sign out</button></form>' });
   };
 
-  const currentItems = async () => {
+  const currentAvatar = async () => {
     if (!state.token) return undefined;
-    try { return (await fetchAvatar(state.token)).option_ids; } catch { return undefined; }
+    try { return await fetchAvatar(state.token); } catch { return undefined; }
   };
 
   async function applyChanges(form) {
@@ -94,7 +137,7 @@ function startWeb({ password, port, items, state, persist, store }) {
     res.writeHead(status, {
       'Content-Type': 'text/html; charset=utf-8',
       'Cache-Control': 'no-store',
-      'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+      'Content-Security-Policy': `default-src 'none'; img-src ${PREVIEW}; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
       'Referrer-Policy': 'same-origin',
       'X-Content-Type-Options': 'nosniff',
       ...extra,
@@ -116,7 +159,7 @@ function startWeb({ password, port, items, state, persist, store }) {
   async function handle(req, res) {
     const path = req.url.split('?')[0];
     if (req.method === 'GET' && path === '/') {
-      return send(res, 200, signedIn(req) ? dashboard('', await currentItems()) : loginForm());
+      return send(res, 200, signedIn(req) ? dashboard('', await currentAvatar()) : loginForm());
     }
     if (req.method !== 'POST') return send(res, 404, page('<p>Not found.</p>'));
 
@@ -147,14 +190,14 @@ function startWeb({ password, port, items, state, persist, store }) {
       state.token = token;
       store.logToken(token, 'added');
       const stored = persist();
-      return send(res, 200, dashboard(`Token saved${stored ? '' : ' (until restart only: no storage volume)'}.`, await currentItems()));
+      return send(res, 200, dashboard(`Token saved${stored ? '' : ' (until restart only: no storage volume)'}.`, await currentAvatar()));
     }
     if (path === '/save') {
       if (busy) return send(res, 409, dashboard('A save is already running. Try again in a moment.'));
       busy = true;
       try {
         const message = await applyChanges(form);
-        return send(res, 200, dashboard(message, await currentItems()));
+        return send(res, 200, dashboard(message, await currentAvatar()));
       } finally { busy = false; }
     }
     return send(res, 404, page('<p>Not found.</p>'));

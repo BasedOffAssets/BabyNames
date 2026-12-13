@@ -29,7 +29,7 @@ const previewUrl = ({ gender, style, option_ids }) => {
 // Only the fitting room uses the editor. Keep preferences on every page.
 const readScript = name => fs.readFileSync(path.join(__dirname, name), 'utf8');
 const SHARED = readScript('locker.js');
-const EDITOR = [SHARED, readScript('studio.js'), readScript('client.js')].join('\n;\n');
+const EDITOR = [SHARED, readScript('collection.js'), readScript('studio.js'), readScript('client.js')].join('\n;\n');
 const SCRIPT_HASHES = [SHARED, EDITOR].map(script => "'sha256-" + sha(script).toString('base64') + "'").join(' ');
 // Known item IDs, keyed by "gender-style".
 const CATALOG = require('./catalog.json');
@@ -88,7 +88,7 @@ const note = message => message ? `<p class="msg${/^(Bitmoji confirms|Token save
 const page = (body, { narrow = false, editor = false, action = '' } = {}) => `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 40 40%27%3E%3Crect width=%2740%27 height=%2740%27 rx=%278%27/%3E%3Cpath fill=%27white%27 d=%27M13 6h8l-7 21h15l-3 7H4zM25 6h8l-5 16h-8z%27/%3E%3C/svg%3E"><title>Locker · Bitmoji studio</title><meta name="description" content="A private panel for changing the item IDs on your own Bitmoji.">
 <style>${CSS}\n.panel:has(#finds:target) nav a[href="#finds"]{color:var(--accent);border-color:currentColor}</style></head><body>
-<header class="top"><div class="top-in"><h1><svg viewBox="0 0 36 32" width="36" height="32" fill="currentColor" aria-hidden="true"><path d="M10 2h9l-8 21h10l-3 7H0zm13 0h9l-6 17h-9zm3 21h9l-3 7h-9z"/></svg>LOCKER</h1><span class="brand">Studio / 03</span>${action}</div></header>
+<header class="top"><div class="top-in"><h1><svg viewBox="0 0 36 32" width="36" height="32" fill="currentColor" aria-hidden="true"><path d="M10 2h9l-8 21h10l-3 7H0zm13 0h9l-6 17h-9zm3 21h9l-3 7h-9z"/></svg>LOCKER</h1><span class="brand">Studio / 04</span>${action}</div></header>
 <main${narrow ? ' class="narrow"' : ''}>
 ${body}</main><script>${editor ? EDITOR : SHARED}</script></body></html>`;
 
@@ -241,7 +241,7 @@ function startWeb({ password, port, items, state, persist, store }) {
   const savedLooks = avatar => {
     const key = `${avatar.gender}-${avatar.style}`;
     const cards = store.looks().filter(l => l.key === key).map(l => `<li>
-<button type="button" class="wear" data-look="${esc(JSON.stringify(l.option_ids))}"><img loading="lazy" alt="" src="${esc(previewUrl({ ...avatar, option_ids: l.option_ids }))}"><span>${esc(l.name)}</span></button>
+<button type="button" class="wear" data-folder="${esc(l.folder || '')}" data-tags="${esc(l.tags || '')}" data-look="${esc(JSON.stringify(l.option_ids))}"><img loading="lazy" alt="" src="${esc(previewUrl({ ...avatar, option_ids: l.option_ids }))}"><span>${esc(l.name)}</span></button>
 <form method="post" action="/looks/delete"><input type="hidden" name="id" value="${esc(l.id)}"><button class="remove" aria-label="Delete ${esc(l.name)}">Delete</button></form></li>`).join('');
     return `<section id="looks"><h2>Saved looks</h2><p class="sub intro">Name your preview to wear it again later.</p>
 <div class="name-row"><input form="items" id="look-name" name="look_name" maxlength="40" placeholder="Name this look" aria-label="Name this look">
@@ -470,6 +470,25 @@ ${state.token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) : ''
         const message = await applyChanges(form);
         return send(res, 200, dashboard(message, await currentAvatar()));
       } finally { busy = false; }
+    }
+    if (path === '/looks/edit') {
+      const list = store.looks();
+      const source = list.find(row => row.id === form.get('id'));
+      const action = form.get('action');
+      const name = (form.get('name') || '').trim().slice(0, 40);
+      if (!source || !name || !['duplicate', 'update'].includes(action))
+        return send(res, 400, page('<p>Check the look name and try again.</p><a href="/#looks">Back to fits</a>'));
+      const metadata = { name, folder: (form.get('folder') || '').trim().slice(0,40),
+        tags: (form.get('tags') || '').trim().slice(0,120) };
+      if (action === 'duplicate') {
+        if (list.length >= store.MAX_LOOKS)
+          return send(res, 409, page('<p>No room for another look.</p><a href="/#looks">Back to fits</a>'));
+        if (name === source.name) metadata.name = name.slice(0,33) + ' (copy)';
+        list.push({ ...source, ...metadata, id: crypto.randomBytes(8).toString('hex') });
+      } else Object.assign(source, metadata);
+      if (!store.saveLooks(list))
+        return send(res, 500, page('<p>Could not save changes.</p><a href="/#looks">Back to fits</a>'));
+      return send(res, 303, '', {Location:'/#looks'});
     }
     if (path === '/looks') {
       const avatar = await currentAvatar();

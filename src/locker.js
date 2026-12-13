@@ -136,7 +136,7 @@ const Locker = (() => {
     const actions=el('div','tools');
     actions.append(file,button('Back up',()=>download('locker.json',JSON.stringify({version:2,...Object.fromEntries(keys.map(k=>[k,read(k,['collections','annotations'].includes(k)?{}:[])]))}))),button('Restore',()=>file.click()),button('Clear local data',()=>{
       if(confirm('Clear this browser’s Locker preferences, collections and draft?')){
-        for(const key of [...keys,'draft','count','previews','scene','wardrobeCache'])localStorage.removeItem('locker2.'+key);
+        for(const key of [...keys,'draft','count','previews','scene','wardrobeCache','pins','recentColours','slim'])localStorage.removeItem('locker2.'+key);
         location.reload();
       }
     }));
@@ -194,12 +194,22 @@ const Locker = (() => {
     const labels={fr:['Studio','Tenues','Archives','Scanner','Looks','Favoris','Options'],es:['Estudio','Armario','Archivo','Escáner','Looks','Favoritos','Ajustes']};
     const b=button(labels[prefs.lang]?.[rail.children.length]||name,()=>navigate(name));
     b.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="'+path+'"/></svg>');
-    b.dataset.name=name;rail.append(b);
+    b.title=name;b.dataset.name=name;rail.append(b);
   }
   api.active=name=>{for(const b of rail.children)b.setAttribute('aria-current',String(b.dataset.name===name));};
   api.active($('avatar')?'Wardrobe':location.pathname==='/scanner'?'Scanner':'Vault');
   head.querySelector('a').remove();
   document.body.append(rail);document.body.classList.add('inside');
+  const collapse=button('☰',()=>setSlim(!document.body.classList.contains('slim')),'collapse');
+  function setSlim(value){
+    document.body.classList.toggle('slim',value);
+    collapse.setAttribute('aria-expanded',String(!value));
+    collapse.title=value?'Expand sidebar':'Collapse sidebar';
+    collapse.setAttribute('aria-label',collapse.title);
+    write('slim',value);
+  }
+  head.prepend(collapse);
+  setSlim(read('slim',false));
   function commands(){
     const box=open('Jump to'), search=el('input');
     search.placeholder='Find a page, category or ID';box.append(search);

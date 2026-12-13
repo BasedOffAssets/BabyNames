@@ -91,9 +91,9 @@ ${body}</main><script>${SCRIPT}</script></body></html>`;
 const scanner = require('./scanner');
 const scanLink = '<a href="/scanner" style="margin-left:auto;padding:12px 4px">Scanner</a>';
 const scanErrors = [];
-function scanPage(store, results, query, message = '') {
-  const state = scanner.load(), index = scanner.known(store);
-  const rows = state.rows.filter(r => !index.has(scanner.pair(r.key,r.id)));
+function scanPage(store, results, query, message = '', avatar) {
+  const state = scanner.load();
+  const rows = [...state.rows].reverse();
   const selected = query.get('category') || '';
   const keys = [...new Set([...scanner.categories,...rows.map(r=>r.key)])].filter(scanner.item).sort();
   const options = '<option value="">All categories</option>' + keys.map(k =>
@@ -108,18 +108,32 @@ function scanPage(store, results, query, message = '') {
     <div class="grid"><div><label for="from">Start ID</label><input name="from" id="from" type="number" required min="0" value="1"></div>
     <div><label for="to">End ID</label><input name="to" id="to" type="number" min="0" placeholder="No limit"></div></div>
     <label for="scope">Category</label><select style="width:100%;max-width:none" name="category" id="scope">${options}</select>
-    <details><summary>Import JSON instead</summary>
+    <label for="year">Source</label>
+    <select id="year" name="year" style="width:100%;max-width:none"><option value="">Live public catalogue</option>
+    ${Array.from({length:new Date().getUTCFullYear()-2017},(_,i)=>'<option value="'+(2018+i)+'">Wayback · '+(2018+i)+'</option>').reverse().join('')}</select>
+    <details><summary>Import community JSON or CSV instead</summary>
+    <p class="sub">Paste JSON or two-column CSV with a category,id header. Pasted data overrides the source. Import only trusted public lists.</p>
     <label for="json">Category map or array of item records · 1 MB encoded request limit</label>
     <textarea id="json" name="json" rows="5" style="width:100%;padding:12px;background:#191919;color:white" placeholder='{"hat":[123],"hair":[456]}'></textarea></details>
     <button class="primary">Start Scan</button></form>
-    <p class="sub intro">Public data is cached for 15 minutes. Your avatar and saved looks stay unchanged.</p>`+log,{action:scanLink});
+    <p class="sub intro">The live list is checked daily and one archive year weekly, when available. Last live check: ${esc(state.checked || 'pending')}. New matches appear on your next wardrobe load. Your avatar stays unchanged.</p>`+log,{action:scanLink});
   const list = rows.filter(r=>!selected || r.key===selected);
   const pages = Math.max(1,Math.ceil(list.length/60));
   const n = Math.min(pages,Math.max(1,parseInt(query.get('p'),10)||1));
   const url = '/results?category='+encodeURIComponent(selected)+'&amp;p=';
-  const cards = list.slice((n-1)*60,n*60).map(r =>
-    '<li class="tile"><span class="sub">'+esc(r.key)+'</span><h3>#'+r.id+'</h3>'+r.source+'</li>').join('');
-  return page(menu+'<h2>Saved IDs</h2><p class="sub intro">Catalogue matches only. Wearability and rarity are unverified.</p>'+
+  const cards = list.slice((n-1)*60,n*60).map(r => {
+    const h = state.history?.[scanner.pair(r.key,r.id)];
+    let status = 'Unverified';
+    if (h?.missing) status = 'Missing since '+h.missing;
+    else if (h?.live) status = 'Listed';
+    else if (h?.archive) status = 'Historical';
+    const photo = avatar ? '<img loading="lazy" alt="Preview unavailable" src="'+esc(previewUrl({...avatar,option_ids:{...avatar.option_ids,[r.key]:r.id}}))+'">' : '';
+    return '<li class="tile">'+photo+'<span class="sub">'+esc(r.key)+'</span><h3>#'+r.id+'</h3>'+
+      esc(r.source)+'<p>'+esc(status)+'</p>'+
+      (h?'<p class="sub">First seen '+esc(h.first)+'<br>Last seen '+esc(h.last)+'</p>':r.added?'<p>Added '+esc(r.added)+'</p>':'')+
+      '<a style="display:block;padding:12px 0;text-decoration:underline" href="/#try='+r.key+':'+r.id+'">Try on ↗</a></li>';
+  }).join('');
+  return page(menu+'<h2>Saved IDs</h2><p class="sub intro">Dates reflect observed listings. Missing means absent from a later catalogue check. Rarity and wearability are unverified.</p>'+
     (state.logs.length ? '<p class="msg good" style="overflow-wrap:anywhere">'+esc(state.logs[0])+'</p>' : '')+
     '<form class="name-row" method="get" action="/results"><select aria-label="Category" name="category">'+options+'</select><button>Filter</button></form>'+
     '<p class="intro">'+list.length+' results</p><ul class="tiles">'+cards+'</ul>'+
@@ -177,9 +191,16 @@ function startWeb({ password, port, items, state, persist, store }) {
     }).join('');
     const tokenForm = `<form method="post" action="/token"><label for="t">bitmoji_bsauth_token cookie value</label>
 <input id="t" name="token" type="password" autocomplete="off" required><button class="${state.token ? 'quiet' : 'primary'}">Save token</button></form>`;
-    const data = avatar ? { known: CATALOG[`${avatar.gender}-${avatar.style}`] ?? {}, confirmed: store.seen(), current } : null;
+    let discovered = {};
+    let warning = '';
+    if (avatar) {
+      try { discovered = scanner.wardrobe(); }
+      catch { warning = note('Could not read discoveries. Your regular wardrobe is still available.'); }
+    }
+    const data = avatar ? { known: CATALOG[`${avatar.gender}-${avatar.style}`] ?? {}, confirmed: store.seen(), discovered, current } : null;
     const picker = data && state.token ? `<nav aria-label="Studio" style="flex-wrap:wrap"><a href="#picker">Wardrobe</a><a href="#finds">Finds</a><a href="#looks">Looks</a><a href="#manual">Item IDs</a><a href="#account">Account</a></nav>
 <section id="picker"><div class="heading"><h2>Wardrobe</h2><select aria-label="All categories" id="category"></select></div><p class="sub intro">Select an item to preview it. Save to apply your changes.</p>
+${warning}<div class="name-row" style="margin-bottom:16px"><button type="button" id="discoveries" aria-pressed="false">Discoveries</button><a href="/results">History ↗</a></div>
 <div id="chips" class="chips" role="group" aria-label="Quick categories"></div>
 
 <div id="range" hidden><label for="start">Start at ID</label><input id="start" type="number" min="0" step="1"></div>
@@ -264,7 +285,7 @@ ${state.token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) : ''
       if (!signedIn(req)) return send(res,401,loginForm('Please sign in.'));
       const query = new URLSearchParams(req.url.split('?')[1]);
       try {
-        if (req.method === 'GET') return send(res,200,scanPage(store,path === '/results',query));
+        if (req.method === 'GET') return send(res,200,scanPage(store,path === '/results',query,'',path === '/results' && state.token ? await currentAvatar() : null));
         if (req.method !== 'POST' || path !== '/scanner') return send(res,405,page('<p>Method not allowed.</p>'));
         const params = await readForm(req,1000000);
         await scanner.run(params,store);
@@ -344,6 +365,7 @@ ${state.token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) : ''
       if (!res.headersSent) send(res, 500, page('<p>Something went wrong.</p>'));
     });
   });
+  server.once('close',scanner.monitor(store));
   server.listen(port, () => console.log(`Website listening on port ${port}`));
   return server;
 }

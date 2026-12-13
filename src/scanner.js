@@ -37,7 +37,7 @@ function load() {
   if (!fs.existsSync(file)) return {rows:[],logs:[]};
   const state = JSON.parse(fs.readFileSync(file,'utf8'));
   if (!Array.isArray(state.logs) || !Array.isArray(state.rows) ||
-      !state.rows.every(r => item(r.key) && valid(r.id) && ['Public','Import'].includes(r.source))) throw Error('bad data');
+      !state.rows.every(r => item(r.key) && valid(r.id) && ['Public','Import','Archive'].includes(r.source))) throw Error('bad data');
   return state;
 }
 function save(state) {
@@ -85,9 +85,14 @@ async function publicRows() {
   if (Date.now()-lastAttempt < 30000) throw new Notice('Wait 30 seconds before retrying the public source.');
   lastAttempt = Date.now();
   cache = null;
+  cache = extract(await download(feed));
+  return cache;
+}
+const feed = 'https://api.bitmoji.com/avatar-builder-v3/assets';
+async function download(url) {
   let text = '';
   try {
-    const res = await fetch('https://api.bitmoji.com/avatar-builder-v3/assets',{
+    const res = await fetch(url,{
       signal:AbortSignal.timeout(15000),redirect:'error',credentials:'omit'
     });
     if (!res.ok) throw new Notice('Public catalogue returned HTTP ' + res.status + '. Try importing JSON.');
@@ -101,12 +106,67 @@ async function publicRows() {
     if (err instanceof Notice) throw err;
     throw new Notice('Public catalogue unavailable or timed out. Try importing JSON.');
   }
-  cache = extract(parse(text));
-  return cache;
+  return parse(text);
 }
 function parse(text) {
   try { return JSON.parse(text); }
   catch { throw new Notice('Invalid JSON. Check the catalogue format.'); }
+}
+function imported(text) {
+  if (!/^category,id\s*$/im.test(text)) return extract(parse(text),true);
+  const lines = text.split(/\r?\n/).filter(line=>line.trim());
+  return lines.slice(1).map((line,i)=>{
+    const [key,value,extra] = line.split(',').map(v=>v.trim());
+    if (!item(key) || !/^\d+$/.test(value) || !valid(Number(value)) || extra !== undefined)
+      throw new Notice('Invalid category,id CSV on line '+(i+2));
+    return {key,id:Number(value)};
+  });
+}
+let lastArchive = 0;
+async function archiveRows(year) {
+  if (!/^20\d\d$/.test(year)) throw new Notice('Choose an archive year.');
+  if (Date.now()-lastArchive < 30000) throw new Notice('Wait 30 seconds before another archive request.');
+  lastArchive = Date.now();
+  const result = await download('https://archive.org/wayback/available?url='+encodeURIComponent(feed)+'&timestamp='+year+'0701');
+  const stamp = result.archived_snapshots?.closest?.timestamp;
+  if (!/^\d{14}$/.test(stamp) || !stamp.startsWith(year)) throw new Notice('No matching snapshot returned for '+year+'. Try another year or import an archive.');
+  const rows = extract(await download('https://web.archive.org/web/'+stamp+'id_/'+feed));
+  return {stamp,rows};
+}
+function observe(state, rows, source, stamp, today) {
+  state.history ||= {};
+  if (source === 'Import') return;
+  const date = stamp ? stamp.slice(0,4)+'-'+stamp.slice(4,6)+'-'+stamp.slice(6,8) : today;
+  const present = new Set(rows.map(r=>pair(r.key,r.id)));
+  const keys = new Set(rows.map(r=>r.key));
+  for (const tag of present) {
+    const h = state.history[tag] ||= {first:date,last:date};
+    if (date < h.first) h.first = date;
+    if (date > h.last) h.last = date;
+    if (stamp) h.archive = date;
+    else { h.live = today; delete h.missing; }
+  }
+  if (!stamp) {
+    state.checked = today;
+    for (const [tag,h] of Object.entries(state.history)) {
+      if (!present.has(tag) && keys.has(tag.split(':')[0])) h.missing ||= today;
+    }
+    state.coverage = [...keys];
+  } else if (state.checked) {
+    for (const tag of present) {
+      const h = state.history[tag];
+      if (!h.live && state.coverage?.includes(tag.split(':')[0])) h.missing ||= state.checked;
+    }
+  }
+}
+function wardrobe() {
+  const byKey = Object.create(null);
+  for (const row of load().rows) {
+    if (!categories.has(row.key)) continue;
+    (byKey[row.key] ||= []).push(row.id);
+  }
+  for (const ids of Object.values(byKey)) ids.reverse();
+  return byKey;
 }
 let busy = false;
 async function run(form,store) {
@@ -120,10 +180,15 @@ async function run(form,store) {
     const filter = form.get('category') || '';
     if (filter && !item(filter)) throw new Notice('Invalid category.');
     const input = (form.get('json') || '').trim();
-    const source = input ? 'Import' : 'Public';
-    const candidates = input ? extract(parse(input),true) : await publicRows();
+    const source = input ? 'Import' : form.get('year') ? 'Archive' : 'Public';
+    const snapshot = source === 'Archive' ? await archiveRows(form.get('year')) : null;
+    const records = input ? imported(input) : snapshot?.rows || await publicRows();
+    const candidates = records.filter(r=>categories.has(r.key) && item(r.key));
+    if (!candidates.length) throw new Notice('No supported item categories found.');
     const index = known(store), state = load();
-    state.rows = state.rows.filter(r => !index.has(pair(r.key,r.id)));
+    const today = new Date().toISOString().slice(0,10);
+    observe(state,candidates,source,snapshot?.stamp,today);
+    if (source === 'Public' && !filter && Number(from)<=1 && !form.get('to')) state.fullScan = today;
     for (const r of state.rows) index.add(pair(r.key,r.id));
     let matched = 0, added = 0;
     const counts = new Map();
@@ -135,13 +200,13 @@ async function run(form,store) {
       const tag = pair(key,id);
       if (index.has(tag)) continue;
       index.add(tag);
-      state.rows.push({key,id,source});
+      state.rows.push({key,id,source,added:today});
       added++;
       counts.set(key,(counts.get(key)||0)+1);
     }
     if (state.rows.length > 100000) throw new Notice('Results exceed 100,000 items. Narrow the range.');
-    const summary = source+' · '+(filter||'all')+' · '+from+'–'+(form.get('to')||'end')+
-      ' · '+candidates.length+' read across '+covered.size+' categories · '+matched+' in range · '+(matched-added)+' duplicates · '+added+
+    const summary = source+(snapshot?' '+snapshot.stamp:'')+' · '+(filter||'all')+' · '+from+'–'+(form.get('to')||'end')+
+      ' · '+candidates.length+' read · '+(records.length-candidates.length)+' unsupported · '+covered.size+' categories · '+matched+' in range · '+(matched-added)+' duplicates · '+added+
       ' new · '+(Date.now()-started)+' ms';
     if (filter && !covered.has(filter)) throw new Notice('The source has no recognised records in this category. Try another list.');
     state.logs.unshift(new Date().toISOString()+' · '+summary+' '+[...counts].slice(0,50).map(([k,v])=>k+' +'+v).join(' '));
@@ -150,4 +215,36 @@ async function run(form,store) {
     return summary;
   } finally { busy = false; }
 }
-module.exports = {run,known,load,Notice,item,pair,categories,extract};
+function monitor(store) {
+  const tick = async () => {
+    for (const archive of [false,true]) {
+      try {
+        const state = load();
+        if (archive && Date.now()-(state.archiveAttempt||0) < 7*86400000) continue;
+        if (!archive && state.fullScan === new Date().toISOString().slice(0,10)) continue;
+        const params = new URLSearchParams({from:'1'});
+        if (archive) {
+          const year = state.nextYear || new Date().getUTCFullYear()-1;
+          params.set('year',String(year));
+          state.archiveAttempt = Date.now();
+          state.nextYear = year > 2018 ? year-1 : new Date().getUTCFullYear()-1;
+          save(state);
+        }
+        await run(params,store);
+      } catch (err) {
+        const message = (archive?'Archive':'Public')+' monitor · '+(err instanceof Notice?err.message:'Storage error');
+        console.error(message);
+        try {
+          const state = load();
+          state.logs = [new Date().toISOString()+' · '+message,...state.logs].slice(0,20);
+          save(state);
+        } catch { /* Leave damaged files untouched. */ }
+      }
+    }
+  };
+  const first = setTimeout(tick,60000);
+  const timer = setInterval(tick,6*3600000);
+  first.unref(); timer.unref();
+  return () => {clearTimeout(first);clearInterval(timer);};
+}
+module.exports = {monitor,wardrobe,observe,run,known,load,Notice,item,pair,categories,extract};

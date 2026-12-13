@@ -75,13 +75,19 @@
 
   const dataTag = document.getElementById('catalog');
   if (!dataTag) return;
-  const { known, confirmed, current } = JSON.parse(dataTag.textContent);
+  const { known, confirmed, current, discovered = {} } = JSON.parse(dataTag.textContent);
   const $ = id => document.getElementById(id);
   const PAGE = 24;
   const HEAD = /^(hair|hat|glasses|beard|brow|eye|ear|nose|mouth|jaw|face|cheek|lipstick|blush|pupil|skin)/;
   const label = k => k[0].toUpperCase() + k.slice(1).replace(/_/g, ' ');
   // One tidy menu. Colour slots such as top_tone2 are not categories of their own.
   const CLOTHES = ['outfit', 'top', 'bottom', 'footwear', 'outerwear', 'sock'];
+  const manual = new Set(Object.keys(discovered).filter(key => !known[key]));
+  for (const [key, ids] of Object.entries(discovered)) {
+    known[key] = [...new Set([...ids,...(known[key] || [])])];
+  }
+  const found = $('discoveries');
+  let onlyNew = false;
   const listed = Object.keys(known);
   const explore = Object.keys(current).filter(k => !listed.includes(k) && !/_tone[0-9]*$/.test(k));
   const groups = { Clothes: [], 'Hair and accessories': [], Face: [], Body: [], Colours: [] };
@@ -131,21 +137,30 @@
   };
 
   const show = () => {
-    const key = $('category').value, list = known[key];
+    const key = $('category').value;
+    const fresh = discovered[key] || [];
+    const list = onlyNew ? fresh : manual.has(key) ? null : known[key];
+    const freshSet = new Set(fresh);
+    found.textContent = 'Discoveries ('+fresh.length+')';
+    found.setAttribute('aria-pressed',String(onlyNew));
+    found.style.borderColor = onlyNew ? 'white' : '';
     const tone = key.endsWith('_tone');
     $('range').hidden = !!list;
     showColours(key);
     markChip();
     const first = Math.max(0, parseInt($('start').value, 10) || 0);
-    const mine = confirmed[key] ?? [];
+    const worn = confirmed[key] ?? [];
+    const mine = onlyNew ? [] : worn;
+    const extra = manual.has(key) ? [...new Set([...fresh,...mine])] : mine;
     const ids = list
       ? [...new Set([...mine, ...list])].slice(page * PAGE, (page + 1) * PAGE)
-      : [...new Set([...(page === 0 ? mine : []), ...Array.from({ length: PAGE }, (_, i) => first + page * PAGE + i)])];
+      : [...new Set([...extra.slice(page*PAGE,(page+1)*PAGE), ...Array.from({ length: PAGE }, (_, i) => first + Math.max(0,page * PAGE - extra.length) + i)])].slice(0,PAGE);
     const total = list ? new Set([...mine, ...list]).size : Infinity;
     $('prev').disabled = page === 0;
     $('next').disabled = (page + 1) * PAGE >= total;
     let failed = 0;
-    const base = list ? 'From a public list. "✓" means you have worn it.' : 'No public list for this one. These are just numbers in order; some may not be real items. "✓" means you have worn it.';
+    const base = onlyNew && !fresh.length ? 'No discoveries here yet. Try another category.' :
+      fresh.length ? '◆ Discovered · ✓ Worn · Select to preview' : list ? 'From a public list. "✓" means you have worn it.' : 'No public list for this one. These are just numbers in order; some may not be real items. "✓" means you have worn it.';
     $('picker-info').textContent = base;
     $('tiles').replaceChildren(...ids.map(id => {
       const tile = document.createElement('button');
@@ -164,12 +179,16 @@
         pic.loading = 'lazy';
         pic.alt = '';
         pic.addEventListener('error', () => {
+          if (freshSet.has(id)) {
+            pic.replaceWith(document.createTextNode('No preview '));
+            return;
+          }
           tile.remove();
           $('picker-info').textContent = `${base} Hidden ${++failed} with no picture.`;
         });
         pic.src = url.href;
       }
-      tile.append(pic, `${id === -1 ? 'None' : id}${mine.includes(id) ? ' ✓' : ''}`);
+      tile.append(pic, `${freshSet.has(id) ? '◆ ' : ''}${id === -1 ? 'None' : id}${worn.includes(id) ? ' ✓' : ''}`);
       tile.addEventListener('click', () => {
         for (const other of $('tiles').children) other.classList.remove('on');
         tile.classList.add('on');
@@ -183,7 +202,7 @@
     page = 0;
     $('tiles').scrollLeft = 0;
     const key = $('category').value;
-    if (!known[key]) $('start').value = Math.max(0, (current[key] ?? 0) - 12);
+    if (!known[key] || manual.has(key)) $('start').value = Math.max(0, (current[key] ?? 0) - 12);
     show();
   };
   // Quick buttons for the categories people change most.
@@ -236,5 +255,15 @@
   $('start').addEventListener('change', () => { page = 0; show(); });
   $('prev').addEventListener('click', () => { page--; $('tiles').scrollLeft = 0; show(); });
   $('next').addEventListener('click', () => { page++; $('tiles').scrollLeft = 0; show(); });
-  reset();
+  found.addEventListener('click', () => { onlyNew = !onlyNew; reset(); });
+  const match = /^#try=([a-z][a-z0-9_]*):(\d+)$/.exec(location.hash);
+  if (match && Object.hasOwn(discovered,match[1]) && discovered[match[1]].includes(Number(match[2]))) {
+    const [,key,value] = match;
+    $('category').value = key;
+    onlyNew = true;
+    page = Math.floor(discovered[key].indexOf(Number(value))/PAGE);
+    show();
+    choose(key,Number(value));
+    history.replaceState(null,'',location.pathname);
+  } else reset();
 })();

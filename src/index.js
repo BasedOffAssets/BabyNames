@@ -63,8 +63,14 @@ client.on('interactionCreate', async i => {
       if (!Object.keys(changes).length) throw new Error('Pick at least one thing to change.');
       const payload = await fetchAvatar(state.token); // starts from your real current look
       Object.assign(payload.option_ids, changes);
-      await saveAvatar(payload, state.token);
-      return reply(i, `Saved. Changed: ${Object.keys(changes).join(', ')}`);
+      const result = await saveAvatar(payload, state.token);
+      // Read it back to confirm Bitmoji really applied the change.
+      await new Promise(r => setTimeout(r, 1500));
+      const after = (await fetchAvatar(state.token)).option_ids;
+      const missed = Object.entries(changes).filter(([k, v]) => after[k] !== v).map(([k, v]) => `${k} (wanted ${v}, now ${after[k]})`);
+      const version = result.avatar_version_uuid ? ` Version ${result.avatar_version_uuid.slice(0, 8)}.` : '';
+      if (missed.length) return reply(i, `Bitmoji accepted the save but did NOT apply: ${missed.join(', ')}.${version}`);
+      return reply(i, `Bitmoji confirms: ${Object.keys(changes).join(', ')} changed.${version} If Snapchat still looks the same, close and reopen Snapchat to refresh it.`);
     } catch (e) {
       if (e.auth) {
         state.token = null;

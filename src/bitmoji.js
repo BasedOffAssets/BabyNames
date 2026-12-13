@@ -59,7 +59,9 @@ async function saveAvatar(payload, token) {
     headers: { ...headers(token), 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   });
-  if (!res.ok) throw apiError(`Bitmoji returned ${res.status}: ${(await res.text()).slice(0, 200)}`, res.status);
+  const text = await res.text();
+  if (!res.ok) throw apiError(`Bitmoji returned ${res.status}: ${text.slice(0, 200)}`, res.status);
+  try { return JSON.parse(text); } catch { return {}; }
 }
 
 module.exports = { parseChanges, findAvatar, fetchAvatar, saveAvatar };

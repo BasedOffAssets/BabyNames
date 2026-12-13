@@ -33,13 +33,13 @@ const CATALOG = require('./catalog.json');
 const note = message => message ? `<p class="msg${/^(Bitmoji confirms|Token saved|Look saved|Look deleted)/.test(message) ? ' good' : ''}" role="status">${esc(message)}</p>` : '';
 
 const page = (body, { narrow = false, action = '' } = {}) => `<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>Bitmoji ID changer</title><meta name="description" content="A private panel for changing the item IDs on your own Bitmoji.">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Locker · Bitmoji studio</title><meta name="description" content="A private panel for changing the item IDs on your own Bitmoji.">
 <style>${CSS}</style></head><body>
-<header class="top"><div class="top-in"><div><h1>Bitmoji ID changer</h1><p class="sub">Your private wardrobe panel</p></div>${action}</div></header>
+<header class="top"><div class="top-in"><h1><svg viewBox="0 0 36 32" width="36" height="32" fill="currentColor" aria-hidden="true"><path d="M10 2h9l-8 21h10l-3 7H0zm13 0h9l-6 17h-9zm3 21h9l-3 7h-9z"/></svg>LOCKER</h1><span class="brand">Bitmoji studio</span>${action}</div></header>
 <main${narrow ? ' class="narrow"' : ''}>
 ${body}</main><script>${SCRIPT}</script></body></html>`;
 
-const loginForm = message => page(`${note(message)}<div class="panel"><form method="post" action="/login"><label for="p">Password</label>
+const loginForm = message => page(`${note(message)}<div class="panel"><form method="post" action="/login"><h2>Open your locker</h2><label for="p">Password</label>
 <input id="p" name="password" type="password" autocomplete="current-password" required autofocus><button class="primary">Sign in</button></form></div>`, { narrow: true });
 
 function startWeb({ password, port, items, state, persist, store }) {
@@ -67,7 +67,7 @@ function startWeb({ password, port, items, state, persist, store }) {
     const cards = store.looks().filter(l => l.key === key).map(l => `<li>
 <button type="button" class="wear" data-look="${esc(JSON.stringify(l.option_ids))}"><img loading="lazy" alt="" src="${esc(previewUrl({ ...avatar, option_ids: l.option_ids }))}"><span>${esc(l.name)}</span></button>
 <form method="post" action="/looks/delete"><input type="hidden" name="id" value="${esc(l.id)}"><button class="remove" aria-label="Delete ${esc(l.name)}">Delete</button></form></li>`).join('');
-    return `<section id="looks"><h2>Saved looks</h2><p class="sub intro">Keeps what you see now, so you can put it back on later.</p>
+    return `<section id="looks"><h2>Saved looks</h2><p class="sub intro">Name your preview to wear it again later.</p>
 <div class="name-row"><input form="items" id="look-name" name="look_name" maxlength="40" placeholder="Name this look" aria-label="Name this look">
 <button form="items" formaction="/looks" id="keep">Save this look</button></div>
 <ul class="looks">${cards || '<li class="sub">No saved looks yet.</li>'}</ul></section>`;
@@ -76,10 +76,10 @@ function startWeb({ password, port, items, state, persist, store }) {
   // draft: what was typed, so the fitting room is not emptied when the page reloads.
   const dashboard = (message, avatar, draft = new URLSearchParams()) => {
     const current = avatar?.option_ids;
-    const look = avatar ? `<section class="look"><div class="look-head"><h2 id="look-title">Your Bitmoji now</h2><p class="sub" id="look-hint" role="status"></p></div>
+    const look = avatar ? `<section class="look"><div class="look-head"><span class="tag">Fitting room</span><h2 id="look-title">Your Bitmoji now</h2><p class="sub" id="look-hint" role="status"></p></div>
 <div id="stage" class="stage"><div id="figure" class="figure"><div id="hop" class="hop"><img id="avatar" src="${esc(previewUrl(avatar))}" alt="Your current Bitmoji" draggable="false"></div></div></div>
-<div class="turn" hidden><button type="button" id="left">Turn left</button><span class="sub">or drag to spin</span><button type="button" id="right">Turn right</button></div>
-<div class="actions"><button class="primary" form="items">Save to Bitmoji</button><button type="button" id="surprise" hidden>Surprise me</button><button type="button" id="undo" hidden>Undo all</button></div></section>` : '';
+<div class="turn" hidden><button type="button" id="left" aria-label="Turn left">↶</button><span class="sub">Drag to rotate</span><button type="button" id="right" aria-label="Turn right">↷</button></div>
+<div class="actions"><button class="primary" form="items">Save to Bitmoji</button><button type="button" id="surprise" hidden>Shuffle</button><button type="button" id="undo" hidden>Reset</button></div></section>` : '';
     const fields = items.map(n => `<div><label for="${n}">${n[0].toUpperCase()}${n.slice(1)}${current?.[n] !== undefined ? ` <span>now ${esc(current[n])}</span>` : ''}</label>
 <input id="${n}" name="${n}" type="number" min="-1" step="1" placeholder="Keep" value="${esc(draft.get(n) ?? '')}"></div>`).join('');
     const history = store.history().reverse().map(e => {
@@ -90,9 +90,10 @@ function startWeb({ password, port, items, state, persist, store }) {
     const tokenForm = `<form method="post" action="/token"><label for="t">bitmoji_bsauth_token cookie value</label>
 <input id="t" name="token" type="password" autocomplete="off" required><button class="${state.token ? 'quiet' : 'primary'}">Save token</button></form>`;
     const data = avatar ? { known: CATALOG[`${avatar.gender}-${avatar.style}`] ?? {}, confirmed: store.seen(), current } : null;
-    const picker = data && state.token ? `<section id="picker"><h2>Wardrobe</h2><p class="sub intro">Tap a picture to try it on. Nothing is saved until you press Save to Bitmoji.</p>
+    const picker = data && state.token ? `<nav aria-label="Studio"><a href="#picker">Wardrobe</a><a href="#looks">Saved looks</a><a href="#manual">Item IDs</a><a href="#account">Account</a></nav>
+<section id="picker"><div class="heading"><h2>Wardrobe</h2><select aria-label="All categories" id="category"></select></div><p class="sub intro">Select an item to preview it. Save to apply your changes.</p>
 <div id="chips" class="chips" role="group" aria-label="Quick categories"></div>
-<label for="category">All categories</label><select id="category"></select>
+
 <div id="range" hidden><label for="start">Start at ID</label><input id="start" type="number" min="0" step="1"></div>
 <div id="colours" hidden><label>Colours</label><div id="wells" class="wells"></div></div>
 <p class="sub" id="picker-info" role="status"></p><div id="tiles" class="tiles"></div>
@@ -100,10 +101,10 @@ function startWeb({ password, port, items, state, persist, store }) {
 <script type="application/json" id="catalog">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>` : '';
     const work = `<div class="panel">
 ${state.token ? `${picker}${avatar ? savedLooks(avatar) : ''}
-<details class="exact"${avatar ? '' : ' open'}><summary>Exact item IDs</summary><p class="sub intro">Fill in only what you want to change. Blank boxes stay as they are.</p>
+<details id="manual" class="exact"${avatar ? '' : ' open'}><summary>Exact item IDs</summary><p class="sub intro">Fill in only what you want to change. Blank boxes stay as they are.</p>
 <form id="items" method="post" action="/save"><div class="grid">${fields}</div>
 <label for="other">Other settings</label><input id="other" name="other" placeholder="hat_tone1=123 hair_tone=456" value="${esc(draft.get('other') ?? '')}">${avatar ? '' : '<button class="primary">Save to Bitmoji</button>'}</form></details>
-<details><summary>Replace token</summary>${tokenForm}</details>`
+<details id="account"><summary>Replace token</summary>${tokenForm}</details>`
       : `<section><h2>Add your token</h2><p class="sub intro">You need this before you can change anything.</p>${tokenForm}</section>`}
 <section><h2>Token history</h2><ul class="history">${history || '<li class="sub">No tokens yet.</li>'}</ul></section></div>`;
     return page(`${note(message)}${look ? `<div class="bench">${look}${work}</div>` : work}`,
@@ -169,7 +170,7 @@ ${state.token ? `${picker}${avatar ? savedLooks(avatar) : ''}
     if (req.method === 'GET' && path === '/') {
       return send(res, 200, signedIn(req) ? dashboard('', await currentAvatar()) : loginForm());
     }
-    if (req.method !== 'POST') return send(res, 404, page('<p>Not found.</p>'));
+    if (req.method !== 'POST') return send(res, 404, page('<h2>Page not found</h2><a href="/">Back to Locker</a>'));
 
     if (path === '/login') {
       const form = await readForm(req);

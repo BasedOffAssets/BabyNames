@@ -88,6 +88,45 @@ const page = (body, { narrow = false, action = '' } = {}) => `<!doctype html><ht
 <main${narrow ? ' class="narrow"' : ''}>
 ${body}</main><script>${SCRIPT}</script></body></html>`;
 
+const scanner = require('./scanner');
+const scanLink = '<a href="/scanner" style="margin-left:auto;padding:12px 4px">Scanner</a>';
+const scanErrors = [];
+function scanPage(store, results, query, message = '') {
+  const state = scanner.load(), index = scanner.known(store);
+  const rows = state.rows.filter(r => !index.has(scanner.pair(r.key,r.id)));
+  const selected = query.get('category') || '';
+  const keys = [...new Set([...scanner.categories,...rows.map(r=>r.key)])].filter(scanner.item).sort();
+  const options = '<option value="">All categories</option>' + keys.map(k =>
+    '<option '+(selected===k?'selected':'')+' value="'+k+'">'+k.replace(/_/g,' ')+'</option>').join('');
+  const menu = '<nav><a href="/">Wardrobe</a><a href="/scanner">Scan</a><a href="/results">Results ('+rows.length+')</a></nav>';
+  const log = '<details><summary>Debug log</summary>' +
+    [...scanErrors,...state.logs].sort().reverse().slice(0,20).map(l=>'<p style="padding:10px 0;overflow-wrap:anywhere">'+esc(l)+'</p>').join('')+'</details>';
+  if (!results) return page(menu + note(message) + `
+    <h2>Scan catalogue</h2>
+    <p class="sub intro">Search the public Bitmoji catalogue or paste a list below. Only listed IDs are checked. Matches are unverified.</p>
+    <form method="post" action="/scanner">
+    <div class="grid"><div><label for="from">Start ID</label><input name="from" id="from" type="number" required min="0" value="1"></div>
+    <div><label for="to">End ID</label><input name="to" id="to" type="number" min="0" placeholder="No limit"></div></div>
+    <label for="scope">Category</label><select style="width:100%;max-width:none" name="category" id="scope">${options}</select>
+    <details><summary>Import JSON instead</summary>
+    <label for="json">Category map or array of item records · 1 MB encoded request limit</label>
+    <textarea id="json" name="json" rows="5" style="width:100%;padding:12px;background:#191919;color:white" placeholder='{"hat":[123],"hair":[456]}'></textarea></details>
+    <button class="primary">Start Scan</button></form>
+    <p class="sub intro">Public data is cached for 15 minutes. Your avatar and saved looks stay unchanged.</p>`+log,{action:scanLink});
+  const list = rows.filter(r=>!selected || r.key===selected);
+  const pages = Math.max(1,Math.ceil(list.length/60));
+  const n = Math.min(pages,Math.max(1,parseInt(query.get('p'),10)||1));
+  const url = '/results?category='+encodeURIComponent(selected)+'&amp;p=';
+  const cards = list.slice((n-1)*60,n*60).map(r =>
+    '<li class="tile"><span class="sub">'+esc(r.key)+'</span><h3>#'+r.id+'</h3>'+r.source+'</li>').join('');
+  return page(menu+'<h2>Saved IDs</h2><p class="sub intro">Catalogue matches only. Wearability and rarity are unverified.</p>'+
+    (state.logs.length ? '<p class="msg good" style="overflow-wrap:anywhere">'+esc(state.logs[0])+'</p>' : '')+
+    '<form class="name-row" method="get" action="/results"><select aria-label="Category" name="category">'+options+'</select><button>Filter</button></form>'+
+    '<p class="intro">'+list.length+' results</p><ul class="tiles">'+cards+'</ul>'+
+    '<div class="pager">'+(n>1?'<a href="'+url+(n-1)+'">Previous</a>':'')+'<span>'+n+' / '+pages+'</span>'+
+    (n<pages?'<a href="'+url+(n+1)+'">Next</a>':'')+'</div>'+log,{action:scanLink});
+}
+
 const loginForm = message => page(`${note(message)}<div class="panel"><form method="post" action="/login"><h2>Open your locker</h2><label for="p">Password</label>
 <input id="p" name="password" type="password" autocomplete="current-password" required autofocus><button class="primary">Sign in</button></form></div>`, { narrow: true });
 
@@ -157,7 +196,7 @@ ${state.token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) : ''
       : `<section><h2>Add your token</h2><p class="sub intro">You need this before you can change anything.</p>${tokenForm}</section>`}
 <section><h2>Token history</h2><ul class="history">${history || '<li class="sub">No tokens yet.</li>'}</ul></section></div>`;
     return page(`${note(message)}${look ? `<div class="bench">${look}${work}</div>` : work}`,
-    { action: '<form method="post" action="/logout"><button>Sign out</button></form>' });
+    { action: scanLink + '<form method="post" action="/logout"><button>Sign out</button></form>' });
   };
 
   const currentAvatar = async () => {
@@ -204,11 +243,13 @@ ${state.token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) : ''
   };
   const cookie = (value, maxAge) => `sid=${value}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=${maxAge}`;
 
-  const readForm = req => new Promise((resolve, reject) => {
+  const readForm = (req, limit = 10000) => new Promise((resolve, reject) => {
+    req.setEncoding("utf8");
     let body = '';
     req.on('data', chunk => {
+      if (body.length > limit) return;
       body += chunk;
-      if (body.length > 10000) { reject(new Error('Too large')); req.destroy(); }
+      if (body.length > limit) reject(new scanner.Notice('Request too large. Split the input into smaller files.'));
     });
     req.on('end', () => resolve(new URLSearchParams(body)));
     req.on('error', reject);
@@ -218,6 +259,25 @@ ${state.token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) : ''
     const path = req.url.split('?')[0];
     if (req.method === 'GET' && path === '/') {
       return send(res, 200, signedIn(req) ? dashboard('', await currentAvatar()) : loginForm());
+    }
+    if (path === '/scanner' || path === '/results') {
+      if (!signedIn(req)) return send(res,401,loginForm('Please sign in.'));
+      const query = new URLSearchParams(req.url.split('?')[1]);
+      try {
+        if (req.method === 'GET') return send(res,200,scanPage(store,path === '/results',query));
+        if (req.method !== 'POST' || path !== '/scanner') return send(res,405,page('<p>Method not allowed.</p>'));
+        const params = await readForm(req,1000000);
+        await scanner.run(params,store);
+        return send(res,303,'',{Location:'/results'});
+      } catch (err) {
+        const userError = err instanceof scanner.Notice;
+        const message = userError ? err.message : 'Scan failed. Check storage permissions and saved JSON files.';
+        scanErrors.unshift(new Date().toISOString()+' · '+message);
+        scanErrors.splice(20);
+        console.error('[scanner]',message,err.code || err.name);
+        if (userError) return send(res,400,scanPage(store,false,query,message));
+        return send(res,500,page(note(message)+'<a href="/">Back to wardrobe</a>'));
+      }
     }
     if (req.method !== 'POST') return send(res, 404, page('<h2>Page not found</h2><a href="/">Back to Locker</a>'));
 

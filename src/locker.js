@@ -31,6 +31,7 @@ const Locker = (() => {
     try{localStorage.setItem('locker2.'+key,JSON.stringify(value));}catch{tell('Local storage unavailable. Changes last for this page only.');}
   }
   const palettes={
+    Violet:['#08080c','#15151f','#b79aff'],
     Obsidian:['#0b0b0d','#1b1b1e','#f9f9fa'],
     Frost:['#f3f4f7','#e2e5eb','#17223c'],
     Midnight:['#090e19','#152036','#99baff'],
@@ -43,7 +44,7 @@ const Locker = (() => {
   const prefs=read('options',{});
   const root=document.documentElement;
   function apply(){
-    const name=Object.hasOwn(palettes,prefs.theme)?prefs.theme:'Obsidian';
+    const name=Object.hasOwn(palettes,prefs.theme)?prefs.theme:'Violet';
     const [ink,panel,accent]=palettes[name];
     root.dataset.theme=name;
     const a=name==='Custom' && /^#[a-f0-9]{6}$/i.test(prefs.accent)?prefs.accent:accent;
@@ -172,6 +173,7 @@ const Locker = (() => {
     dialog.addEventListener('close',()=>stash.append(account,history));
   }
   const rail=el('aside','rail');
+  rail.setAttribute('aria-label','Studio navigation');
   const paths={Studio:'M12 2 22 12 12 22 2 12Z M12 8v8M8 12h8',Wardrobe:'M8 3 2 6v6l4-1v10h12V11l4 1V6l-6-3a4 4 0 0 1-8 0Z',Vault:'M3 4h18v16H3z M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0',Scanner:'M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6M2 12h20',Fits:'M5 3h14v18l-7-5-7 5z',Favourites:'M12 21 3 12C-2 5 7 0 12 7c5-7 14-2 9 5Z',Settings:'M3 6h18M3 12h18M3 18h18M7 3v6m9 0v6m-8 0v6'};
   const routes={Studio:'/#studio',Wardrobe:'/#picker',Vault:'/results',Scanner:'/scanner',Fits:'/#looks',Favourites:'/#stars',Settings:'#settings'};
   Object.assign(paths,{

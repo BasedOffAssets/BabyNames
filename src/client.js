@@ -32,7 +32,7 @@
     const target = lookWith(changes);
     target.searchParams.set('rotation', rotation);
     const url = target.href;
-    title.textContent = changed ? 'Preview' : 'Your Bitmoji now';
+    title.textContent = changed ? 'Preview' : 'Your look';
     hint.textContent = changed ? 'Not saved yet.' : '';
     document.getElementById('undo').hidden = !changed;
     if (img.src !== url) {img.classList.add('pending');img.src = url;}
@@ -216,10 +216,21 @@
   // Quick buttons for the categories people change most.
   const QUICK = [['hat', 'Hats'], ['hair', 'Hair'], ['top', 'Tops'], ['bottom', 'Bottoms'], ['footwear', 'Shoes'], ['outerwear', 'Coats'], ['glasses', 'Glasses'], ['outfit', 'Outfits']];
   const offered = new Set(Object.values(groups).flat());
+  const icons = {
+    hat:'M4 15v-3a8 8 0 0 1 16 0v3M3 15h18l1 3H2zM12 4v11',
+    hair:'M5 20C1 11 5 3 12 3s11 8 7 17M5 14q6-1 8-8 1 6 6 7M8 15q0 6 4 6t4-6',
+    top:'M8 3 2 6v6l4-1v10h12V11l4 1V6l-6-3a4 4 0 0 1-8 0Z',
+    bottom:'M6 3h12l2 18h-6l-2-11-2 11H4zM6 7h12',
+    footwear:'M3 8v10h18v-3l-7-2-5-6q-1 5-6 1ZM3 15h12',
+    outerwear:'M9 3 5 5 2 17l4 1 1-6v9h10v-9l1 6 4-1-3-12-4-2-3 5zM12 8v13',
+    glasses:'M3 10h7v3a3.5 3.5 0 0 1-7 0zM14 10h7v3a3.5 3.5 0 0 1-7 0zM10 12h4M3 10l2-5m16 5-2-5',
+    outfit:'M10 6a2 2 0 1 1 2 2v2L2 17v1h20v-1l-10-7'
+  };
   const chips = QUICK.filter(([key]) => offered.has(key)).map(([key, text]) => {
     const chip = document.createElement('button');
     chip.type = 'button';
-    chip.textContent = text;
+    chip.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="'+icons[key]+'"/></svg>';
+    chip.append(text);
     chip.dataset.key = key;
     chip.addEventListener('click', () => { $('category').value = key; reset(); });
     return chip;
@@ -462,9 +473,21 @@
   panel.prepend(tabs);
   const sections={picker:$('picker'),looks:$('looks'),manual:$('manual'),finds:$('finds'),studio:equipped,stars:rack};
   const studio=installStudio({Locker,form,el,button,read,write,tell,open,dialog,download,copy,allowed,lookWith,words,typed,replace,choose,current,locked,look,img,saved,thumb,panel,sections,route,known,discovered,styleKey,frame,inspect,confirmed});
+  const drawer=button('Hide wardrobe',()=>setDrawer(!panel.hidden),'drawerToggle');
+  document.querySelector('.top-in').append(drawer);
+  function setDrawer(closed){
+    panel.hidden=closed;
+    document.body.classList.toggle('focusLook',closed);
+    drawer.textContent=closed?'Open wardrobe':'Hide wardrobe';
+    drawer.setAttribute('aria-expanded',String(!closed));
+  }
+  matchMedia('(max-width:760px)').addEventListener('change',()=>setDrawer(false));
   function route(hash){
+    setDrawer(false);
+    panel.scrollTop=0;
     const name=Object.hasOwn(sections,hash.slice(1))?hash.slice(1):'picker';
     for(const [key,node] of Object.entries(sections))if(node)node.hidden=key!==name;
+    tabs.hidden=!['picker','studio','manual','finds'].includes(name);
     studio.render(name);
     Locker.active(({studio:'Studio',looks:'Fits',stars:'Favourites',lab:'Lab',database:'Database',photo:'Photo',backups:'Backups',activity:'Activity'})[name]||'Wardrobe');
     mode='all';field.value='';$('picker').querySelector('.heading').after(field);
@@ -476,11 +499,24 @@
     window.scrollTo(0,0);
   }
   Locker.route=route;
-  const grip=button('Resize wardrobe',()=>document.body.classList.toggle('tall'),'grip');
+  const grip=button('Resize wardrobe',()=>{
+    if(!dragged)resize(look.offsetHeight>innerHeight*.42?innerHeight*.32:innerHeight*.54);
+    dragged=false;
+  },'grip');
   panel.prepend(grip);
-  let startY;
-  grip.onpointerdown=e=>{startY=e.clientY;grip.setPointerCapture(e.pointerId);};
-  grip.onpointermove=e=>{if(grip.hasPointerCapture(e.pointerId))document.body.style.setProperty('--height',Math.max(205,Math.min(innerHeight*.62,e.clientY))+'px');};
+  let startY,initialHeight,dragged=false;
+  function resize(value){
+    document.body.style.setProperty('--height',Math.max(235,Math.min(innerHeight*.61,value))+'px');
+  }
+  grip.onpointerdown=e=>{
+    startY=e.clientY;initialHeight=look.offsetHeight;dragged=false;
+    grip.setPointerCapture(e.pointerId);
+  };
+  grip.onpointermove=e=>{
+    if(!grip.hasPointerCapture(e.pointerId))return;
+    if(Math.abs(e.clientY-startY)>4)dragged=true;
+    if(dragged)resize(initialHeight+e.clientY-startY);
+  };
   document.addEventListener('keydown',e=>{
     if(dialog.open||e.target.matches('input,textarea,select'))return;
     if(e.key==='/'&&!e.metaKey&&!e.ctrlKey){e.preventDefault();route('#picker');field.focus();return;}

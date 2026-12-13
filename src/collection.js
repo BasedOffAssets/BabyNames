@@ -1,5 +1,5 @@
 // Saved looks belong to the wardrobe. Selection and filters last only for this page.
-function installCollection({Locker, saved, lookWith, typed, replace, current, allowed, words}) {
+function installCollection({history,Locker, saved, lookWith, typed, replace, current, allowed, words}) {
   const {el, button, open, $, dialog} = Locker;
   const list = document.querySelector('#looks .looks');
   const cards = [...list.querySelectorAll('.wear')];
@@ -22,6 +22,18 @@ function installCollection({Locker, saved, lookWith, typed, replace, current, al
     const labels = el('div','ends');
     labels.append(el('span','','Original'),el('span','','Preview'));
     box.append(frame,labels,slider);
+    if(history?.().length){
+      const log=el('details');log.append(el('summary','','Edit history'));
+      let later=typed();
+      for(const state of history()){
+        const prior=JSON.parse(state);
+        const keys=[...new Set([...Object.keys(prior),...Object.keys(later)])];
+        const changes=keys.filter(k=>String(prior[k]??current[k])!==String(later[k]??current[k]));
+        if(changes.length)log.append(button('Restore · '+changes.map(k=>words(k)+' '+(prior[k]??current[k]??'–')).join(', '),()=>{dialog.close();replace(prior);},'sixRestore'));
+        later=prior;
+      }
+      box.append(log);
+    }
     const changes = Object.entries(typed()).filter(([k,v])=>Number(v)!==current[k]);
     if (!changes.length) box.append(el('p','sub','Select an item to see a difference.'));
     for (const [key,value] of changes) {

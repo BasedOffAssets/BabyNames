@@ -150,7 +150,9 @@
     }
   };
 
+  let lastGrid;
   const show = () => {
+    if($('picker').hidden)return;
     const key = $('category').value;
     const fresh = discovered[key] || [];
     const list = onlyNew ? fresh : manual.has(key) ? null : known[key];
@@ -172,6 +174,10 @@
     const total = list ? new Set([...mine, ...list]).size : Infinity;
     $('prev').disabled = page === 0;
     $('next').disabled = (page + 1) * PAGE >= total;
+    const changes=typed();
+    const signature=JSON.stringify([key,onlyNew,ids,changes,prefs.hide]);
+    if(lastGrid===signature&&$('tiles').childElementCount)return;
+    lastGrid=signature;
     let failed = 0;
     const base = onlyNew && !fresh.length ? 'No discoveries here yet. Try another category.' :
       fresh.length ? '◆ Discovered · ✓ Worn · Select to preview' : list ? 'From a public list. "✓" means you have worn it.' : 'No public list for this one. These are just numbers in order; some may not be real items. "✓" means you have worn it.';
@@ -186,11 +192,11 @@
         pic.className = 'swatch';
         pic.style.background = id < 0 ? 'transparent' : '#' + (id & 0xffffff).toString(16).padStart(6, '0');
       } else {
-        const url = lookWith({ ...typed(), [key]: id });
+        const url = lookWith({ ...changes, [key]: id });
         if (HEAD.test(key)) url.pathname = url.pathname.replace(/body$/, 'head');
         url.searchParams.set('scale', 1);
         pic = document.createElement('img');
-        pic.loading = 'lazy';
+        pic.loading = 'lazy';pic.decoding='async';
         pic.alt = '';
         pic.addEventListener('error', () => {
           if (freshSet.has(id) && !prefs.hide) {
@@ -244,7 +250,10 @@
   $('surprise').hidden = !real('outfit').length;
   $('surprise').addEventListener('click', () => {
     const changes=typed();
-    if(!locked.has('outfit')) changes.outfit=pick(real('outfit'));
+    if(!['outfit','top','bottom','footwear','outerwear','sock'].some(k=>locked.has(k))){
+      const alternatives=real('outfit').filter(id=>id!==Number(changes.outfit??current.outfit));
+      if(alternatives.length)changes.outfit=pick(alternatives);
+    }
     if (!locked.has('hat') && real('hat').length) changes.hat=Math.random() < .5 ? -1 : pick(real('hat'));
     replace(changes);
     hop();
@@ -323,7 +332,7 @@
   }
   for(const [id] of outfitGallery)if(!pool.includes(tag('outfit',id)))pool.push(tag('outfit',id));
   function thumb(key,id){
-    const pic=el('img');pic.loading='lazy';pic.alt='';pic.draggable=false;
+    const pic=el('img');pic.loading='lazy';pic.decoding='async';pic.alt='';pic.draggable=false;
     const url=lookWith({...typed(),[key]:id});
     if(HEAD.test(key))url.pathname=url.pathname.replace(/body$/,'head');
     url.searchParams.set('scale',1);
@@ -346,6 +355,7 @@
     studio.annotate(box,key,id);
     box.append(thumb(key,id),el('p','sub',origin),tools);
     tools.append(button('Try on',()=>{dialog.close();choose(key,id);}),button('Copy ID',()=>copy(id)),button(favorites.has(t)?'Unfavourite':'Favourite',()=>{toggle(key,id);dialog.close();}));
+    studio.personal.actions(box,key,id);
     const add=button('New folder',()=>{
       const name=prompt('Folder name')?.trim().slice(0,36);
       if(name){folders.push({name,ids:[t]});write('folders',folders);inspect(key,id);}
@@ -355,10 +365,6 @@
       if(f.ids.includes(t))f.ids=f.ids.filter(x=>x!==t);else f.ids.push(t);
       write('folders',folders);if(mode==='folder')renderLibrary();inspect(key,id);
     }));
-    if(origin==='Discovery')fetch('/collection?export').then(r=>r.json()).then(({rows})=>{
-      const r=rows.find(x=>x.key===key&&x.id===id);
-      if(r&&tools.isConnected)box.append(el('p','sub',[r.source,r.added&&'Added '+r.added,r.first&&'First observed '+r.first,r.missing&&'Missing since '+r.missing].filter(Boolean).join(' · ')));
-    }).catch(()=>{});
   }
   function decorate(tile,key,id){
     tile.dataset.item=tag(key,id);
@@ -379,7 +385,7 @@
   const outfitNames=new Map(outfitGallery.map(([id,name])=>['outfit:'+id,name.toLowerCase()]));
   const matchPool=q=>{
     const terms=q.toLowerCase().replace('#','').trim().split(/\s+/);
-    return pool.filter(x=>{
+    return studio.itemPool(pool).filter(x=>{
       const title=x.replaceAll('_',' ').replace(':',' ')+' '+studio.searchText(x)+' '+(outfitNames.get(x)||'');
       return terms.every(term=>title.includes(term));
     });
@@ -420,7 +426,7 @@
     img.style.transformOrigin='50% 10%';
   }
   const portrait=()=>frame(2.25);
-  const compare=installCollection({Locker,saved,lookWith,typed,replace,current,allowed,words});
+  const compare=installCollection({history:()=>previous.slice().reverse(),Locker,saved,lookWith,typed,replace,current,allowed,words});
   async function png(){
     try{
       const res=await fetch(img.src,{credentials:'omit'});
@@ -442,10 +448,38 @@
   for(const name of ['pointerup','pointercancel'])stage.addEventListener(name,()=>origin=null);
   stage.onwheel=e=>{if(e.ctrlKey)return;if(look.classList.contains('expanded')){e.preventDefault();frame(zoom-Math.sign(e.deltaY)*.1,panX,panY);}};
   const equipped=el('section','equipped');panel.prepend(equipped);
+  const removedLayers=new Map();
   function builder(){
     equipped.replaceChildren(el('h2','','Outfit builder'),el('p','sub','Lock items to keep them during shuffle.'));
     const values={...current,...typed()};
+    const layers=['outfit','outerwear','top','bottom','sock','footwear','hat','glasses','earring','bag','necklace','watch','bracelet','belt','ring'];
+    for(const key of layers){
+      if(!allowed.has(key))continue;
+      const id=Number(values[key]??-1);
+      const row=el('div','sixLayer'),title=el('strong',id<0?'off':'',words(key)+(id<0?' · off':' #'+id));
+      row.append(title);
+      if(id>=0){
+        row.append(button('Details',()=>inspect(key,id)));
+        for(const slot of Object.keys(current).filter(k=>k.startsWith(key+'_tone'))){
+          const tone=el('input');tone.type='color';tone.title=words(slot);tone.setAttribute('aria-label',tone.title);
+          tone.value='#'+(Number(values[slot])&0xffffff).toString(16).padStart(6,'0');
+          tone.onchange=()=>choose(slot,parseInt(tone.value.slice(1),16));row.append(tone);
+        }
+      }
+      if(key==='outfit'||[...$('category').options].some(o=>o.value===key))row.append(button('Browse',()=>{
+        if(key==='outfit')return route('#outfits');
+        route('#picker');$('category').value=key;onlyNew=false;reset();
+      }));
+      const prior=removedLayers.get(key)??current[key];
+      if(id>=0||prior>=0)row.append(button(id>=0?'Hide':'Restore',()=>{
+        if(id>=0)removedLayers.set(key,id);
+        choose(key,id>=0?-1:prior);
+      }));
+      row.append(button(locked.has(key)?'Unlock':'Lock',()=>{if(locked.has(key))locked.delete(key);else locked.add(key);builder();}));
+      equipped.append(row);
+    }
     for(const [key,id] of Object.entries(values)){
+      if(layers.includes(key))continue;
       if(!allowed.has(key)||/_tone/.test(key)||Number(id)<0)continue;
       const row=el('div','part');
       row.append(button(words(key)+'  #'+id,()=>{route('#picker');$('category').value=key;reset();}),button('Copy',()=>copy(id)),button(locked.has(key)?'Unlock':'Lock',()=>{if(locked.has(key))locked.delete(key);else locked.add(key);builder();}));
@@ -476,15 +510,17 @@
   const studio=installStudio({Locker,form,el,button,read,write,tell,open,dialog,download,copy,allowed,lookWith,words,typed,replace,choose,current,locked,look,img,saved,thumb,panel,sections,route,known,discovered,styleKey,frame,inspect,confirmed});
   function route(hash){
     const name=Object.hasOwn(sections,hash.slice(1))?hash.slice(1):'picker';
+    if(!hash.startsWith('#try=')&&location.hash!=='#'+name)history.replaceState(null,'','#'+name);
     for(const [key,node] of Object.entries(sections))if(node)node.hidden=key!==name;
+    tabs.hidden=!['picker','outfits','studio','manual','finds'].includes(name);
     studio.render(name);
-    Locker.active(({studio:'Studio',looks:'Fits',stars:'Favourites',lab:'Lab',database:'Database',photo:'Photo',backups:'Backups',activity:'Activity'})[name]||'Wardrobe');
+    Locker.active(({home:'Home',wishlist:'Wishlist',journal:'Journal',studio:'Studio',looks:'Fits',stars:'Favourites',lab:'Lab',database:'Database',photo:'Photo',backups:'Backups',activity:'Activity'})[name]||'Wardrobe');
     mode='all';field.value='';$('picker').querySelector('.heading').after(field);
     if(name==='manual')$('manual').open=true;
     if(name==='outfits')outfits.show();
     if(name==='studio')builder();
     if(name==='stars')library('stars');
-    if(name==='picker')show();
+    if(name==='picker'){studio.loadIndex().then(()=>{if(mode==='search'&&field.value)renderLibrary();});show();field.placeholder='Search name, ID, brand, colour or tag';}
     for(const [i,b] of [...tabs.children].entries())b.setAttribute('aria-pressed',String(['picker','outfits','studio','manual','finds'][i]===name));
     window.scrollTo(0,0);
   }
@@ -495,21 +531,26 @@
   grip.onpointerdown=e=>{startY=e.clientY;grip.setPointerCapture(e.pointerId);};
   grip.onpointermove=e=>{if(grip.hasPointerCapture(e.pointerId))document.body.style.setProperty('--height',Math.max(205,Math.min(innerHeight*.62,e.clientY))+'px');};
   document.addEventListener('keydown',e=>{
-    if(dialog.open||e.target.matches('input,textarea,select'))return;
+    if(dialog.open||e.target.matches('input,textarea,select,[contenteditable]'))return;
+    if(!e.metaKey&&!e.ctrlKey&&!e.altKey&&!e.repeat){
+      const shortcut={h:'home',w:'picker',g:'lab',d:'database',j:'journal'}[e.key.toLowerCase()];
+      if(shortcut){e.preventDefault();route('#'+shortcut);return;}
+    }
     if(e.key==='/'&&!e.metaKey&&!e.ctrlKey){e.preventDefault();route('#picker');field.focus();return;}
     if(e.key==='Escape')look.classList.remove('expanded','cinema');
     if(e.key==='ArrowLeft'||e.key==='ArrowRight')turn(e.key==='ArrowLeft'?-1:1);
     if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();(e.shiftKey?redoBtn:undoBtn).click();}
   });
-  document.querySelector('form[action="/logout"]')?.addEventListener('submit',()=>write('draft',null));
-  window.addEventListener?.('pagehide',()=>{if(timer && prefs.draft!==false)remember();});
+  let signingOut=false;
+  document.querySelector('form[action="/logout"]')?.addEventListener('submit',()=>{signingOut=true;clearTimeout(timer);write('draft',null);});
+  window.addEventListener?.('pagehide',()=>{if(!signingOut && timer && prefs.draft!==false)remember();});
   const draft=read('draft',null);
   if(prefs.draft!==false && !location.hash.startsWith('#try=') && draft?.base===saved.split('?')[1] && Object.keys(draft.value||{}).length && !Object.keys(typed()).length && !document.querySelector('main>.msg.good')){
     replace(draft.value);tell('Draft restored · Reset to discard');
   }
   onEdit=()=>{remember();if(!outfits.box.hidden)outfits.refresh();studio.edited();if(!equipped.hidden)builder();};
   remember();
-  route(location.hash);
+  route(location.hash || '#home');
 
   const match = /^#try=([a-z][a-z0-9_]*):(\d+)$/.exec(location.hash);
   if (match && Object.hasOwn(discovered,match[1]) && discovered[match[1]].includes(Number(match[2]))) {
@@ -520,5 +561,5 @@
     show();
     choose(key,Number(value));
     history.replaceState(null,'',location.pathname);
-  } else if(location.hash && location.hash!=='#picker') show();
+  }
 })();

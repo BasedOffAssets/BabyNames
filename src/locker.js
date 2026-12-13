@@ -115,15 +115,17 @@ const Locker = (() => {
     locale.value=prefs.locale||'en-GB';
     locale.onchange=()=>{prefs.locale=locale.value;refresh();};
     const region=el('label','setting','Date and number format');region.append(locale);
-    box.append(region,el('h3','','Privacy & storage'),el('p','sub','Preferences, favourites, folders, history and drafts stay in this browser. Backups exclude drafts and credentials.'));
-    const keys=['options','favourites','folders','recent','collections','annotations','presets'];
+    box.append(region,el('h3','','Privacy & storage'),el('p','sub','Preferences, favourites, wishlist, presets, folders and drafts stay in this browser. Backups exclude drafts and credentials.'));
+    const keys=['options','favourites','folders','recent','collections','annotations','presets','wishlist'];
     const file=el('input');file.type='file';file.accept='.json';file.hidden=true;
     file.onchange=async()=>{
       try{
-        if(file.files[0].size>1000000)throw Error();
+        if(file.files[0].size>10000000)throw Error();
         const data=JSON.parse(await file.files[0].text());
         if(data.version!==2||!data.options||typeof data.options!=='object'||!Array.isArray(data.folders))throw Error();
-        for(const key of ['recent','favourites',...data.folders.map(f=>f.ids)]){
+        if(data.wishlist===undefined)data.wishlist=read('wishlist',[]);
+        if(data.presets!==undefined&&(!Array.isArray(data.presets)||data.presets.some(p=>!p||typeof p.title!=='string'||typeof p.style!=='string'||!p.values||typeof p.values!=='object'||Array.isArray(p.values))))throw Error();
+        for(const key of ['recent','favourites','wishlist',...data.folders.map(f=>f.ids)]){
           const list=typeof key==='string'?data[key]:key;
           if(!Array.isArray(list)||list.some(id=>!/^([a-z][a-z0-9_]*):-?\d+$/.test(id)))throw Error();
         }
@@ -182,6 +184,12 @@ const Locker = (() => {
     Activity:'M2 12h5l3-8 4 16 3-8h5'
   });
   Object.assign(routes,{Lab:'/#lab',Database:'/#database',Photo:'/#photo',Backups:'/#backups',Activity:'/#activity'});
+  Object.assign(paths,{
+    Home:'M3 11 12 3l9 8v10h-6v-7H9v7H3z',
+    Wishlist:'M12 21 3 12Q-2 3 7 3q3 0 5 4 2-4 5-4 9 0 4 9z',
+    Journal:'M4 5h16v16H4zM4 10h16M8 3v4m8-4v4M8 14h2m4 0h2'
+  });
+  Object.assign(routes,{Home:'/#home',Wishlist:'/#wishlist',Journal:'/#journal'});
   function navigate(name){
     if(name==='Settings')return settings();
     if(location.pathname==='/' && $('avatar') && routes[name].startsWith('/#')){

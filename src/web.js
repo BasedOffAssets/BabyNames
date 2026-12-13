@@ -30,11 +30,60 @@ const SCRIPT_HASH = `'sha256-${sha(SCRIPT).toString('base64')}'`;
 // Known item IDs, keyed by "gender-style".
 const CATALOG = require('./catalog.json');
 
+// Index only values read back from an avatar. Never probe candidate IDs.
+const catalogIndex = new Map(Object.entries(CATALOG).map(([style, categories]) =>
+  [style, new Map(Object.entries(categories).map(([key, ids]) => [key, new Set(ids)]))]));
+
+function scanFinds(avatar) {
+  const style = String(avatar.gender) + '-' + String(avatar.style);
+  const index = catalogIndex.get(style);
+  if (!index) return '<section id="finds"><h2>Finds</h2><p>No matching catalogue for this avatar style.</p></section>';
+  const dir = process.env.DATA_DIR || '/data';
+  const file = path.join(dir, 'finds-' + style + '.json');
+  const groups = new Map();
+  const collect = (key, id) => {
+    if (!/^[a-z][a-z0-9_]*$/.test(key) || !Number.isSafeInteger(id) || id < 0 ||
+        /_tone\d*$/.test(key) || ['gender','style','rotation','scale','face_proportion','eye_size','eye_spacing'].includes(key) ||
+        index.get(key)?.has(id)) return;
+    if (!groups.has(key)) groups.set(key, new Set());
+    groups.get(key).add(id);
+  };
+  try {
+    const rows = JSON.parse(fs.readFileSync(file, 'utf8'));
+    for (const [key, ids] of Object.entries(rows)) for (const id of ids) collect(key, id);
+  } catch (e) {
+    if (e.code !== 'ENOENT') return '<section id="finds"><h2>Finds</h2><p role="alert">Could not read saved finds. The file was left untouched.</p></section>';
+  }
+  const count = () => [...groups.values()].reduce((n, set) => n + set.size, 0);
+  const before = count();
+  for (const [key, id] of Object.entries(avatar.option_ids)) collect(key, id);
+  const added = count() - before;
+  let status = added + ' new this scan';
+  if (added) {
+    try {
+      fs.mkdirSync(dir, {recursive:true});
+      const rows = Object.fromEntries([...groups].map(([key, ids]) => [key, [...ids]]));
+      fs.writeFileSync(file + '.tmp', JSON.stringify(rows), {mode:0o600});
+      fs.renameSync(file + '.tmp', file);
+    } catch {
+      status = 'Could not save new finds to disk';
+    }
+  }
+  const cards = [...groups].sort(([a],[b]) => a.localeCompare(b)).map(([key, ids]) =>
+    '<details><summary>' + esc(key.replace(/_/g, ' ')) + ' · ' + ids.size + '</summary><div class="chips" style="margin-top:12px">' +
+    [...ids].reverse().map(id => '<button type="button" title="Preview item" data-find="' +
+      esc(key) + '" value="' + id + '">#' + id + '</button>').join('') +
+    '</div></details>').join('');
+  return '<section id="finds"><h2>Finds · ' + count() + '</h2><p class="sub intro" role="status">' + status +
+    '</p><p>Worn IDs outside this style’s catalogue. Checked when your avatar loads. Choose an ID to preview it without saving.</p>' +
+    (cards || '<p class="sub">No new items yet.</p>') + '</section>';
+}
+
 const note = message => message ? `<p class="msg${/^(Bitmoji confirms|Token saved|Look saved|Look deleted)/.test(message) ? ' good' : ''}" role="status">${esc(message)}</p>` : '';
 
 const page = (body, { narrow = false, action = '' } = {}) => `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Locker · Bitmoji studio</title><meta name="description" content="A private panel for changing the item IDs on your own Bitmoji.">
-<style>${CSS}</style></head><body>
+<style>${CSS}\n.panel:has(#finds:target) nav a[href="#finds"]{color:var(--accent);border-color:currentColor}</style></head><body>
 <header class="top"><div class="top-in"><h1><svg viewBox="0 0 36 32" width="36" height="32" fill="currentColor" aria-hidden="true"><path d="M10 2h9l-8 21h10l-3 7H0zm13 0h9l-6 17h-9zm3 21h9l-3 7h-9z"/></svg>LOCKER</h1><span class="brand">Bitmoji studio</span>${action}</div></header>
 <main${narrow ? ' class="narrow"' : ''}>
 ${body}</main><script>${SCRIPT}</script></body></html>`;
@@ -90,7 +139,7 @@ function startWeb({ password, port, items, state, persist, store }) {
     const tokenForm = `<form method="post" action="/token"><label for="t">bitmoji_bsauth_token cookie value</label>
 <input id="t" name="token" type="password" autocomplete="off" required><button class="${state.token ? 'quiet' : 'primary'}">Save token</button></form>`;
     const data = avatar ? { known: CATALOG[`${avatar.gender}-${avatar.style}`] ?? {}, confirmed: store.seen(), current } : null;
-    const picker = data && state.token ? `<nav aria-label="Studio"><a href="#picker">Wardrobe</a><a href="#looks">Saved looks</a><a href="#manual">Item IDs</a><a href="#account">Account</a></nav>
+    const picker = data && state.token ? `<nav aria-label="Studio" style="flex-wrap:wrap"><a href="#picker">Wardrobe</a><a href="#finds">Finds</a><a href="#looks">Looks</a><a href="#manual">Item IDs</a><a href="#account">Account</a></nav>
 <section id="picker"><div class="heading"><h2>Wardrobe</h2><select aria-label="All categories" id="category"></select></div><p class="sub intro">Select an item to preview it. Save to apply your changes.</p>
 <div id="chips" class="chips" role="group" aria-label="Quick categories"></div>
 
@@ -100,7 +149,7 @@ function startWeb({ password, port, items, state, persist, store }) {
 <div class="pager"><button type="button" id="prev">Previous</button><button type="button" id="next">Next</button></div></section>
 <script type="application/json" id="catalog">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>` : '';
     const work = `<div class="panel">
-${state.token ? `${picker}${avatar ? savedLooks(avatar) : ''}
+${state.token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) : ''}
 <details id="manual" class="exact"${avatar ? '' : ' open'}><summary>Exact item IDs</summary><p class="sub intro">Fill in only what you want to change. Blank boxes stay as they are.</p>
 <form id="items" method="post" action="/save"><div class="grid">${fields}</div>
 <label for="other">Other settings</label><input id="other" name="other" placeholder="hat_tone1=123 hair_tone=456" value="${esc(draft.get('other') ?? '')}">${avatar ? '' : '<button class="primary">Save to Bitmoji</button>'}</form></details>

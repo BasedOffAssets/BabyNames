@@ -26,7 +26,7 @@ function apiError(message, status) {
 function parseChanges(text) {
   const changes = {};
   for (const part of text.split(/[\s,&]+/).filter(Boolean)) {
-    const m = part.match(/^([a-z_0-9]+)=(\d+)$/i);
+    const m = part.match(/^([a-z_0-9]+)=(-1|\d+)$/i);
     if (!m) throw new Error(`Bad entry "${part}". Use key=number, e.g. hat_tone1=123`);
     changes[m[1].toLowerCase()] = Number(m[2]);
   }

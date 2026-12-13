@@ -52,4 +52,28 @@ function logToken(token, event, status, now = Date.now()) {
   return firstOk;
 }
 
-module.exports = { load, save, history, logToken };
+// Item IDs seen on your own avatar, per category, so they can be offered again.
+const seenFile = path.join(dir, 'seen-ids.json');
+
+function seen() {
+  try { return JSON.parse(fs.readFileSync(seenFile, 'utf8')); } catch { return {}; }
+}
+
+function addSeen(optionIds) {
+  const all = seen();
+  let changed = false;
+  for (const [key, id] of Object.entries(optionIds)) {
+    if (!Number.isInteger(id) || all[key]?.includes(id)) continue;
+    all[key] = [...(all[key] ?? []), id].slice(-200);
+    changed = true;
+  }
+  if (!changed) return;
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(seenFile, JSON.stringify(all), { mode: 0o600 });
+  } catch (e) {
+    console.error(`Could not save seen IDs (${e.code || e.message}).`);
+  }
+}
+
+module.exports = { load, save, history, logToken, seen, addSeen };

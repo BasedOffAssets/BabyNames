@@ -2,6 +2,8 @@
 // Only starts when SITE_PASSWORD is set. The Bitmoji token is never shown or posted anywhere by the site.
 const http = require('http');
 const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
 const { parseChanges, fetchAvatar, saveAvatar } = require('./bitmoji');
 
 const SESSION_MS = 12 * 60 * 60 * 1000;
@@ -30,7 +32,7 @@ header form{margin-left:auto}
 .card{background:var(--card);border:1px solid var(--line);border-radius:1.1rem;padding:1.4rem;margin-bottom:1rem;box-shadow:0 10px 30px -20px #0006}
 label{display:block;margin-bottom:.3rem;font-size:.8rem;font-weight:600}
 label span{float:right;font-weight:500;color:var(--muted)}
-input{width:100%;padding:.65rem .75rem;font:inherit;color:inherit;background:var(--field);border:1px solid var(--line);border-radius:.65rem}
+select,input{width:100%;padding:.65rem .75rem;font:inherit;color:inherit;background:var(--field);border:1px solid var(--line);border-radius:.65rem}
 input:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 button{padding:.65rem 1.2rem;font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0;border-radius:.65rem;cursor:pointer}
 button:hover{filter:brightness(1.1)}
@@ -38,6 +40,12 @@ button.wide{width:100%;margin-top:1.1rem}
 button.ghost{color:var(--muted);background:transparent;border:1px solid var(--line);padding:.4rem .8rem;font-size:.85rem}
 .look{text-align:center}
 .look img{display:block;margin:.5rem auto 0;width:100%;max-width:15rem;height:20rem;object-fit:contain}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(6rem,1fr));gap:.6rem;margin:.8rem 0}
+.tile{padding:.3rem;color:var(--text);background:var(--field);border:1px solid var(--line);font-size:.75rem;font-weight:500}
+.tile.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.tile img,.swatch{display:block;width:100%;height:6rem;object-fit:contain;border-radius:.4rem}
+.pager{display:flex;justify-content:space-between}
+select,#range{margin-bottom:.6rem}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(8.5rem,1fr));gap:.9rem;margin:1.1rem 0}
 summary{cursor:pointer;font-weight:700}
 details form{margin-top:1rem}
@@ -58,32 +66,11 @@ const previewUrl = ({ gender, style, option_ids }) => {
   return `${PREVIEW}/avatar-builder-v3/preview/body?${new URLSearchParams([['scale', 2], ['gender', gender], ['style', style], ['rotation', 0], ...ids])}`;
 };
 
-// Live preview: redraws the picture from what is typed. Nothing is saved until the form is submitted.
-const SCRIPT = `
-const img = document.getElementById('avatar'), form = document.getElementById('items');
-if (img && form) {
-  const saved = img.src, title = document.getElementById('look-title'), hint = document.getElementById('look-hint');
-  let timer;
-  const update = () => {
-    const url = new URL(saved);
-    const typed = [...form.querySelectorAll('input[type=number]')].map(i => [i.name, i.value.trim()]);
-    for (const part of form.elements.other.value.split(/[\\s,&]+/)) typed.push(part.toLowerCase().split('='));
-    let changed = false;
-    for (const [key, value] of typed) {
-      if (!url.searchParams.has(key) || ['scale', 'gender', 'style', 'rotation'].includes(key) || !/^[0-9]+$/.test(value ?? '')) continue;
-      url.searchParams.set(key, value);
-      changed = true;
-    }
-    title.textContent = changed ? 'Preview' : 'Your Bitmoji now';
-    hint.textContent = changed ? 'Not saved yet.' : '';
-    if (img.src !== url.href) img.src = url.href;
-  };
-  form.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(update, 400); });
-  img.addEventListener('error', () => { hint.textContent = 'No picture for that combination. Try another ID.'; });
-  img.addEventListener('load', () => { if (hint.textContent.startsWith('No picture')) hint.textContent = img.src === saved ? '' : 'Not saved yet.'; });
-}
-`;
+// The page's script lives in client.js. Its hash is allowed by the Content-Security-Policy.
+const SCRIPT = fs.readFileSync(path.join(__dirname, 'client.js'), 'utf8');
 const SCRIPT_HASH = `'sha256-${sha(SCRIPT).toString('base64')}'`;
+// Known item IDs, keyed by "gender-style".
+const CATALOG = require('./catalog.json');
 
 const note = message => message ? `<p class="msg${/^(Bitmoji confirms|Token saved)/.test(message) ? ' good' : ''}" role="status">${esc(message)}</p>` : '';
 
@@ -108,7 +95,7 @@ function startWeb({ password, port, items, state, persist, store }) {
     const current = avatar?.option_ids;
     const look = avatar ? `<section class="card look"><h2 id="look-title">Your Bitmoji now</h2><p class="sub" id="look-hint" role="status"></p><img id="avatar" src="${esc(previewUrl(avatar))}" alt="Your current Bitmoji"></section>` : '';
     const fields = items.map(n => `<div><label for="${n}">${n[0].toUpperCase()}${n.slice(1)}${current?.[n] !== undefined ? ` <span>now ${esc(current[n])}</span>` : ''}</label>
-<input id="${n}" name="${n}" type="number" min="0" step="1" placeholder="Keep"></div>`).join('');
+<input id="${n}" name="${n}" type="number" min="-1" step="1" placeholder="Keep"></div>`).join('');
     const history = store.history().reverse().map(e => {
       const [kind, label] = e.rejectedAt ? ['bad', 'Rejected'] : e.lastOkAt ? ['good', 'Working'] : ['', 'Not tried yet'];
       const detail = [`Added ${date(e.addedAt)}`, e.lastOkAt && `last worked ${date(e.lastOkAt)}`, e.rejectedAt && `rejected ${date(e.rejectedAt)} (HTTP ${esc(e.status ?? '?')})`].filter(Boolean);
@@ -116,10 +103,18 @@ function startWeb({ password, port, items, state, persist, store }) {
     }).join('');
     const tokenForm = `<form method="post" action="/token"><label for="t">bitmoji_bsauth_token cookie value</label>
 <input id="t" name="token" type="password" autocomplete="off" required><button class="wide">Save token</button></form>`;
+    const data = avatar ? { known: CATALOG[`${avatar.gender}-${avatar.style}`] ?? {}, confirmed: store.seen(), current } : null;
+    const picker = data && state.token ? `<section class="card" id="picker"><h2>Browse items</h2><p class="sub">Tap a picture to try it on, then press Save to Bitmoji.</p>
+<label for="category">Category</label><select id="category"></select>
+<div id="range" hidden><label for="start">Start at ID</label><input id="start" type="number" min="0" step="1"></div>
+<p class="sub" id="picker-info" role="status"></p><div id="tiles" class="tiles"></div>
+<div class="pager"><button type="button" class="ghost" id="prev">Previous</button><button type="button" class="ghost" id="next">Next</button></div></section>
+<script type="application/json" id="catalog">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>` : '';
     return page(`${note(message)}${look}
 ${state.token ? `<section class="card"><h2>Change items</h2><p class="sub">Fill in only what you want to change. Blank boxes stay as they are.</p>
 <form id="items" method="post" action="/save"><div class="grid">${fields}</div>
 <label for="other">Other settings</label><input id="other" name="other" placeholder="hat_tone1=123 hair_tone=456"><button class="wide">Save to Bitmoji</button></form></section>
+${picker}
 <details class="card"><summary>Replace token</summary>${tokenForm}</details>`
       : `<section class="card"><h2>Add your token</h2><p class="sub">You need this before you can change anything.</p><br>${tokenForm}</section>`}
 <section class="card"><h2>Token history</h2><ul>${history || '<li class="sub">No tokens yet.</li>'}</ul></section>`,
@@ -128,7 +123,11 @@ ${state.token ? `<section class="card"><h2>Change items</h2><p class="sub">Fill 
 
   const currentAvatar = async () => {
     if (!state.token) return undefined;
-    try { return await fetchAvatar(state.token); } catch { return undefined; }
+    try {
+      const avatar = await fetchAvatar(state.token);
+      store.addSeen(avatar.option_ids); // whatever you are wearing is known to work
+      return avatar;
+    } catch { return undefined; }
   };
 
   async function applyChanges(form) {
@@ -139,7 +138,7 @@ ${state.token ? `<section class="card"><h2>Change items</h2><p class="sub">Fill 
       for (const name of items) {
         const v = (form.get(name) ?? '').trim();
         if (v === '') continue;
-        if (!/^\d+$/.test(v)) throw new Error(`${name} must be a whole number.`);
+        if (!/^(-1|\d+)$/.test(v)) throw new Error(`${name} must be a whole number.`);
         changes[name] = Number(v);
       }
       Object.assign(changes, parseChanges(form.get('other') ?? ''));

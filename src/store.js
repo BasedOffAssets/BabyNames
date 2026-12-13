@@ -76,4 +76,23 @@ function addSeen(optionIds) {
   }
 }
 
-module.exports = { load, save, history, logToken, seen, addSeen };
+// Saved looks: a name plus the item IDs that make up the outfit.
+const looksFile = path.join(dir, 'looks.json');
+const MAX_LOOKS = 24;
+
+function looks() {
+  try { return JSON.parse(fs.readFileSync(looksFile, 'utf8')); } catch { return []; }
+}
+
+function saveLooks(list) {
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(looksFile, JSON.stringify(list), { mode: 0o600 });
+    return true;
+  } catch (e) {
+    console.error(`Could not save looks (${e.code || e.message}).`);
+    return false;
+  }
+}
+
+module.exports = { load, save, history, logToken, seen, addSeen, looks, saveLooks, MAX_LOOKS };

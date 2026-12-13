@@ -16,7 +16,9 @@ The token is saved to `DATA_DIR` (default `/data`; mount a persistent volume the
 
 ## Website (optional)
 Set `SITE_PASSWORD` (use a long one) to turn on a private website with the same features.
-On Railway, add a domain to the service to reach it. It shows only the last 4 characters of tokens
+On Railway, add a domain to the service to reach it. It has a dressing room: drag your Bitmoji to spin it, tap items in the wardrobe to try them on,
+press Surprise me for random clothes, and save looks to wear again (kept in `DATA_DIR`).
+It shows only the last 4 characters of tokens
 and never posts them to the log channel or webhook.
 
 ## Run

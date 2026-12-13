@@ -30,7 +30,7 @@ const SCRIPT_HASH = `'sha256-${sha(SCRIPT).toString('base64')}'`;
 // Known item IDs, keyed by "gender-style".
 const CATALOG = require('./catalog.json');
 
-const note = message => message ? `<p class="msg${/^(Bitmoji confirms|Token saved)/.test(message) ? ' good' : ''}" role="status">${esc(message)}</p>` : '';
+const note = message => message ? `<p class="msg${/^(Bitmoji confirms|Token saved|Look saved|Look deleted)/.test(message) ? ' good' : ''}" role="status">${esc(message)}</p>` : '';
 
 const page = (body, { narrow = false, action = '' } = {}) => `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Bitmoji ID changer</title><meta name="description" content="A private panel for changing the item IDs on your own Bitmoji.">
@@ -50,11 +50,38 @@ function startWeb({ password, port, items, state, persist, store }) {
   const sessionId = req => /(?:^|;\s*)sid=([a-f0-9]{64})/.exec(req.headers.cookie ?? '')?.[1];
   const signedIn = req => (sessions.get(sessionId(req)) ?? 0) > Date.now();
 
-  const dashboard = (message, avatar) => {
+  // The changes typed into the form, as { category: id }.
+  const readChanges = form => {
+    const changes = {};
+    for (const name of items) {
+      const v = (form.get(name) ?? '').trim();
+      if (v === '') continue;
+      if (!/^(-1|\d+)$/.test(v)) throw new Error(`${name} must be a whole number.`);
+      changes[name] = Number(v);
+    }
+    return Object.assign(changes, parseChanges(form.get('other') ?? ''));
+  };
+
+  const savedLooks = avatar => {
+    const key = `${avatar.gender}-${avatar.style}`;
+    const cards = store.looks().filter(l => l.key === key).map(l => `<li>
+<button type="button" class="wear" data-look="${esc(JSON.stringify(l.option_ids))}"><img loading="lazy" alt="" src="${esc(previewUrl({ ...avatar, option_ids: l.option_ids }))}"><span>${esc(l.name)}</span></button>
+<form method="post" action="/looks/delete"><input type="hidden" name="id" value="${esc(l.id)}"><button class="remove" aria-label="Delete ${esc(l.name)}">Delete</button></form></li>`).join('');
+    return `<section id="looks"><h2>Saved looks</h2><p class="sub intro">Keeps what you see now, so you can put it back on later.</p>
+<div class="name-row"><input form="items" id="look-name" name="look_name" maxlength="40" placeholder="Name this look" aria-label="Name this look">
+<button form="items" formaction="/looks" id="keep">Save this look</button></div>
+<ul class="looks">${cards || '<li class="sub">No saved looks yet.</li>'}</ul></section>`;
+  };
+
+  // draft: what was typed, so the fitting room is not emptied when the page reloads.
+  const dashboard = (message, avatar, draft = new URLSearchParams()) => {
     const current = avatar?.option_ids;
-    const look = avatar ? `<section class="look"><h2 id="look-title">Your Bitmoji now</h2><p class="sub" id="look-hint" role="status"></p><img id="avatar" src="${esc(previewUrl(avatar))}" alt="Your current Bitmoji"></section>` : '';
+    const look = avatar ? `<section class="look"><div class="look-head"><h2 id="look-title">Your Bitmoji now</h2><p class="sub" id="look-hint" role="status"></p></div>
+<div id="stage" class="stage"><div id="figure" class="figure"><div id="hop" class="hop"><img id="avatar" src="${esc(previewUrl(avatar))}" alt="Your current Bitmoji" draggable="false"></div></div></div>
+<div class="turn" hidden><button type="button" id="left">Turn left</button><span class="sub">or drag to spin</span><button type="button" id="right">Turn right</button></div>
+<div class="actions"><button class="primary" form="items">Save to Bitmoji</button><button type="button" id="surprise" hidden>Surprise me</button><button type="button" id="undo" hidden>Undo all</button></div></section>` : '';
     const fields = items.map(n => `<div><label for="${n}">${n[0].toUpperCase()}${n.slice(1)}${current?.[n] !== undefined ? ` <span>now ${esc(current[n])}</span>` : ''}</label>
-<input id="${n}" name="${n}" type="number" min="-1" step="1" placeholder="Keep"></div>`).join('');
+<input id="${n}" name="${n}" type="number" min="-1" step="1" placeholder="Keep" value="${esc(draft.get(n) ?? '')}"></div>`).join('');
     const history = store.history().reverse().map(e => {
       const [kind, label] = e.rejectedAt ? ['bad', 'Rejected'] : e.lastOkAt ? ['good', 'Working'] : ['', 'Not tried yet'];
       const detail = [`Added ${date(e.addedAt)}`, e.lastOkAt && `last worked ${date(e.lastOkAt)}`, e.rejectedAt && `rejected ${date(e.rejectedAt)} (HTTP ${esc(e.status ?? '?')})`].filter(Boolean);
@@ -63,18 +90,19 @@ function startWeb({ password, port, items, state, persist, store }) {
     const tokenForm = `<form method="post" action="/token"><label for="t">bitmoji_bsauth_token cookie value</label>
 <input id="t" name="token" type="password" autocomplete="off" required><button class="${state.token ? 'quiet' : 'primary'}">Save token</button></form>`;
     const data = avatar ? { known: CATALOG[`${avatar.gender}-${avatar.style}`] ?? {}, confirmed: store.seen(), current } : null;
-    const picker = data && state.token ? `<section id="picker"><h2>Browse items</h2><p class="sub intro">Tap a picture to try it on, then press Save to Bitmoji.</p>
-<label for="category">Category</label><select id="category"></select>
+    const picker = data && state.token ? `<section id="picker"><h2>Wardrobe</h2><p class="sub intro">Tap a picture to try it on. Nothing is saved until you press Save to Bitmoji.</p>
+<div id="chips" class="chips" role="group" aria-label="Quick categories"></div>
+<label for="category">All categories</label><select id="category"></select>
 <div id="range" hidden><label for="start">Start at ID</label><input id="start" type="number" min="0" step="1"></div>
 <div id="colours" hidden><label>Colours</label><div id="wells" class="wells"></div></div>
 <p class="sub" id="picker-info" role="status"></p><div id="tiles" class="tiles"></div>
 <div class="pager"><button type="button" id="prev">Previous</button><button type="button" id="next">Next</button></div></section>
 <script type="application/json" id="catalog">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>` : '';
     const work = `<div class="panel">
-${state.token ? `<section><h2>Change items</h2><p class="sub intro">Fill in only what you want to change. Blank boxes stay as they are.</p>
+${state.token ? `${picker}${avatar ? savedLooks(avatar) : ''}
+<details class="exact"${avatar ? '' : ' open'}><summary>Exact item IDs</summary><p class="sub intro">Fill in only what you want to change. Blank boxes stay as they are.</p>
 <form id="items" method="post" action="/save"><div class="grid">${fields}</div>
-<label for="other">Other settings</label><input id="other" name="other" placeholder="hat_tone1=123 hair_tone=456"><button class="primary">Save to Bitmoji</button></form></section>
-${picker}
+<label for="other">Other settings</label><input id="other" name="other" placeholder="hat_tone1=123 hair_tone=456" value="${esc(draft.get('other') ?? '')}">${avatar ? '' : '<button class="primary">Save to Bitmoji</button>'}</form></details>
 <details><summary>Replace token</summary>${tokenForm}</details>`
       : `<section><h2>Add your token</h2><p class="sub intro">You need this before you can change anything.</p>${tokenForm}</section>`}
 <section><h2>Token history</h2><ul class="history">${history || '<li class="sub">No tokens yet.</li>'}</ul></section></div>`;
@@ -95,14 +123,7 @@ ${picker}
     if (!state.token) return 'Add your token first.';
     const token = state.token;
     try {
-      const changes = {};
-      for (const name of items) {
-        const v = (form.get(name) ?? '').trim();
-        if (v === '') continue;
-        if (!/^(-1|\d+)$/.test(v)) throw new Error(`${name} must be a whole number.`);
-        changes[name] = Number(v);
-      }
-      Object.assign(changes, parseChanges(form.get('other') ?? ''));
+      const changes = readChanges(form);
       if (!Object.keys(changes).length) throw new Error('Pick at least one thing to change.');
       const payload = await fetchAvatar(token);
       Object.assign(payload.option_ids, changes);
@@ -186,6 +207,23 @@ ${picker}
         const message = await applyChanges(form);
         return send(res, 200, dashboard(message, await currentAvatar()));
       } finally { busy = false; }
+    }
+    if (path === '/looks') {
+      const avatar = await currentAvatar();
+      if (!avatar) return send(res, 400, dashboard('Could not read your Bitmoji, so the look was not saved.', avatar, form));
+      let changes;
+      try { changes = readChanges(form); } catch (e) { return send(res, 400, dashboard(`Error: ${e.message}`, avatar, form)); }
+      const list = store.looks();
+      if (list.length >= store.MAX_LOOKS) return send(res, 400, dashboard(`You can keep ${store.MAX_LOOKS} looks. Delete one first.`, avatar, form));
+      const option_ids = Object.fromEntries(Object.entries({ ...avatar.option_ids, ...changes }).filter(([, v]) => Number.isInteger(v)));
+      const name = (form.get('look_name') ?? '').trim().slice(0, 40) || `Look ${list.length + 1}`;
+      list.push({ id: crypto.randomBytes(8).toString('hex'), name, key: `${avatar.gender}-${avatar.style}`, option_ids });
+      const ok = store.saveLooks(list);
+      return send(res, 200, dashboard(ok ? `Look saved: ${name}.` : 'Could not save the look: no storage volume.', avatar, form));
+    }
+    if (path === '/looks/delete') {
+      store.saveLooks(store.looks().filter(l => l.id !== form.get('id')));
+      return send(res, 200, dashboard('Look deleted.', await currentAvatar()));
     }
     return send(res, 404, page('<p>Not found.</p>'));
   }

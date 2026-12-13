@@ -2,6 +2,9 @@
   const img = document.getElementById('avatar'), form = document.getElementById('items');
   if (!img || !form) return;
   const FIXED = ['scale', 'gender', 'style', 'rotation'];
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const TURNS = 8;
+  let rotation = 0;
   const ID = /^(-1|[0-9]+)$/;
   const saved = img.src, title = document.getElementById('look-title'), hint = document.getElementById('look-hint');
 
@@ -16,17 +19,59 @@
     for (const [k, v] of Object.entries(changes)) url.searchParams.set(k, v);
     return url;
   };
+  const hop = () => {
+    if (!calm.matches) document.getElementById('hop').animate(
+      [{ transform: 'none' }, { transform: 'translateY(-14px) scale(1.04)' }, { transform: 'scale(1.03, .97)' }, { transform: 'none' }],
+      { duration: 420, easing: 'ease-out' });
+  };
   let timer;
   const update = () => {
     const changes = typed(), changed = Object.keys(changes).length > 0;
-    const url = lookWith(changes).href;
+    const target = lookWith(changes);
+    target.searchParams.set('rotation', rotation);
+    const url = target.href;
     title.textContent = changed ? 'Preview' : 'Your Bitmoji now';
     hint.textContent = changed ? 'Not saved yet.' : '';
+    document.getElementById('undo').hidden = !changed;
     if (img.src !== url) img.src = url;
   };
   form.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(update, 400); });
   img.addEventListener('error', () => { hint.textContent = 'No picture for that combination. Try another ID.'; });
-  img.addEventListener('load', () => { if (hint.textContent.startsWith('No picture')) hint.textContent = img.src === saved ? '' : 'Not saved yet.'; });
+  img.addEventListener('load', () => { if (hint.textContent.startsWith('No picture')) hint.textContent = Object.keys(typed()).length ? 'Not saved yet.' : ''; });
+
+  // Drag, swipe or press the buttons to spin.
+  const stage = document.getElementById('stage'), figure = document.getElementById('figure');
+  const turn = step => { rotation = (rotation + step + TURNS) % TURNS; update(); };
+  document.querySelector('.turn').hidden = false;
+  document.getElementById('left').addEventListener('click', () => turn(-1));
+  document.getElementById('right').addEventListener('click', () => turn(1));
+  let from = null;
+  stage.addEventListener('pointerdown', e => { from = e.clientX; stage.setPointerCapture(e.pointerId); });
+  for (const type of ['pointerup', 'pointercancel']) stage.addEventListener(type, () => { from = null; });
+  // The figure leans towards the pointer.
+  stage.addEventListener('pointermove', e => {
+    if (from !== null && Math.abs(e.clientX - from) > 35) { turn(e.clientX > from ? 1 : -1); from = e.clientX; }
+    if (calm.matches) return;
+    const box = stage.getBoundingClientRect();
+    const x = (e.clientX - box.left) / box.width - .5, y = (e.clientY - box.top) / box.height - .5;
+    figure.style.transform = `perspective(700px) rotateY(${x * 16}deg) rotateX(${y * -8}deg)`;
+  });
+  stage.addEventListener('pointerleave', () => { figure.style.transform = ''; });
+
+  document.getElementById('undo').addEventListener('click', () => {
+    form.reset();
+    // reset() goes back to what the page loaded with, which may include a draft.
+    for (const input of form.querySelectorAll('input')) input.value = '';
+    for (const tile of document.querySelectorAll('.tile.on')) tile.classList.remove('on');
+    update();
+    hop();
+  });
+  // Enter in the name box saves the look, not the avatar.
+  const nameBox = document.getElementById('look-name');
+  if (nameBox) nameBox.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); form.requestSubmit(document.getElementById('keep')); }
+  });
+  if (Object.keys(typed()).length) update();
 
   const dataTag = document.getElementById('catalog');
   if (!dataTag) return;
@@ -74,7 +119,7 @@
   };
   let page = 0;
 
-  const choose = (key, id) => {
+  const choose = (key, id, quiet) => {
     const input = form.querySelector(`input[name="${key}"]`);
     if (input) input.value = id;
     else {
@@ -82,6 +127,7 @@
       form.elements.other.value = [...rest, `${key}=${id}`].join(' ');
     }
     update();
+    if (!quiet) hop();
   };
 
   const show = () => {
@@ -89,6 +135,7 @@
     const tone = key.endsWith('_tone');
     $('range').hidden = !!list;
     showColours(key);
+    markChip();
     const first = Math.max(0, parseInt($('start').value, 10) || 0);
     const mine = confirmed[key] ?? [];
     const ids = list
@@ -134,13 +181,52 @@
 
   const reset = () => {
     page = 0;
+    $('tiles').scrollLeft = 0;
     const key = $('category').value;
     if (!known[key]) $('start').value = Math.max(0, (current[key] ?? 0) - 12);
     show();
   };
+  // Quick buttons for the categories people change most.
+  const QUICK = [['hat', 'Hats'], ['hair', 'Hair'], ['top', 'Tops'], ['bottom', 'Bottoms'], ['footwear', 'Shoes'], ['outerwear', 'Coats'], ['glasses', 'Glasses'], ['outfit', 'Outfits']];
+  const offered = new Set(Object.values(groups).flat());
+  const chips = QUICK.filter(([key]) => offered.has(key)).map(([key, text]) => {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.textContent = text;
+    chip.dataset.key = key;
+    chip.addEventListener('click', () => { $('category').value = key; reset(); });
+    return chip;
+  });
+  $('chips').append(...chips);
+  const markChip = () => {
+    for (const chip of chips) chip.setAttribute('aria-pressed', chip.dataset.key === $('category').value);
+  };
+
+  // A random outfit, sometimes with a hat. Hair and face are left alone.
+  // Tops, bottoms and shoes have no public ID list, so whole outfits are used.
+  const pick = list => list[Math.floor(Math.random() * list.length)];
+  const real = key => (known[key] ?? []).filter(id => id >= 0);
+  $('surprise').hidden = !real('outfit').length;
+  $('surprise').addEventListener('click', () => {
+    choose('outfit', pick(real('outfit')), true);
+    if (real('hat').length) choose('hat', Math.random() < .5 ? -1 : pick(real('hat')), true);
+    hop();
+  });
+
+  // Put a saved look back on.
+  for (const button of document.querySelectorAll('.wear')) button.addEventListener('click', () => {
+    for (const input of form.querySelectorAll('input')) input.value = '';
+    for (const [key, id] of Object.entries(JSON.parse(button.dataset.look))) {
+      if (!FIXED.includes(key) && current[key] !== id) choose(key, id, true);
+    }
+    update();
+    hop();
+  });
+
   $('category').addEventListener('change', reset);
+  if (offered.has('hat')) $('category').value = 'hat';
   $('start').addEventListener('change', () => { page = 0; show(); });
-  $('prev').addEventListener('click', () => { page--; show(); });
-  $('next').addEventListener('click', () => { page++; show(); });
+  $('prev').addEventListener('click', () => { page--; $('tiles').scrollLeft = 0; show(); });
+  $('next').addEventListener('click', () => { page++; $('tiles').scrollLeft = 0; show(); });
   reset();
 })();

@@ -10,11 +10,16 @@ const command = new SlashCommandBuilder()
   .addStringOption(o => o.setName('url').setDescription('The sdk.bitmoji.com/web-builder URL').setRequired(true))
   .addStringOption(o => o.setName('changes').setDescription('e.g. hat=1234 top=5678 hair=999').setRequired(true));
 
+const ITEMS = ['hat', 'hair', 'top', 'bottom', 'footwear', 'outerwear', 'brow', 'eye', 'ear', 'nose', 'mouth', 'jaw'];
+
 const saveCommand = new SlashCommandBuilder()
   .setName('bitmoji-save')
-  .setDescription('Change item IDs on your Bitmoji account (owner only)')
-  .addStringOption(o => o.setName('changes').setDescription('e.g. hat=1234 top=5678').setRequired(true))
-  .addStringOption(o => o.setName('url').setDescription('Optional: reset the saved avatar from a builder URL'));
+  .setDescription('Change items on your Bitmoji account (owner only). Fill in only what you want to change.');
+for (const name of ITEMS) {
+  saveCommand.addIntegerOption(o => o.setName(name).setDescription(`New ${name} ID`).setMinValue(0));
+}
+saveCommand.addStringOption(o => o.setName('other').setDescription('Anything else, e.g. hat_tone1=123 hair_tone=456'));
+saveCommand.addStringOption(o => o.setName('url').setDescription('Optional: reset the saved avatar from a builder URL'));
 
 // Settings live in memory (seeded from env vars; /bitmoji-setup can change them).
 const state = {
@@ -58,7 +63,14 @@ client.on('interactionCreate', async i => {
     if (i.user.id !== state.owner) return i.reply({ content: 'Only the owner can use this.', ephemeral: true });
     await i.deferReply({ ephemeral: true });
     try {
-      const changes = parseChanges(i.options.getString('changes'));
+      const changes = {};
+      for (const name of ITEMS) {
+        const v = i.options.getInteger(name);
+        if (v !== null) changes[name] = String(v);
+      }
+      const other = i.options.getString('other');
+      if (other) Object.assign(changes, parseChanges(other));
+      if (!Object.keys(changes).length) throw new Error('Pick at least one thing to change.');
       const base = i.options.getString('url') || state.url;
       if (!base) throw new Error('No saved avatar yet. Run /bitmoji-setup with your avatar url.');
       const url = applyChanges(base, changes);

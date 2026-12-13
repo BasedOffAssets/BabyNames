@@ -51,7 +51,8 @@ function installStudio(ctx){
     return r.json();
   }
   const post=body=>request('/backups',{method:'POST',body:new URLSearchParams({...body,_csrf:document.querySelector('meta[name="csrf"]').content})});
-  const names={colours:'Colour Lab',features:'Feature Explorer',experiments:'Experiments',mutation:'Mutation Lab',home:'Your locker',wishlist:'Wishlist',journal:'Journal',lab:'The Lab',database:'Item database',photo:'Photo studio',backups:'Backups',activity:'Activity'};
+  const discovery={discover:'Rarity inspector',history:'Catalogue time machine',tracker:'New item tracker',combos:'Combination finder',timeline:'Avatar timeline',compare:'Before & after',smart:'Smart search'};
+  const names={...discovery,colours:'Colour Lab',features:'Feature Explorer',experiments:'Experiments',mutation:'Mutation Lab',home:'Your locker',wishlist:'Wishlist',journal:'Journal',lab:'The Lab',database:'Item database',photo:'Photo studio',backups:'Backups',activity:'Activity'};
   for(const name of Object.keys(names)){const n=el('section','workpage');n.hidden=true;sections[name]=n;panel.append(n);}
   const paper=el('div','poster','LOCKER');paper.setAttribute('aria-hidden','true');look.prepend(paper);
   const scenes={Carbon:'#18191c',Chalk:'#787978',Merlot:'#4d202f',Harbour:'#24354b',Pine:'#20362f',Dusk:'#4c394b'};
@@ -106,6 +107,7 @@ function installStudio(ctx){
       annotated[tag]={note:note.value,tags:tags.value,colour:colour.value,brand:brand.value};write('annotations',annotated);editor.open=false;
     }));
     box.append(editor);
+    box.append(button('Inspect listing history',()=>{dialog.close();route('#discover');sections.discover.querySelector('input')?.dispatchEvent(new CustomEvent('lookup',{detail:tag}));}));
     const extra=desc('Loading source details…');box.append(extra);
     allRows().then(rows=>{
       const r=index.get(tag);
@@ -366,6 +368,7 @@ function installStudio(ctx){
       total,similar,result,more,compare);draw();
   }
   function backups(box,data){
+    box.append(group(button('Visual timeline',()=>route('#timeline')),button('Before & after',()=>route('#compare'))));
     const rows=data.entries;
     const run=async body=>{try{await post(body);render('backups');}catch(e){tell(e.message);}};
     box.append(desc('Automatic snapshots before saves from the studio and Discord. Keep up to 60 recent and 60 pinned looks. Restore always opens a preview.'));
@@ -493,8 +496,13 @@ function installStudio(ctx){
     const seq=++revision;tab=name;cleanup?.();cleanup=null;
     for(const [key] of entries(names))if(key!==name)sections[key].replaceChildren();
     if(!Object.hasOwn(names,name))return;
-    const box=sections[name];box.replaceChildren(el('p','tag','Locker / 08'),el('h2','',names[name]));
+    const box=sections[name];box.replaceChildren(el('p','tag','Locker / 09'),el('h2','',names[name]));
     if(['home','journal','wishlist'].includes(name))return personal[name](box);
+    if(Object.hasOwn(discovery,name)){
+      mutation ||= installMutation(ctx);
+      cleanup=renderDiscovery(name,box,ctx,{group,head,desc,input,select,preview,stage,day,request,allRows,mutation});
+      return;
+    }
     if(['mutation','colours','features','experiments'].includes(name)){
       mutation ||= installMutation(ctx);
       const links=el('div','tools appearanceNav');

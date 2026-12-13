@@ -572,3 +572,16 @@ main.narrow:before{content:"PRIVATE STUDIO";font:600 10px var(--mono);letter-spa
 .faceTile img{width:100%;aspect-ratio:1;object-fit:contain;background:#eeeef1;border-radius:10px;max-height:240px;color:#222}
 .faceTile strong{margin-bottom:auto}
 .faceTile button{padding:7px 3px;font-size:12px}
+
+.findGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(155px,100%),1fr));gap:12px;margin:16px 0}
+.findCard{display:flex;flex-direction:column;gap:7px;padding:10px;border:1px solid var(--line);border-radius:16px;overflow-wrap:anywhere;font-size:13px}
+.findCard .sub{margin:0 0 auto;font-size:12px}
+.findCard img.preview{width:100%;height:185px;object-fit:contain;border-radius:10px;background:#e6e6e9;color:#222}
+.workpage input[type=search]{width:100%;min-width:0;flex:1 1 210px}
+.workpage .tools select{max-width:100%}
+.reveal{position:relative;height:clamp(235px,42vh,480px);border-radius:18px;overflow:hidden;margin:15px 0}
+.reveal img.preview{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#e5e5ea;color:#333}
+.reveal img:nth-child(2){clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+.reveal i{position:absolute;left:var(--split);width:2px;background:#222;height:100%;box-shadow:0 0 0 1px #ffffffa0}
+.reveal+input[type=range]{width:100%;cursor:ew-resize}
+.reveal{touch-action:pan-y;cursor:ew-resize;user-select:none}.reveal img.preview{margin:0;pointer-events:none}

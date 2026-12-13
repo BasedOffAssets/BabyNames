@@ -89,7 +89,7 @@ function installWardrobe(ctx,ui){
     for(const [label,count,to] of [['Saved',fits.length,'looks'],['Favourites',stars.length,'stars'],['Wishlist',wish.size,'wishlist'],['Presets',presets.filter(p=>p.style===styleKey).length,'journal']]){
       const b=go('',to);b.append(el('strong','',String(count)),label);stats.append(b);
     }
-    box.append(stats,group(go('Wardrobe','picker'),go('Outfits','outfits'),go('Mutation Lab','mutation'),go('Colours','colours'),go('Features','features'),go('Tests','experiments'),go('Generate','lab'),go('Calendar','journal'),go('Database','database')));
+    box.append(stats,group(go('Discover','discover'),go('Smart search','smart'),go('Timeline','timeline'),go('Compare','compare'),go('Wardrobe','picker'),go('Outfits','outfits'),go('Mutation Lab','mutation'),go('Colours','colours'),go('Features','features'),go('Tests','experiments'),go('Generate','lab'),go('Calendar','journal'),go('Database','database')));
     const now=new Date(),seed=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/86400000;
     const ids=known.outfit?.filter(id=>id>0)||[];
     const [id,name]=ids.length?[ids[seed%ids.length],'Outfit #'+ids[seed%ids.length]]:outfitGallery[seed%outfitGallery.length];

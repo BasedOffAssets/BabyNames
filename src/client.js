@@ -515,7 +515,7 @@
     for(const [key,node] of Object.entries(sections))if(node)node.hidden=key!==name;
     tabs.hidden=!['picker','outfits','studio','manual','finds'].includes(name);
     studio.render(name);
-    Locker.active(({colours:'Mutate',features:'Mutate',experiments:'Mutate',mutation:'Mutate',home:'Home',wishlist:'Wishlist',journal:'Journal',studio:'Studio',looks:'Fits',stars:'Favourites',lab:'Lab',database:'Database',photo:'Photo',backups:'Backups',activity:'Activity'})[name]||'Wardrobe');
+    Locker.active((['discover','history','tracker','combos','timeline','compare','smart'].includes(name)?'Discover':null)||({colours:'Mutate',features:'Mutate',experiments:'Mutate',mutation:'Mutate',home:'Home',wishlist:'Wishlist',journal:'Journal',studio:'Studio',looks:'Fits',stars:'Favourites',lab:'Lab',database:'Database',photo:'Photo',backups:'Backups',activity:'Activity'})[name]||'Wardrobe');
     mode='all';field.value='';$('picker').querySelector('.heading').after(field);
     if(name==='manual')$('manual').open=true;
     if(name==='outfits')outfits.show();

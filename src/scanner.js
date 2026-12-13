@@ -145,12 +145,26 @@ function observe(state, rows, source, stamp, today) {
   const date = stamp ? stamp.slice(0,4)+'-'+stamp.slice(4,6)+'-'+stamp.slice(6,8) : today;
   const present = new Set(rows.map(r=>pair(r.key,r.id)));
   const keys = new Set(rows.map(r=>r.key));
+  // Retain the most recent twelve dates per source, independent of import filters.
+  const groups=Object.create(null);
+  for(const tag of present){
+    const [key,id]=tag.split(':');
+    (groups[key] ||= []).push(Number(id));
+  }
+  const editions=state.editions||[];
+  const same=editions.filter(e=>e.source===source&&e.date!==date);
+  same.push({source,date,groups});
+  state.editions=editions.filter(e=>e.source!==source).concat(same.sort((a,b)=>b.date.localeCompare(a.date)).slice(0,12));
   for (const tag of present) {
     const h = state.history[tag] ||= {first:date,last:date};
     if (date < h.first) h.first = date;
     if (date > h.last) h.last = date;
     if (stamp) h.archive = date;
-    else { h.live = today; delete h.missing; }
+    else {
+      if(h.missing && (h.live || h.archive<h.missing))h.returned=today;
+      if(!h.live)h.firstLive=today;
+      h.live = today; delete h.missing;
+    }
   }
   if (!stamp) {
     state.checked = today;

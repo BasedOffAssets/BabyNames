@@ -12,9 +12,12 @@ const command = new SlashCommandBuilder()
 
 const saveCommand = new SlashCommandBuilder()
   .setName('bitmoji-save')
-  .setDescription('Apply item ID changes to your Bitmoji account (owner only)')
-  .addStringOption(o => o.setName('url').setDescription('The sdk.bitmoji.com/web-builder URL of your current avatar').setRequired(true))
-  .addStringOption(o => o.setName('changes').setDescription('e.g. hat=1234 top=5678').setRequired(true));
+  .setDescription('Change item IDs on your Bitmoji account (owner only)')
+  .addStringOption(o => o.setName('changes').setDescription('e.g. hat=1234 top=5678').setRequired(true))
+  .addStringOption(o => o.setName('url').setDescription('Optional: reset the saved avatar from a builder URL'));
+
+// Current avatar is remembered between commands (seeded from BASE_URL, kept in memory).
+let currentUrl = process.env.BASE_URL || null;
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds] });
 
@@ -33,8 +36,11 @@ client.on('interactionCreate', async i => {
     await i.deferReply({ ephemeral: true });
     try {
       const changes = parseChanges(i.options.getString('changes'));
-      const url = applyChanges(i.options.getString('url'), changes);
+      const base = i.options.getString('url') || currentUrl;
+      if (!base) throw new Error('No saved avatar yet. Run once with the url option, or set BASE_URL in Railway.');
+      const url = applyChanges(base, changes);
       await saveAvatar(buildPayload(url), BITMOJI_TOKEN);
+      currentUrl = url;
       return i.editReply(`Saved to your Bitmoji. Changed: ${Object.keys(changes).join(', ')}`);
     } catch (e) {
       return i.editReply(`Error: ${e.message}`);

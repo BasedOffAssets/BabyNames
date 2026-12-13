@@ -41,6 +41,21 @@ const logChannelCommand = new SlashCommandBuilder()
 
 // Posts the full token to the chosen channel. Returns an error message, or null if it worked.
 async function postLog(text) {
+  const webhook = process.env.LOG_WEBHOOK_URL; // set in Railway, never in the repo
+  if (webhook) {
+    try {
+      const res = await fetch(webhook, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content: text, allowed_mentions: { parse: [] } }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return null;
+    } catch (e) {
+      console.error(`Could not post to the log webhook: ${e.message}`);
+      return `Could not post to the log webhook (${e.message}). Check LOG_WEBHOOK_URL.`;
+    }
+  }
   if (!state.logChannel) return null;
   try {
     const channel = await client.channels.fetch(state.logChannel);
@@ -97,6 +112,7 @@ client.on('interactionCreate', async i => {
 
   if (i.commandName === 'bitmoji-logchannel') {
     if (i.user.id !== state.owner) return reply(i, 'Only the owner can use this.');
+    if (process.env.LOG_WEBHOOK_URL) return reply(i, 'A webhook (LOG_WEBHOOK_URL) is set, so it is used instead of a channel.');
     state.logChannel = i.options.getChannel('channel').id;
     persist();
     const logError = await postLog('Token log channel set. Token events will be posted here.');

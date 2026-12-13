@@ -49,9 +49,15 @@ function save(state) {
 // Only inspect documented item containers. Never treat arbitrary metadata IDs as items.
 function extract(data, imported=false) {
   const rows = [];
-  function push(key,id) {
+  function push(key,id,record) {
     if (typeof id === 'string' && /^\d+$/.test(id)) id = Number(id);
-    if (item(key) && valid(id)) rows.push({key,id});
+    if (item(key) && valid(id)) {
+      const row={key,id};
+      for(const [field,value] of [['title',record?.outfit||record?.label||record?.title],['collection',record?.collection||record?.brand]]){
+        if(typeof value==='string' && /^[\p{L}\p{N} _.'’&()-]{1,70}$/u.test(value))row[field]=value;
+      }
+      rows.push(row);
+    }
     if (rows.length > 200000) throw new Notice('Too many entries. Split the input into smaller catalogues.');
   }
   function walk(obj, depth) {
@@ -60,16 +66,16 @@ function extract(data, imported=false) {
       for (const value of obj) walk(value,depth+1);
       return;
     }
-    if (obj.category && obj.id != null && !obj.options && !obj.outfits) push(obj.category,obj.id);
+    if (obj.category && obj.id != null && !obj.options && !obj.outfits) push(obj.category,obj.id,obj);
     const category = obj.key || obj.category || obj.trait || obj.name || obj.id;
     if (item(category) && Array.isArray(obj.options))
-      for (const value of obj.options) push(category,value?.id ?? value?.value ?? value);
+      for (const value of obj.options) push(category,value?.id ?? value?.value ?? value,value);
     for (const [name,values] of Object.entries(obj)) {
       const key = name === 'outfits' ? 'outfit' : name;
       if (Array.isArray(values) && (categories.has(key) || (imported && depth === 0 && item(key)))) {
         for (const value of values) {
           if (value?.outfits || value?.options) continue;
-          push(key,value?.id ?? value?.value ?? value);
+          push(key,value?.id ?? value?.value ?? value,value);
         }
       }
       walk(values,depth+1);
@@ -193,11 +199,17 @@ async function run(form,store) {
     let matched = 0, added = 0;
     const counts = new Map();
     const covered = new Set();
-    for (const {key,id} of candidates) {
+    for (const {key,id,title,collection} of candidates) {
       covered.add(key);
       if ((filter && filter !== key) || id < Number(from) || id > Number(to)) continue;
       matched++;
       const tag = pair(key,id);
+      if(title||collection){
+        state.details ||= {};
+        const info=state.details[tag] ||= {};
+        if(title)info.title=title;
+        if(collection)info.collection=collection;
+      }
       if (index.has(tag)) continue;
       index.add(tag);
       state.rows.push({key,id,source,added:today});

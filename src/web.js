@@ -16,6 +16,7 @@ const sha = s => crypto.createHash('sha256').update(s).digest();
 const same = (a, b) => crypto.timingSafeEqual(sha(a), sha(b));
 const date = ms => new Date(ms).toLocaleString('en-GB', { timeZone: 'Europe/London', dateStyle: 'medium', timeStyle: 'short' });
 
+const archive = require('./archive');
 const CSS = fs.readFileSync(path.join(__dirname, 'site.css'), 'utf8');
 
 // Bitmoji's own preview renderer draws an avatar from its item IDs. The token is not part of the address.
@@ -26,7 +27,7 @@ const previewUrl = ({ gender, style, option_ids }) => {
 };
 
 // The page's script lives in client.js. Its hash is allowed by the Content-Security-Policy.
-const SCRIPT = ['locker.js','client.js'].map(name=>fs.readFileSync(path.join(__dirname,name),'utf8')).join('\n;\n');
+const SCRIPT = ['locker.js','studio.js','client.js'].map(name=>fs.readFileSync(path.join(__dirname,name),'utf8')).join('\n;\n');
 const SCRIPT_HASH = `'sha256-${sha(SCRIPT).toString('base64')}'`;
 // Known item IDs, keyed by "gender-style".
 const CATALOG = require('./catalog.json');
@@ -85,7 +86,7 @@ const note = message => message ? `<p class="msg${/^(Bitmoji confirms|Token save
 const page = (body, { narrow = false, action = '' } = {}) => `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 40 40%27%3E%3Crect width=%2740%27 height=%2740%27 rx=%278%27/%3E%3Cpath fill=%27white%27 d=%27M13 6h8l-7 21h15l-3 7H4zM25 6h8l-5 16h-8z%27/%3E%3C/svg%3E"><title>Locker · Bitmoji studio</title><meta name="description" content="A private panel for changing the item IDs on your own Bitmoji.">
 <style>${CSS}\n.panel:has(#finds:target) nav a[href="#finds"]{color:var(--accent);border-color:currentColor}</style></head><body>
-<header class="top"><div class="top-in"><h1><svg viewBox="0 0 36 32" width="36" height="32" fill="currentColor" aria-hidden="true"><path d="M10 2h9l-8 21h10l-3 7H0zm13 0h9l-6 17h-9zm3 21h9l-3 7h-9z"/></svg>LOCKER</h1><span class="brand">Studio / 02</span>${action}</div></header>
+<header class="top"><div class="top-in"><h1><svg viewBox="0 0 36 32" width="36" height="32" fill="currentColor" aria-hidden="true"><path d="M10 2h9l-8 21h10l-3 7H0zm13 0h9l-6 17h-9zm3 21h9l-3 7h-9z"/></svg>LOCKER</h1><span class="brand">Studio / 03</span>${action}</div></header>
 <main${narrow ? ' class="narrow"' : ''}>
 ${body}</main><script>${SCRIPT}</script></body></html>`;
 
@@ -268,7 +269,7 @@ function startWeb({ password, port, items, state, persist, store }) {
       try { discovered = scanner.wardrobe(); }
       catch { warning = note('Could not read discoveries. Your regular wardrobe is still available.'); }
     }
-    const data = avatar ? { known: CATALOG[`${avatar.gender}-${avatar.style}`] ?? {}, confirmed: store.seen(), discovered, current } : null;
+    const data = avatar ? { styleKey: avatar.gender+'-'+avatar.style, known: CATALOG[`${avatar.gender}-${avatar.style}`] ?? {}, confirmed: store.seen(), discovered, current } : null;
     const picker = data && state.token ? `<nav id="fallback" aria-label="Studio" style="flex-wrap:wrap"><a href="#picker">Wardrobe</a><a href="#finds">Finds</a><a href="#looks">Looks</a><a href="#manual">Item IDs</a><a href="#account">Account</a></nav>
 <section id="picker"><div class="heading"><h2>Wardrobe</h2><select aria-label="All categories" id="category"></select></div><p class="sub intro">Select an item to preview it. Save to apply your changes.</p>
 ${warning}<div class="name-row" style="margin-bottom:16px"><button type="button" id="discoveries" aria-pressed="false">Discoveries</button><a href="/results">History ↗</a></div>
@@ -306,15 +307,12 @@ ${state.token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) : ''
     try {
       const changes = readChanges(form);
       if (!Object.keys(changes).length) throw new Error('Pick at least one thing to change.');
-      const payload = await fetchAvatar(token);
-      Object.assign(payload.option_ids, changes);
-      await saveAvatar(payload, token);
-      await new Promise(r => setTimeout(r, 1500));
-      const after = (await fetchAvatar(token)).option_ids;
+      const {after}=await archive.change(token,changes,'Studio',()=>state.token===token,{fetchAvatar,saveAvatar});
       store.logToken(token, 'ok');
       const missed = Object.entries(changes).filter(([k, v]) => after[k] !== v).map(([k, v]) => `${k} (wanted ${v}, now ${after[k]})`);
       return missed.length ? `Bitmoji accepted the save but did NOT apply: ${missed.join(', ')}.` : `Bitmoji confirms: ${Object.keys(changes).join(', ')} changed.`;
     } catch (e) {
+      if(e.backup)return 'No changes made. Check storage before saving again.';
       if (!e.auth) return 'Could not save. Check the item values and try again.';
       store.logToken(token, 'rejected', e.status);
       if (state.token === token) { state.token = null; persist(); }
@@ -373,10 +371,15 @@ ${state.token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) : ''
     if (req.method === 'GET' && path === '/') {
       return send(res, 200, signedIn(req) ? dashboard('', await currentAvatar()) : loginForm());
     }
+    if(req.method==='GET' && ['/backups','/database'].includes(path)){
+      if(!signedIn(req))return send(res,401,'');
+      const data=path==='/backups'?archive.report():archive.database();
+      return send(res,200,JSON.stringify(data),{'Content-Type':'application/json'});
+    }
     if (req.method === 'GET' && path === '/collection') {
       if (!signedIn(req)) return send(res,401,'');
       const data = scanner.load();
-      const summary = {count:data.rows.length, checked:data.checked, logs:data.logs, paused:!!data.paused, runs:data.runs||[]};
+      const summary = {latest:data.rows.slice(-8).reverse(),count:data.rows.length, checked:data.checked, logs:data.logs, paused:!!data.paused, runs:data.runs||[]};
       if (req.url === '/collection?export') summary.rows = data.rows.map(row=>({...row,...data.history?.[scanner.pair(row.key,row.id)]}));
       return send(res,200,JSON.stringify(summary),{'Content-Type':'application/json'});
     }
@@ -410,6 +413,7 @@ ${state.token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) : ''
         fails.push(Date.now());
         return send(res, 401, loginForm('Sign-in failed. Check your details and try again.'));
       }
+      archive.audit('Signed in');
       return issue(req,res);
     }
 
@@ -418,6 +422,16 @@ ${state.token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) : ''
 
     if(!guard(req,form))return send(res,403,page('<a href="/">Session changed. Reload Locker.</a>'));
     if(path.startsWith('/security/'))return changeAccess(req,res,path,form);
+    if(path==='/backups'){
+      if(form.get('action')==='pin'){
+        if(!archive.pin(form.get('id'),form.get('on')==='1'))return send(res,409,'Unavailable or pin limit reached');
+      }else if(form.get('action')==='create'){
+        const avatar=await currentAvatar();
+        if(!avatar)return send(res,409,'Avatar unavailable');
+        archive.snapshot(avatar,'Manual');
+      }else return send(res,400,'Unknown action');
+      return send(res,200,JSON.stringify(archive.report()),{'Content-Type':'application/json'});
+    }
     if (path === '/monitor') {
       const data = scanner.load();
       data.paused = form.get('paused') === '1';
@@ -425,6 +439,7 @@ ${state.token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) : ''
       return send(res,303,'',{Location:'/scanner'});
     }
     if (path === '/logout') {
+      archive.audit('Signed out');
       sessions.delete(sessionId(req));
       return send(res, 303, '', { Location: '/', 'Set-Cookie': cookie('', 0) });
     }
@@ -440,6 +455,7 @@ ${state.token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) : ''
       // Header values must be printable ASCII.
       if (!/^[\x21-\x7e]+$/.test(token)) return send(res, 400, dashboard('That does not look like a token.'));
       for(const id of sessions.keys())if(id!==sessionId(req))sessions.delete(id);
+      archive.audit('Account connection changed');
       state.token = token;
       store.logToken(token, 'added');
       const stored = persist();
@@ -464,6 +480,7 @@ ${state.token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) : ''
       const name = (form.get('look_name') ?? '').trim().slice(0, 40) || `Look ${list.length + 1}`;
       list.push({ id: crypto.randomBytes(8).toString('hex'), name, key: `${avatar.gender}-${avatar.style}`, option_ids });
       const ok = store.saveLooks(list);
+      if(ok)archive.audit('Saved a fit');
       return send(res, 200, dashboard(ok ? `Look saved: ${name}.` : 'Could not save the look: no storage volume.', avatar, form));
     }
     if (path === '/looks/delete') {
@@ -484,6 +501,7 @@ ${state.token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) : ''
   server.requestTimeout=30000;
   server.keepAliveTimeout=5000;
   server.maxRequestsPerSocket=100;
+  archive.schedule(server);
   server.once('close',scanner.monitor(store));
   server.listen(port, () => console.log(`Website listening on port ${port}`));
   return server;

@@ -127,13 +127,7 @@ client.on('interactionCreate', async i => {
       }
       Object.assign(changes, parseChanges(i.options.getString('other') ?? ''));
       if (!Object.keys(changes).length) throw new Error('Pick at least one thing to change.');
-      const payload = await fetchAvatar(token); // starts from your real current look
-      Object.assign(payload.option_ids, changes);
-      if(state.token!==token)return reply(i,'Account changed. Try again.');
-      const result = await saveAvatar(payload, token);
-      // Read it back to confirm Bitmoji really applied the change.
-      await new Promise(r => setTimeout(r, 1500));
-      const after = (await fetchAvatar(token)).option_ids;
+      const {result,after}=await require('./archive').change(token,changes,'Discord',()=>state.token===token,{fetchAvatar,saveAvatar});
       const missed = Object.entries(changes).filter(([k, v]) => after[k] !== v).map(([k, v]) => `${k} (wanted ${v}, now ${after[k]})`);
       if (store.logToken(token, 'ok')) await postLog('Token worked for the first time.');
       const version = result.avatar_version_uuid ? ` Version ${result.avatar_version_uuid.slice(0, 8)}.` : '';

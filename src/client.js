@@ -77,7 +77,7 @@
 
   const dataTag = document.getElementById('catalog');
   if (!dataTag) return;
-  const { known, confirmed, current, discovered = {} } = JSON.parse(dataTag.textContent);
+  const { known, confirmed, current, discovered = {}, styleKey } = JSON.parse(dataTag.textContent);
   const $ = id => document.getElementById(id);
   const PAGE = 24;
   const HEAD = /^(hair|hat|glasses|beard|brow|eye|ear|nose|mouth|jaw|face|cheek|lipstick|blush|pupil|skin)/;
@@ -341,6 +341,7 @@
     const tools=el('div','tools');
     const t=tag(key,id);
     const origin=(discovered[key]||[]).includes(id)?'Discovery':(confirmed[key]||[]).includes(id)?'Previously worn':'Wardrobe';
+    studio.annotate(box,key,id);
     box.append(thumb(key,id),el('p','sub',origin),tools);
     tools.append(button('Try on',()=>{dialog.close();choose(key,id);}),button('Copy ID',()=>copy(id)),button(favorites.has(t)?'Unfavourite':'Favourite',()=>{toggle(key,id);dialog.close();}));
     const add=button('New folder',()=>{
@@ -360,6 +361,7 @@
   function decorate(tile,key,id){
     tile.dataset.item=tag(key,id);
     tile.classList.toggle('on',Number(typed()[key]??current[key])===id);
+    studio.bind(tile,key,id);
     tile.oncontextmenu=e=>{e.preventDefault();inspect(key,id);};
     tile.ondblclick=()=>inspect(key,id);
     const cell=el('div','cell');
@@ -466,10 +468,12 @@
   tabs.append(button('Items',()=>route('#picker')),button('Equipped',()=>route('#studio')),button('Exact IDs',()=>route('#manual')),button('Worn finds',()=>route('#finds')));
   panel.prepend(tabs);
   const sections={picker:$('picker'),looks:$('looks'),manual:$('manual'),finds:$('finds'),studio:equipped,stars:rack};
+  const studio=installStudio({Locker,form,el,button,read,write,tell,open,dialog,download,copy,allowed,lookWith,words,typed,replace,choose,current,locked,look,img,saved,thumb,panel,sections,route,known,discovered,styleKey,frame,inspect,confirmed});
   function route(hash){
     const name=Object.hasOwn(sections,hash.slice(1))?hash.slice(1):'picker';
     for(const [key,node] of Object.entries(sections))if(node)node.hidden=key!==name;
-    Locker.active(({studio:'Studio',looks:'Fits',stars:'Favourites'})[name]||'Wardrobe');
+    studio.render(name);
+    Locker.active(({studio:'Studio',looks:'Fits',stars:'Favourites',lab:'Lab',database:'Database',photo:'Photo',backups:'Backups',activity:'Activity'})[name]||'Wardrobe');
     mode='all';field.value='';$('picker').querySelector('.heading').after(field);
     if(name==='manual')$('manual').open=true;
     if(name==='studio')builder();
@@ -486,7 +490,7 @@
   grip.onpointermove=e=>{if(grip.hasPointerCapture(e.pointerId))document.body.style.setProperty('--height',Math.max(205,Math.min(innerHeight*.62,e.clientY))+'px');};
   document.addEventListener('keydown',e=>{
     if(dialog.open||e.target.matches('input,textarea,select'))return;
-    if(e.key==='Escape')look.classList.remove('expanded');
+    if(e.key==='Escape')look.classList.remove('expanded','cinema');
     if(e.key==='ArrowLeft'||e.key==='ArrowRight')turn(e.key==='ArrowLeft'?-1:1);
     if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();(e.shiftKey?redoBtn:undoBtn).click();}
   });
@@ -496,7 +500,7 @@
   if(prefs.draft!==false && !location.hash.startsWith('#try=') && draft?.base===saved.split('?')[1] && Object.keys(draft.value||{}).length && !Object.keys(typed()).length && !document.querySelector('main>.msg.good')){
     replace(draft.value);tell('Draft restored · Reset to discard');
   }
-  onEdit=()=>{remember();if(!equipped.hidden)builder();};
+  onEdit=()=>{remember();studio.edited();if(!equipped.hidden)builder();};
   remember();
   route(location.hash);
 

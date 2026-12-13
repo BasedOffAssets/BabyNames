@@ -1,7 +1,7 @@
 // Tries a range of IDs for one item and records which ones Bitmoji keeps.
 const MAX_IDS = 50;
-const SETTLE_MS = 2000; // wait before reading a save back
-const PAUSE_MS = 3000; // wait between IDs
+const SETTLE_MS = 1000; // wait before reading a save back
+const PAUSE_MS = 1000; // wait between IDs
 const MAX_ERRORS_IN_A_ROW = 3;
 
 const wait = ms => new Promise(r => setTimeout(r, ms));

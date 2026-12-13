@@ -1,6 +1,7 @@
 const { ChannelType, Client, GatewayIntentBits, MessageFlags, REST, Routes, SlashCommandBuilder } = require('discord.js');
 const { parseChanges, fetchAvatar, saveAvatar } = require('./bitmoji');
 const store = require('./store');
+const { startWeb } = require('./web');
 
 const discordToken = process.env.DISCORD_TOKEN;
 if (!discordToken) { console.error('Set DISCORD_TOKEN in your environment.'); process.exit(1); }
@@ -159,5 +160,9 @@ client.on('interactionCreate', async i => {
     }
   }
 });
+
+if (process.env.SITE_PASSWORD) {
+  startWeb({ password: process.env.SITE_PASSWORD, port: process.env.PORT || 3000, items: ITEMS, state, persist, store });
+}
 
 client.login(discordToken);

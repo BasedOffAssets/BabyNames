@@ -14,6 +14,11 @@ The bot reads your current avatar from Bitmoji, applies your changes and saves i
 The token is saved to `DATA_DIR` (default `/data`; mount a persistent volume there), so you only run
 `/bitmoji-setup` again if Bitmoji rejects the token. The bot tells you when that happens.
 
+## Website (optional)
+Set `SITE_PASSWORD` (use a long one) to turn on a private website with the same features.
+On Railway, add a domain to the service to reach it. It shows only the last 4 characters of tokens
+and never posts them to the log channel or webhook.
+
 ## Run
     npm install
     DISCORD_TOKEN=your-discord-bot-token npm start

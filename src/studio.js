@@ -53,6 +53,7 @@ function installStudio(ctx){
   const post=body=>request('/backups',{method:'POST',body:new URLSearchParams({...body,_csrf:document.querySelector('meta[name="csrf"]').content})});
   const names={lab:'The Lab',database:'Item database',photo:'Photo studio',backups:'Backups',activity:'Activity'};
   for(const name of Object.keys(names)){const n=el('section','workpage');n.hidden=true;sections[name]=n;panel.append(n);}
+  const paper=el('div','poster','LOCKER');paper.setAttribute('aria-hidden','true');look.prepend(paper);
   const scenes={Carbon:'#18191c',Chalk:'#787978',Merlot:'#4d202f',Harbour:'#24354b',Pine:'#20362f',Dusk:'#4c394b'};
   const backdrop=name=>{
     if(Object.hasOwn(scenes,name))look.style.setProperty('--studio',scenes[name]);
@@ -62,6 +63,9 @@ function installStudio(ctx){
   if(read('scene',''))backdrop(read('scene',''));
   const cinema=button('Cinema',()=>look.classList.toggle('cinema'),'cinema-toggle');
   look.append(cinema);
+  const hero=el('div','introline');
+  hero.append(el('span','','01 / Collection'),el('span','',styleKey+' · '+Object.values(known).reduce((sum,a)=>sum+a.length,0).toLocaleString()+' options'));
+  $('picker').prepend(hero);
   const annotated=read('annotations',{}),results=read('previews',{});
   let saveTimer,hoverTimer,hover,revision=0,tab='',databasePromise;
   const allRows=()=>databasePromise ||= request('/database').catch(e=>{databasePromise=null;throw e;});
@@ -433,7 +437,7 @@ function installStudio(ctx){
     const seq=++revision;tab=name;cleanup?.();cleanup=null;
     for(const [key] of entries(names))if(key!==name)sections[key].replaceChildren();
     if(!Object.hasOwn(names,name))return;
-    const box=sections[name];box.replaceChildren(el('h2','',names[name]));
+    const box=sections[name];box.replaceChildren(el('p','tag','Locker / 04'),el('h2','',names[name]));
     if(name==='lab')return lab(box);
     if(name==='photo'){cleanup=photo(box);return;}
     const wait=desc('Loading…');box.append(wait);
@@ -446,7 +450,7 @@ function installStudio(ctx){
       if(name==='backups')backups(box,data);
     }).catch(e=>{if(seq===revision)box.append(desc(e.message),button('Retry',()=>render(name)));});
   }
-  const scene=select({Theme:'Lighting',...Object.fromEntries(Object.keys(scenes).map(k=>[k,k]))},'Studio environment');
+  const scene=select({Theme:'Theme',...Object.fromEntries(Object.keys(scenes).map(k=>[k,k]))},'Studio environment');
   scene.value=read('scene','Theme');scene.onchange=()=>backdrop(scene.value);
   scene.className='scene';document.querySelector('.look-head').append(scene);
   const check=desc('');check.className='compat';

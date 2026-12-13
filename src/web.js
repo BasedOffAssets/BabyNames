@@ -29,7 +29,7 @@ const previewUrl = ({ gender, style, option_ids }) => {
 // Only the fitting room uses the editor. Keep preferences on every page.
 const readScript = name => fs.readFileSync(path.join(__dirname, name), 'utf8');
 const SHARED = readScript('locker.js');
-const EDITOR = [SHARED, readScript('collection.js'), readScript('studio.js'), readScript('client.js')].join('\n;\n');
+const EDITOR = [SHARED, readScript('outfits.js'), readScript('collection.js'), readScript('studio.js'), readScript('client.js')].join('\n;\n');
 const SCRIPT_HASHES = [SHARED, EDITOR].map(script => "'sha256-" + sha(script).toString('base64') + "'").join(' ');
 // Known item IDs, keyed by "gender-style".
 const CATALOG = require('./catalog.json');
@@ -88,7 +88,7 @@ const note = message => message ? `<p class="msg${/^(Bitmoji confirms|Token save
 const page = (body, { narrow = false, editor = false, action = '' } = {}) => `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 40 40%27%3E%3Crect width=%2740%27 height=%2740%27 rx=%278%27/%3E%3Cpath fill=%27white%27 d=%27M13 6h8l-7 21h15l-3 7H4zM25 6h8l-5 16h-8z%27/%3E%3C/svg%3E"><title>Locker · Bitmoji studio</title><meta name="description" content="A private panel for changing the item IDs on your own Bitmoji.">
 <style>${CSS}\n.panel:has(#finds:target) nav a[href="#finds"]{color:var(--accent);border-color:currentColor}</style></head><body>
-<header class="top"><div class="top-in"><h1><svg viewBox="0 0 36 32" width="36" height="32" fill="currentColor" aria-hidden="true"><path d="M10 2h9l-8 21h10l-3 7H0zm13 0h9l-6 17h-9zm3 21h9l-3 7h-9z"/></svg>LOCKER</h1><span class="brand">Avatar studio</span>${action}</div></header>
+<header class="top"><div class="top-in"><h1><svg viewBox="0 0 36 32" width="36" height="32" fill="currentColor" aria-hidden="true"><path d="M10 2h9l-8 21h10l-3 7H0zm13 0h9l-6 17h-9zm3 21h9l-3 7h-9z"/></svg>LOCKER</h1><span class="brand">Studio / 04</span>${action}</div></header>
 <main${narrow ? ' class="narrow"' : ''}>
 ${body}</main><script>${editor ? EDITOR : SHARED}</script></body></html>`;
 
@@ -154,19 +154,8 @@ function scanPage(store, results, query, message = '', avatar) {
     (n<pages?'<a href="'+url+(n+1)+'">Next</a>':'')+'</div>'+log,{action:scanLink});
 }
 
-const loginForm = message => page(`<div class="portal" aria-hidden="true">
-<svg viewBox="0 0 500 500" fill="none">
-<defs>
- <linearGradient id="metal" x1="0" y1="0" x2=".6" y2="1"><stop stop-color="#fff"/><stop offset=".33" stop-color="#e7dfff"/><stop offset=".7" stop-color="#a788ff"/><stop offset="1" stop-color="#6035da"/></linearGradient>
- <linearGradient id="arc"><stop stop-color="#b990ff" stop-opacity=".12"/><stop offset=".55" stop-color="#bf99ff"/><stop offset="1" stop-color="#8469ff" stop-opacity=".24"/></linearGradient>
- <radialGradient id="pearl" cx=".3" cy=".2" r=".85"><stop stop-color="white"/><stop offset=".36" stop-color="#b6a1ff"/><stop offset=".85" stop-color="#5e32cf"/><stop offset="1" stop-color="#301881"/></radialGradient>
-</defs>
-<g stroke="url(#arc)"><circle cx="250" cy="250" r="176"/><circle cx="250" cy="250" r="207" stroke-dasharray="1 7" stroke-width="2"/><ellipse cx="250" cy="250" rx="249" ry="108" transform="rotate(-28 250 250)"/></g>
-<g class="orbit"><circle cx="250" cy="74" r="12" fill="url(#pearl)"/><circle cx="250" cy="426" r="6" fill="white"/></g>
-<circle cx="59" cy="382" r="20" fill="url(#pearl)"/><circle cx="422" cy="104" r="5" fill="#f3edff"/>
-<g transform="translate(147 155) scale(6)"><path fill="#482b9e" transform="translate(0 1.2)" d="M10 2h9l-8 21h10l-3 7H0zm13 0h9l-6 17h-9zm3 21h9l-3 7h-9z"/><path fill="url(#metal)" d="M10 2h9l-8 21h10l-3 7H0zm13 0h9l-6 17h-9zm3 21h9l-3 7h-9z"/></g>
-</svg></div><div class="panel">${note(message)}<form method="post" action="/login"><p class="eyebrow">Private studio</p><h2>Welcome back</h2><label for="p">Password</label>
-<input id="p" name="password" type="password" autocomplete="current-password" required autofocus>${security.factor()?'<label for="code">Authenticator or recovery code</label><input name="code" id="code" required maxlength="32" autocapitalize="none" autocomplete="one-time-code">':''}<button class="primary">Enter studio <span aria-hidden="true">→</span></button></form></div>`, { narrow: true });
+const loginForm = message => page(`${note(message)}<div class="panel"><form method="post" action="/login"><h2>Open your locker</h2><label for="p">Password</label>
+<input id="p" name="password" type="password" autocomplete="current-password" required autofocus>${security.factor()?'<label for="code">Authenticator or recovery code</label><input name="code" id="code" required maxlength="32" autocapitalize="none" autocomplete="one-time-code">':''}<button class="primary">Sign in</button></form></div>`, { narrow: true });
 
 function startWeb({ password, port, items, state, persist, store }) {
   const sessions = new Map();
@@ -240,13 +229,18 @@ function startWeb({ password, port, items, state, persist, store }) {
   // The changes typed into the form, as { category: id }.
   const readChanges = form => {
     const changes = {};
-    for (const name of items) {
+    for (const name of new Set(['outfit', ...items])) {
       const v = (form.get(name) ?? '').trim();
       if (v === '') continue;
       if (!/^(-1|\d+)$/.test(v)) throw new Error(`${name} must be a whole number.`);
       changes[name] = Number(v);
     }
-    return Object.assign(changes, parseChanges(form.get('other') ?? ''));
+    const extra = parseChanges(form.get('other') ?? '');
+    const merged = { ...changes, ...extra };
+    if (changes.outfit !== undefined) merged.outfit = changes.outfit;
+    if (merged.outfit !== undefined && (!Number.isSafeInteger(merged.outfit) || merged.outfit < -1))
+      throw new Error('Invalid outfit ID.');
+    return merged;
   };
 
   const savedLooks = avatar => {
@@ -263,11 +257,11 @@ function startWeb({ password, port, items, state, persist, store }) {
   // draft: what was typed, so the fitting room is not emptied when the page reloads.
   const dashboard = (message, avatar, draft = new URLSearchParams()) => {
     const current = avatar?.option_ids;
-    const look = avatar ? `<section class="look"><div class="look-head"><h2 id="look-title">Your look</h2><p class="sub" id="look-hint" role="status"></p></div>
+    const look = avatar ? `<section class="look"><div class="look-head"><span class="tag">Fitting room</span><h2 id="look-title">Your Bitmoji now</h2><p class="sub" id="look-hint" role="status"></p></div>
 <div id="stage" class="stage"><div id="figure" class="figure"><div id="hop" class="hop"><img id="avatar" src="${esc(previewUrl(avatar))}" alt="Your current Bitmoji" draggable="false"></div></div></div>
 <div class="turn" hidden><button type="button" id="left" aria-label="Turn left">↶</button><span class="sub">Drag to rotate</span><button type="button" id="right" aria-label="Turn right">↷</button></div>
 <div class="actions"><button class="primary" form="items">Save to Bitmoji</button><button type="button" id="surprise" hidden>Shuffle</button><button type="button" id="undo" hidden>Reset</button></div></section>` : '';
-    const fields = items.map(n => `<div><label for="${n}">${n[0].toUpperCase()}${n.slice(1)}${current?.[n] !== undefined ? ` <span>now ${esc(current[n])}</span>` : ''}</label>
+    const fields = [...new Set(['outfit', ...items])].map(n => `<div><label for="${n}">${n==='outfit'?'Outfit ID':n[0].toUpperCase()+n.slice(1)}${current?.[n] !== undefined ? ` <span>now ${esc(current[n])}</span>` : ''}</label>
 <input id="${n}" name="${n}" type="number" min="-1" step="1" placeholder="Keep" value="${esc(draft.get(n) ?? '')}"></div>`).join('');
     const history = store.history().reverse().map(e => {
       const [kind, label] = e.rejectedAt ? ['bad', 'Rejected'] : e.lastOkAt ? ['good', 'Working'] : ['', 'Not tried yet'];

@@ -51,23 +51,23 @@ function findAvatar(node, parent = {}) {
 
 // Read your current avatar and return a save-ready payload.
 async function fetchAvatar(token) {
-  const res = await fetch(API, { headers: headers(token) });
+  const res = await fetch(API, { redirect:'error', signal:AbortSignal.timeout(12000), headers: headers(token) });
   if (!res.ok) throw apiError(`Bitmoji returned ${res.status} when reading your avatar.`, res.status);
   let json;
   try { json = await res.json(); } catch { throw new Error('Bitmoji sent back something that is not JSON.'); }
   const found = findAvatar(json);
-  if (!found) throw new Error(`Could not find your item IDs in Bitmoji's reply (top-level keys: ${Object.keys(json).join(', ')}).`);
+  if (!found) throw new Error(`Could not find your item IDs in Bitmoji's reply.`);
   return { gender: Number(found.gender ?? 1), style: Number(found.style ?? 5), mode: 'edit', option_ids: { ...found.option_ids } };
 }
 
 async function saveAvatar(payload, token) {
   const res = await fetch(API, {
-    method: 'POST',
+    method: 'POST', redirect:'error', signal:AbortSignal.timeout(12000),
     headers: { ...headers(token), 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   });
   const text = await res.text();
-  if (!res.ok) throw apiError(`Bitmoji returned ${res.status}: ${text.slice(0, 200)}`, res.status);
+  if (!res.ok) throw apiError(`Bitmoji returned ${res.status}`, res.status);
   try { return JSON.parse(text); } catch { return {}; }
 }
 

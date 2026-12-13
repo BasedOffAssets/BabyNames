@@ -7,27 +7,34 @@ const dir = process.env.DATA_DIR || '/data';
 const file = path.join(dir, 'state.json');
 const historyFile = path.join(dir, 'token-history.json');
 
+const sec=require('./security');
 function load() {
-  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return {}; }
+  let saved;
+  try { saved=JSON.parse(fs.readFileSync(file,'utf8')); }
+  catch(e){if(e.code==='ENOENT')return {};throw e;}
+  if(saved.box)return sec.unseal(saved,'settings');
+  // Upgrade legacy data only after successful authenticated encryption.
+  sec.atomic(file,sec.seal(saved,'settings'));
+  return saved;
 }
-
 function save(state) {
-  try {
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, JSON.stringify(state), { mode: 0o600 });
-    return true;
-  } catch (e) {
-    console.error(`Could not save settings (${e.code || e.message}); they will be lost on restart.`);
-    return false;
-  }
+  try { sec.atomic(file,sec.seal(state,'settings'));return true; }
+  catch {console.error('Could not persist encrypted settings.');return false;}
 }
 
-// Token history: when each token was added, last worked and was rejected.
-// The full token is kept (file mode 0600, on your own volume), so you can see exactly which one changed.
+const fingerprint = token => sec.digest(token).toString('hex').slice(0,24);
+// Logs contain irreversible fingerprints only.
 const MAX_TOKENS = 30;
 
 function history() {
-  try { return JSON.parse(fs.readFileSync(historyFile, 'utf8')); } catch { return []; }
+  let rows;
+  try {rows=JSON.parse(fs.readFileSync(historyFile,'utf8'));}
+  catch(e){if(e.code==='ENOENT')return [];throw e;}
+  if(rows.some(r=>Object.hasOwn(r,'token'))){
+    rows=rows.map(({token,fp,addedAt,lastOkAt,rejectedAt,status})=>({fp:token?fingerprint(token):fp,addedAt,lastOkAt,rejectedAt,status}));
+    sec.atomic(historyFile,rows);
+  }
+  return rows;
 }
 
 // event: 'added' | 'ok' | 'rejected'; status is the HTTP code for 'rejected'.
@@ -35,9 +42,9 @@ function history() {
 function logToken(token, event, status, now = Date.now()) {
   if (!token) return false;
   const list = history();
-  let entry = list.find(e => e.token === token && !e.rejectedAt);
+  let entry = list.find(e => e.fp === fingerprint(token) && !e.rejectedAt);
   if (!entry) {
-    entry = { token, addedAt: now };
+    entry = { fp:fingerprint(token), addedAt: now };
     list.push(entry);
   }
   const firstOk = event === 'ok' && !entry.lastOkAt;
@@ -45,7 +52,7 @@ function logToken(token, event, status, now = Date.now()) {
   if (event === 'rejected') { entry.rejectedAt = now; entry.status = status; }
   try {
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(historyFile, JSON.stringify(list.slice(-MAX_TOKENS)), { mode: 0o600 });
+    sec.atomic(historyFile,list.slice(-MAX_TOKENS));
   } catch (e) {
     console.error(`Could not save token history (${e.code || e.message}).`);
   }

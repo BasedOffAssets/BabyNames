@@ -6,7 +6,8 @@ const fs = require('fs');
 const path = require('path');
 const { parseChanges, fetchAvatar, saveAvatar } = require('./bitmoji');
 
-const SESSION_MS = 12 * 60 * 60 * 1000;
+const security = require('./security');
+const SESSION_MS = 8 * 60 * 60 * 1000;
 const MAX_FAILS = 10;
 const FAIL_WINDOW_MS = 15 * 60 * 1000;
 
@@ -151,15 +152,76 @@ function scanPage(store, results, query, message = '', avatar) {
 }
 
 const loginForm = message => page(`${note(message)}<div class="panel"><form method="post" action="/login"><h2>Open your locker</h2><label for="p">Password</label>
-<input id="p" name="password" type="password" autocomplete="current-password" required autofocus><button class="primary">Sign in</button></form></div>`, { narrow: true });
+<input id="p" name="password" type="password" autocomplete="current-password" required autofocus>${security.factor()?'<label for="code">Authenticator or recovery code</label><input name="code" id="code" required maxlength="32" autocapitalize="none" autocomplete="one-time-code">':''}<button class="primary">Sign in</button></form></div>`, { narrow: true });
 
 function startWeb({ password, port, items, state, persist, store }) {
-  const sessions = new Map(); // session id -> expiry
+  const sessions = new Map();
   let fails = [];
   let busy = false;
-
-  const sessionId = req => /(?:^|;\s*)sid=([a-f0-9]{64})/.exec(req.headers.cookie ?? '')?.[1];
-  const signedIn = req => (sessions.get(sessionId(req)) ?? 0) > Date.now();
+  const sessionId = req => /(?:^|;\s*)__Host-locker=([a-f0-9]{64})(?:;|$)/.exec(req.headers.cookie || '')?.[1];
+  function session(req) {
+    const id=sessionId(req);
+    const value=sessions.get(id);
+    const now=Date.now();
+    if(!value)return null;
+    if(now>=value.expiry || now-value.active>=30*60000){sessions.delete(id);return null;}
+    if(req.url!=='/collection')value.active=now;
+    return value;
+  }
+  const signedIn=req=>Boolean(session(req));
+  function issue(req,res){
+    const id=security.random(), now=Date.now();
+    sessions.delete(sessionId(req));
+    for(const [key,v] of sessions)if(now>=v.expiry||now-v.active>=30*60000)sessions.delete(key);
+    while(sessions.size>=4)sessions.delete(sessions.keys().next().value);
+    sessions.set(id,{expiry:now+SESSION_MS,active:now,csrf:security.random(),attempts:[]});
+    return send(res,303,'',{Location:'/', 'Set-Cookie':cookie(id,SESSION_MS/1000)});
+  }
+  function guard(req,form){
+    const auth=session(req);
+    if(!auth || !same(form.get('_csrf')||'',auth.csrf))return false;
+    return true;
+  }
+  const passwordField='<label for="confirm-password">Current site password</label><input id="confirm-password" type="password" name="password" autocomplete="current-password" required>';
+  const otpField='<label for="otp">Authenticator or recovery code</label><input id="otp" name="code" autocomplete="one-time-code" autocapitalize="none" maxlength="32" required>';
+  function securityPage(message=''){
+    const active=!!security.factor();
+    return page('<a href="/">← Locker</a><h2>Security</h2>'+note(message)+
+      '<p class="intro">Two-factor sign-in is '+(active?'on':'off')+'. Sessions expire after 30 minutes idle or 8 hours total.</p>'+
+      '<form method="post" action="/security/'+(active?'disable':'start')+'">'+passwordField+(active?otpField:'')+
+      '<button class="primary">'+(active?'Disable two-factor sign-in':'Set up authenticator')+'</button></form>'+
+      '<form method="post" action="/security/end"><button class="quiet">Sign out on all devices</button></form>');
+  }
+  function changeAccess(req,res,path,form){
+    const auth=session(req);
+    if(path==='/security/end'){
+      sessions.clear();
+      return send(res,303,'',{Location:'/', 'Set-Cookie':cookie('',0)});
+    }
+    auth.attempts=auth.attempts.filter(t=>Date.now()-t<FAIL_WINDOW_MS);
+    if(auth.attempts.length>=5)return send(res,429,securityPage('Wait 15 minutes before trying again.'));
+    auth.attempts.push(Date.now());
+    if(path==='/security/confirm'){
+      const pending=auth.setup;
+      const codes=pending && pending.until>Date.now() && security.enable(pending.secret,form.get('code')||'');
+      if(!codes)return send(res,400,securityPage('Code invalid or setup expired. Start again.'));
+      for(const id of sessions.keys())if(id!==sessionId(req))sessions.delete(id);
+      delete auth.setup;
+      auth.attempts=[];
+      return send(res,200,page('<h2>Two-factor sign-in enabled</h2><p class="intro">Save these single-use recovery codes in your password manager. They will only appear once. Other sessions have been signed out.</p><pre>'+codes.join('\n')+'</pre><a href="/">Return to Locker</a>'));
+    }
+    if(!same(form.get('password')||'',password))return send(res,403,securityPage('Could not confirm your identity.'));
+    if(path==='/security/start' && !security.factor()){
+      auth.setup={secret:crypto.randomBytes(20),until:Date.now()+600000};
+      auth.attempts.pop();
+      return send(res,200,page('<h2>Connect authenticator</h2><p class="intro">In your authenticator app, add a time-based account named Locker. Enter this setup key manually. Keep it private.</p><code style="overflow-wrap:anywhere">'+security.base32(auth.setup.secret)+'</code>'+
+        '<form method="post" action="/security/confirm"><label for="code">Six-digit code</label><input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" required><button class="primary">Confirm and enable</button></form><a href="/security">Cancel</a>'));
+    }
+    if(path==='/security/disable' && security.factor() && security.verify(form.get('code')||'')){
+      security.disable();sessions.clear();return issue(req,res);
+    }
+    return send(res,400,securityPage('Could not confirm that change.'));
+  }
 
   // The changes typed into the form, as { category: id }.
   const readChanges = form => {
@@ -196,10 +258,10 @@ function startWeb({ password, port, items, state, persist, store }) {
     const history = store.history().reverse().map(e => {
       const [kind, label] = e.rejectedAt ? ['bad', 'Rejected'] : e.lastOkAt ? ['good', 'Working'] : ['', 'Not tried yet'];
       const detail = [`Added ${date(e.addedAt)}`, e.lastOkAt && `last worked ${date(e.lastOkAt)}`, e.rejectedAt && `rejected ${date(e.rejectedAt)} (HTTP ${esc(e.status ?? '?')})`].filter(Boolean);
-      return `<li><div><code>•••• ${esc(String(e.token ?? e.fp).slice(-4))}</code><p class="sub">${detail.map(d => `<span>${d}</span>`).join('')}</p></div><span class="chip ${kind}">${label}</span></li>`;
+      return `<li><div><code>Fingerprint ${esc(String(e.fp).slice(-8))}</code><p class="sub">${detail.map(d => `<span>${d}</span>`).join('')}</p></div><span class="chip ${kind}">${label}</span></li>`;
     }).join('');
     const tokenForm = `<form method="post" action="/token"><label for="t">bitmoji_bsauth_token cookie value</label>
-<input id="t" name="token" type="password" autocomplete="off" required><button class="${state.token ? 'quiet' : 'primary'}">Save token</button></form>`;
+<input id="t" name="token" type="password" autocomplete="off" required>${passwordField}<button class="${state.token ? 'quiet' : 'primary'}">Save token</button></form>`;
     let discovered = {};
     let warning = '';
     if (avatar) {
@@ -226,7 +288,7 @@ ${state.token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) : ''
       : `<section><h2>Add your token</h2><p class="sub intro">You need this before you can change anything.</p>${tokenForm}</section>`}
 <section><h2>Token history</h2><ul class="history">${history || '<li class="sub">No tokens yet.</li>'}</ul></section></div>`;
     return page(`${note(message)}${look ? `<div class="bench">${look}${work}</div>` : work}`,
-    { action: scanLink + '<form method="post" action="/logout"><button>Sign out</button></form>' });
+    { action: scanLink + '<a class="secureLink" href="/security" aria-label="Security" title="Security"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6zM8 12l3 3 5-6"/></svg></a>' + '<form method="post" action="/logout"><button>Sign out</button></form>' });
   };
 
   const currentAvatar = async () => {
@@ -253,7 +315,7 @@ ${state.token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) : ''
       const missed = Object.entries(changes).filter(([k, v]) => after[k] !== v).map(([k, v]) => `${k} (wanted ${v}, now ${after[k]})`);
       return missed.length ? `Bitmoji accepted the save but did NOT apply: ${missed.join(', ')}.` : `Bitmoji confirms: ${Object.keys(changes).join(', ')} changed.`;
     } catch (e) {
-      if (!e.auth) return `Error: ${e.message}`;
+      if (!e.auth) return 'Could not save. Check the item values and try again.';
       store.logToken(token, 'rejected', e.status);
       if (state.token === token) { state.token = null; persist(); }
       return `Bitmoji rejected your token (HTTP ${e.status}). Add a fresh one.`;
@@ -261,7 +323,18 @@ ${state.token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) : ''
   }
 
   const send = (res, status, html, extra = {}) => {
+    const auth=sessions.get(sessionId(res.req));
+    if(auth && html.startsWith('<!doctype html>')){
+      const hidden='<input type="hidden" name="_csrf" value="'+auth.csrf+'">';
+      html=html.replace('<head>','<head><meta name="csrf" content="'+auth.csrf+'">')
+        .replace(/<form\b[^>]*method="post"[^>]*>/g,tag=>tag+hidden);
+    }
     res.writeHead(status, {
+      'Strict-Transport-Security':'max-age=31536000',
+      'Permissions-Policy':'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+      'Cross-Origin-Opener-Policy':'same-origin',
+      'Cross-Origin-Resource-Policy':'same-origin',
+      'X-Frame-Options':'DENY',
       'Content-Type': 'text/html; charset=utf-8',
       'Cache-Control': 'no-store',
       'Content-Security-Policy': `default-src 'none'; img-src ${PREVIEW} data:; connect-src 'self' ${PREVIEW}; script-src ${SCRIPT_HASH}; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
@@ -271,15 +344,16 @@ ${state.token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) : ''
     });
     res.end(html);
   };
-  const cookie = (value, maxAge) => `sid=${value}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=${maxAge}`;
+  const cookie = (value, maxAge) => `__Host-locker=${value}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=${maxAge}`;
 
   const readForm = (req, limit = 10000) => new Promise((resolve, reject) => {
     req.setEncoding("utf8");
-    let body = '';
+    let body = '', size=0;
     req.on('data', chunk => {
-      if (body.length > limit) return;
-      body += chunk;
-      if (body.length > limit) reject(new scanner.Notice('Request too large. Split the input into smaller files.'));
+      if (size > limit) return;
+      size+=Buffer.byteLength(chunk);
+      if(size<=limit)body+=chunk;
+      if (size > limit) reject(new scanner.Notice('Request too large. Split the input into smaller files.'));
     });
     req.on('end', () => resolve(new URLSearchParams(body)));
     req.on('error', reject);
@@ -287,6 +361,15 @@ ${state.token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) : ''
 
   async function handle(req, res) {
     const path = req.url.split('?')[0];
+    if(req.method==='POST'){
+      const host=process.env.RAILWAY_PUBLIC_DOMAIN || req.headers.host;
+      const source=req.headers.origin;
+      if(!host || source!=='https://'+host || (req.headers['sec-fetch-site'] && req.headers['sec-fetch-site']!=='same-origin')){
+        return send(res,403,page('<p>Open Locker directly and try again.</p><a href="/">Reload</a>'));
+      }
+      if(!/^application\/x-www-form-urlencoded(?:;|$)/i.test(req.headers['content-type']||''))return send(res,415,'Unsupported form');
+    }
+    if(req.method==='GET' && path==='/security')return signedIn(req)?send(res,200,securityPage()):send(res,401,loginForm('Sign in, then open the shield icon for Security.'));
     if (req.method === 'GET' && path === '/') {
       return send(res, 200, signedIn(req) ? dashboard('', await currentAvatar()) : loginForm());
     }
@@ -304,6 +387,7 @@ ${state.token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) : ''
         if (req.method === 'GET') return send(res,200,scanPage(store,path === '/results',query,'',path === '/results' && state.token ? await currentAvatar() : null));
         if (req.method !== 'POST' || path !== '/scanner') return send(res,405,page('<p>Method not allowed.</p>'));
         const params = await readForm(req,1000000);
+        if(!guard(req,params))return send(res,403,page('<a href="/">Session changed. Reload Locker.</a>'));
         await scanner.run(params,store);
         return send(res,303,'',{Location:'/results'});
       } catch (err) {
@@ -322,18 +406,18 @@ ${state.token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) : ''
       const form = await readForm(req);
       fails = fails.filter(t => Date.now() - t < FAIL_WINDOW_MS);
       if (fails.length >= MAX_FAILS) return send(res, 429, loginForm('Too many tries. Wait 15 minutes.'));
-      if (!same(form.get('password') ?? '', password)) {
+      if (!same(form.get('password') ?? '', password) || !security.verify((form.get('code')||'').trim())) {
         fails.push(Date.now());
-        return send(res, 401, loginForm('Wrong password.'));
+        return send(res, 401, loginForm('Sign-in failed. Check your details and try again.'));
       }
-      const id = crypto.randomBytes(32).toString('hex');
-      sessions.set(id, Date.now() + SESSION_MS);
-      return send(res, 303, '', { Location: '/', 'Set-Cookie': cookie(id, SESSION_MS / 1000) });
+      return issue(req,res);
     }
 
     if (!signedIn(req)) return send(res, 401, loginForm('Please sign in.'));
     const form = await readForm(req);
 
+    if(!guard(req,form))return send(res,403,page('<a href="/">Session changed. Reload Locker.</a>'));
+    if(path.startsWith('/security/'))return changeAccess(req,res,path,form);
     if (path === '/monitor') {
       const data = scanner.load();
       data.paused = form.get('paused') === '1';
@@ -345,9 +429,17 @@ ${state.token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) : ''
       return send(res, 303, '', { Location: '/', 'Set-Cookie': cookie('', 0) });
     }
     if (path === '/token') {
+      const auth=session(req);
+      auth.attempts=auth.attempts.filter(t=>Date.now()-t<FAIL_WINDOW_MS);
+      if(auth.attempts.length>=5)return send(res,429,securityPage('Wait 15 minutes before trying again.'));
+      if(!same(form.get('password')||'',password)){
+        auth.attempts.push(Date.now());
+        return send(res,403,securityPage('Password confirmation failed. Return to Locker and try again.'));
+      }
       const token = (form.get('token') ?? '').trim();
       // Header values must be printable ASCII.
       if (!/^[\x21-\x7e]+$/.test(token)) return send(res, 400, dashboard('That does not look like a token.'));
+      for(const id of sessions.keys())if(id!==sessionId(req))sessions.delete(id);
       state.token = token;
       store.logToken(token, 'added');
       const stored = persist();
@@ -383,10 +475,15 @@ ${state.token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) : ''
 
   const server = http.createServer((req, res) => {
     handle(req, res).catch(e => {
-      console.error(`Web request failed: ${e.message}`);
+      if(e instanceof scanner.Notice && !res.headersSent)return send(res,413,'Request too large.');
+      console.error('Web request failed',e.name);
       if (!res.headersSent) send(res, 500, page('<p>Something went wrong.</p>'));
     });
   });
+  server.headersTimeout=10000;
+  server.requestTimeout=30000;
+  server.keepAliveTimeout=5000;
+  server.maxRequestsPerSocket=100;
   server.once('close',scanner.monitor(store));
   server.listen(port, () => console.log(`Website listening on port ${port}`));
   return server;

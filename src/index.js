@@ -6,10 +6,11 @@ const { startWeb } = require('./web');
 const discordToken = process.env.DISCORD_TOKEN;
 if (!discordToken) { console.error('Set DISCORD_TOKEN in your environment.'); process.exit(1); }
 
-// Saved to disk so they survive restarts; /bitmoji-setup sets them.
+// Load protected settings and migrate legacy history at startup.
 const saved = store.load();
+store.history();
 const state = {
-  owner: saved.owner || process.env.OWNER_ID || null,
+  owner: process.env.OWNER_ID || saved.owner || null,
   token: saved.token || process.env.BITMOJI_TOKEN || null,
   logChannel: saved.logChannel || process.env.LOG_CHANNEL_ID || null,
 };
@@ -17,11 +18,6 @@ if (state.token) store.logToken(state.token, 'added'); // no-op if it is already
 const persist = () => store.save({ owner: state.owner, token: state.token, logChannel: state.logChannel });
 
 const ITEMS = ['hat', 'hair', 'top', 'bottom', 'footwear', 'outerwear', 'brow', 'eye', 'ear', 'nose', 'mouth', 'jaw'];
-
-const setup = new SlashCommandBuilder()
-  .setName('bitmoji-setup')
-  .setDescription('Set your Bitmoji token (the first person to run this becomes the owner)')
-  .addStringOption(o => o.setName('token').setDescription('Your bitmoji_bsauth_token cookie value').setRequired(true));
 
 const save = new SlashCommandBuilder()
   .setName('bitmoji-save')
@@ -33,28 +29,28 @@ save.addStringOption(o => o.setName('other').setDescription('Anything else, e.g.
 
 const tokenHistory = new SlashCommandBuilder()
   .setName('bitmoji-tokens')
-  .setDescription('Show your Bitmoji tokens and when they were added, last worked and stopped working');
+  .setDescription('Show token fingerprints and when they were added, last worked and stopped working');
 
 const logChannelCommand = new SlashCommandBuilder()
   .setName('bitmoji-logchannel')
   .setDescription('Post token events (added, first worked, rejected) to a channel')
   .addChannelOption(o => o.setName('channel').setDescription('Channel to post in').addChannelTypes(ChannelType.GuildText).setRequired(true));
 
-// Posts the full token to the chosen channel. Returns an error message, or null if it worked.
+// Posts status messages only. Returns an error message, or null if it worked.
 async function postLog(text) {
   const webhook = process.env.LOG_WEBHOOK_URL; // set in Railway, never in the repo
   if (webhook) {
     try {
       const res = await fetch(webhook, {
-        method: 'POST',
+        method: 'POST', redirect:'error', signal:AbortSignal.timeout(8000),
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ content: text, allowed_mentions: { parse: [] } }),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return null;
     } catch (e) {
-      console.error(`Could not post to the log webhook: ${e.message}`);
-      return `Could not post to the log webhook (${e.message}). Check LOG_WEBHOOK_URL.`;
+      console.error('Status notification failed.');
+      return `Could not post to the log webhook. Check LOG_WEBHOOK_URL.`;
     }
   }
   if (!state.logChannel) return null;
@@ -63,19 +59,19 @@ async function postLog(text) {
     await channel.send({ content: text, allowedMentions: { parse: [] } });
     return null;
   } catch (e) {
-    console.error(`Could not post to the log channel: ${e.message}`);
-    return `Could not post in the log channel (${e.message}). Check the bot can see it and send messages there.`;
+    console.error('Status notification failed.');
+    return `Could not post in the log channel. Check the bot can see it and send messages there.`;
   }
 }
 
 const when = ms => `<t:${Math.floor(ms / 1000)}:f>`;
 const showHistory = () => {
   const all = store.history().reverse();
-  if (!all.length) return 'No tokens recorded yet. Run /bitmoji-setup.';
+  if (!all.length) return 'No tokens recorded yet.';
   const lines = all.map(e => {
     const parts = [`added ${when(e.addedAt)}`, e.lastOkAt ? `last worked ${when(e.lastOkAt)}` : 'never confirmed working'];
     parts.push(e.rejectedAt ? `**rejected** ${when(e.rejectedAt)} (HTTP ${e.status ?? '?'})` : 'still valid as far as I know');
-    return `\`${e.token ?? e.fp}\`\n${parts.join(', ')}`;
+    return `\`${e.fp}\`\n${parts.join(', ')}`;
   });
   // Discord replies are capped at 2000 characters, so show as many as fit, newest first.
   let out = '';
@@ -92,7 +88,7 @@ const client = new Client({ intents: [GatewayIntentBits.Guilds] });
 
 client.once('clientReady', async () => {
   const rest = new REST({ version: '10' }).setToken(discordToken);
-  await rest.put(Routes.applicationCommands(client.user.id), { body: [setup, save, tokenHistory, logChannelCommand].map(c => c.toJSON()) });
+  await rest.put(Routes.applicationCommands(client.user.id), { body: [save, tokenHistory, logChannelCommand].map(c => c.toJSON()) });
   console.log(`Logged in as ${client.user.tag}`);
 });
 
@@ -101,15 +97,8 @@ const reply = (i, content) => (i.deferred ? i.editReply(content) : i.reply({ con
 client.on('interactionCreate', async i => {
   if (!i.isChatInputCommand()) return;
 
-  if (i.commandName === 'bitmoji-setup') {
-    if (!state.owner) state.owner = i.user.id;
-    if (i.user.id !== state.owner) return reply(i, 'Only the owner can use this.');
-    state.token = i.options.getString('token').trim();
-    store.logToken(state.token, 'added');
-    const stored = persist();
-    const logError = await postLog(`Token added: \`${state.token}\``);
-    return reply(i, `Token saved${stored ? '' : ' (for now only: no storage volume, so it will be lost on restart)'}. You can use /bitmoji-save now.${logError ? `\n${logError}` : ''}`);
-  }
+  if (!state.owner || i.user.id !== state.owner) return reply(i, 'This command requires the configured owner.');
+  if (i.commandName === 'bitmoji-setup') return reply(i,'Use the private Locker website for account settings.');
 
   if (i.commandName === 'bitmoji-logchannel') {
     if (i.user.id !== state.owner) return reply(i, 'Only the owner can use this.');
@@ -126,8 +115,9 @@ client.on('interactionCreate', async i => {
   }
 
   if (i.commandName === 'bitmoji-save') {
-    if (!state.owner || !state.token) return reply(i, 'Not set up yet. Run /bitmoji-setup with your token.');
+    if (!state.owner || !state.token) return reply(i, 'Not set up yet. Use the private website for setup.');
     if (i.user.id !== state.owner) return reply(i, 'Only the owner can use this.');
+    const token=state.token;
     await i.deferReply({ flags: MessageFlags.Ephemeral });
     try {
       const changes = {};
@@ -137,26 +127,26 @@ client.on('interactionCreate', async i => {
       }
       Object.assign(changes, parseChanges(i.options.getString('other') ?? ''));
       if (!Object.keys(changes).length) throw new Error('Pick at least one thing to change.');
-      const payload = await fetchAvatar(state.token); // starts from your real current look
+      const payload = await fetchAvatar(token); // starts from your real current look
       Object.assign(payload.option_ids, changes);
-      const result = await saveAvatar(payload, state.token);
+      if(state.token!==token)return reply(i,'Account changed. Try again.');
+      const result = await saveAvatar(payload, token);
       // Read it back to confirm Bitmoji really applied the change.
       await new Promise(r => setTimeout(r, 1500));
-      const after = (await fetchAvatar(state.token)).option_ids;
+      const after = (await fetchAvatar(token)).option_ids;
       const missed = Object.entries(changes).filter(([k, v]) => after[k] !== v).map(([k, v]) => `${k} (wanted ${v}, now ${after[k]})`);
-      if (store.logToken(state.token, 'ok')) await postLog(`Token worked for the first time: \`${state.token}\``);
+      if (store.logToken(token, 'ok')) await postLog('Token worked for the first time.');
       const version = result.avatar_version_uuid ? ` Version ${result.avatar_version_uuid.slice(0, 8)}.` : '';
       if (missed.length) return reply(i, `Bitmoji accepted the save but did NOT apply: ${missed.join(', ')}.${version}`);
       return reply(i, `Bitmoji confirms: ${Object.keys(changes).join(', ')} changed.${version} If Snapchat still looks the same, close and reopen Snapchat to refresh it.`);
     } catch (e) {
       if (e.auth) {
-        store.logToken(state.token, 'rejected', e.status);
-        await postLog(`Token rejected (HTTP ${e.status}): \`${state.token}\``);
-        state.token = null;
-        persist();
-        return reply(i, `Bitmoji rejected your token (HTTP ${e.status}). Run /bitmoji-setup with a fresh one. /bitmoji-tokens shows the history.`);
+        store.logToken(token, 'rejected', e.status);
+        await postLog('Token rejected.');
+        if(state.token===token){state.token = null;persist();}
+        return reply(i, `Bitmoji rejected your token (HTTP ${e.status}). Reconnect in Locker. /bitmoji-tokens shows the history.`);
       }
-      return reply(i, `Error: ${e.message}`);
+      return reply(i, 'Could not complete the change. Check the item values and account status.');
     }
   }
 });

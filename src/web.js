@@ -44,6 +44,8 @@ button.ghost{color:var(--muted);background:transparent;border:1px solid var(--li
 .tile{padding:.3rem;color:var(--text);background:var(--field);border:1px solid var(--line);font-size:.75rem;font-weight:500}
 .tile.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
 .tile img,.swatch{display:block;width:100%;height:6rem;object-fit:contain;border-radius:.4rem}
+.wells{display:flex;flex-wrap:wrap;gap:.4rem;margin-bottom:.6rem}
+.wells input{width:2.4rem;height:2.4rem;padding:.15rem;cursor:pointer}
 .pager{display:flex;justify-content:space-between}
 select,#range{margin-bottom:.6rem}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(8.5rem,1fr));gap:.9rem;margin:1.1rem 0}
@@ -107,6 +109,7 @@ function startWeb({ password, port, items, state, persist, store }) {
     const picker = data && state.token ? `<section class="card" id="picker"><h2>Browse items</h2><p class="sub">Tap a picture to try it on, then press Save to Bitmoji.</p>
 <label for="category">Category</label><select id="category"></select>
 <div id="range" hidden><label for="start">Start at ID</label><input id="start" type="number" min="0" step="1"></div>
+<div id="colours" hidden><label>Colours</label><div id="wells" class="wells"></div></div>
 <p class="sub" id="picker-info" role="status"></p><div id="tiles" class="tiles"></div>
 <div class="pager"><button type="button" class="ghost" id="prev">Previous</button><button type="button" class="ghost" id="next">Next</button></div></section>
 <script type="application/json" id="catalog">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>` : '';

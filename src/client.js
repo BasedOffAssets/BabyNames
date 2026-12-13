@@ -35,13 +35,43 @@
   const PAGE = 24;
   const HEAD = /^(hair|hat|glasses|beard|brow|eye|ear|nose|mouth|jaw|face|cheek|lipstick|blush|pupil|skin)/;
   const label = k => k[0].toUpperCase() + k.slice(1).replace(/_/g, ' ');
-  // Categories with a list of IDs first, then the ones that can only be explored by number.
-  const clothes = ['top', 'bottom', 'footwear', 'outerwear', 'sock', ...Object.keys(current)];
+  // One tidy menu. Colour slots such as top_tone2 are not categories of their own.
+  const CLOTHES = ['outfit', 'top', 'bottom', 'footwear', 'outerwear', 'sock'];
   const listed = Object.keys(known);
-  const explore = [...new Set(clothes)].filter(k => k in current && !listed.includes(k) && !k.endsWith('_tone'));
+  const explore = Object.keys(current).filter(k => !listed.includes(k) && !/_tone[0-9]*$/.test(k));
+  const groups = { Clothes: [], 'Hair and accessories': [], Face: [], Body: [], Colours: [] };
   for (const k of [...listed, ...explore]) {
-    $('category').add(new Option(label(k) + (listed.includes(k) ? ` (${known[k].length})` : ' (explore)'), k));
+    const group = k.endsWith('_tone') ? 'Colours'
+      : CLOTHES.includes(k) || explore.includes(k) ? 'Clothes'
+      : /^(hair|hat|glasses|beard)$/.test(k) ? 'Hair and accessories'
+      : /^(body|breast|face_proportion)$/.test(k) ? 'Body' : 'Face';
+    groups[group].push(k);
   }
+  const rank = k => (CLOTHES.indexOf(k) + 1) || 99;
+  groups.Clothes.sort((a, b) => rank(a) - rank(b));
+  for (const [name, keys] of Object.entries(groups)) {
+    if (!keys.length) continue;
+    const group = document.createElement('optgroup');
+    group.label = name;
+    group.append(...keys.map(k => new Option(label(k), k)));
+    $('category').append(group);
+  }
+
+  // Colour pickers for the chosen piece of clothing.
+  const showColours = key => {
+    const slots = Object.keys(current).filter(k => k.startsWith(key + '_tone'))
+      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    $('colours').hidden = !slots.length;
+    $('wells').replaceChildren(...slots.map((slot, i) => {
+      const well = document.createElement('input');
+      well.type = 'color';
+      well.title = well.ariaLabel = `${label(key)} colour ${i + 1}`;
+      const now = Number(typed()[slot] ?? current[slot]);
+      well.value = '#' + (now & 0xffffff).toString(16).padStart(6, '0');
+      well.addEventListener('change', () => { choose(slot, parseInt(well.value.slice(1), 16)); show(); });
+      return well;
+    }));
+  };
   let page = 0;
 
   const choose = (key, id) => {
@@ -58,6 +88,7 @@
     const key = $('category').value, list = known[key];
     const tone = key.endsWith('_tone');
     $('range').hidden = !!list;
+    showColours(key);
     const first = Math.max(0, parseInt($('start').value, 10) || 0);
     const mine = confirmed[key] ?? [];
     const ids = list

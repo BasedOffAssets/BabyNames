@@ -1,7 +1,6 @@
 // Tries a range of IDs for one item and records which ones Bitmoji keeps.
 const MAX_IDS = 50;
-const SETTLE_MS = 1000; // wait before reading a save back
-const PAUSE_MS = 1000; // wait between IDs
+const RECHECK_MS = 1000; // only when a save doesn't show up straight away
 const MAX_ERRORS_IN_A_ROW = 3;
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -11,8 +10,11 @@ const mustStop = e => e.auth || e.status === 429;
 async function scan({ api, store, token, item, from, to, onProgress = async () => {}, shouldStop = () => false, sleep = wait }) {
   const set = async (base, value) => {
     await api.saveAvatar({ ...base, option_ids: { ...base.option_ids, [item]: value } }, token);
-    await sleep(SETTLE_MS);
-    return (await api.fetchAvatar(token)).option_ids[item];
+    const read = async () => (await api.fetchAvatar(token)).option_ids[item];
+    const got = await read();
+    if (got === value) return got;
+    await sleep(RECHECK_MS);
+    return read();
   };
 
   const original = await api.fetchAvatar(token);
@@ -46,7 +48,6 @@ async function scan({ api, store, token, item, from, to, onProgress = async () =
     counts[status]++;
     tested++;
     await onProgress({ tested, total: to - from + 1, counts });
-    if (id < to && !stopped) await sleep(PAUSE_MS);
   }
 
   // Put the original back. No more requests if Bitmoji told us to stop.
@@ -65,7 +66,7 @@ async function restorePending({ api, store, token, sleep = wait }) {
   const avatar = await api.fetchAvatar(token);
   avatar.option_ids[pending.item] = pending.value;
   await api.saveAvatar(avatar, token);
-  await sleep(SETTLE_MS);
+  await sleep(RECHECK_MS);
   if ((await api.fetchAvatar(token)).option_ids[pending.item] !== pending.value) {
     throw new Error(`Could not put your ${pending.item} back to ${pending.value}. Set it with /bitmoji-save, then scan again.`);
   }

@@ -25,7 +25,7 @@ const previewUrl = ({ gender, style, option_ids }) => {
 };
 
 // The page's script lives in client.js. Its hash is allowed by the Content-Security-Policy.
-const SCRIPT = fs.readFileSync(path.join(__dirname, 'client.js'), 'utf8');
+const SCRIPT = ['locker.js','client.js'].map(name=>fs.readFileSync(path.join(__dirname,name),'utf8')).join('\n;\n');
 const SCRIPT_HASH = `'sha256-${sha(SCRIPT).toString('base64')}'`;
 // Known item IDs, keyed by "gender-style".
 const CATALOG = require('./catalog.json');
@@ -82,9 +82,9 @@ function scanFinds(avatar) {
 const note = message => message ? `<p class="msg${/^(Bitmoji confirms|Token saved|Look saved|Look deleted)/.test(message) ? ' good' : ''}" role="status">${esc(message)}</p>` : '';
 
 const page = (body, { narrow = false, action = '' } = {}) => `<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>Locker · Bitmoji studio</title><meta name="description" content="A private panel for changing the item IDs on your own Bitmoji.">
+<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 40 40%27%3E%3Crect width=%2740%27 height=%2740%27 rx=%278%27/%3E%3Cpath fill=%27white%27 d=%27M13 6h8l-7 21h15l-3 7H4zM25 6h8l-5 16h-8z%27/%3E%3C/svg%3E"><title>Locker · Bitmoji studio</title><meta name="description" content="A private panel for changing the item IDs on your own Bitmoji.">
 <style>${CSS}\n.panel:has(#finds:target) nav a[href="#finds"]{color:var(--accent);border-color:currentColor}</style></head><body>
-<header class="top"><div class="top-in"><h1><svg viewBox="0 0 36 32" width="36" height="32" fill="currentColor" aria-hidden="true"><path d="M10 2h9l-8 21h10l-3 7H0zm13 0h9l-6 17h-9zm3 21h9l-3 7h-9z"/></svg>LOCKER</h1><span class="brand">Bitmoji studio</span>${action}</div></header>
+<header class="top"><div class="top-in"><h1><svg viewBox="0 0 36 32" width="36" height="32" fill="currentColor" aria-hidden="true"><path d="M10 2h9l-8 21h10l-3 7H0zm13 0h9l-6 17h-9zm3 21h9l-3 7h-9z"/></svg>LOCKER</h1><span class="brand">Studio / 02</span>${action}</div></header>
 <main${narrow ? ' class="narrow"' : ''}>
 ${body}</main><script>${SCRIPT}</script></body></html>`;
 
@@ -94,6 +94,7 @@ const scanErrors = [];
 function scanPage(store, results, query, message = '', avatar) {
   const state = scanner.load();
   const rows = [...state.rows].reverse();
+  const mode = query.get('view') || '';
   const selected = query.get('category') || '';
   const keys = [...new Set([...scanner.categories,...rows.map(r=>r.key)])].filter(scanner.item).sort();
   const options = '<option value="">All categories</option>' + keys.map(k =>
@@ -102,7 +103,7 @@ function scanPage(store, results, query, message = '', avatar) {
   const log = '<details><summary>Debug log</summary>' +
     [...scanErrors,...state.logs].sort().reverse().slice(0,20).map(l=>'<p style="padding:10px 0;overflow-wrap:anywhere">'+esc(l)+'</p>').join('')+'</details>';
   if (!results) return page(menu + note(message) + `
-    <h2>Scan catalogue</h2>
+    <h2>Scanner</h2><div id="metrics"></div>
     <p class="sub intro">Search the public Bitmoji catalogue or paste a list below. Only listed IDs are checked. Matches are unverified.</p>
     <form method="post" action="/scanner">
     <div class="grid"><div><label for="from">Start ID</label><input name="from" id="from" type="number" required min="0" value="1"></div>
@@ -117,10 +118,18 @@ function scanPage(store, results, query, message = '', avatar) {
     <textarea id="json" name="json" rows="5" style="width:100%;padding:12px;background:#191919;color:white" placeholder='{"hat":[123],"hair":[456]}'></textarea></details>
     <button class="primary">Start Scan</button></form>
     <p class="sub intro">The live list is checked daily and one archive year weekly, when available. Last live check: ${esc(state.checked || 'pending')}. New matches appear on your next wardrobe load. Your avatar stays unchanged.</p>`+log,{action:scanLink});
-  const list = rows.filter(r=>!selected || r.key===selected);
+  const list = rows.filter(r=>{
+    if (selected && r.key!==selected) return false;
+    const h = state.history?.[scanner.pair(r.key,r.id)];
+    if (mode==='missing') return h?.missing;
+    if (mode==='archive') return h?.archive || r.source==='Archive';
+    if (mode==='recent') return r.added && Date.now()-Date.parse(r.added)<30*86400000;
+    if (mode==='import') return r.source==='Import';
+    return true;
+  });
   const pages = Math.max(1,Math.ceil(list.length/60));
   const n = Math.min(pages,Math.max(1,parseInt(query.get('p'),10)||1));
-  const url = '/results?category='+encodeURIComponent(selected)+'&amp;p=';
+  const url = '/results?category='+encodeURIComponent(selected)+'&amp;view='+encodeURIComponent(mode)+'&amp;p=';
   const cards = list.slice((n-1)*60,n*60).map(r => {
     const h = state.history?.[scanner.pair(r.key,r.id)];
     let status = 'Unverified';
@@ -133,9 +142,9 @@ function scanPage(store, results, query, message = '', avatar) {
       (h?'<p class="sub">First seen '+esc(h.first)+'<br>Last seen '+esc(h.last)+'</p>':r.added?'<p>Added '+esc(r.added)+'</p>':'')+
       '<a style="display:block;padding:12px 0;text-decoration:underline" href="/#try='+r.key+':'+r.id+'">Try on ↗</a></li>';
   }).join('');
-  return page(menu+'<h2>Saved IDs</h2><p class="sub intro">Dates reflect observed listings. Missing means absent from a later catalogue check. Rarity and wearability are unverified.</p>'+
-    (state.logs.length ? '<p class="msg good" style="overflow-wrap:anywhere">'+esc(state.logs[0])+'</p>' : '')+
-    '<form class="name-row" method="get" action="/results"><select aria-label="Category" name="category">'+options+'</select><button>Filter</button></form>'+
+  return page(menu+'<h2>The Vault</h2><p class="sub intro">Dates reflect observed listings. Missing means absent from a later catalogue check. Rarity and wearability are unverified.</p>'+
+    '<div class="chips">'+Object.entries({all:'All',recent:'Last 30 days',archive:'Archived',missing:'Missing',import:'Community'}).map(([value,title])=>'<a class="filter" aria-current="'+((mode||'all')===value)+'" href="/results?view='+value+'&amp;category='+encodeURIComponent(selected)+'">'+title+'</a>').join('')+'</div>'+
+    '<form class="name-row" method="get" action="/results"><input type="hidden" name="view" value="'+esc(mode)+'"><select aria-label="Category" name="category">'+options+'</select><button>Filter</button></form>'+
     '<p class="intro">'+list.length+' results</p><ul class="tiles">'+cards+'</ul>'+
     '<div class="pager">'+(n>1?'<a href="'+url+(n-1)+'">Previous</a>':'')+'<span>'+n+' / '+pages+'</span>'+
     (n<pages?'<a href="'+url+(n+1)+'">Next</a>':'')+'</div>'+log,{action:scanLink});
@@ -198,7 +207,7 @@ function startWeb({ password, port, items, state, persist, store }) {
       catch { warning = note('Could not read discoveries. Your regular wardrobe is still available.'); }
     }
     const data = avatar ? { known: CATALOG[`${avatar.gender}-${avatar.style}`] ?? {}, confirmed: store.seen(), discovered, current } : null;
-    const picker = data && state.token ? `<nav aria-label="Studio" style="flex-wrap:wrap"><a href="#picker">Wardrobe</a><a href="#finds">Finds</a><a href="#looks">Looks</a><a href="#manual">Item IDs</a><a href="#account">Account</a></nav>
+    const picker = data && state.token ? `<nav id="fallback" aria-label="Studio" style="flex-wrap:wrap"><a href="#picker">Wardrobe</a><a href="#finds">Finds</a><a href="#looks">Looks</a><a href="#manual">Item IDs</a><a href="#account">Account</a></nav>
 <section id="picker"><div class="heading"><h2>Wardrobe</h2><select aria-label="All categories" id="category"></select></div><p class="sub intro">Select an item to preview it. Save to apply your changes.</p>
 ${warning}<div class="name-row" style="margin-bottom:16px"><button type="button" id="discoveries" aria-pressed="false">Discoveries</button><a href="/results">History ↗</a></div>
 <div id="chips" class="chips" role="group" aria-label="Quick categories"></div>
@@ -255,7 +264,7 @@ ${state.token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) : ''
     res.writeHead(status, {
       'Content-Type': 'text/html; charset=utf-8',
       'Cache-Control': 'no-store',
-      'Content-Security-Policy': `default-src 'none'; img-src ${PREVIEW}; script-src ${SCRIPT_HASH}; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
+      'Content-Security-Policy': `default-src 'none'; img-src ${PREVIEW} data:; connect-src 'self' ${PREVIEW}; script-src ${SCRIPT_HASH}; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
       'Referrer-Policy': 'same-origin',
       'X-Content-Type-Options': 'nosniff',
       ...extra,
@@ -280,6 +289,13 @@ ${state.token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) : ''
     const path = req.url.split('?')[0];
     if (req.method === 'GET' && path === '/') {
       return send(res, 200, signedIn(req) ? dashboard('', await currentAvatar()) : loginForm());
+    }
+    if (req.method === 'GET' && path === '/collection') {
+      if (!signedIn(req)) return send(res,401,'');
+      const data = scanner.load();
+      const summary = {count:data.rows.length, checked:data.checked, logs:data.logs, paused:!!data.paused, runs:data.runs||[]};
+      if (req.url === '/collection?export') summary.rows = data.rows.map(row=>({...row,...data.history?.[scanner.pair(row.key,row.id)]}));
+      return send(res,200,JSON.stringify(summary),{'Content-Type':'application/json'});
     }
     if (path === '/scanner' || path === '/results') {
       if (!signedIn(req)) return send(res,401,loginForm('Please sign in.'));
@@ -318,6 +334,12 @@ ${state.token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) : ''
     if (!signedIn(req)) return send(res, 401, loginForm('Please sign in.'));
     const form = await readForm(req);
 
+    if (path === '/monitor') {
+      const data = scanner.load();
+      data.paused = form.get('paused') === '1';
+      scanner.save(data);
+      return send(res,303,'',{Location:'/scanner'});
+    }
     if (path === '/logout') {
       sessions.delete(sessionId(req));
       return send(res, 303, '', { Location: '/', 'Set-Cookie': cookie('', 0) });

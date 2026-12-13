@@ -209,6 +209,7 @@ async function run(form,store) {
       ' · '+candidates.length+' read · '+(records.length-candidates.length)+' unsupported · '+covered.size+' categories · '+matched+' in range · '+(matched-added)+' duplicates · '+added+
       ' new · '+(Date.now()-started)+' ms';
     if (filter && !covered.has(filter)) throw new Notice('The source has no recognised records in this category. Try another list.');
+    state.runs = [{time:Date.now(),source,added,matched,duplicates:matched-added,ms:Date.now()-started,counts:Object.fromEntries(counts)},...(state.runs||[])].slice(0,40);
     state.logs.unshift(new Date().toISOString()+' · '+summary+' '+[...counts].slice(0,50).map(([k,v])=>k+' +'+v).join(' '));
     state.logs.length = Math.min(20,state.logs.length);
     save(state);
@@ -220,6 +221,7 @@ function monitor(store) {
     for (const archive of [false,true]) {
       try {
         const state = load();
+        if (state.paused) return;
         if (archive && Date.now()-(state.archiveAttempt||0) < 7*86400000) continue;
         if (!archive && state.fullScan === new Date().toISOString().slice(0,10)) continue;
         const params = new URLSearchParams({from:'1'});
@@ -247,4 +249,4 @@ function monitor(store) {
   first.unref(); timer.unref();
   return () => {clearTimeout(first);clearInterval(timer);};
 }
-module.exports = {monitor,wardrobe,observe,run,known,load,Notice,item,pair,categories,extract};
+module.exports = {save,monitor,wardrobe,observe,run,known,load,Notice,item,pair,categories,extract};

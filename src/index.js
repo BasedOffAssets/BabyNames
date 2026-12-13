@@ -13,6 +13,12 @@ const state = {
 };
 const persist = () => store.save({ owner: state.owner, token: state.token });
 
+// The exact 66 option_ids keys the bitmoji.com editor sends (from a real save request).
+const EDITOR_KEYS = new Set([
+  'brow', 'clothing_type', 'ear', 'eye', 'face_proportion', 'hair', 'hair_tone', 'jaw', 'mouth', 'nose', 'pupil_tone', 'skin_tone',
+  ...['bottom', 'footwear', 'hat', 'outerwear', 'top'].flatMap(k => [k, ...Array.from({ length: k === 'hat' ? 9 : 10 }, (_, n) => `${k}_tone${n + 1}`)]),
+]);
+
 const ITEMS = ['hat', 'hair', 'top', 'bottom', 'footwear', 'outerwear', 'brow', 'eye', 'ear', 'nose', 'mouth', 'jaw'];
 
 const setup = new SlashCommandBuilder()
@@ -74,9 +80,13 @@ client.on('interactionCreate', async i => {
       await new Promise(r => setTimeout(r, 1500));
       const after = (await fetchAvatar(state.token)).option_ids;
       const missed = Object.entries(changes).filter(([k, v]) => after[k] !== v).map(([k, v]) => `${k} (wanted ${v}, now ${after[k]})`);
+      const keys = Object.keys(payload.option_ids);
+      const extra = keys.filter(k => !EDITOR_KEYS.has(k));
+      const missing = [...EDITOR_KEYS].filter(k => !keys.includes(k));
+      const diff = `Fields: sent ${keys.length}, editor 66. Extra: ${extra.join(', ') || 'none'}. Missing: ${missing.join(', ') || 'none'}. Id: ${result.id}`;
       const version = result.avatar_version_uuid ? ` Version ${result.avatar_version_uuid.slice(0, 8)}.` : '';
       if (missed.length) return reply(i, `Bitmoji accepted the save but did NOT apply: ${missed.join(', ')}.${version}`);
-      return reply(i, `Bitmoji confirms: ${Object.keys(changes).join(', ')} changed.${version}\nSent: ${sent}`);
+      return reply(i, `Bitmoji confirms: ${Object.keys(changes).join(', ')} changed.${version}\nSent: ${sent}\n${diff}`);
     } catch (e) {
       if (e.auth) {
         state.token = null;

@@ -88,7 +88,7 @@ const note = message => message ? `<p class="msg${/^(Bitmoji confirms|Token save
 const page = (body, { narrow = false, editor = false, action = '' } = {}) => `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 40 40%27%3E%3Crect width=%2740%27 height=%2740%27 rx=%278%27/%3E%3Cpath fill=%27white%27 d=%27M13 6h8l-7 21h15l-3 7H4zM25 6h8l-5 16h-8z%27/%3E%3C/svg%3E"><title>Locker · Bitmoji studio</title><meta name="description" content="A private panel for changing the item IDs on your own Bitmoji.">
 <style>${CSS}\n.panel:has(#finds:target) nav a[href="#finds"]{color:var(--accent);border-color:currentColor}</style></head><body>
-<header class="top"><div class="top-in"><h1><svg viewBox="0 0 36 32" width="36" height="32" fill="currentColor" aria-hidden="true"><path d="M10 2h9l-8 21h10l-3 7H0zm13 0h9l-6 17h-9zm3 21h9l-3 7h-9z"/></svg>LOCKER</h1><span class="brand">Studio / 10</span>${action}</div></header>
+<header class="top"><div class="top-in"><h1>LOCKER<span class="aster">✳</span></h1><span class="brand">VOL. 05</span>${action}</div></header>
 <main${narrow ? ' class="narrow"' : ''}>
 ${body}</main><script>${editor ? EDITOR : SHARED}</script></body></html>`;
 
@@ -154,54 +154,28 @@ function scanPage(store, results, query, message = '', avatar) {
     (n<pages?'<a href="'+url+(n+1)+'">Next</a>':'')+'</div>'+log,{action:scanLink});
 }
 
-const loginForm = message => page(`<style>
-body:has(.entry){margin:0;background:#090a0c;color:#f0f2f6}
-body:has(.entry) .top{display:none}
-main.narrow:has(.entry):before{content:none}
-main.narrow:has(.entry){border:0;border-radius:0;box-shadow:none;max-width:1100px;width:100%;margin:auto;padding:clamp(16px,4vw,60px);min-height:100svh;display:grid;align-items:center}
-.entry{display:grid;grid-template-columns:1.08fr 1fr;isolation:isolate;border:1px solid #303236;border-radius:24px;overflow:hidden;background:#111216;box-shadow:0 26px 90px #0006}
-.entryArt{display:flex;flex-direction:column;justify-content:space-between;position:relative;isolation:isolate;min-height:540px;padding:32px;overflow:hidden;background:radial-gradient(ellipse at 65% 30%,#515965,#252932 40%,#131519 80%)}
-.entryArt:before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(112deg,transparent 0 2px,#fff1 2px 3px);opacity:.24;z-index:-1}
-.entryWord{font:900 24px/1 system-ui;letter-spacing:-.06em;display:flex;gap:10px;align-items:center;color:#fff}
-.entryArt small,.accessTag,.entryPass{font:600 11px/1.4 ui-monospace,monospace;letter-spacing:.14em}
-.entryArt small{color:#c4cbd6}
-.entryPass{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-14deg) skewY(3deg);width:74%;aspect-ratio:1.57;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;padding:6%;border:1px solid #fffd;border-radius:18px;background:repeating-radial-gradient(ellipse at 90% 60%,#fff4 0 1px,transparent 1px 3px),linear-gradient(126deg,#616775,#e9f3ff 30%,#aab4c3 58%,#e2d6f8 70%,#8ec9d3 81%,#e9f5ec);color:#17191e;box-shadow:0 36px 40px #0008,0 3px #697487,inset 0 0 0 3px #fff2}
-.entryPass svg{position:absolute;top:24%;left:31%;width:38%;height:52%;filter:drop-shadow(0 1px 0 white)}
-.entryPass:after{content:'';position:absolute;inset:0;background:linear-gradient(110deg,transparent 39%,#fff8 49%,transparent 57%);background-size:260% 100%;animation:entryLight 10s ease-in-out infinite alternate}
-@keyframes entryLight{from{background-position:100% 0}to{background-position:0 0}}
-.entryPass b{align-self:end;font-size:10px}
-.entry form{margin:auto;padding:clamp(24px,4vw,58px);width:100%;min-width:0;display:flex;flex-direction:column;gap:0}
-.entry h1{display:block;margin:12px 0 26px;font:700 clamp(32px,4vw,52px)/1.04 system-ui;letter-spacing:-.065em;text-transform:none;color:#fff}
-.entry label{margin:14px 0 8px;color:#cdd1d9;letter-spacing:0;text-transform:none;font:500 14px system-ui}
-.entry input{margin:0;padding:14px;min-height:52px;width:100%;font-size:16px;background:#090a0d;border:1px solid #424650;border-radius:10px;color:white}
-.entry input:focus{outline:2px solid #b0cefa;outline-offset:2px}
-.entry .accessTag{color:#b8c7da}
-.entry button.primary{display:flex;align-items:center;justify-content:space-between;background:#edf2fa;color:#111216;padding:0 18px;border-radius:11px;min-height:52px;margin:22px 0 0;font-weight:700}
-.entry button.primary:after{content:'→';font-size:21px}
-.entry button.primary:hover{background:#c8dbf5}
-.entry .msg{margin:0;overflow-wrap:anywhere}
-@media(max-width:760px){
-main.narrow:has(.entry){display:block;padding:0}
-.entry{grid-template-columns:minmax(0,1fr);border:0;border-radius:0;min-height:100svh;grid-template-rows:clamp(140px,29svh,260px) 1fr}
-.entryArt{min-height:0;padding:22px}
-.entryArt small{display:none}
-.entryPass{width:min(60%,290px);left:69%;top:67%;font-size:8px;padding:4%}
-.entryWord{font-size:18px}
-.entry form{margin:0 auto;max-width:470px;padding:32px 24px 48px}
-.entry h1{margin:10px 0 18px}
-}
-@media(prefers-reduced-motion:reduce){.entryPass:after{animation:none}}
-</style>
-<section class="entry">
-<div class="entryArt" aria-hidden="true">
-<div class="entryWord"><svg viewBox="0 0 36 32" width="29" height="26" fill="currentColor"><path d="M10 2h9l-8 21h10l-3 7H0zm13 0h9l-6 17h-9zm3 21h9l-3 7h-9z"/></svg>LOCKER</div>
-<div class="entryPass"><span>ACCESS / 01</span><svg viewBox="0 0 36 32" fill="currentColor"><path d="M10 2h9l-8 21h10l-3 7H0zm13 0h9l-6 17h-9zm3 21h9l-3 7h-9z"/></svg><b>LOCKER</b></div>
-<small>PRIVATE WARDROBE</small></div>
-<form method="post" action="/login"><div class="accessTag">LOCKER / SIGN IN</div><h1>Open your locker</h1>
-${note(message)}<label for="p">Locker password</label>
-<input id="p" name="password" type="password" autocomplete="current-password" required>
-${security.factor()?'<label for="code">Locker authenticator or recovery code</label><input name="code" id="code" required maxlength="32" autocapitalize="none" autocomplete="one-time-code">':''}
-<button class="primary">Sign in</button></form></section>`, { narrow: true });
+const loginForm = message => page(`
+<section class="cover" aria-label="Locker sign in">
+<div class="posterArt">
+  <div class="colophon"><b>LOCKER<span aria-hidden="true">✳</span></b><span>AVATAR STUDIO<br>PRIVATE EDITION</span></div>
+  <canvas id="printObject" aria-hidden="true"></canvas>
+  <div class="caption"><span>FIG. 01 &nbsp; / &nbsp; CONTINUOUS FORM</span><button id="playPrint" type="button">Ⅱ Pause</button></div>
+</div>
+<div class="gate">
+  <div class="colophon"><span>MEMBER ACCESS</span><div class="bars" aria-hidden="true"></div></div>
+  <form method="post" action="/login">
+    <div class="rosette" aria-hidden="true">✳</div>
+    <h1>Sign in<span>.</span></h1>
+    <p>Open your private wardrobe.</p>
+    ${note(message)}
+    <label for="p">Locker password</label>
+    <div class="secret"><input id="p" name="password" type="password" autocomplete="current-password" required placeholder="Enter password"><button type="button" id="peek" aria-controls="p" hidden>Show</button></div>
+    ${security.factor()?'<label for="code">Locker authenticator or recovery code</label><input name="code" id="code" required maxlength="32" autocapitalize="none" autocomplete="one-time-code">':''}
+    <button class="enter" type="submit">Sign in <span aria-hidden="true">↗</span></button>
+  </form>
+  <div class="colophon"><span>LOCKER &nbsp; / &nbsp; VOL. 05</span><span>01 — 01</span></div>
+</div>
+</section>`, { narrow: true });
 
 function startWeb({ password, port, items, state, persist, store }) {
   const sessions = new Map();
@@ -321,7 +295,7 @@ function startWeb({ password, port, items, state, persist, store }) {
   // draft: what was typed, so the fitting room is not emptied when the page reloads.
   const dashboard = (message, avatar, draft = new URLSearchParams()) => {
     const current = avatar?.option_ids;
-    const look = avatar ? `<section class="look"><div class="look-head"><span class="tag">Fitting room</span><h2 id="look-title">Your Bitmoji now</h2><p class="sub" id="look-hint" role="status"></p></div>
+    const look = avatar ? `<section class="look"><div class="look-head"><span class="tag">01 / On body</span><h2 id="look-title">Your Bitmoji now</h2><p class="sub" id="look-hint" role="status"></p></div>
 <div id="stage" class="stage"><div id="figure" class="figure"><div id="hop" class="hop"><img id="avatar" src="${esc(previewUrl(avatar))}" alt="Your current Bitmoji" draggable="false"></div></div></div>
 <div class="turn" hidden><button type="button" id="left" aria-label="Turn left">↶</button><span class="sub">Drag to rotate</span><button type="button" id="right" aria-label="Turn right">↷</button></div>
 <div class="actions"><button class="primary" form="items">Save to Bitmoji</button><button type="button" id="surprise" hidden>Shuffle</button><button type="button" id="undo" hidden>Reset</button></div></section>` : '';

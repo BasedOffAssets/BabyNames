@@ -36,9 +36,20 @@ function installMotion({$,el,prefs,dialog},toast){
   media.addEventListener?.('change',sync);sync();
   const avatar=$('avatar'),stage=$('stage');
   if(avatar&&stage){
-    const glow=el('div','fxGlow');
-    glow.setAttribute('aria-hidden','true');
-    stage.prepend(glow);
+    const glow=el('div','fxGlow'),sparkles=el('div','fxStars');
+    glow.setAttribute('aria-hidden','true');sparkles.setAttribute('aria-hidden','true');
+    stage.prepend(glow,sparkles);
+    for(let i=0;i<14;i++){
+      const star=el('i');star.style.left=(i*37%97)+'%';star.style.top=(i*43%93)+'%';
+      star.style.animationDelay=-i*.83+'s';sparkles.append(star);
+    }
+    if(full()){
+      const intro=el('div','fxIntro');intro.id='introFx';intro.setAttribute('aria-hidden','true');
+      for(const [i,c] of [...'LOCKER'].entries()){
+        const glyph=el('span','',c);glyph.style.animationDelay=i*42+'ms';intro.append(glyph);
+      }
+      document.body.append(intro);setTimeout(()=>intro.remove(),1100);
+    }
     let previous=new URL(avatar.src);
     avatar.addEventListener('load',()=>{
       const next=new URL(avatar.src);

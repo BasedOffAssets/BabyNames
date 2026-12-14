@@ -2209,3 +2209,17 @@ button:focus-visible,a:focus-visible,select:focus-visible,[tabindex]:focus-visib
 .railPalette h3{font-size:clamp(16px,14cqh,28px);margin:3px 0}
 .railPalette span{font-size:clamp(9px,6cqh,11px)}
 .railLook .art{max-height:310px}
+
+/* Both formats use the same dated artwork. Keep the headline area light. */
+.hero.print.dailyPrint{
+ background:linear-gradient(90deg,var(--paper) 0%,color-mix(in srgb,var(--paper) 80%,transparent) 22%,transparent 62%),var(--print) center/cover,var(--paper)
+}
+.hero.dailyPrint:before,.hero.dailyPrint .dots{display:none}
+.miniCover.print.dailyPrint{
+ background:linear-gradient(155deg,var(--paper) 3%,transparent 62%),var(--print) 66% center/cover,var(--paper)
+}
+.dailyPrint strong,.dailyPrint h1{text-shadow:1px 1px 0 #ffffff52}
+@media(max-width:520px){
+ .hero.dailyPrint .micro{font-size:8px}
+ .hero.dailyPrint .bars{width:16px}
+}

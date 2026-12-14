@@ -1337,7 +1337,9 @@ export default function Locker() {
         </div>
         <div className="billboards">
           <section
-            className={"hero print p" + deck.id}
+            className={
+              "hero print p" + deck.id + (deck.edition ? " dailyPrint" : "")
+            }
             style={deck.style}
             aria-label="Your avatar posters"
           >
@@ -1348,7 +1350,7 @@ export default function Locker() {
             <div className="heroText">
               <div className="micro">
                 <span className="bars" />
-                Your avatar
+                {deck.edition ? "Daily cover · " + deck.edition : "Your avatar"}
               </div>
               <h1>
                 {deck.first}

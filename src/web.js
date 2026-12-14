@@ -28,6 +28,7 @@ const date = (ms) =>
 
 const archive = require("./archive");
 const studio = require("./private-studio");
+const dailyArt=require("./daily-art");
 const CSS = fs.readFileSync(path.join(__dirname, "services.css"), "utf8");
 
 // Bitmoji's own preview renderer draws an avatar from its item IDs. The token is not part of the address.
@@ -820,6 +821,15 @@ function startWeb({ password, port, state, persist, store }) {
         "Referrer-Policy": "no-referrer",
       });
     if (req.method === "GET" && path === "/healthz") return reply(studio.available ? 200 : 503, {ready:studio.available});
+    if(req.method==="GET"&&path.startsWith("/studio/prints/")){
+      if(!signedIn(req))return send(res,401,"");
+      const prints=dailyArt.list();
+      if(path==="/studio/prints/index")return reply(200,prints);
+      const poster=prints.find(item=>path==="/studio/prints/"+item.date+".png");
+      if(!poster)return send(res,404,"");
+      const body=await fs.promises.readFile(dailyArt.filename(poster.date));
+      return send(res,200,body,{"Content-Type":"image/png","Cache-Control":"private, max-age=86400"});
+    }
     if (req.method === "GET" && Object.hasOwn(studio.assets, path)) {
       if (!signedIn(req)) return send(res, 401, "");
       const asset = studio.assets[path];
@@ -843,6 +853,7 @@ function startWeb({ password, port, state, persist, store }) {
           ),
         );
       const view = studio.studioState(avatar, store, revision);
+      try{view.prints=dailyArt.list()}catch{view.prints=[]}
       const viewer = session(req);
       view.saved = !!viewer.studioSaved;
       delete viewer.studioSaved;
@@ -1259,6 +1270,7 @@ function startWeb({ password, port, state, persist, store }) {
   }
   const checkClothing = clothing.schedule(server, scanner, store, archive);
   archive.schedule(server);
+  dailyArt.schedule(server);
   server.once("close", scanner.monitor(store));
   server.listen(port, () => console.log(`Website listening on port ${port}`));
   return server;

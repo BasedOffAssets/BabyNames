@@ -1,5 +1,6 @@
 import { useState, useEffect, type CSSProperties } from "react";
 import { ArrowLeft, ArrowRight, Shuffle, Camera, Palette } from "lucide-react";
+import { live, type Print } from "./account";
 import { Art } from "./art";
 import { dna, label, type Look, type Fit } from "./model";
 
@@ -26,17 +27,84 @@ export function useCovers() {
   const [order] = useState(shuffle),
     [at, set] = useState(0),
     [angle, pose] = useState<number | null>(null);
-  const id = order[at],
-    [first, last, ink, mid, light, view] = designs[id];
-  const step = (delta: number) =>
-    set((i) => (i + delta + order.length) % order.length);
+  const [prints, publish] = useState<Print[]>(live.prints || []);
+  useEffect(() => {
+    let busy = false,
+      dead = false;
+    const calendar = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Europe/London",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    });
+    async function check() {
+      if (
+        busy ||
+        document.hidden ||
+        calendar.format(new Date()).split("/").reverse().join("-") ===
+          prints[0]?.date
+      )
+        return;
+      busy = true;
+      try {
+        const response = await fetch("/studio/prints/index");
+        if (!response.ok) return;
+        const data: Print[] = await response.json();
+        if (!dead && data.length && data[0].date !== prints[0]?.date) {
+          publish(data);
+          set(0);
+        }
+      } catch {
+        /* Keep the existing posters while offline. */
+      } finally {
+        busy = false;
+      }
+    }
+    const timer = setInterval(check, 30000);
+    const boot = setTimeout(check, 1500);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      dead = true;
+      clearInterval(timer);
+      clearTimeout(boot);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [prints]);
+  const count = order.length + prints.length;
+  const daily = prints[at];
+  const id = daily
+    ? designs.length + at
+    : (order[at - prints.length] ?? order[0]);
+  const [first, last, ink, mid, light, view] = daily
+    ? ([
+        daily.first,
+        daily.last,
+        daily.colors[0],
+        daily.colors[1],
+        daily.colors[2],
+        daily.view,
+      ] as const)
+    : designs[id];
+  const step = (delta: number) => set((i) => (i + delta + count) % count);
   const style = {
     "--paper": ink,
     "--mid": mid,
     "--light": light,
+    ...(daily
+      ? { "--print": 'url("/studio/prints/' + daily.date + '.png")' }
+      : {}),
   } as CSSProperties;
   return {
     id,
+    edition: daily
+      ? new Date(daily.date + "T12:00:00Z")
+          .toLocaleDateString("en-GB", {
+            day: "2-digit",
+            month: "short",
+            timeZone: "Europe/London",
+          })
+          .toUpperCase()
+      : "",
     first,
     last,
     style,
@@ -45,7 +113,7 @@ export function useCovers() {
     step,
     at,
     colors: [ink, mid, light],
-    count: order.length,
+    count,
   };
 }
 type Deck = ReturnType<typeof useCovers>;
@@ -206,14 +274,21 @@ export function Wings({
         <div className="railHead">
           <Palette /> Cover studio
         </div>
-        <div className={"miniCover print p" + d.id} key={d.id}>
+        <div
+          className={
+            "miniCover print p" + d.id + (d.edition ? " dailyPrint" : "")
+          }
+          key={d.id}
+        >
           <strong>
             {d.first}
             <br />
             {d.last}.
           </strong>
           <Art v={v} r={d.angle} />
-          <small>EDITION {num(d.id + 1)}</small>
+          <small>
+            {d.edition ? "LKR / " + d.edition : "EDITION " + num(d.id + 1)}
+          </small>
         </div>
         <Switcher deck={d} />
         <div className="swatchRack">

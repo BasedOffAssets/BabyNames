@@ -1,5 +1,13 @@
 import type { Fit, Look } from "./model";
+export type Print = {
+  date: string;
+  first: string;
+  last: string;
+  colors: string[];
+  view: number;
+};
 type Account = {
+  prints?: Print[];
   collection: import("./sync").RecordState | null;
   saved: boolean;
   discoveries: Record<string, number[]>;

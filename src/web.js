@@ -157,7 +157,8 @@ function scanPage(store, results, query, message = '', avatar) {
 const loginForm = message => page(`<style>
 body:has(.entry){margin:0;background:#090a0c;color:#f0f2f6}
 body:has(.entry) .top{display:none}
-main.narrow:has(.entry){max-width:1100px;width:100%;margin:auto;padding:clamp(16px,4vw,60px);min-height:100svh;display:grid;align-items:center}
+main.narrow:has(.entry):before{content:none}
+main.narrow:has(.entry){border:0;border-radius:0;box-shadow:none;max-width:1100px;width:100%;margin:auto;padding:clamp(16px,4vw,60px);min-height:100svh;display:grid;align-items:center}
 .entry{display:grid;grid-template-columns:1.08fr 1fr;isolation:isolate;border:1px solid #303236;border-radius:24px;overflow:hidden;background:#111216;box-shadow:0 26px 90px #0006}
 .entryArt{display:flex;flex-direction:column;justify-content:space-between;position:relative;isolation:isolate;min-height:540px;padding:32px;overflow:hidden;background:radial-gradient(ellipse at 65% 30%,#515965,#252932 40%,#131519 80%)}
 .entryArt:before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(112deg,transparent 0 2px,#fff1 2px 3px);opacity:.24;z-index:-1}

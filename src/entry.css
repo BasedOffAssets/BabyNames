@@ -598,3 +598,13 @@ button:disabled{opacity:.45;cursor:default}
  .dialMode .seal{top:52%;right:-4%}
  .dialMode .picker{bottom:5px;right:5px}
 }
+#turns{display:flex;gap:5px;margin-top:10px}
+#turns i{height:4px;flex:1;background:linear-gradient(to right,#ffea22 var(--done),#44444a var(--done));border-radius:4px}
+.dialActions #add{flex:1}
+.dialOptions{display:flex;justify-content:space-between}
+#combination .dialOptions button{color:#e4e4e8;background:none;font-size:12px;padding:0}
+#combination small{display:block;color:#babac2;font-size:12px}
+.dialMode #hint{min-height:36px}
+.dialMode .dial .wheel{background:radial-gradient(#17181a 58%,transparent 59%),repeating-conic-gradient(from -.6deg,white 0deg 1.2deg,#131416 1.2deg 7.2deg)}
+.dialMode .dial .wheel b{font-size:5cqw}
+.dialMode .dial .wheel i{line-height:13cqw}

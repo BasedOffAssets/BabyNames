@@ -413,13 +413,16 @@ ${pass.tray}</div>
 <form method="post" action="${setup?"/security/dial":"/login"}">
 <div class="brand">${entryArt}Locker <small>MEMBER ACCESS</small></div>
 <h1>${setup?"Set dial":"Welcome <br>back"}<span>.</span></h1>
-${message ? '<p role="alert" class="notice">' + esc(message) + "</p>" : setup?"<p>Choose ten numbers from 00 to 49. Use at least five distinct numbers. Keep your password for recovery.</p>":"<p>Sign in to open your wardrobe.</p>"}
+${message ? '<p role="alert" class="notice">' + esc(message) + "</p>" : setup?"<p>Choose three numbers from 00 to 49, then repeat. Sign-in also needs your authenticator or, if it’s off, your password.</p>":"<p>Sign in to open your wardrobe.</p>"}
 ${setup?"":pass.picker}
-<div id="combination" data-enabled="${dial.enabled()?"yes":"no"}" hidden>
+<div id="combination" data-count="${setup?3:dial.size()}" data-factor="${security.factor()?"yes":"no"}" data-enabled="${dial.enabled()?"yes":"no"}" hidden>
 <header><span id="dots" aria-hidden="true"></span><span id="progress" role="status"></span></header>
-<div class="dialRow"><button type="button" id="minus" aria-label="Previous number">−</button><output id="value">00</output><button type="button" id="plus" aria-label="Next number">+</button></div>
-<div class="dialActions"><button type="button" id="undo">Undo</button><button type="button" id="add">Add number</button><button type="button" id="reset">Reset</button></div>
-<p id="hint" role="status">${!setup&&!dial.enabled()?"Practice only. Set up in Security after signing in. ":""}Turn the dial, then press its centre to add each number.</p>
+<div id="turns"><i></i><i></i><i></i></div>
+<div class="dialRow"><button type="button" id="minus" aria-label="Turn left">↶</button><output id="value">00</output><button type="button" id="plus" aria-label="Turn right">↷</button></div>
+<div class="dialActions"><button type="button" id="undo">Undo</button><button type="button" id="add">Pull</button><button type="button" id="reset">Reset</button></div>
+<p id="hint" role="status"></p>
+<div class="dialOptions"><button type="button" id="simple">Simple entry</button><button type="button" id="sound" aria-pressed="false">Sound off</button></div>
+${setup?"":dial.enabled()?dial.size()===10?"<small>Legacy combination · Switch to three numbers in Security.</small>":!security.factor()?"<small>Enter your password as well, or set up an authenticator in Security.</small>":"":"<small>Practice only · Set your combination in Security.</small>"}
 <input type="hidden" id="sequence" name="sequence" disabled><input type="hidden" id="repeat" name="repeat" disabled>
 </div>
 <div id="passwordBox"><label for="p">${setup?"Current site password":"Locker password"}</label>
@@ -552,7 +555,7 @@ function startWeb({ password, port, state, persist, store }) {
         '<button class="primary">' +
         (active ? "Disable two-factor sign-in" : "Set up authenticator") +
         "</button></form>" +
-        '<h3>Combination dial</h3><p>Use ten dial positions to sign in. Your password stays available for recovery and account changes.</p><a href="/security/dial">'+
+        '<h3>Combination dial</h3><p>Choose three dial positions. Use them with an authenticator code, or with your password when two-factor sign-in is off. Your original password remains available.</p><a href="/security/dial">'+
         (dial.enabled()?"Change combination":"Set combination")+'</a>'+
         (dial.enabled()?'<form method="post" action="/security/dial-off">'+passwordField.replaceAll("confirm-password","dial-password")+(active?otpField.replace('for="otp"','for="dial-otp"').replace('id="otp"','id="dial-otp"'):"")+'<button>Turn off dial sign-in</button></form>':"")+
         "<h3>Active sessions</h3>" +
@@ -1002,7 +1005,13 @@ function startWeb({ password, port, state, persist, store }) {
       if(form.has("sequence")){
         if(checkingDial)return send(res,429,loginForm("Another dial check is in progress. Try again."));
         checkingDial=true;
-        try{confirmed=await dial.verify(form.get("sequence"))}finally{checkingDial=false}
+        try{
+          const value=form.get("sequence")||"";
+          confirmed = await dial.verify(value);
+          if (value.length === 6 && !security.factor()) {
+            confirmed = confirmed && same(form.get("password") ?? "", password);
+          }
+        }finally{checkingDial=false}
       }else confirmed=same(form.get("password")??"",password);
       if (
         !confirmed ||

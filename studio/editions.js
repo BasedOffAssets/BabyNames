@@ -69,6 +69,7 @@ export function openEditions({label,style,catalog,locks,wear,sound,album=false})
   document.documentElement.style.overflow="hidden";
   function close(){
     busy=true;
+    opening=null;
     clearTimeout(timer);
     document.documentElement.style.overflow=overflow;
     audio?.close().catch(()=>{});
@@ -108,18 +109,73 @@ export function openEditions({label,style,catalog,locks,wear,sound,album=false})
   const wrap=i=>(i+sets.length)%sets.length;
   const back=()=>`<div class="reverse"><span>LOCKER &nbsp; / &nbsp; ${num(set)}</span><strong>LKR</strong><span>${sets[set][0]} &nbsp; EDITION</span></div>`;
   const sparks=(count)=>`<div class="sparks" aria-hidden="true">${Array.from({length:count},(_,n)=>`<i style="--a:${n*360/count}deg;--d:${(n*71)%210}ms;--r:${95+n%5*9}%"></i>`).join("")}</div>`;
+
+  let fullMotion=!reduced.matches;
+  let opening=null;
+  function finishOpening(){
+    if(page!=="tearing"||busy)return;
+    clearTimeout(timer);
+    opening=null;
+    read(); opened.add(set);
+    try{localStorage.setItem(storageKey,JSON.stringify([...opened]))}catch{persistent=false}
+    page="card";index=0;render();fx();
+  }
   function open(){
     if(page!=="shelf")return;
-    page="tearing"; fx(true);
-    const stage=ui.querySelector(".stage");
-    stage.classList.add("tearing");
-    stage.insertAdjacentHTML("beforeend",`<div class="extract">${back()}</div>${sparks(26)}`);
-    ui.querySelectorAll("main button").forEach(b=>b.disabled=true);
-    timer=setTimeout(()=>{
-      read(); opened.add(set);
-      try{localStorage.setItem(storageKey, JSON.stringify([...opened]))}catch{persistent=false}
-      page="card";index=0;render();fx();
-    },reduced.matches?0:1320);
+    page="tearing";
+    fx(true);
+    // Start from a new wrapper even when replaying directly from the album.
+    const main=ui.querySelector("main");
+    main.className="opening";
+    main.innerHTML=`<div class="overline" role="status">Opening ${sets[set][0]} · 10 cards + 2 inserts</div>
+      <div class="stage tearing" aria-hidden="true">
+        <div class="extract">${back()}${back()}${back()}</div>
+        <div class="object">${wrapper(set)}<div class="strip"></div><div class="cut"></div></div>
+        ${fullMotion?sparks(26):""}
+      </div>
+      <button data-action="skip">Skip opening →</button>`;
+    ui.querySelector("section").style.cssText=theme(set);
+    ui.querySelector('[data-action="back"]').textContent="← Locker";
+    ui.querySelector('[data-action="album"]').disabled=true;
+    dialog.scrollTop=0;
+    const stage=main.querySelector(".stage");
+    const token=opening={};
+    const done=()=>{if(opening===token)finishOpening()};
+    const play=(selector,frames,duration,delay=0)=>stage.querySelector(selector).animate(frames,{
+      duration,delay,fill:"both",easing:"ease-in-out"
+    });
+    // Let the sealed wrapper paint first. Follow the actual card animation, not a render deadline.
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      if(opening!==token)return;
+      timer=setTimeout(done,fullMotion?3800:2000);
+      try{
+        if(!fullMotion){
+          play(".object",[{opacity:1},{opacity:0}],650,160);
+          play(".extract",[{opacity:0},{opacity:1},{opacity:1}],1000,160).finished.then(done,()=>{});
+          return;
+        }
+        play(".cut",[{transform:"scaleX(0)"},{transform:"scaleX(1)"},{opacity:0,transform:"scaleX(1)"}],650,80);
+        play(".strip",[{transform:"none"},{transform:"rotate(10deg) translateY(-25%)"},{transform:"translate(60%,-570%) rotate(42deg)",opacity:0}],770,300);
+        play(".surface",[{transform:"none"},{transform:"translateY(8%) skew(-2deg)"},{transform:"translateY(130%) rotate(15deg)",opacity:0}],1020,610);
+        for(const [n,deg] of [-12,12].entries()){
+          play(".extract .reverse:nth-child("+(n+1)+")",[
+            {transform:"none"},{transform:`rotate(${deg}deg) translateX(${deg}%)`},{transform:"none"}
+          ],980,1030);
+        }
+        play(".extract",[
+          {transform:"scale(.88) rotate(-4deg)",offset:0},
+          {transform:"scale(.88) rotate(-4deg)",offset:.25},
+          {transform:"translateY(-9%) scale(.94)",offset:.51},
+          {transform:"scale(.96)",offset:.74},
+          {transform:"scale(.96)",offset:.87},
+          {transform:"scale(.96) rotateY(90deg)",offset:1}
+        ],2500).finished.then(done,()=>{});
+      }catch{
+        // Keep a visible reveal in older browsers without Web Animations.
+        stage.querySelector(".object").style.opacity="0";
+        clearTimeout(timer);timer=setTimeout(done,850);
+      }
+    }));
   }
   function section(i,kind){
     const [title,,,,ids]=sets[i];
@@ -129,7 +185,7 @@ export function openEditions({label,style,catalog,locks,wear,sound,album=false})
         const p=printInfo(i,j);
         const inside=`<span>${illustration(id,"a"+i)}</span><b>${num(j)} · ${item(id)}</b><small style="color:${p.tint}">${p.title}</small><small>${p.finish}</small>`;
         return checklist?`<div class="entry">${inside}</div>`:`<button data-item="${i}-${j}">${inside}</button>`;
-      }).join("")+`<div class="extras">${checklist?"Includes a colour palette and a Fit DNA code":`<button data-item="${i}-10">Colour energy</button><button data-item="${i}-11">Fit DNA</button><button data-set="${i}">Replay pack</button>`}</div>`:
+      }).join("")+`<div class="extras">${checklist?"Includes a colour palette and a Fit DNA code":`<button data-item="${i}-10">Colour energy</button><button data-item="${i}-11">Fit DNA</button><button data-replay="${i}">Replay pack</button>`}</div>`:
         `<button data-set="${i}">View pack →</button>`)+`</article>`;
   }
   function wrapper(i){
@@ -148,7 +204,8 @@ export function openEditions({label,style,catalog,locks,wear,sound,album=false})
       <div class="actions"><button data-set="${wrap(set-1)}" aria-label="Previous pack">←</button>
       <button class="primary" data-action="open">${opened.has(set)?"Replay":"Open"} pack</button>
       <button data-set="${wrap(set+1)}" aria-label="Next pack">→</button></div>
-      <small>Drag across the seam or tap to open</small></main>`;
+      <small>Drag across the seam or tap to open</small>
+      <button class="link" data-action="motion" aria-pressed="${fullMotion}">Opening animation · ${fullMotion?"Full":"Gentle"}</button></main>`;
   }
   function face(){
     const [name,,,,ids]=sets[set], id=ids[index];
@@ -262,7 +319,18 @@ export function openEditions({label,style,catalog,locks,wear,sound,album=false})
   ui.addEventListener("click",async e=>{
     const b=e.target.closest("button");if(!b||b.disabled||busy)return;
     const a=b.dataset.action;
-    if(page==="tearing"){if(a==="back")close();return}
+    if(page==="tearing"){
+      if(a==="back")close();
+      if(a==="skip")finishOpening();
+      return;
+    }
+    if(a==="motion"){
+      fullMotion=!fullMotion;
+      b.setAttribute("aria-pressed",String(fullMotion));
+      b.textContent="Opening animation · "+(fullMotion?"Full":"Gentle");
+      return;
+    }
+    if(b.dataset.replay!=null){set=+b.dataset.replay;page="shelf";return open()}
     if(a==="back" && page==="shelf")return close();
     if(a==="open")return open();
     if(a==="flip")return flip();
@@ -320,10 +388,7 @@ em{font-size:9cqw;color:white}
 .strip,.seal{height:6%;z-index:1}
 .seal{top:auto}
 .tear{position:absolute;top:1%;width:100%;height:13%;left:0;z-index:2;cursor:ew-resize;touch-action:none;border-radius:0;padding:0;border:none;font:700 calc(var(--w)*.052)/1 monospace;background:linear-gradient(90deg,var(--acid) var(--cut,0%),transparent 0) 0 50%/100% 4px no-repeat;text-shadow:0 1px 4px black;white-space:nowrap}
-.tearing .strip{animation:peel .55s ease-in forwards;background-color:silver}
-.tearing .surface,.tearing .seal{animation:fall .58s .18s ease-in forwards}
-.tearing .tear{opacity:0}
-.tearing:after{content:"";position:absolute;inset:-15%;background:radial-gradient(ellipse at 50% 20%,#fff9,transparent 52%);animation:flash .65s both}
+
 .card .object{transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));animation:deal .6s cubic-bezier(.2,.8,.2,1)}
 .card .surface{border-radius:6% / 4%;overflow:hidden}
 .card .print{inset:2%;border-radius:5% / 3%;background:repeating-conic-gradient(from 12deg at center,#fff2 0 6deg,transparent 6deg 12deg),radial-gradient(var(--deep),#10111b 71%)}
@@ -348,9 +413,7 @@ h2{color:var(--acid);font-size:32px;margin-right:auto}
 .album svg{display:block;width:100%}
 @media(max-width:670px){.album article{padding:10px;gap:6px}.album button[data-item]{flex-direction:column;font-size:12px;padding:6px 2px;gap:2px}.album button span{width:80%}}
 @keyframes arrive{from{transform:translateY(6%) rotate(4deg);opacity:0}}
-@keyframes peel{to{transform:translate(90%,-430%) rotate(37deg);opacity:0}}
-@keyframes fall{to{transform:translateY(110%) rotate(-15deg);opacity:0}}
-@keyframes flash{0%,100%{opacity:0}40%{opacity:1}}
+
 @keyframes deal{from{opacity:0;transform:rotateY(-85deg) translateY(12%)}}
 @media(max-width:620px){header b{font-size:0}header b:before{content:"LKR®";font-size:15px}button{font-size:14px;padding:12px 15px}article{flex-direction:column;align-items:stretch;padding:14px}.stage{--w:min(34dvh,54vw)}}
 
@@ -358,21 +421,22 @@ h2{color:var(--acid);font-size:32px;margin-right:auto}
 .shelf+h1+.link{margin-bottom:8px}
 .strip{transform-origin:100% 100%;transform:rotate(var(--lift,0deg));background-color:#acb6bf;transition:transform .08s}
 .tear{background:linear-gradient(90deg,var(--acid) var(--cut,0%),transparent 0) 0 50%/100% 4px no-repeat!important}
-.tearing .side{animation:scatter .45s both}
-.tearing .surface,.tearing .seal{animation:drop .82s .27s both}
-.tearing .strip{animation:rip .63s both}
-.tearing .object{z-index:3;pointer-events:none;animation:none;filter:none}
-.tearing .object>.surface{clip-path:inset(6% 0 0)}
-.tearing .object>.seal{opacity:0}
-.tearing:after{z-index:4;pointer-events:none}
+
 .extract,.stack,.turn,.reverse,.sparks{position:absolute;inset:0}
-.extract{animation:extract 1.32s both;box-shadow:5px 6px #c4c8cf,10px 11px #535361;border-radius:6% / 4%}
+.opening{gap:16px}
+.tearing .object{animation:none;z-index:2;filter:none;transform:rotate(-4deg)}
+.tearing .surface{clip-path:inset(6% 0 0)}
+.tearing .strip{background-color:#ced6db}
+.tearing .cut{position:absolute;left:0;top:6%;width:100%;height:3px;background:white;box-shadow:0 0 13px 4px var(--acid);transform-origin:left;transform:scaleX(0)}
+.tearing .sparks i{top:6%;animation-delay:calc(.35s + var(--d))}
+.extract .reverse{transform-origin:50% 90%}
+.extract{box-shadow:5px 6px #c4c8cf,10px 11px #535361;border-radius:6% / 4%}
 .reverse{display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:12% 0;border-radius:6% / 4%;color:var(--acid);font:700 calc(var(--w)*.045)/1 monospace;letter-spacing:.12em;text-transform:uppercase;background:repeating-radial-gradient(ellipse at center,#ffffff1c 0 1px,transparent 2px 9px),linear-gradient(145deg,#080910,var(--deep),#11111e 85%);border:4px solid silver;box-shadow:inset 0 0 0 6px #10101a,inset 0 0 0 7px var(--acid)}
 .reverse strong{font:400 calc(var(--w)*.42)/1 Anton,Impact,sans-serif;letter-spacing:-.04em;transform:skew(-10deg) rotate(-15deg);text-shadow:0 6px #141320}
 .sparks{pointer-events:none;z-index:6}
 .sparks i{position:absolute;top:50%;left:50%;width:3.2%;height:4%;opacity:0;clip-path:polygon(50% 0,61% 39%,100% 50%,61% 60%,50% 100%,37% 62%,0 50%,38% 39%);background:var(--tint,var(--acid));animation:spray 1.1s var(--d) cubic-bezier(.15,.65,.25,1) both}
 .sparks i:nth-child(odd){background:white}
-.tearing .sparks i{top:7%;animation-duration:.8s}
+
 .stack{transform:translate(4%,1%) rotate(4deg);opacity:.84}
 .card .object{touch-action:pan-y;cursor:grab;animation:land .37s ease-out;transition:transform .16s,translate .14s;user-select:none}
 .card .object:active{cursor:grabbing}
@@ -434,10 +498,7 @@ h2{color:var(--acid);font-size:32px;margin-right:auto}
 .extras{grid-column:1/-1;display:flex;justify-content:center;gap:6px;flex-wrap:wrap;font-size:13px;align-items:center}
 .extras button{padding:10px 13px}
 @media(max-width:680px){.album article{grid-template-columns:repeat(2,minmax(0,1fr))}.reveal .actions button{padding-inline:12px}.reveal .actions{font-size:13px}}
-@keyframes rip{to{transform:translate(85%,-430%) rotate(72deg) rotateX(135deg);opacity:0}}
-@keyframes drop{0%{transform:none}32%{transform:translateY(13%) scaleX(.93) skew(-3deg)}100%{transform:translateY(150%) rotate(18deg) scaleX(.84);opacity:0}}
-@keyframes scatter{to{opacity:0;filter:blur(9px)}}
-@keyframes extract{0%,18%{transform:scale(.87) rotate(-4deg)}53%{transform:translateY(-12%) rotate(5deg) scale(.97)}77%{transform:translateY(0) rotate(0deg)}100%{transform:rotateY(90deg)}}
+
 @keyframes spray{0%{opacity:0;transform:rotate(var(--a)) translateY(0)}14%{opacity:1}100%{opacity:0;transform:rotate(var(--a)) translateY(calc(var(--w)*-.96 - var(--r))) rotate(160deg) scale(.25)}}
 @keyframes away{to{opacity:0;transform:translateX(calc(var(--direction,-1)*118%)) rotate(calc(var(--direction,-1)*19deg))}}
 @keyframes land{from{transform:rotateY(-80deg) translateY(6%)}}

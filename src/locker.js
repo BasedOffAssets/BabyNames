@@ -32,6 +32,7 @@ const Locker = (() => {
     try{localStorage.setItem('locker2.'+key,JSON.stringify(value));}catch{tell('Local storage unavailable. Changes last for this page only.');}
   }
   const palettes={
+    Signal:['#f4f1e8','#e7e4d9','#ff5328'],
     Obsidian:['#0b0b0d','#1b1b1e','#f9f9fa'],
     Frost:['#f3f4f7','#e2e5eb','#17223c'],
     Midnight:['#090e19','#152036','#99baff'],
@@ -42,14 +43,19 @@ const Locker = (() => {
     Custom:['#0b0b0d','#202024','#baf6e1']
   };
   const prefs=read('options',{});
+  if(!read('printEdition',false)){
+    if(!prefs.theme||prefs.theme==='Obsidian'){prefs.theme='Signal';write('options',prefs);}
+    write('printEdition',true);
+  }
   const root=document.documentElement;
   function apply(){
-    const name=Object.hasOwn(palettes,prefs.theme)?prefs.theme:'Obsidian';
+    const name=Object.hasOwn(palettes,prefs.theme)?prefs.theme:'Signal';
     const [ink,panel,accent]=palettes[name];
     root.dataset.theme=name;
     const a=name==='Custom' && /^#[a-f0-9]{6}$/i.test(prefs.accent)?prefs.accent:accent;
     const [r,g,b]=a.slice(1).match(/../g).map(x=>parseInt(x,16));
     for(const [key,value] of Object.entries({ink,panel,accent:a,contrast:r*.299+g*.587+b*.114>140?'#09090b':'white',paper:name==='Frost'?'#17181b':'#f4f4f6',muted:name==='Frost'?'#525566':'#b2b3ba',line:name==='Frost'?'#c4c6cf':'#ffffff24'}))root.style.setProperty('--'+key,value);
+    if(name==='Signal')for(const [key,value] of Object.entries({paper:'#151611',muted:'#575850',line:'#bdbdb1',contrast:'#141510'}))root.style.setProperty('--'+key,value);
     root.classList.toggle('compact',!!prefs.compact);
     motion?.sync();
     root.style.setProperty('--studio',prefs.customBg && /^#[a-f0-9]{6}$/i.test(prefs.bg)?prefs.bg:panel);
@@ -168,6 +174,8 @@ const Locker = (() => {
     if(!['/logout','/security/end'].includes(event.target.getAttribute('action'))||!read('eraseOnExit',false))return;
     try{for(const key of Object.keys(localStorage))if(key.startsWith('locker2.')&&key!=='locker2.eraseOnExit')localStorage.removeItem(key);}catch{tell('Browser storage unavailable');}
   });
+  const peek=$('peek');
+  if(peek){peek.hidden=false;peek.onclick=()=>{const field=$('p'),hide=field.type==='text';field.type=hide?'password':'text';peek.textContent=hide?'Show':'Hide';};}
   if(!document.querySelector('.top-in a'))return api;
   const account=$('account');
   const accountNode=account, accountHistory=document.querySelector('.history')?.closest('section');
@@ -235,7 +243,7 @@ const Locker = (() => {
     search.onkeydown=e=>{if(e.key==='Enter')list.firstElementChild?.click();};
     search.oninput();search.focus();
   }
-  const jump=button('Search   ⌘ / Ctrl K',commands,'jump');head.querySelector('.brand').after(jump);
+  const jump=button('Search ↗',commands,'jump');head.querySelector('.brand').after(jump);
   document.addEventListener('keydown',e=>{
     if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();commands();}
   });
@@ -345,3 +353,58 @@ const Locker = (() => {
   stats();setInterval(stats,120000);
   return api;
 })();
+
+// Draw a stack of rotated elliptical cross-sections in depth order.
+function paperSculpture(canvas,control){
+  if(!canvas?.getContext||!control||typeof window.requestAnimationFrame!=='function')return;
+  const c=canvas.getContext('2d'),tau=Math.PI*2,media=matchMedia('(prefers-reduced-motion: reduce)');
+  if(!c?.ellipse)return;
+  let time=0,playing=!media.matches,last=0,tx=0,ty=0,x=0,y=0,raf=0,w,h;
+  function size(){
+    const r=canvas.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);
+    w=canvas.width=Math.ceil(r.width*d);h=canvas.height=Math.ceil(r.height*d);
+    paint();
+  }
+  function paint(){
+    c.clearRect(0,0,w,h);
+    const a=time*.29+x*.8,b=.62+Math.sin(time*.4)*.16+y*.67;
+    const ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b);
+    const scale=Math.min(w/4.05,h/3.52);
+    const stack=[];
+    for(let i=0;i<156;i++){
+      const u=i*tau/156,v=u*3+time*.48;
+      const radius=1.04+.17*Math.cos(v),px=radius*Math.cos(u),py=radius*Math.sin(u),pz=.54*Math.sin(v);
+      const q=px*sa+py*ca,z=q*sb+pz*cb;
+      stack.push([z,px*ca-py*sa,q*cb-pz*sb,u,v]);
+    }
+    stack.sort((a,b)=>a[0]-b[0]);
+    c.save();c.translate(w/2,h/2);c.scale(scale,scale);
+    for(const [z,cx,cy,u,v] of stack){
+      const radius=.59+.085*Math.cos(v+time);
+      c.beginPath();c.ellipse(cx,cy,radius,radius*(.36+.31*Math.pow(Math.sin(v*.5),2)),u+a+.57*Math.sin(v),0,tau);
+      c.fillStyle='#151611';c.fill();
+      c.lineWidth=.009;c.strokeStyle='rgba(255,226,188,'+(.53+z*.25)+')';c.stroke();
+    }
+    c.restore();
+  }
+  function update(t){
+    raf=0;if(document.hidden)return;
+    if(t-last>=32){
+      if(playing)time+=Math.min(60,t-last)/1000;
+      last=t;x+=(tx-x)*.15;y+=(ty-y)*.15;paint();
+    }
+    if(playing||Math.abs(tx-x)+Math.abs(ty-y)>.005)start();
+  }
+  function start(){if(!raf)raf=requestAnimationFrame(update);}
+  function label(){control.textContent=playing?'Ⅱ  Pause':'▷  Play';}
+  control.onclick=()=>{playing=!playing;label();start();};
+  canvas.onpointermove=e=>{
+    if(!playing||media.matches)return;
+    const r=canvas.getBoundingClientRect();tx=(e.clientX-r.left)/r.width-.5;ty=(e.clientY-r.top)/r.height-.5;start();
+  };
+  canvas.onpointerleave=()=>{tx=ty=0;start();};
+  document.addEventListener('visibilitychange',start);window.addEventListener('resize',size);
+  media.addEventListener?.('change',()=>{playing=!media.matches;label();start();});
+  label();size();start();
+}
+paperSculpture(document.getElementById('printObject'),document.getElementById('playPrint'));

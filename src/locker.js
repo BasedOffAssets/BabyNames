@@ -387,7 +387,7 @@ const Locker = (() => {
       }));
       const feed=el('div','newfeed');
       for(const r of data.latest||[]){
-        const a=el('a','filter',r.key+' #'+r.id);a.href='/#try='+r.key+':'+r.id;feed.append(a);
+        const a=el('a','filter',r.key+' #'+r.id);a.href=['top','bottom','sock','footwear','outerwear'].includes(r.key)?'/clothing':'/#try='+r.key+':'+r.id;feed.append(a);
       }
       panel.append(stats,chart,controls,runs,el('h3','','Latest finds'),feed);
       const vault=el('a','filter','View latest previews ↗');vault.href='/results';panel.append(vault);

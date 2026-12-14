@@ -142,7 +142,7 @@
 
   const dataTag = document.getElementById('catalog');
   if (!dataTag) return;
-  const { known, confirmed, current, discovered = {}, legacyHair, styleKey } = JSON.parse(dataTag.textContent);
+  const { known, confirmed, current, proofs = {}, discovered = {}, legacyHair, styleKey } = JSON.parse(dataTag.textContent);
   const $ = id => document.getElementById(id);
   const PAGE = 24;
   const HEAD = /^(hair|hat|glasses|beard|brow|eye|ear|nose|mouth|jaw|face|cheek|lipstick|blush|pupil|skin)/;
@@ -155,13 +155,9 @@
     known[key] = [...new Set([...ids,...(known[key] || [])])];
   }
   const references=styleKey.endsWith('-5')?garmentRefs:{};
-  const savedPieces=[];
-  for(const node of document.querySelectorAll('#looks .wear[data-look]')){
-    try{const look=JSON.parse(node.dataset.look);if(look&&!(look.outfit>=0))savedPieces.push(look);}catch{}
-  }
   for(const key of Object.keys(garmentNames)){
     manual.delete(key);
-    known[key]=[...new Set([current[key],...savedPieces.map(v=>v[key]),...(known[key]||[]),...Object.keys(references[key]||{}).map(Number)])].filter(n=>Number.isSafeInteger(n)&&n>=0);
+    known[key]=[...new Set([current[key],...(known[key]||[]),...Object.keys(references[key]||{}).map(Number)])].filter(n=>Number.isSafeInteger(n)&&n>=0);
   }
   const found = $('discoveries');
   let onlyNew = false;
@@ -312,6 +308,8 @@
       }
       const pieceName=references[key]?.[id];
       tile.append(pic, `${pieceName?pieceName+' #':''}${freshSet.has(id) ? '◆ ' : ''}${id === -1 ? 'None' : id}${worn.includes(id) ? ' ✓' : ''}`);
+      const proof=proofs[key+':'+id];
+      if(proof?.preview&&!proof.starter&&Date.now()-Date.parse(proof.preview)<7*86400000)tile.append(el('small','pieceNew','New'));
       tile.addEventListener('click', () => {
         choose(key, id);
       });
@@ -363,6 +361,9 @@
     return chip;
   });
   $('chips').append(...chips.filter(c=>!Object.hasOwn(garmentNames,c.dataset.key)));
+  const report=Locker.el('a','pieceReportLink','Clothing discovery ↗');
+  report.href='/clothing';
+  partTools.append(report);
   $('chips').after(strip,partTools);
   const markChip = () => {
     for (const chip of chips) chip.setAttribute('aria-pressed', chip.dataset.key === $('category').value);
@@ -490,6 +491,13 @@
     const tools=el('div','tools');
     const t=tag(key,id);
     const origin=(discovered[key]||[]).includes(id)?'Discovery':(confirmed[key]||[]).includes(id)?'Previously worn':'Wardrobe';
+    const proof=proofs[t];
+    if(proof){
+      const status=el('div','proofs');
+      for(const name of [proof.preview&&'Preview verified',proof.worn&&'Previously worn',proof.saved&&'Save confirmed'])if(name)status.append(el('span','',name));
+      box.append(status,el('p','sub',proof.sources.join(' · ')+' · '+proof.first));
+      if(proof.similar)box.append(el('p','sub','Same sample preview as #'+proof.similar+'. Both IDs are kept.'));
+    }
     studio.annotate(box,key,id);
     const pic=thumb(key,id),focus=button('Full screen',()=>{
       const active=dialog.classList.toggle('refFull');
@@ -867,11 +875,11 @@
   route(location.hash || '#'+(prefs.start||'picker'));
 
   const match = /^#try=([a-z][a-z0-9_]*):(\d+)$/.exec(location.hash);
-  if (match && Object.hasOwn(discovered,match[1]) && discovered[match[1]].includes(Number(match[2]))) {
+  if (match && (discovered[match[1]]?.includes(Number(match[2]))||references[match[1]]?.[match[2]])) {
     const [,key,value] = match;
     $('category').value = key;
-    onlyNew = true;
-    page = Math.floor(discovered[key].indexOf(Number(value))/PAGE);
+    onlyNew = !!discovered[key]?.includes(Number(value));
+    page = onlyNew?Math.floor(discovered[key].indexOf(Number(value))/PAGE):0;
     show();
     choose(key,Number(value));
     history.replaceState(null,'',location.pathname);

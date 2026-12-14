@@ -119,3 +119,5 @@ function installOutfits({Locker,typed,replace,current,confirmed,lookWith,route,s
   }
   return {box,refresh,show:()=>mode(true)};
 }
+
+if(typeof module!=='undefined'&&module.exports)module.exports={garmentRefs};

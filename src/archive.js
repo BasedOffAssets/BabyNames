@@ -119,6 +119,9 @@ async function change(token,changes,source,stillCurrent,api){
     const result=await api.saveAvatar(payload,token);
     await new Promise(resolve=>setTimeout(resolve,1500));
     const after=(await api.fetchAvatar(token)).option_ids;
+    if(stillCurrent()&&avatar.style===5){
+      try{require('./clothing').confirm(changes,after);}catch{console.error('Clothing confirmation unavailable');}
+    }
     const missed=Object.keys(changes).filter(k=>after[k]!==changes[k]);
     audit(source+(missed.length?' · partial update':' · confirmed update'));
     return {result,after};

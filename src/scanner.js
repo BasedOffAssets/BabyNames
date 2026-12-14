@@ -15,7 +15,10 @@ function add(index, fields) {
     for (const id of [].concat(values)) if (valid(id)) index.add(pair(key,id));
   }
 }
+const clothing=require('./clothing');
 const baseline = new Set();
+for(const [k,refs] of Object.entries(require('./outfits').garmentRefs))
+  for(const id of Object.keys(refs))baseline.add(pair(k,id));
 for (const fields of Object.values(catalog)) add(baseline, fields);
 function known(store) {
   const index = new Set(baseline);
@@ -50,7 +53,7 @@ function extract(data, imported=false) {
   const rows = [];
   function push(key,id,record) {
     if (typeof id === 'string' && /^\d+$/.test(id)) id = Number(id);
-    if (item(key) && valid(id)) {
+    if (item(key) && valid(id) && (!clothing.keys.includes(key)||clothing.valid(key,id))) {
       const row={key,id};
       for(const [field,value] of [['title',record?.outfit||record?.label||record?.title],['collection',record?.collection||record?.brand]]){
         if(typeof value==='string' && /^[\p{L}\p{N} _.'’&()-]{1,70}$/u.test(value))row[field]=value;
@@ -70,6 +73,15 @@ function extract(data, imported=false) {
       for (const value of obj) walk(value,depth+1);
       return;
     }
+    // Whitelist garment fields only. No account or other appearance metadata.
+    if(obj.option_ids||obj.optionIds||imported&&(depth<=1||obj.values)){
+      const values=obj.option_ids||obj.optionIds||obj.values||obj;
+      for(const k of clothing.keys){
+        const n=values[k];
+        if((typeof n==='number'||typeof n==='string'&&/^\d+$/.test(n))&&clothing.valid(k,+n))push(k,+n);
+      }
+    }
+    if (clothing.keys.includes(obj.type)&&obj.optionId!=null)push(obj.type,obj.optionId);
     if (obj.category && obj.id != null && !obj.options && !obj.outfits) push(obj.category,obj.id,obj);
     const category = obj.key || obj.category || obj.trait || obj.name || obj.id;
     if (item(category) && Array.isArray(obj.options))
@@ -127,7 +139,7 @@ function imported(text) {
   const lines = text.split(/\r?\n/).filter(line=>line.trim());
   return lines.slice(1).map((line,i)=>{
     const [key,value,extra] = line.split(',').map(v=>v.trim());
-    if (!item(key) || !/^\d+$/.test(value) || !valid(Number(value)) || extra !== undefined)
+    if (!item(key) || clothing.keys.includes(key)&&!clothing.valid(key,Number(value)) || !/^\d+$/.test(value) || !valid(Number(value)) || extra !== undefined)
       throw new Notice('Invalid category,id CSV on line '+(i+2));
     return {key,id:Number(value)};
   });
@@ -186,7 +198,7 @@ function observe(state, rows, source, stamp, today) {
 function wardrobe() {
   const byKey = Object.create(null);
   for (const row of load().rows) {
-    if (!categories.has(row.key)) continue;
+    if (!categories.has(row.key)||clothing.keys.includes(row.key)) continue;
     (byKey[row.key] ||= []).push(row.id);
   }
   for (const ids of Object.values(byKey)) ids.reverse();

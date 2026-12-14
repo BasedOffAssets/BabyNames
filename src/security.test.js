@@ -47,7 +47,10 @@ test('protected storage, sign-in, sessions, scanner and MFA',async t=>{
     return 303;
   };
   assert.equal((await get('/collection')).status,401);
+  assert.equal((await get('/clothing')).status,401);
   assert.equal(await login(),303);
+  assert.equal((await post('/clothing',{_csrf:''})).status,403);
+  assert.match(await (await get('/clothing')).text(),/Clothing discovery/);
   assert.equal((await post('/monitor',{paused:1},'https://other.test')).status,403);
   assert.equal((await post('/monitor',{_csrf:''})).status,403);
   assert.equal((await post('/monitor',{paused:1})).status,303);
@@ -64,12 +67,14 @@ test('protected storage, sign-in, sessions, scanner and MFA',async t=>{
   const recovery=done.match(/<pre>([a-f0-9]+)/)[1];
   assert.equal((await post('/logout')).status,303);
   assert.equal((await get('/collection')).status,401);
+  assert.equal((await get('/clothing')).status,401);
   assert.equal(await login(),401);
   assert.equal(await login(code),401);
   assert.equal(await login(recovery),303);
   assert.equal(await login(recovery),401);
   assert.equal((await post('/security/end')).status,303);
   assert.equal((await get('/collection')).status,401);
+  assert.equal((await get('/clothing')).status,401);
   assert.equal(await login(sec.totp(secret,Math.floor(Date.now()/30000)+1)),303);
   const now=Date.now;
   Date.now=()=>now()+31*60000;

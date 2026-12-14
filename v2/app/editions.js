@@ -1,13 +1,9 @@
+import {sets,groupOf,groups,slot,layers,formats,emblem,serial} from "./series";
+import {collectionRoom} from "./room";
 import { foilStock, drawFoil, smooth } from "./foil";
 const PI=Math.PI;
 // Fixed editorial checklists. Rarity is a print designation, never a probability.
 // Last three cards are foil. A palette and an L2 accessory code follow the ten pieces.
-const sets = [
-  ["Apex","Track club","#cbff40","#038770",[2546,2453,2571,2473,2875,2446,2869,2787,2841,2776],[0,2,3]],
-  ["Orbit","After hours","#79eaff","#5b43ed",[2446,2546,2453,2787,2841,2415,2875,2571,2869,2473],[1,5,4]],
-  ["Muse","Royal garden","#ff9aca","#c63560",[2415,2473,2546,2571,2453,2869,2841,2446,2875,2776],[2,6,7]],
-  ["Solar","Heat wave","#ffdc71","#ed5324",[2869,2787,2473,2546,2841,2571,2776,2453,2415,2875],[8,9,10]]
-];
 const tiers = [
   ["Common","●","#dedfe7"],["Uncommon","◆","#88e6be"],["Rare","★","#8cceff"],
   ["Double Rare","★★","#b4a0ff"],["Ultra Rare","★★","#e6eeff"],
@@ -45,15 +41,15 @@ function illustration(id, prefix) {
   const shape = art[id] || '<path d="M6 61Q100 81 194 61L187 79Q100 62 13 79Z"/>'+glass+'<g transform="translate(200) scale(-1 1)">'+glass+'</g>';
   return ('<svg aria-hidden="true" viewBox="0 0 200 175"><defs><linearGradient id="metal" x2=".4" y2="1"><stop stop-color="white"/><stop offset=".27" stop-color="currentColor"/><stop offset=".68" stop-color="var(--deep)"/><stop offset=".94" stop-color="currentColor"/></linearGradient><linearGradient id="ink" x2=".55" y2="1"><stop stop-color="#131321"/><stop offset=".46" stop-color="var(--deep)"/><stop offset=".49" stop-color="#363447"/><stop offset="1" stop-color="#0e0b19"/></linearGradient></defs><g stroke="#12111d" stroke-width="4" stroke-linejoin="round" fill="#12111d">'+shape+'</g></svg>').replaceAll('metal','metal'+prefix+id).replaceAll('ink','ink'+prefix+id);
 }
-const slot = id => [2841,2446,2415,2473,2453].includes(id) ? "glasses" : "hat";
 const num = n => String(n+1).padStart(2,"0");
 
-export function openEditions({label,style,catalog,locks,wear,sound,album=false}) {
+export function openEditions({label,style,catalog,locks,wear,sound,options,album=false}) {
   if(document.querySelector("dialog[data-editions]")) return;
   const dialog = document.createElement("dialog");
   dialog.dataset.editions = "";
   dialog.style.cssText="width:100%;max-width:none;height:100dvh;max-height:none;padding:0;border:0;border-radius:0;margin:0;overflow:auto;background:#0c0c10";
   dialog.setAttribute("aria-label","Locker accessory packs");
+  if(new URLSearchParams(location.search).get("layout")==="phone")dialog.style.cssText+=";width:min(390px,100%);height:min(844px,100dvh);margin:auto;border-radius:20px;";
   const root = document.createElement("div");
   dialog.append(root);
   const ui = root.attachShadow({mode:"open"});
@@ -64,7 +60,7 @@ export function openEditions({label,style,catalog,locks,wear,sound,album=false})
   const motionKey="locker.editions.motion";
   let fullMotion=true;
   try{fullMotion=localStorage.getItem(motionKey)!=="gentle"}catch{}
-  let opened = new Set(), persistent = true, audio, timer, page=album?"album":"shelf", set=0, index=0;
+  let opened = new Set(), persistent = true, audio, timer, page=album?"binder":"shelf", set=0, index=0;
   function read(){
     try { for(const n of JSON.parse(localStorage.getItem(storageKey)||"[]")) if(Number.isInteger(n) && sets[n]) opened.add(n); }
     catch { persistent=false; }
@@ -72,7 +68,24 @@ export function openEditions({label,style,catalog,locks,wear,sound,album=false})
   read();
   const overflow = document.documentElement.style.overflow;
   document.documentElement.style.overflow="hidden";
+  let fromDesk=false;
+  const room=collectionRoom({
+    ui,storageKey,opened,label,printInfo,options,stockFor,wear,close,render,
+    readState:()=>({page,set,index}),
+    changePage(view,i=set){page=view;set=i;render()},
+    openPack(manual){fromDesk=true;page="shelf";open(null,manual)}
+  });
+  ui.addEventListener("load",e=>{
+    if(e.target.matches?.(".portraitSlot img"))e.target.parentElement.classList.add("loaded");
+  },true);
+  ui.addEventListener("error",e=>{
+    if(!e.target.matches?.(".portraitSlot img"))return;
+    e.target.hidden=true;
+    const status=ui.querySelector(".detail [role=status]");
+    if(status)status.textContent="Avatar preview unavailable · Showing the series emblem";
+  },true);
   function close(){
+    room.dispose();
     busy=true;
     opening?.drag?.release();
     opening=null;
@@ -103,8 +116,10 @@ export function openEditions({label,style,catalog,locks,wear,sound,album=false})
         filter.type="highpass"; filter.frequency.value=rip==="snap"?730:1900;
         src.connect(filter).connect(ctx.destination);src.start();if(opening) opening.source=src;
       } else for(const ratio of (index>=7 && index<10 ? [1,1.25,1.5,2] : [1,1.5])){
+        const rank=index<10?printInfo(set,index).rank:0;
         const osc=ctx.createOscillator(), g=ctx.createGain(), at=t+(ratio-1)*.21;
-        osc.frequency.value=[330,370,415,440,494,554,622,659,740,830,440,330][index]*ratio;
+        osc.type=rank>4?"triangle":"sine";
+        osc.frequency.value=(1+rank*.028+groupOf[set]*.014)*[330,370,415,440,494,554,622,659,740,830,440,330][index]*ratio;
         g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(.055,at+.012);
         g.gain.exponentialRampToValueAtTime(.0001,at+.5);
         osc.connect(g).connect(ctx.destination);osc.start(at);osc.stop(at+.52);
@@ -128,13 +143,16 @@ export function openEditions({label,style,catalog,locks,wear,sound,album=false})
     opening=null;
     read(); opened.add(set);
     try{localStorage.setItem(storageKey,JSON.stringify([...opened]))}catch{persistent=false}
+    if(fromDesk){fromDesk=false;room.afterPull(set);return}
     page="card";index=0;render();ui.querySelector(".object").classList.add("dealt");fx();
   }
 
+  function cover(i){return i<4?illustration(sets[i][4][0],"pack"+i):emblem(i)}
   const stocks=new Map();
   function stockFor(i){
     if(!stocks.has(i)){
-      try{stocks.set(i,foilStock(sets[i],i,illustration(sets[i][4][0],"pack")))}
+      if(stocks.size>2)stocks.delete(stocks.keys().next().value);
+      try{stocks.set(i,foilStock(sets[i],i,cover(i)))}
       catch{return null}
     }
     return stocks.get(i);
@@ -156,12 +174,14 @@ export function openEditions({label,style,catalog,locks,wear,sound,album=false})
     if(stock.art.complete)paint();
     else stock.art.addEventListener("load",paint,{once:true});
   }
-  function open(drag=null){
+  function open(drag=null,manual=false){
+    room.dispose();
     if(page!=="shelf")return;
     if(sound && window.AudioContext)try{audio ||= new AudioContext();audio.resume().catch(()=>{})}catch{}
     const previous=ui.querySelector(".shelf")?.getBoundingClientRect?.();
     page="tearing";index=0;
     const token=opening={drag};
+    ui.querySelector("nav")?.remove();
     const done=()=>{if(opening===token)finishOpening()};
     const main=ui.querySelector("main");
     main.outerHTML=reveal();
@@ -220,6 +240,7 @@ export function openEditions({label,style,catalog,locks,wear,sound,album=false})
     const dir=drag?.reverse?-1:1;
     const pulling=drag?.active;
     let time=pulling?330:0,last=null,snapped=false,sounded=false;
+    let awaiting=false;
     timer=setTimeout(done,drag?12500:7200);
     function frame(now){
       if(opening!==token)return;
@@ -252,6 +273,32 @@ export function openEditions({label,style,catalog,locks,wear,sound,album=false})
       else sleeve.hidden=true;
       const phase=time<1320?"Tearing foil":time<2680?"Lifting cards":"Turning first card";
       if(status.textContent!==phase)status.textContent=phase;
+      if(manual&&!awaiting&&time>=1520){
+        awaiting=true;clearTimeout(timer);
+        status.textContent="Pull the cards up";
+        const pull=document.createElement("button");
+        pull.textContent="Lift stack ↑";scene.querySelector("aside").prepend(pull);
+        stage.style.pointerEvents="auto";stage.style.touchAction="none";stage.style.cursor="grab";
+        let startY;
+        const resume=()=>{
+          if(!manual||opening!==token)return;
+          manual=false;last=null;pull.remove();
+          stage.onpointerdown=stage.onpointermove=stage.onpointerup=stage.onpointercancel=null;
+          timer=setTimeout(done,5000);requestAnimationFrame(frame);
+        };
+        pull.onclick=resume;
+        stage.onpointerdown=e=>{startY=e.clientY;stage.setPointerCapture(e.pointerId)};
+        stage.onpointermove=e=>{
+          if(startY==null||!manual)return;
+          const amount=Math.max(0,Math.min(1,(startY-e.clientY)/(rect.height*.42)));
+          const shift="translateY("+(-amount*34)+"%) ";
+          stack.style.transform=shift+deck;front.style.transform=shift+deck;
+          sleeve.style.transform=liner.style.transform="translateY("+(amount*28)+"%) "+body;
+          if(amount>=.94){time=2160;resume()}
+        };
+        stage.onpointercancel=stage.onpointerup=resume;
+        return;
+      }
       if(time>=3450){done();return}
       requestAnimationFrame(frame);
     }
@@ -263,20 +310,20 @@ export function openEditions({label,style,catalog,locks,wear,sound,album=false})
     return `<article style="${theme(i)}"><h2>${title}</h2>`+
       (available||checklist?ids.map((id,j)=>{
         const p=printInfo(i,j);
-        const inside=`<span>${illustration(id,"a"+i)}</span><b>${num(j)} · ${item(id)}</b><small style="color:${p.tint}">${p.title}</small><small>${p.finish}</small>`;
+        const inside=`<span>${i<4?illustration(id,"a"+i):emblem(i)}</span><b>${num(j)} · ${item(id)}</b><small style="color:${p.tint}">${p.title}</small><small>${p.finish}</small>`;
         return checklist?`<div class="entry">${inside}</div>`:`<button data-item="${i}-${j}">${inside}</button>`;
       }).join("")+`<div class="extras">${checklist?"Includes a colour palette and a Fit DNA code":`<button data-item="${i}-10">Colour energy</button><button data-item="${i}-11">Fit DNA</button><button data-replay="${i}">Replay pack</button>`}</div>`:
         `<button data-set="${i}">View pack →</button>`)+`</article>`;
   }
   function wrapper(i){
     const [title,caption,,,items]=sets[i];
-    return `<div class="surface" style="${theme(i)}"><div class="print"><b>LKR® <span>${num(i)}/04</span></b>
-      <strong>${title}</strong><i></i><div class="art">${illustration(items[0],"w"+i)}</div>
+    return `<div class="surface" style="${theme(i)}"><div class="print"><b>LKR® <span>${num(i)}/76</span></b>
+      <strong>${title}</strong><i></i><div class="art">${cover(i)}</div>
       <div class="bottom"><em>${caption}</em><small>10 accessories + 2 inserts</small></div></div></div>`;
   }
   function shelf(){
     const name=sets[set][0];
-    return `<main><div class="overline">Accessory packs &nbsp; / &nbsp; Vol. 02</div>
+    return `<main><div class="overline">${groups[groupOf[set]][0]} &nbsp; / &nbsp; Pack ${num(set)} of 76</div>
       <div class="stage shelf">${[-1,1].map(d=>{const i=wrap(set+d);return `<button class="side s${d}" data-set="${i}" aria-label="View ${sets[i][0]}">${wrapper(i)}</button>`}).join("")}
       <div class="object"><div class="strip"></div><div class="seal"></div>${wrapper(set)}<canvas class="sealed" width="800" height="1168"></canvas>
       <button class="tear" data-action="open" aria-label="Tear foil">✂ ┄ ┄ ┄ ┄ ┄ ┄ ┄ ┄ ┄ ┄ →</button></div></div>
@@ -300,18 +347,18 @@ export function openEditions({label,style,catalog,locks,wear,sound,album=false})
           `<strong>L2.</strong><em>Fit DNA</em><span>${item(pair.hat)} + ${item(pair.glasses)}</span><code>${code}</code>`)+`</div>`;
     }
     const p=printInfo(set,index);
-    return `<div class="surface rank${p.rank} ${index>=7?"foil":""}"><div class="print"><b>LKR® <span>${num(set*10+index)}/40</span></b>
-      <strong>${name}</strong><i></i><div class="art">${illustration(id,"f")}</div>
+    return `<div class="surface rank${p.rank} ${index>=7?"foil":""}"><div class="print"><b>LKR® <span>${serial(set*10+index)}/760</span></b>
+      <strong>${name}</strong><i></i><div class="cardPortrait">${room.portrait(set*10+index)}</div>
       <div class="bottom"><em>${item(id)}</em><small>${slot(id)} #${id} &nbsp; / &nbsp; ${p.finish}</small></div></div></div>`;
   }
   function reveal(){
     const [name,,,,ids]=sets[set], id=ids[index], k=slot(id), bonus=index>=10;
-    const preview=catalog[k]?.includes(id)&&!locks.includes(k);
+    const preview=!bonus&&options.canWear(layers(set,index));
     const p=bonus?{title:index===10?"Colour energy":"Fit DNA",mark:"",tint:sets[set][2]}:printInfo(set,index);
     return `<main class="reveal" style="--tint:${p.tint}">
       <div class="overline" aria-live="polite">${name} &nbsp; / &nbsp; ${bonus?"Insert "+num(index-10)+" of 02":"Card "+num(index)+" of 10"}</div>
       <div class="progress">${Array.from({length:12},(_,j)=>`<i class="${j<=index?"passed":""}"></i>`).join("")}</div>
-      <div class="stage card ${index>=7&&!bonus?"special":""}">
+      <div class="stage card tier${printInfo(set,Math.min(index,9)).rank} ${index>=7&&!bonus?"special":""}">
       ${index<11?`<div class="stack">${back()}</div>`:""}
       ${index>=7&&!bonus?sparks(22):""}
       <div class="object"><div class="turn">${face()}${back()}</div></div></div>
@@ -323,20 +370,21 @@ export function openEditions({label,style,catalog,locks,wear,sound,album=false})
       <button class="primary" data-action="next">${index===11?"Summary":index>=9?"Next insert":"Next card"} →</button>
       </div>
       ${!bonus&&!preview?`<small>${locks.includes(k)?"Layer locked":"Unavailable for this style"}</small>`:""}
-      <div class="row"><button data-action="flip" class="link">Flip card</button><button data-action="summary" class="link">See all</button></div>
+      <div class="row">${bonus?"":'<button class="link" data-action="inspect">Inspect</button>'}<button data-action="flip" class="link">Flip card</button><button data-action="summary" class="link">See all</button></div>
       <small role="status">Swipe or use the arrow keys</small></main>`;
   }
   function render(){
-    flipped=false;busy=false;
-    const content=page==="shelf"?shelf():page==="card"?reveal():
-      `<main class="album"><h1>${page==="album"?"My album":page==="contents"?"Pack contents":"Set complete"}</h1>
-        <p>${page==="album"?`${opened.size*10} / 40 prints · ${persistent?"On this device":"Session only"}`:
-        page==="contents"?"Fixed set · 4 commons, 3 uncommons and 3 foils":"10 prints + 2 inserts · Select a card to inspect it"}</p>
-        ${page==="album"?sets.map((_,i)=>section(i,page)).join(""):section(set,page)}
-        <button class="primary" data-action="back">Back to packs</button></main>`;
-    ui.innerHTML=`<style>${css}</style><section data-motion="${fullMotion?"full":"gentle"}" style="${theme(set)}">
+    room.dispose();flipped=false;busy=false;
+    const extra=room.pane(page,set);
+    const content=extra||(page==="shelf"?shelf():page==="card"?reveal():
+      `<main class="album"><h1>${page==="contents"?"Pack contents":"Set complete"}</h1>
+        <p>${page==="contents"?"Fixed set · 4 commons, 3 uncommons and 3 foils":"10 prints + 2 inserts · Select a print to revisit it"}</p>
+        ${section(set,page)}
+        <button class="primary" data-action="back">Back to packs</button></main>`);
+    ui.innerHTML=`<style>${css}${room.css}</style><section data-motion="${fullMotion?"full":"gentle"}" style="${theme(set)}">
       <header><button data-action="back">${page==="shelf"?"← Locker":"← Packs"}</button><b>LKR® &nbsp; / &nbsp; EDITIONS</b>
-      <button data-action="album">Album ${opened.size}/${sets.length}</button></header>${content}</section>`;
+      <button data-action="album">Binder ${opened.size*10}/760</button></header>${room.nav(page)}${content}</section>`;
+    if(extra)room.mount(page,set);
     dialog.scrollTop=0;
     const obj=ui.querySelector(".object");
     if(obj){gestures(obj);if(page==="shelf")printShelf(obj)}
@@ -424,9 +472,11 @@ export function openEditions({label,style,catalog,locks,wear,sound,album=false})
     },fullMotion?210:0);
   }
   dialog.onkeydown=e=>{
+    if(e.composedPath()[0]?.tagName==="SELECT")return;
     if(!["ArrowLeft","ArrowRight"].includes(e.key)||e.repeat||busy)return;
     e.preventDefault();
     const d=e.key==="ArrowRight"?1:-1;
+    if(page==="binder"&&e.target.tagName!=="SELECT")room.flipPage(d);
     if(page==="card")advance(d);
     else if(page==="shelf"){set=wrap(set+d);render()}
   };
@@ -438,6 +488,8 @@ export function openEditions({label,style,catalog,locks,wear,sound,album=false})
       if(a==="skip")finishOpening();
       return;
     }
+    if(room.handle(b))return;
+    if(a==="inspect"){room.inspectCard(set*10+index,"card");return}
     if(a==="motion"){
       fullMotion=b.dataset.mode==="full";
       try{localStorage.setItem(motionKey,b.dataset.mode)}catch{}
@@ -451,14 +503,15 @@ export function openEditions({label,style,catalog,locks,wear,sound,album=false})
     if(a==="open")return open();
     if(a==="flip")return flip();
     if(a==="next"||a==="prev")return advance(a==="next"?1:-1);
-    if(a==="wear"){const id=sets[set][4][index];close();wear(slot(id),id);return}
+    if(a==="wear"){close();wear(layers(set,index));return}
     if(a==="copy"){
       const {palette,code}=inserts(set), status=ui.querySelector('[role="status"]');
       try{await navigator.clipboard.writeText(index===10?palette.join(" "):code);status.textContent="Copied"}
       catch{status.textContent="Select the text on the card to copy"}
       return;
     }
-    if(["album","summary","contents"].includes(a))page=a;
+    if(a==="album")page="binder";
+    else if(["summary","contents"].includes(a))page=a;
     else if(b.dataset.item){[set,index]=b.dataset.item.split("-").map(Number);page="card";fx()}
     else {if(b.dataset.set!=null)set=+b.dataset.set;page="shelf";index=0}
     render();

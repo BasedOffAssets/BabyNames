@@ -1,4 +1,5 @@
 "use client";
+import { avatarPrints } from "./avatar-prints";
 import { openEditions } from "./editions";
 import { PackageOpen } from "lucide-react";
 import archive from "./archive.json";
@@ -996,14 +997,20 @@ export default function Locker() {
     );
   }
   function packs(album = false) {
-    openEditions({
-      album, label, style: "preview", catalog: all, locks, sound: s.sound,
-      wear(k: string, id: number) {
-        choose(k, id);
+    const options = avatarPrints({
+      current:v,looks:s.saved,catalog:all,locks,src,change,
+      colors: ()=>[], notes: ()=>"",
+      photo: async (fit:Fit,r:number)=>(await fetch(src(fit,r))).blob(),
+      apply(fit:Fit,k:string,id:number){
+        apply(fit,tag(k,id));
         C(k);
         F("All");
         go("Wardrobe");
-      },
+      }
+    });
+    openEditions({
+      album,label,style:"preview",catalog:all,locks,sound:s.sound,
+      options,wear:options.wear,
     });
   }
   function home() {
@@ -1315,7 +1322,7 @@ export default function Locker() {
           )}
         </div>
         <div className="tools">
-          <button onClick={() => packs(true)}><PackageOpen /> Pack album</button>
+          <button onClick={() => packs(true)}><PackageOpen /> Card binder</button>
         </div>
         {tab === "My fits" && (
           <>

@@ -32,7 +32,7 @@ const Locker = (() => {
     try{localStorage.setItem('locker2.'+key,JSON.stringify(value));}catch{tell('Local storage unavailable. Changes last for this page only.');}
   }
   const palettes={
-    Obsidian:['#0d1115','#171e24','#b6f6cf'],
+    Obsidian:['#0b0b0d','#1b1b1e','#f9f9fa'],
     Frost:['#f3f4f7','#e2e5eb','#17223c'],
     Midnight:['#090e19','#152036','#99baff'],
     Crimson:['#140c10','#28181f','#ff8291'],
@@ -154,7 +154,7 @@ const Locker = (() => {
     const actions=el('div','tools');
     actions.append(file,button('Back up',()=>download('locker.json',JSON.stringify({version:2,...Object.fromEntries(keys.map(k=>[k,read(k,['collections','annotations'].includes(k)?{}:[])]))}))),button('Restore',()=>file.click()),button('Clear local data',()=>{
       if(confirm('Clear this browser’s Locker preferences, collections and draft?')){
-        for(const key of [...keys,'pagePins','pageVisits','draft','priorLook','saveDraft','count','previews','scene','wardrobeCache','mutations','colourSets','showroom','pins','recentColours','slim'])localStorage.removeItem('locker2.'+key);
+        for(const key of [...keys,'draft','priorLook','saveDraft','count','previews','scene','wardrobeCache','mutations','colourSets','showroom','pins','recentColours','slim'])localStorage.removeItem('locker2.'+key);
         for(const key of Object.keys(localStorage))if(/^locker2[.]arc[12]-[145]/.test(key))localStorage.removeItem(key);
         location.reload();
       }
@@ -167,16 +167,6 @@ const Locker = (() => {
       account.open=true;
     }));
     box.append(actions);
-    const find=el('input');find.type='search';find.placeholder='Filter settings';find.setAttribute('aria-label',find.placeholder);
-    const rows=[...box.children].slice(1);
-    find.oninput=()=>{
-      const q=find.value.trim().toLowerCase();
-      for(const row of rows){
-        row.hidden=!!q&&!row.textContent.toLowerCase().includes(q);
-        if(row.tagName==='DETAILS')row.open=!!q&&!row.hidden;
-      }
-    };
-    box.children[0].after(find);
   }
   if(!document.querySelector('.top-in'))return {};
   const api={$,el,button,read,write,tell,prefs,dialog,open,settings,copy,download};
@@ -220,8 +210,9 @@ const Locker = (() => {
   Object.assign(routes,{Discover:'/#discover',Mutate:'/#mutation',Home:'/#home',Wishlist:'/#wishlist',Journal:'/#journal'});
   function navigate(name){
     if(name==='Settings')return settings();
-    if(api.route && routes[name].startsWith('/#')){
+    if(location.pathname==='/' && $('avatar') && routes[name].startsWith('/#')){
       const hash=routes[name].slice(1);
+      history.replaceState(null,'',hash);
       api.route?.(hash);
     }else location.assign(routes[name]);
   }
@@ -261,10 +252,19 @@ const Locker = (() => {
   }
   head.prepend(collapse);
   setSlim(read('slim',false));
-  api.directory=installDirectory(api);
-  api.directory.configure({home:'Overview',picker:'Items',studio:'Equipped',looks:'Saved fits',stars:'Favourites',archive:'Rare Archive',scan:'Scanner',results:'Catalogue results',showroom:'Showroom',vault:'My vault',plus:'Plus'});
-  function commands(){api.directory.show();}
-  const jump=button('Search   ⌘ K',commands,'jump');head.querySelector('.brand').after(jump);
+  function commands(){
+    const box=open('Jump to'), search=el('input');
+    search.placeholder='Find a page, category or ID';box.append(search);
+    const list=el('div','commands');box.append(list);
+    search.oninput=()=>{
+      const q=search.value.toLowerCase().trim();list.replaceChildren();
+      for(const name of Object.keys(routes))if(name.toLowerCase().includes(q))list.append(button(name,()=>{dialog.close();navigate(name);}));
+      if(api.search && q)api.search(list,q);
+    };
+    search.onkeydown=e=>{if(e.key==='Enter')list.firstElementChild?.click();};
+    search.oninput();search.focus();
+  }
+  const jump=button('Search   ⌘ / Ctrl K',commands,'jump');head.querySelector('.brand').after(jump);
   document.addEventListener('keydown',e=>{
     if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();commands();}
   });

@@ -227,13 +227,29 @@ function installStudio(ctx){
     if(Object.hasOwn(hubs,k))b.onclick=()=>{section=k;route('#'+Object.keys(hubs[k])[0]);};
   }
   const previousActive=Locker.active;
+  const narrowScreen=typeof matchMedia==='function'&&matchMedia('(max-width:380px)');
+  narrowScreen?.addEventListener?.('change',()=>{if(tab)subnav(tab);});
   Locker.active=name=>previousActive(section||name);
   function subnav(name){
     if(!Object.hasOwn(hubs[section],name))section=Object.keys(hubs).find(k=>Object.hasOwn(hubs[k],name))||'Wardrobe';
     document.body.classList.toggle('printMode',['cards','book'].includes(name));
     document.body.classList.toggle('plusFull',['bedroom','binder','app','debug','profile','plus','past','signals'].includes(name));
-    const area=Locker.directory.mount(nav,name);
-    if(Object.hasOwn(hubs,area))section=area;
+    nav.replaceChildren();
+    const extra=button('Plus',()=>route('#plus'),'plusEntry');
+    extra.setAttribute('aria-pressed',String(Object.hasOwn(extras,name)));nav.append(extra);
+    const links=entries(hubs[section]).filter(([k],i)=>!i||k===name||!prefs.hiddenTools?.includes(k));
+    const visit=key=>{if(key==='scan'||key==='results')location.assign(key==='scan'?'/scanner':'/results');else route('#'+key);};
+    const count=typeof matchMedia==='function'&&matchMedia('(max-width:760px)').matches?1:2;
+    for(const [key,label] of links.slice(0,count)){
+      const b=button(label,()=>visit(key));
+      b.setAttribute('aria-pressed',String(key===name));nav.append(b);
+    }
+    if(links.length>count){
+      const more=select({'':'More…',...Object.fromEntries(links.slice(count))},section+' tools');
+      more.value=links.slice(count).some(([key])=>key===name)?name:'';
+      more.onchange=()=>{if(more.value)visit(more.value);};nav.append(more);
+    }
+    nav.scrollLeft=0;
   }
   function serial(v){
     let h=2166136261;
@@ -601,9 +617,7 @@ function installStudio(ctx){
   const rooms={showroom:'Interactive showroom',creators:'Creator collections',challenge:'Daily challenge',compatibility:'Compatibility inspector'};
   const names={...archiveNames,...rooms,...specials,...discovery,colours:'Colour Lab',features:'Feature Explorer',experiments:'Experiments',mutation:'Mutation Lab',home:'Your locker',wishlist:'Wishlist',journal:'Journal',lab:'The Lab',database:'Item database',photo:'Photo studio',backups:'Backups',activity:'Activity'};
   for(const name of Object.keys(names)){const n=el('section','workpage');n.hidden=true;sections[name]=n;panel.append(n);}
-  Locker.directory.configure({...Locker.toolNames,...names,home:'Overview',looks:'Saved fits',studio:'Equipped',picker:'Items',manual:'Exact IDs',finds:'Worn finds',stars:'Favourites',results:'Catalogue results'});
-  let pendingLookup;
-  const paper=el('div','poster','');paper.setAttribute('aria-hidden','true');look.prepend(paper);
+  const paper=el('div','poster','LOCKER');paper.setAttribute('aria-hidden','true');look.prepend(paper);
   const scenes={...sky,Carbon:'#18191c',Chalk:'#787978',Merlot:'#4d202f',Harbour:'#24354b',Pine:'#20362f',Dusk:'#4c394b'};
   const backdrop=name=>{
     if(Object.hasOwn(scenes,name))look.style.setProperty('--studio',scenes[name]);
@@ -658,7 +672,7 @@ function installStudio(ctx){
       annotated[tag]={note:note.value,tags:tags.value,colour:colour.value,brand:brand.value};write('annotations',annotated);mergedPool=null;editor.open=false;
     }));
     box.append(editor);
-    box.append(button('Inspect listing history',()=>{dialog.close();pendingLookup=tag;route('#discover');}));
+    box.append(button('Inspect listing history',()=>{dialog.close();route('#discover');sections.discover.querySelector('input')?.dispatchEvent(new CustomEvent('lookup',{detail:tag}));}));
     const extra=desc('Loading source details…');box.append(extra);
     allRows().then(rows=>{
       const r=index.get(tag);
@@ -1083,12 +1097,11 @@ function installStudio(ctx){
   let mutation,appearance,cleanup;
   function render(name){
     refresh=null;
-    if(name!=='discover')pendingLookup=null;
     subnav(name);
     const seq=++revision;tab=name;cleanup?.();cleanup=null;
     for(const [key] of entries(names))if(key!==name)sections[key].replaceChildren();
     if(!Object.hasOwn(names,name))return;
-    const box=sections[name];box.replaceChildren(el('h2','',names[name]));
+    const box=sections[name];box.replaceChildren(el('p','tag','Refinement / 13'),el('h2','',names[name]));
     const chunk=Object.hasOwn(rooms,name)&&typeof installShowroom==='undefined'?'showroom.js':
       Object.hasOwn(discovery,name)&&typeof renderDiscovery==='undefined'?'discover.js':null;
     if(chunk){
@@ -1114,10 +1127,6 @@ function installStudio(ctx){
     if(Object.hasOwn(discovery,name)){
       mutation ||= installMutation(ctx);
       cleanup=renderDiscovery(name,box,ctx,{group,head,desc,input,select,preview,stage,day,request,allRows,mutation});
-      if(name==='discover'&&pendingLookup){
-        box.querySelector('input')?.dispatchEvent(new CustomEvent('lookup',{detail:pendingLookup}));
-        pendingLookup=null;
-      }
       return;
     }
     if(['mutation','colours','features','experiments'].includes(name)){

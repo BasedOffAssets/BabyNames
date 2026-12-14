@@ -23,9 +23,7 @@ global.fetch=async path=>({ok:true,json:async()=>path==='/database'?rows:{entrie
 const sections={},dialog=el('dialog'),locked=new Set(['hat']);
 let edits={top:7};
 const ctx={Locker:{motion:{full:()=>true,play(){},celebrate(){}},active(){},$:()=>el('div'),prefs:{}},el,button,read,write,tell:console.log,open:()=>dialog,dialog,download(){},allowed:new Set(Object.keys(current)),lookWith:()=>new URL('https://example.org/'),words:String,typed:()=>edits,replace:v=>{edits=v},choose(){},current,locked,look:el('div'),img:el('img'),saved:'',thumb:()=>el('img'),panel:el('div'),sections,route(){},known,styleKey:'1-5',inspect(){},confirmed};
-ctx.baseCatalog=require('./catalog.json')['1-5'];const createDirectory=new Function(fs.readFileSync(require('node:path').join(__dirname,'directory.js'),'utf8')+';return installDirectory')();
-ctx.Locker.directory=createDirectory({...ctx,prefs:ctx.Locker.prefs});
-const studio=installStudio(ctx);
+ctx.baseCatalog=require('./catalog.json')['1-5'];const studio=installStudio(ctx);
 const find=t=>all.findLast(n=>n.textContent===t),tick=()=>new Promise(resolve=>setImmediate(resolve));
 (async()=>{
 for(const name of ['archive','roulette','vault','battle','secrets','evolution','cards','book','photo']){

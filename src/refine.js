@@ -102,17 +102,10 @@ function installRefinement({Locker,stage,img,saved,frame,scale,previous,lookWith
       const pic=el('img');pic.loading='lazy';pic.alt='';const u=lookWith({[k]:id});u.searchParams.set('scale',1);pic.src=u.href;
       pic.onerror=()=>pic.remove();b.prepend(pic);strip.append(b);
     }
-    links.classList.add('launchGrid');
     links.replaceChildren();
     for(const k of shortcuts())if(Object.hasOwn(Locker.toolNames,k))links.append(button(Locker.toolNames[k],()=>route('#'+k)));
     const recentBox=el('div');if(strip.childElementCount)recentBox.append(el('h3','','Recent picks'),strip);
     const nodes={stats,links,news,daily,recent:recentBox};
-    const continueBox=el('div','resumeRow');
-    const visits=read('pageVisits',[]);
-    const last=Array.isArray(visits)&&visits.find(k=>k!=='home'&&Object.hasOwn(Locker.toolNames,k)&&!['results','scan'].includes(k)&&!prefs.hiddenTools?.includes(k));
-    const action=button(last?'Continue in '+Locker.toolNames[last]:'Browse items',()=>route('#'+(last||'picker')),'primary');
-    continueBox.append(action,button('Explore pages',()=>Locker.directory.show()));
-    box.append(continueBox);
     box.append(...order().map(k=>nodes[k]));
   };
   const bar=el('div','refBar'),status=el('span','refStatus');
@@ -144,10 +137,7 @@ function installRefinement({Locker,stage,img,saved,frame,scale,previous,lookWith
     box.append(el('p','sub','Tap a thumbnail to preview it. Locked layers stay in place.'),list);
   }
   function keys(){open('Controls').append(el('p','sub','Double tap to zoom. Pinch to resize, drag to pan when zoomed or rotate at normal size. Swipe the item grid to change category. Hold a tile for details.'),el('p','sub','W Items · H Overview · M Mutation · D Database · G Lab · J Journal · / Search · ← → Rotate · Ctrl or ⌘ Z Undo · Shift with undo to redo · Esc Exit wide view'));}
-  const historyButton=button('Edits',historyPanel);
-  historyButton.title='View previous edits';
-  bar.append(status,original,historyButton,button('Help',keys));
-  document.querySelector('.nightnav').after(bar);
+  bar.append(status,original,button('History',historyPanel),button('Help · ?',keys));document.querySelector('.grip').after(bar);
   document.addEventListener('keydown',e=>{if(e.key==='?'&&!dialog.open&&!e.target.closest('input,textarea,select,[contenteditable]'))keys();});
   let tap,point;
   stage.addEventListener('pointerdown',e=>{point=e.isPrimary?[e.clientX,e.clientY]:null;},true);

@@ -115,14 +115,10 @@ function installStudio(ctx){
     .grade i{font:800 9px system-ui;display:block;letter-spacing:.13em}
     .barcode{height:10px;background:repeating-linear-gradient(90deg,#18191e 0 1px,transparent 1px 3px,#18191e 3px 6px,transparent 6px 7px,#18191e 7px 9px,transparent 9px 13px)}
     .gem{position:relative;overflow:hidden;background:var(--metal);border-radius:14px;padding:6px;box-shadow:0 0 0 2px #0d1118}
-    .gem:after{content:'';pointer-events:none;position:absolute;inset:0;background:linear-gradient(115deg,transparent 30%,#71f6ff33 40%,#ffffffaa 47%,#ffa8ed55 51%,transparent 62%);background-size:280% 100%;background-position:var(--glint,80%) 50%;mix-blend-mode:screen;animation:prismPass 7s infinite}
-    .slab:hover .gem:after{animation:none}
-    @keyframes prismPass{0%,20%{background-position:110% 50%}75%,100%{background-position:-10% 50%}}
     .gemBody{border-radius:10px;overflow:hidden;background:#10121b}
     .gemName,.gemStats{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:12px 14px}
     .gemName b{font:900 20px/1.1 system-ui;letter-spacing:-.05em;overflow-wrap:anywhere}.gemName span{font:800 11px monospace;white-space:nowrap}
     .facet{position:relative;isolation:isolate;background:radial-gradient(ellipse,#ffffff68,transparent 60%),repeating-conic-gradient(from 23deg,#ffffff1f 0 9deg,#11132430 10deg 18deg),var(--metal);margin:0 7px;border-radius:6px;overflow:hidden}
-    .facet:before{content:'';position:absolute;inset:0;background:radial-gradient(white .9px,transparent 1.6px) 0 0/23px 29px,radial-gradient(#101125aa,transparent 69%);z-index:-1}
     .slab .facet img{display:block;width:100%;height:clamp(204px,38vh,306px);object-fit:contain;filter:drop-shadow(0 9px 9px #13132299);margin:0}
     .gemStats{font:700 11px monospace;letter-spacing:.04em}.gemStats b{font-size:19px;display:block}.gemBody .swatches{margin:0 14px 12px;gap:2px}.gemBody .swatches span{height:7px;flex:1}
     .printline{padding:0 14px 12px;color:#d7dbe6;font:11px monospace;overflow-wrap:anywhere}
@@ -186,22 +182,24 @@ function installStudio(ctx){
     @media(max-width:760px) and (max-height:530px){.inside .bench .look:not(.expanded):not(.cinema){position:relative}}
 `;
   css.textContent+=`
-    .slab .gem{isolation:isolate;box-shadow:0 0 0 1px #10131b,0 2px 4px #0009,inset 0 0 0 1px #fff9}
-    .slab .gemBody{background:linear-gradient(115deg,#0e1221,#212235 53%,#0b0d17);box-shadow:inset 0 0 0 1px #ffffff60}
-    .slab .gem:before,.slab .facet:after{content:'';position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen}
-    .slab .gem:before{z-index:2;background:repeating-linear-gradient(123deg,#ff398a66 0%,#ffca5677 6%,#92ffbb77 12%,#38bbff77 18%,#ad66ff77 24%,#ff398a66 30%),repeating-linear-gradient(42deg,#ffffff22 0 1px,transparent 1px 4px);background-size:240% 200%,8px 8px;background-position:var(--glint,50%) var(--gy,50%);mask-image:radial-gradient(ellipse at var(--gx,65%) var(--gy,30%),#000,transparent 82%);animation:foilFlow 11s ease-in-out infinite alternate}
-    .slab .facet:after{background:radial-gradient(circle,#fff 0 .7px,transparent 1.4px) 0 0/13px 17px,radial-gradient(circle,#ffe9ac 0 1px,transparent 1.8px) 4px 6px/31px 23px;mask-image:linear-gradient(119deg,transparent 22%,black 50%,transparent 77%);mask-size:240% 100%;mask-position:var(--glint,50%) 0;animation:dustSweep 6s ease infinite alternate}
-    .slab .spark{position:absolute;color:#fff;filter:drop-shadow(0 0 4px white);animation:twinkle 3.8s ease-in-out infinite alternate;pointer-events:none}
-    .slab .gemName b{background:linear-gradient(120deg,#f4ffff,#9ceaff,#ffccfc,#fff6bb);background-clip:text;color:transparent}
+    .slab .gem{isolation:isolate;background:var(--metal);box-shadow:0 0 0 1px #11151d,inset 0 0 0 1px #ffffffaa,0 5px 8px #10131e66}
+    .slab .gemBody{background:linear-gradient(148deg,#181f30,#0b0e16 50%,#171c29);box-shadow:inset 0 0 0 1px #ffffff44}
+    .slab .gemName b{color:#eef4ff;text-shadow:0 1px #000}
     .slab .cert{background:linear-gradient(106deg,#fff,#e3e8e9 60%,#fff);color:#11142a}
-    .slab .gem:after{z-index:3}
-    @keyframes foilFlow{from{background-position:0% 0%}to{background-position:100% 100%}}
-    @keyframes dustSweep{from{mask-position:0% 0}to{mask-position:100% 0}}
-    @keyframes twinkle{from{opacity:.15;transform:scale(.45)}to{opacity:.96;transform:scale(1.08)}}
-    .slab.tracking .gem:before,.slab.tracking .facet:after,.slab.tracking .gem:after{animation:none}
-    html:is([data-motion=off],[data-motion=minimal]) .slab *{animation:none!important}
-    html:is([data-motion=off],[data-motion=minimal]) .slab *:before,html:is([data-motion=off],[data-motion=minimal]) .slab *:after{animation:none!important}
-    @media(prefers-reduced-motion:reduce){.slab *,.slab *:before,.slab *:after{animation:none!important}}
+    .slab .facet{background:radial-gradient(ellipse at 50% 92%,#000a,transparent 34%),radial-gradient(ellipse at 50% 32%,#ffffff24,#030813cc 90%),var(--metal);box-shadow:inset 0 0 0 1px #ffffff73}
+    .slab .facet img{position:relative;z-index:2}
+    .slab .facet:before,.slab .facet:after,.slab .gem:after{position:absolute;inset:0;content:'';pointer-events:none}
+    .slab .facet:before{z-index:0;background:var(--etch) center/100% 100%;opacity:.36;mix-blend-mode:overlay}
+    .slab .facet:after{z-index:1;background:linear-gradient(118deg,#91eeff 4%,#877bd7 15%,#ffa5c9 21%,#ffeaae 26%,#8cffd5 32%,#70ceff 38%,#9681ff 44%,#ffadd0 53%,#ffe790 58%,#66ffeb 64%,#80b2ff 70%,#e994ff 77%,#ffb888 82%,#91eeff 95%);background-size:245% 175%;background-position:var(--glint,42%) var(--gy,35%);mask:var(--etch) center/100% 100%;mix-blend-mode:color-dodge;opacity:.86;animation:spectrum 14s ease-in-out infinite alternate}
+    .slab .gem:after{z-index:3;border-radius:inherit;background:radial-gradient(ellipse at var(--gx,26%) var(--gy,22%),#fff4,transparent 49%),linear-gradient(115deg,transparent 39%,#fff1 43%,#fff4 47%,#ffffff08 51%,transparent 56%);background-size:100% 100%,225% 100%;background-position:center,var(--glint,64%) center;mix-blend-mode:screen;animation:varnish 14s ease-in-out infinite alternate}
+    .slab[data-finish=Void] .facet:after{filter:saturate(.55);opacity:.6}
+    .slab[data-finish=Solar] .facet:after{filter:sepia(.78)}
+    .slab[data-finish=Glacier] .facet:after{filter:hue-rotate(28deg) saturate(.64)}
+    .slab.tracking .facet:after,.slab.tracking .gem:after{animation:none}
+    @keyframes spectrum{from{background-position:24% 36%}to{background-position:72% 62%}}
+    @keyframes varnish{from{background-position:center,95% center}to{background-position:center,6% center}}
+    html:is([data-motion=off],[data-motion=minimal]) .slab *:after{animation:none!important}
+    @media(prefers-reduced-motion:reduce){.slab *:after{animation:none!important}}
   `;
   document.body.append(css);
   const nav=el('nav','nightnav');nav.setAttribute('aria-label','Avatar tools');
@@ -403,6 +401,31 @@ function installStudio(ctx){
     compare.onchange=refresh=draw;draw();
     allRows().then(()=>{status='';draw();}).catch(()=>{status='Local data only';draw();});
   }
+  // A fixed engraving plate. The light moves across it, the printed pattern stays still.
+  const plates=new Map();
+  function engraving(id,finish){
+    const key=id+finish;
+    if(plates.has(key))return plates.get(key);
+    let state=parseInt(id,16)||7;
+    const random=()=>((state=Math.imul(1664525,state)+1013904223>>>0)/4294967296);
+    let line='',dots='';
+    const center=finish==='Solar'?220:finish==='Glacier'?48:146;
+    for(let i=0;i<170;i++){
+      const r=i*3+1;
+      line+='<ellipse cx="'+center+'" cy="129" rx="'+r+'" ry="'+(r*.82).toFixed(1)+'"/>';
+    }
+    for(let i=0;i<205;i++){
+      const t=i*.21,r=1+t*1.17,spiral=i<68;
+      const x=spiral?63+r*Math.cos(t):random()*320;
+      const y=spiral?79+r*Math.sin(t):random()*300;
+      const size=spiral?.48+random()*.88:.26+Math.pow(random(),5)*2.6;
+      dots+='<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="'+size.toFixed(2)+'" opacity="'+(.26+.74*random()).toFixed(2)+'"/>';
+    }
+    const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 300" preserveAspectRatio="none"><g fill="none" stroke="white" stroke-width=".84" opacity=".76" transform="rotate(-23 160 150)">'+line+'</g><g fill="white">'+dots+'</g></svg>';
+    const url='url("data:image/svg+xml;base64,'+btoa(svg)+'")';
+    if(plates.size>=8)plates.delete(plates.keys().next().value);
+    plates.set(key,url);return url;
+  }
   function collectible(box,book){
     const fits=looksList(),chosen=new Set([fits[0]]),title=input('text',book?'After hours':'Edition 01','Title');
     title.maxLength=48;
@@ -429,13 +452,9 @@ function installStudio(ctx){
       grade.append(el('i','','GEM'));
       cert.append(el('b','','LOCKER  /  '+type.toUpperCase()),grade,el('code','','LK–'+id),el('div','barcode'));
       const gem=el('div','gem'),body=el('div','gemBody'),name=el('div','gemName'),scene=el('div','facet'),stats=el('div','gemStats');
-      name.append(el('b','',title.value||'Untitled'),el('span','','✦  '+styleKey));
+      name.append(el('b','',title.value||'Untitled'),el('span','','S / '+styleKey));
       scene.append(pic);
-      for(const [i,[x,y]] of [[8,22],[73,8],[85,48],[14,76],[79,84],[24,12],[6,55],[91,20]].entries()){
-        const star=el('span','spark','✦');star.setAttribute('aria-hidden','true');
-        star.style.cssText='left:'+x+'%;top:'+y+'%;font-size:'+(10+i%3*7)+'px;animation-delay:-'+(i*.63)+'s';
-        scene.append(star);
-      }
+      node.dataset.finish=type;scene.style.setProperty('--etch',engraving(id,type));
       for(const [k,v] of [['FEATURES',parts.length],['TONES',colors.length],['OUTFIT',p.values.outfit??'–']]){
         const cell=el('div','',k);cell.append(el('b','',String(v)));stats.append(cell);
       }
@@ -447,7 +466,7 @@ function installStudio(ctx){
         node.classList.add('tracking');node.style.setProperty('--gx',x*100+'%');node.style.setProperty('--gy',y*100+'%');
         node.style.setProperty('--glint',(1-x)*100+'%');
       };
-      node.onpointerleave=node.onpointerup=node.onpointercancel=()=>{node.classList.remove('tracking');node.style.transform='';};
+      node.onpointerleave=node.onpointerup=node.onpointercancel=()=>{node.classList.remove('tracking');node.style.transform='';for(const k of ['--gx','--gy','--glint'])node.style.removeProperty(k);};
       return node;
     }
     const draw=()=>{const all=[...chosen];cursor%=Math.max(1,all.length);frame.replaceChildren(all.length?card(all[cursor]):desc('Select a look.'));};

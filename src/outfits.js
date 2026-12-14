@@ -9,6 +9,16 @@ const outfitGallery = [
 ];
 
 const garmentNames={top:'Shirts',outerwear:'Jackets',bottom:'Bottoms',footwear:'Shoes',sock:'Socks'};
+// Style 5 preview references, checked on a sample avatar. No ownership claims.
+// Molnsc/Nylonv3 bitmojis/elf.json, a0ax/GarmntFrontend list and wardrobe examples.
+const garmentRefs={
+  top:{61:'T-shirt',179:'Tank top',304:'Sweatshirt'},
+  outerwear:{531:'Overshirt'},
+  bottom:{114:'Cropped trousers',116:'Loose trousers',134:'Joggers',362:'Straight trousers',683:'Cargo trousers'},
+  footwear:{468:'Slides',745:'Trainers'},
+  sock:{295:'Classic socks',1036:'Ribbed socks'}
+};
+const starterPieces={top:61,bottom:134,footwear:745};
 const garmentPaths={
   top:'M8 3 2 7l3 5 2-1v10h10V11l2 1 3-5-6-4a4 4 0 0 1-8 0Z',
   outerwear:'M8 3 4 6 2 18l4 1 1-7v9h10v-9l1 7 4-1-2-12-4-3H8Zm0 0 4 6 4-6m-4 6v12',
@@ -19,13 +29,21 @@ const garmentPaths={
 function itemDraft(values,current,key,id){
   if(key==='outfit')return outfitChanges(values,id);
   const next={...values,[key]:id};
-  if(Object.hasOwn(garmentNames,key.replace(/_tone\d*$/,''))&&Number(values.outfit??current.outfit)>=0)next.outfit=-1;
+  if(Object.hasOwn(garmentNames,key.replace(/_tone\d*$/,''))){
+    if(Number(values.outfit??current.outfit)>=0)next.outfit=-1;
+    next.clothing_type=1;
+    // Full outfits can omit the underlying essentials. Only fill absent slots.
+    for(const [k,fallback] of Object.entries(starterPieces)){
+      if(next[k]===undefined&&!(current[k]>=0))next[k]=fallback;
+    }
+  }
   return next;
 }
 
 function outfitChanges(values, id) {
   const next={...values};
   if(id>=0){
+    delete next.clothing_type;
     for(const key of Object.keys(next)){
       if(/^(top|bottom|footwear|outerwear|sock)(_tone\d*)?$/.test(key))delete next[key];
     }

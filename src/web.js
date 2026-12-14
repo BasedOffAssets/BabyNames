@@ -23,7 +23,7 @@ const CSS = fs.readFileSync(path.join(__dirname, 'site.css'), 'utf8');
 // Bitmoji's own preview renderer draws an avatar from its item IDs. The token is not part of the address.
 const PREVIEW = 'https://preview.bitmoji.com';
 const previewUrl = ({ gender, style, option_ids }) => {
-  const ids = Object.entries(option_ids).filter(([, v]) => Number.isInteger(v));
+  const ids = Object.entries(option_ids).filter(([k, v]) => Number.isInteger(v)&&!(v===-1&&['outfit','outerwear','sock'].includes(k)));
   return `${PREVIEW}/avatar-builder-v3/preview/body?${new URLSearchParams([['scale', 2], ['gender', gender], ['style', style], ['rotation', 0], ...ids])}`;
 };
 

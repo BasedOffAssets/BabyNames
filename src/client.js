@@ -41,6 +41,9 @@
     const url = new URL(saved);
     if(economy)url.searchParams.set("scale","1");
     for (const [k, v] of Object.entries(changes)) url.searchParams.set(k, v);
+    const params=url.searchParams;
+    for(const k of ['outfit','outerwear','sock'])if(params.get(k)==='-1')params.delete(k);
+    if(params.has('outfit')&&params.get('clothing_type')==='1'&&Number(changes.outfit)>=0)params.set('clothing_type','3');
     return url;
   };
   const hop = () => {
@@ -151,13 +154,14 @@
   for (const [key, ids] of Object.entries(discovered)) {
     known[key] = [...new Set([...ids,...(known[key] || [])])];
   }
+  const references=styleKey.endsWith('-5')?garmentRefs:{};
   const savedPieces=[];
   for(const node of document.querySelectorAll('#looks .wear[data-look]')){
     try{const look=JSON.parse(node.dataset.look);if(look&&!(look.outfit>=0))savedPieces.push(look);}catch{}
   }
   for(const key of Object.keys(garmentNames)){
     manual.delete(key);
-    known[key]=[...new Set([current[key],...savedPieces.map(v=>v[key]),...(known[key]||[])])].filter(n=>Number.isSafeInteger(n)&&n>=0);
+    known[key]=[...new Set([current[key],...savedPieces.map(v=>v[key]),...(known[key]||[]),...Object.keys(references[key]||{}).map(Number)])].filter(n=>Number.isSafeInteger(n)&&n>=0);
   }
   const found = $('discoveries');
   let onlyNew = false;
@@ -274,8 +278,8 @@
     const selected=changes[key];
     const base = garment&&!onlyNew ?
       (selected!==undefined?(selected==='-1'?'Removed':'Preview #'+selected)+' · ':'')+
-      (total?'✓ Worn · Other pieces come from saved looks or discoveries.':'No pieces yet. Enter an ID or wear an individual piece in Snapchat and reload Locker.')+
-      (Number(changes.outfit??current.outfit)>=0?' Trying a piece replaces the full outfit in preview.':'') :
+      (total?'✓ Worn · Sample previews don’t guarantee a save.':'No pieces yet. Enter an ID or wear an individual piece in Snapchat and reload Locker.')+
+      (Number(changes.outfit??current.outfit)>=0?' Trying a piece replaces the full outfit. Missing essentials are filled in for preview and save.':'') :
       onlyNew && !fresh.length ? 'No discoveries here yet. Try another category.' :
       fresh.length ? '◆ Discovered · ✓ Worn · Select to preview' : list ? 'From a public list. "✓" means you have worn it.' : 'No public list for this one. These are just numbers in order; some may not be real items. "✓" means you have worn it.';
     $('picker-info').textContent = base;
@@ -306,7 +310,8 @@
         });
         thumbnail(pic,url.href);
       }
-      tile.append(pic, `${freshSet.has(id) ? '◆ ' : ''}${id === -1 ? 'None' : id}${worn.includes(id) ? ' ✓' : ''}`);
+      const pieceName=references[key]?.[id];
+      tile.append(pic, `${pieceName?pieceName+' #':''}${freshSet.has(id) ? '◆ ' : ''}${id === -1 ? 'None' : id}${worn.includes(id) ? ' ✓' : ''}`);
       tile.addEventListener('click', () => {
         choose(key, id);
       });
@@ -400,7 +405,7 @@
   const previous=[],future=[];
   let lastState='{}',restoring=false;
   const words=key=>label(key).replaceAll('_',' ');
-  const allowed=new Set([...offered,...Object.keys(current)].filter(k=>/^[a-z][a-z0-9_]*$/.test(k)&&!FIXED.includes(k)));
+  const allowed=new Set(['clothing_type',...offered,...Object.keys(current)].filter(k=>/^[a-z][a-z0-9_]*$/.test(k)&&!FIXED.includes(k)));
   function remember(){
     const next=JSON.stringify(typed());
     if(next===lastState)return;
@@ -426,6 +431,7 @@
       if(JSON.stringify(safe)!==JSON.stringify(changes))tell('Locked layers kept');
       changes=safe;
     }
+    if(Number(changes.outfit)>=0&&Number(current.clothing_type)===1)changes={...changes,clothing_type:3};
     const pairs=Object.entries(changes);
     if(pairs.some(([k,v])=>!allowed.has(k)||!ID.test(String(v))||!Number.isSafeInteger(Number(v))))return tell('This look contains unsupported fields.');
     for(const input of form.querySelectorAll('input:not([type=hidden])'))input.value='';
@@ -527,7 +533,7 @@
     const items=studio.itemPool(pool),query=q.toLowerCase().replace('#','').trim();
     if(indexedPool!==items){
       indexedPool=items;lastQuery=null;
-      searchRows=items.map(x=>x.replaceAll('_',' ').replace(':',' ')+' '+(garmentNames[x.split(':')[0]]||'').toLowerCase()+' '+studio.searchText(x)+' '+(outfitNames.get(x)||''));
+      searchRows=items.map(x=>x.replaceAll('_',' ').replace(':',' ')+' '+(garmentNames[x.split(':')[0]]||'').toLowerCase()+' '+(references[x.split(':')[0]]?.[x.split(':')[1]]||'').toLowerCase()+' '+studio.searchText(x)+' '+(outfitNames.get(x)||''));
     }
     if(query===lastQuery)return lastMatches;
     const terms=query.split(/\s+/);
@@ -829,7 +835,9 @@
     if(fit){pendingSubmit();return;}
     const unverified=keys.filter(k=>Number(value[k])>=0&&!confirmed[k]?.includes(Number(value[k]))&&(Object.hasOwn(garmentNames,k)?Number(current[k])!==Number(value[k]):known[k]?.length&&!known[k].includes(Number(value[k]))));
     const warning=!img.complete?'Preview still loading. ':unverified.length?'Unverified IDs in '+unverified.join(', ')+'. ':!img.naturalWidth?'Preview unavailable. ':'';
-    if((warning||keys.length>=5||value.outfit!==undefined)&&!confirm(warning+'Apply '+keys.length+' changes to Bitmoji?')){e.preventDefault();return;}
+    const extras=Object.keys(starterPieces).filter(k=>value[k]!==undefined&&!(current[k]>=0));
+    const layers=value.clothing_type==='1'&&extras.length?'New clothing: '+extras.map(k=>label(k)+' #'+value[k]).join(', ')+'. ':'';
+    if((layers||warning||keys.length>=5||value.outfit!==undefined)&&!confirm(layers+warning+'Apply '+keys.length+' changes to Bitmoji?')){e.preventDefault();return;}
     if(prefs.draft!==false){
       write('saveDraft',{style:styleKey,time:Date.now(),value});
       write('priorLook',{style:styleKey,value:Object.fromEntries(Object.entries(current).filter(([k])=>allowed.has(k)))});

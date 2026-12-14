@@ -23,8 +23,8 @@ function lockedDraft(next,before,current,locks){
   for(const k of new Set([...Object.keys(before),...Object.keys(next)])){
     const parent=k.replace(/_tone\d*$/,'');
     if(locks.has(k)||locks.has(parent)||(locks.has('hair')&&parent==='hair_treatment')||
-       (keepLayers&&(k==='outfit'||layers.test(k)))||
-       (locks.has('outfit')&&Number(before.outfit??current.outfit)>=0&&layers.test(k))){
+       (keepLayers&&(k==='outfit'||k==='clothing_type'||layers.test(k)))||
+       (locks.has('outfit')&&Number(before.outfit??current.outfit)>=0&&(layers.test(k)||k==='clothing_type'))){
       if(Object.hasOwn(before,k))result[k]=before[k];else delete result[k];
     }
   }

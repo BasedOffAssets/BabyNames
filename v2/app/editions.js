@@ -1,3 +1,5 @@
+import { foilStock, drawFoil, smooth } from "./foil";
+const PI=Math.PI;
 // Fixed editorial checklists. Rarity is a print designation, never a probability.
 // Last three cards are foil. A palette and an L2 accessory code follow the ten pieces.
 const sets = [
@@ -84,16 +86,18 @@ export function openEditions({label,style,catalog,locks,wear,sound,album=false})
       const ctx=audio, t=ctx.currentTime;
       if(ctx.state==="suspended") ctx.resume().catch(()=>{});
       if(rip){
-        const src=ctx.createBufferSource(), buf=ctx.createBuffer(1,ctx.sampleRate*.37|0,ctx.sampleRate);
+        const src=ctx.createBufferSource(), buf=ctx.createBuffer(1,ctx.sampleRate*(rip==="snap"?.13:.99)|0,ctx.sampleRate);
         const data=buf.getChannelData(0);
         for(let i=0;i<data.length;i++){
           const u=i/data.length;
-          data[i]=(Math.random()-.5)*(.08+.4*Math.pow(Math.sin(48*u*u),8))*(1-u);
+          const pulse=Math.pow(Math.abs(Math.sin(102*u+2*Math.sin(28*u))),9);
+          const amp=rip==="snap"?.49*Math.exp(-6*u):(.06+.22*pulse)*Math.sin(PI*Math.sqrt(u));
+          data[i]=(Math.random()-.5)*amp;
         }
         src.buffer=buf;
         const filter=ctx.createBiquadFilter();
-        filter.type="highpass"; filter.frequency.value=1600;
-        src.connect(filter).connect(ctx.destination);src.start();
+        filter.type="highpass"; filter.frequency.value=rip==="snap"?730:1900;
+        src.connect(filter).connect(ctx.destination);src.start();if(opening) opening.source=src;
       } else for(const ratio of (index>=7 && index<10 ? [1,1.25,1.5,2] : [1,1.5])){
         const osc=ctx.createOscillator(), g=ctx.createGain(), at=t+(ratio-1)*.21;
         osc.frequency.value=[330,370,415,440,494,554,622,659,740,830,440,330][index]*ratio;
@@ -115,67 +119,111 @@ export function openEditions({label,style,catalog,locks,wear,sound,album=false})
   function finishOpening(){
     if(page!=="tearing"||busy)return;
     clearTimeout(timer);
+    opening?.source?.stop();
     opening=null;
     read(); opened.add(set);
     try{localStorage.setItem(storageKey,JSON.stringify([...opened]))}catch{persistent=false}
-    page="card";index=0;render();fx();
+    page="card";index=0;render();ui.querySelector(".object").classList.add("dealt");fx();
   }
-  function open(){
+
+  const stocks=new Map();
+  function stockFor(i){
+    if(!stocks.has(i))stocks.set(i,foilStock(sets[i],i,illustration(sets[i][4][0],"pack")));
+    return stocks.get(i);
+  }
+  function printShelf(obj){
+    const sheet=obj.querySelector("canvas");
+    if(!sheet?.getContext)return;
+    const stock=stockFor(set);
+    if(!stock)return;
+    const paint=()=>{
+      if(!sheet.isConnected||!stock.art.naturalWidth)return;
+      const ctx=sheet.getContext("2d");
+      if(!ctx)return;
+      ctx.drawImage(stock.stock,0,0);
+      obj.classList.add("printed");
+    };
+    if(stock.art.complete)paint();
+    else stock.art.addEventListener("load",paint,{once:true});
+  }
+  function open(drag=null){
     if(page!=="shelf")return;
-    page="tearing";
-    fx(true);
-    // Start from a new wrapper even when replaying directly from the album.
+    if(sound && window.AudioContext)try{audio ||= new AudioContext();audio.resume().catch(()=>{})}catch{}
+    const previous=ui.querySelector(".shelf")?.getBoundingClientRect?.();
+    page="tearing";index=0;
+    const token=opening={drag};
+    const done=()=>{if(opening===token)finishOpening()};
     const main=ui.querySelector("main");
-    main.className="opening";
-    main.innerHTML=`<div class="overline" role="status">Opening ${sets[set][0]} · 10 cards + 2 inserts</div>
-      <div class="stage tearing" aria-hidden="true">
-        <div class="extract">${back()}${back()}${back()}</div>
-        <div class="object">${wrapper(set)}<div class="strip"></div><div class="cut"></div></div>
-        ${fullMotion?sparks(26):""}
-      </div>
-      <button data-action="skip">Skip opening →</button>`;
+    main.outerHTML=reveal();
+    const scene=ui.querySelector("main");
+    scene.classList.add("opening");
+    scene.insertAdjacentHTML("beforeend",`<aside><span role="status">Opening ${sets[set][0]}</span><button data-action="skip">Skip opening →</button></aside>`);
     ui.querySelector("section").style.cssText=theme(set);
     ui.querySelector('[data-action="back"]').textContent="← Locker";
     ui.querySelector('[data-action="album"]').disabled=true;
     dialog.scrollTop=0;
-    const stage=main.querySelector(".stage");
-    const token=opening={};
-    const done=()=>{if(opening===token)finishOpening()};
-    const play=(selector,frames,duration,delay=0)=>stage.querySelector(selector).animate(frames,{
-      duration,delay,fill:"both",easing:"ease-in-out"
-    });
-    // Let the sealed wrapper paint first. Follow the actual card animation, not a render deadline.
-    requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    const stage=scene.querySelector(".stage");
+    const stack=stage.querySelector(".stack"),front=stage.querySelector(".object");
+    const turn=front.querySelector(".turn");
+    stage.insertAdjacentHTML("afterbegin",`<div class="liner"></div>`);
+    stage.insertAdjacentHTML("beforeend",`<div class="sleeve">${wrapper(set)}<canvas width="1200" height="1752"></canvas></div>`);
+    const liner=stage.querySelector(".liner"),sleeve=stage.querySelector(".sleeve");
+    const canvas=sleeve.querySelector("canvas");
+    const gentle=()=>{
+      turn.style.transform="none";liner.style.display="none";
+      stack.style.transform=front.style.transform="none";
+      canvas.style.display="none";sleeve.classList.remove("printed");
+      timer=setTimeout(done,1600);
+      sleeve.animate([{opacity:1},{opacity:0},{opacity:0}],{delay:150,duration:1050,fill:"both"}).finished.then(done,()=>{});
+    };
+    if(!fullMotion){gentle();return}
+    const c=canvas.getContext?.("2d");
+    const stock=c&&stockFor(set);
+    if(!stock){gentle();return}
+    const rect=stage.getBoundingClientRect();
+    const dy=previous?previous.top+previous.height/2-rect.top-rect.height/2:0;
+    const startScale=previous?previous.width/(rect.width*1.16):.9;
+    const dir=drag?.reverse?-1:1;
+    const pulling=drag&&drag.active;
+    let time=pulling?330:0,last=null,snapped=false,sounded=false;
+    timer=setTimeout(done,drag?20000:7200);
+    function frame(now){
       if(opening!==token)return;
-      timer=setTimeout(done,fullMotion?3800:2000);
-      try{
-        if(!fullMotion){
-          play(".object",[{opacity:1},{opacity:0}],650,160);
-          play(".extract",[{opacity:0},{opacity:1},{opacity:1}],1000,160).finished.then(done,()=>{});
-          return;
+      const dt=last===null?0:Math.min(now-last,60);
+      last=now;
+      if(drag?.active)time=330+990*drag.progress;
+      else time+=dt;
+      const pull=Math.max(0,Math.min(1,(time-330)/990));
+      const cut=drag?.active?pull:Math.max(0,Math.min(1,pull+.017*Math.sin(pull*PI*8)*Math.sin(pull*PI)));
+      const focus=smooth(0,400,time);
+      const tension=Math.sin(PI*cut);
+      const tug=dir*(1.3*Math.sin(21*cut)+.5*Math.sin(60*cut))*tension;
+      const settle=smooth(1320,1700,time);
+      const slide=smooth(1640,2740,time);
+      const release=smooth(1970,2740,time);
+      const lift=smooth(1460,2250,time)-smooth(2270,2970,time);
+      const twist=-4+focus*2.4+tug+1.6*settle;
+      const scale=startScale+(1-startScale)*focus+.045*(focus-slide);
+      const base=`translateY(${dy*(1-focus)}px) scale(${scale})`;
+      const body=`${base} translate(${dir*(3*slide+26*release)}%,${3*settle+65*slide+88*release**2}%) rotate(${twist+dir*(6*slide+21*release**2)}deg)`;
+      liner.style.transform=sleeve.style.transform=body;
+      liner.style.opacity=String(1-smooth(2200,2450,time));
+      const deck=`${base} translate(${-dir*4*lift}%,${2.4*(1-settle)-17*lift}%) rotate(${twist-dir*4*lift}deg)`;
+      stack.style.transform=deck+` translate(${4*slide}%,${slide}%) rotate(${4*slide}deg)`;
+      front.style.transform=deck+` translateX(${-dir*5*Math.sin(PI*smooth(2680,3410,time))}%)`;
+      turn.style.transform=`rotateY(${dir*180*(1-smooth(2680,3410,time))}deg)`;
+      if(time>=330&&!sounded){sounded=true;fx(true)}
+      if(time>=1320&&!snapped){snapped=true;fx("snap")}
+      if(time<=2730){
+        if(stock.art.naturalWidth){
+          drawFoil(c,stock.stock,time,cut,dir<0);
+          sleeve.classList.add("printed");
         }
-        play(".cut",[{transform:"scaleX(0)"},{transform:"scaleX(1)"},{opacity:0,transform:"scaleX(1)"}],650,80);
-        play(".strip",[{transform:"none"},{transform:"rotate(10deg) translateY(-25%)"},{transform:"translate(60%,-570%) rotate(42deg)",opacity:0}],770,300);
-        play(".surface",[{transform:"none"},{transform:"translateY(8%) skew(-2deg)"},{transform:"translateY(130%) rotate(15deg)",opacity:0}],1020,610);
-        for(const [n,deg] of [-12,12].entries()){
-          play(".extract .reverse:nth-child("+(n+1)+")",[
-            {transform:"none"},{transform:`rotate(${deg}deg) translateX(${deg}%)`},{transform:"none"}
-          ],980,1030);
-        }
-        play(".extract",[
-          {transform:"scale(.88) rotate(-4deg)",offset:0},
-          {transform:"scale(.88) rotate(-4deg)",offset:.25},
-          {transform:"translateY(-9%) scale(.94)",offset:.51},
-          {transform:"scale(.96)",offset:.74},
-          {transform:"scale(.96)",offset:.87},
-          {transform:"scale(.96) rotateY(90deg)",offset:1}
-        ],2500).finished.then(done,()=>{});
-      }catch{
-        // Keep a visible reveal in older browsers without Web Animations.
-        stage.querySelector(".object").style.opacity="0";
-        clearTimeout(timer);timer=setTimeout(done,850);
-      }
-    }));
+      }else sleeve.hidden=true;
+      if(time>=3450){done();return}
+      requestAnimationFrame(frame);
+    }
+    frame(performance.now());
   }
   function section(i,kind){
     const [title,,,,ids]=sets[i];
@@ -198,7 +246,7 @@ export function openEditions({label,style,catalog,locks,wear,sound,album=false})
     const name=sets[set][0];
     return `<main><div class="overline">Accessory packs &nbsp; / &nbsp; Vol. 02</div>
       <div class="stage shelf">${[-1,1].map(d=>{const i=wrap(set+d);return `<button class="side s${d}" data-set="${i}" aria-label="View ${sets[i][0]}">${wrapper(i)}</button>`}).join("")}
-      <div class="object"><div class="strip"></div><div class="seal"></div>${wrapper(set)}
+      <div class="object"><div class="strip"></div><div class="seal"></div>${wrapper(set)}<canvas class="sealed" width="800" height="1168"></canvas>
       <button class="tear" data-action="open" aria-label="Tear foil">✂ ┄ ┄ ┄ ┄ ┄ ┄ ┄ ┄ ┄ ┄ →</button></div></div>
       <h1>${name}</h1><button class="link" data-action="contents">See all 10 accessories + 2 inserts →</button>
       <div class="actions"><button data-set="${wrap(set-1)}" aria-label="Previous pack">←</button>
@@ -255,7 +303,7 @@ export function openEditions({label,style,catalog,locks,wear,sound,album=false})
       <button data-action="album">Album ${opened.size}/${sets.length}</button></header>${content}</section>`;
     dialog.scrollTop=0;
     const obj=ui.querySelector(".object");
-    if(obj) gestures(obj);
+    if(obj){gestures(obj);if(page==="shelf")printShelf(obj)}
     (ui.querySelector(".primary")||ui.querySelector("[data-action=back]")).focus({preventScroll:true});
   }
   function gestures(obj){
@@ -279,7 +327,23 @@ export function openEditions({label,style,catalog,locks,wear,sound,album=false})
         const p=Math.min(1,Math.abs(dx)/(tear.offsetWidth*.63));
         tear.style.setProperty("--cut",p*100+"%");
         obj.style.setProperty("--lift",(-9*p)+"deg");
-        if(p>=1){origin=null;open()}
+        if(p>=.035&&fullMotion){
+          const start=origin, span=tear.offsetWidth*.81;
+          const drag={active:true,progress:Math.min(.99,Math.abs(dx)/span),reverse:dx<0};
+          origin=null;
+          dialog.setPointerCapture(e.pointerId);
+          dialog.onpointermove=event=>{
+            if(event.pointerId!==e.pointerId)return;
+            drag.progress=Math.max(drag.progress,Math.min(1,Math.abs(event.clientX-start)/span));
+            if(drag.progress>=1)release();
+          };
+          function release(){
+            drag.active=false;
+            dialog.onpointermove=dialog.onpointerup=dialog.onpointercancel=dialog.onlostpointercapture=null;
+          }
+          dialog.onpointerup=dialog.onpointercancel=dialog.onlostpointercapture=release;
+          open(drag);
+        }else if(p>=1){origin=null;open()}
       }else obj.style.translate=dx+"px";
     };
     obj.onpointerleave=()=>{if(origin==null)obj.removeAttribute("style")};
@@ -422,15 +486,26 @@ h2{color:var(--acid);font-size:32px;margin-right:auto}
 .strip{transform-origin:100% 100%;transform:rotate(var(--lift,0deg));background-color:#acb6bf;transition:transform .08s}
 .tear{background:linear-gradient(90deg,var(--acid) var(--cut,0%),transparent 0) 0 50%/100% 4px no-repeat!important}
 
-.extract,.stack,.turn,.reverse,.sparks{position:absolute;inset:0}
-.opening{gap:16px}
-.tearing .object{animation:none;z-index:2;filter:none;transform:rotate(-4deg)}
-.tearing .surface{clip-path:inset(6% 0 0)}
-.tearing .strip{background-color:#ced6db}
-.tearing .cut{position:absolute;left:0;top:6%;width:100%;height:3px;background:white;box-shadow:0 0 13px 4px var(--acid);transform-origin:left;transform:scaleX(0)}
-.tearing .sparks i{top:6%;animation-delay:calc(.35s + var(--d))}
-.extract .reverse{transform-origin:50% 90%}
-.extract{box-shadow:5px 6px #c4c8cf,10px 11px #535361;border-radius:6% / 4%}
+.stack,.turn,.reverse,.sparks{position:absolute;inset:0}
+.sealed{display:none;position:absolute;inset:0;width:100%;height:100%}
+.printed>.sealed{display:block}
+.printed>.surface,.printed>.strip,.printed>.seal{display:none}
+.shelf .printed .tear{height:12%;top:2%}
+.opening{position:relative}
+.opening>:not(.stage):not(aside){visibility:hidden}
+.opening aside{display:flex;position:absolute;inset:auto 0 6%;align-items:center;justify-content:center;gap:18px;color:#ddd;font-size:14px;z-index:8}
+.opening aside span{letter-spacing:.1em;text-transform:uppercase;font:700 12px monospace}
+.opening .stage{pointer-events:none}
+.opening .object,.card .object.dealt:not(.away):not(.returning){animation:none}
+.opening .object,.opening .turn{transition:none}
+.opening .turn{transform:rotateY(180deg)}
+.opening .liner,.opening .sleeve{position:absolute;inset:-8%;will-change:transform}
+.opening .liner:before{content:"";position:absolute;inset:8% 0 1%;background:linear-gradient(101deg,#43434a,#eee 9%,#777 17%,#282832 40%,#4c4d55 84%,#fff 97%,#32323c);clip-path:polygon(0 0,13% .5%,30% .15%,57% .6%,78% 0,100% .4%,100% 100%,0 100%)}
+.opening .sleeve{z-index:3}
+.opening .sleeve canvas{position:absolute;width:200%;height:200%;left:-50%;top:-49.31507%;max-width:none}
+.opening .stack{opacity:1;box-shadow:1px 2px #ccc,2px 4px #52525a,3px 6px #eee,4px 8px #444,5px 10px #aaa,0 22px 32px #0008;border-radius:6% / 4%}
+.opening .stage .object{filter:drop-shadow(0 5px 6px #0005)}
+@media(max-height:530px){.opening aside{bottom:1%}}
 .reverse{display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:12% 0;border-radius:6% / 4%;color:var(--acid);font:700 calc(var(--w)*.045)/1 monospace;letter-spacing:.12em;text-transform:uppercase;background:repeating-radial-gradient(ellipse at center,#ffffff1c 0 1px,transparent 2px 9px),linear-gradient(145deg,#080910,var(--deep),#11111e 85%);border:4px solid silver;box-shadow:inset 0 0 0 6px #10101a,inset 0 0 0 7px var(--acid)}
 .reverse strong{font:400 calc(var(--w)*.42)/1 Anton,Impact,sans-serif;letter-spacing:-.04em;transform:skew(-10deg) rotate(-15deg);text-shadow:0 6px #141320}
 .sparks{pointer-events:none;z-index:6}

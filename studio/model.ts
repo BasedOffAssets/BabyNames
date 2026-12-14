@@ -4,7 +4,7 @@ import { live } from "./account";
 import pieces from "./refs.json";
 import looks from "./looks.json";
 export type Fit = Record<string, number>;
-export type Look = { id?: string; name: string; color: string; v: Fit };
+export type Look = { time?: number; id?: string; name: string; color: string; v: Fit };
 export const presets: Look[] = looks.map((l) => ({
   ...l,
   v: {

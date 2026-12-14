@@ -788,6 +788,7 @@ function startWeb({ password, port, state, persist, store }) {
         "Content-Type": "application/json",
         "Referrer-Policy": "no-referrer",
       });
+    if (req.method === "GET" && path === "/healthz") return reply(studio.available ? 200 : 503, {ready:studio.available});
     if (req.method === "GET" && Object.hasOwn(studio.assets, path)) {
       if (!signedIn(req)) return send(res, 401, "");
       const asset = studio.assets[path];
@@ -988,7 +989,7 @@ function startWeb({ password, port, state, persist, store }) {
     }
 
     if (!signedIn(req)) return send(res, 401, loginForm("Please sign in."));
-    const form = await readForm(req, 10000);
+    const form = await readForm(req, path === "/studio/collection" ? 1600000 : 10000);
 
     if (!guard(req, form))
       return send(
@@ -996,6 +997,13 @@ function startWeb({ password, port, state, persist, store }) {
         403,
         page('<a href="/">Session changed. Reload Locker.</a>'),
       );
+    if (path === "/studio/collection") {
+      const collection = require("./collection");
+      const style = form.get("style");
+      if (!/^\d{1,3}-\d{1,3}$/.test(style)) return reply(400, {});
+      const status = collection.put(style, Number(form.get("revision")), form.get("data"));
+      return reply(status, status === 400 ? {} : collection.get(style));
+    }
     if (["/studio/apply", "/studio/fit", "/studio/photo"].includes(path)) {
       const base = form.get("_base");
       if (!base || !state.token)

@@ -2075,3 +2075,42 @@ textarea {
   color: var(--y);
   font-weight: 750;
 }
+
+/* Collection and styling controls */
+.art { transition: opacity .16s ease }
+.mixer {
+  margin: 20px 0;
+  padding: clamp(16px, 3vw, 24px);
+  border-radius: 20px;
+  border: 1px solid var(--line);
+  background: linear-gradient(115deg,#27272b,#19191c);
+}
+.mixer h3 {font-size: 19px;letter-spacing:-.04em}
+.mixer p,.timeline small {color:#c4c4cb;display:block;font-size:13px;margin:6px 0 14px}
+.mixer strong {color:var(--y)}
+.chips,.browse {display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+.chips button,.browse button,.browse select,.timeline>button:last-child {
+  background:#29292f;color:#f4f4f7;padding:10px 14px;border:1px solid #44444b;
+  border-radius:24px;font-size:13px;min-height:42px;width:auto;max-width:100%;margin:0
+}
+.chips button:hover,.browse button:hover,.chips [aria-pressed=true],.browse [aria-pressed=true],.shortcuts button:first-child {background:var(--y);color:#151518;border-color:transparent}
+.shortcuts {margin:0 0 20px}
+.shortcuts svg {width:16px}
+.timeline {display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line)}
+.timeline .history {flex:1;min-width:0;text-align:left}
+.timeline small {margin:2px 0}
+.items.compact {grid-template-columns:repeat(auto-fill,minmax(115px,1fr));gap:6px}
+.browse {margin-top:18px}
+button:focus-visible,a:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:3px solid #96d4ff;outline-offset:3px}
+@media(max-width:600px){
+ .chips button,.browse select,.browse button {padding:9px 10px;font-size:12px}
+ .shortcuts{flex-wrap:nowrap;overflow-x:auto}
+ .shortcuts button{white-space:nowrap;flex:1}
+ .browse select{flex:1;min-width:90px}
+ .items.compact{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .compact .tile{font-size:11px;overflow-wrap:anywhere}
+ footer{flex-wrap:wrap;gap:8px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+.notes {color:var(--muted);font-size:13px;padding:4px 0 14px}
+.notes ul {margin-top:6px;line-height:1.8;overflow-wrap:anywhere}

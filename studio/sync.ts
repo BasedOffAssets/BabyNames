@@ -1,0 +1,145 @@
+import {
+  useEffect,
+  useRef,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from "react";
+import { live, csrf } from "./account";
+import { canon, type Store } from "./model";
+export type Shelf = Pick<Store, "stars" | "folders" | "cards">;
+export type RecordState = Shelf & { revision: number; updated?: number };
+const localKey = "locker.shelf." + live.style;
+const empty: Shelf = { stars: [], cards: [], folders: {} };
+function shelf({ stars, folders, cards }: Shelf) {
+  return { stars, folders, cards };
+}
+function same(a: Shelf, b: Shelf) {
+  return JSON.stringify(shelf(a)) === JSON.stringify(shelf(b));
+}
+function combine<T>(
+  before: T[],
+  mine: T[],
+  remote: T[],
+  key: (v: T) => string,
+) {
+  const old = new Set(before.map(key)),
+    local = new Set(mine.map(key));
+  const result = new Map(
+    remote
+      .filter((x) => !old.has(key(x)) || local.has(key(x)))
+      .map((x) => [key(x), x]),
+  );
+  for (const x of mine) if (!old.has(key(x))) result.set(key(x), x);
+  return [...result.values()];
+}
+export function merge(base: Shelf, mine: Shelf, remote: Shelf): Shelf {
+  const keys = new Set([
+    ...Object.keys(remote.folders),
+    ...Object.keys(mine.folders),
+  ]);
+  const folders = Object.fromEntries(
+    [...keys].map((k) => [
+      k,
+      combine(
+        base.folders[k] || [],
+        mine.folders[k] || [],
+        remote.folders[k] || [],
+        String,
+      ),
+    ]),
+  );
+  return {
+    folders,
+    stars: combine(base.stars, mine.stars, remote.stars, String),
+    cards: combine(
+      base.cards,
+      mine.cards,
+      remote.cards,
+      (c) => canon(c.v) + c.color,
+    ),
+  };
+}
+export function hydrate(local: Store) {
+  const data = JSON.parse(localStorage.getItem(localKey) || "null");
+  const remote = live.collection;
+  if (!remote) return { ...local, ...data?.mine };
+  const mine = data?.mine || local;
+  return {
+    ...local,
+    ...(same(data?.base || empty, mine)
+      ? shelf(remote)
+      : merge(data?.base || empty, mine, remote)),
+  };
+}
+export function useSync(
+  s: Store,
+  ready: boolean,
+  set: Dispatch<SetStateAction<Store>>,
+) {
+  const base = useRef(live.collection),
+    busy = useRef(false);
+  const [status, report] = useState("Checking sync…"),
+    [attempt, retry] = useState(0);
+  const again = () => retry((n) => n + 1);
+  useEffect(() => {
+    window.addEventListener("online", again);
+    return () => window.removeEventListener("online", again);
+  }, []);
+  useEffect(() => {
+    if (!ready) return;
+    const remote = base.current,
+      mine = shelf(s);
+    let cached = true;
+    try {
+      localStorage.setItem(localKey, JSON.stringify({ base: remote, mine }));
+    } catch {
+      cached = false;
+    }
+    if (!remote) {
+      report("Sync unavailable · reload to reconnect");
+      return;
+    }
+    if (same(remote, mine)) {
+      report(
+        remote.updated
+          ? "Synced · " + new Date(remote.updated).toLocaleString()
+          : "Ready to sync",
+      );
+      return;
+    }
+    if (busy.current) return;
+    report("Saving collection…");
+    const timer = setTimeout(async () => {
+      busy.current = true;
+      try {
+        const res = await fetch("/studio/collection", {
+          method: "POST",
+          body: new URLSearchParams({
+            _csrf: csrf,
+            style: live.style,
+            revision: String(remote.revision),
+            data: JSON.stringify(mine),
+          }),
+        });
+        if (res.status !== 200 && res.status !== 409) throw Error();
+        const latest: RecordState = await res.json();
+        if (!Number.isInteger(latest.revision)) throw Error();
+        base.current = latest;
+        if (res.status === 409)
+          set((o) => ({ ...o, ...merge(remote, o, latest) }));
+        again();
+      } catch {
+        report(
+          cached
+            ? "Pending sync · saved on device"
+            : "Unsaved · export a backup",
+        );
+      } finally {
+        busy.current = false;
+      }
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [s.stars, s.cards, s.folders, ready, attempt]);
+  return { status, again };
+}

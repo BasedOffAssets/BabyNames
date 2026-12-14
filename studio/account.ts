@@ -1,5 +1,6 @@
 import type { Fit, Look } from "./model";
 type Account = {
+  collection: import("./sync").RecordState | null;
   saved: boolean;
   discoveries: Record<string, number[]>;
   current: Fit;

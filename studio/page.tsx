@@ -107,53 +107,17 @@ function download(blob: Blob, name: string) {
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 2000);
 }
-function Art({
-  v,
-  r = 0,
-  eager = false,
-}: {
-  v: Fit;
-  r?: number;
-  eager?: boolean;
-}) {
-  const [retry, set] = useState(0),
-    [error, fail] = useState(""),
-    [loaded, finish] = useState("");
-  const url = src(v, r);
-  if (error === url)
-    return (
-      <span className="noart" role="status">
-        No preview{" "}
-        <span
-          onClick={(e) => {
-            e.stopPropagation();
-            fail("");
-            set(retry + 1);
-          }}
-        >
-          Retry ↻
-        </span>
-      </span>
-    );
-  return (
-    <img
-      alt=""
-      draggable={false}
-      className={
-        loaded === url || url.startsWith("/api/") === false
-          ? "art"
-          : "art loading"
-      }
-      onLoad={() => finish(url)}
-      loading={eager ? "eager" : "lazy"}
-      decoding="async"
-      src={
-        url + (retry ? (url.includes("?") ? "&" : "?") + "retry=" + retry : "")
-      }
-      onError={() => fail(url)}
-    />
-  );
-}
+import {
+  usePreferences,
+  OutfitNotes,
+  Mixer,
+  Timeline,
+  Recovery,
+  Stats,
+} from "./tools";
+import { hydrate, useSync } from "./sync";
+import { palette } from "./palette";
+import { Art } from "./art";
 function Sticker() {
   return (
     <svg className="sticker" viewBox="0 0 100 100" aria-hidden>
@@ -234,6 +198,14 @@ export default function Locker() {
     [redo, E] = useState<Look[]>([]),
     [missing, hide] = useState<string[]>([]),
     [pending, I] = useState(false);
+  const [prefs, preferences] = usePreferences();
+  const [dense, compact] = useState(!!prefs.dense),
+    [order, sort] = useState(prefs.order || "Default"),
+    [colour, selectColour] = useState(prefs.colour || "Any colour");
+  useEffect(() => {
+    preferences({ dense, order, colour });
+  }, [dense, order, colour]);
+  const sync = useSync(s, ready, set);
   const [height, resize] = useState(24),
     drag = useRef([0, 0]),
     swipe = useRef([0, 0]);
@@ -311,14 +283,29 @@ export default function Locker() {
               v: clean(l.values),
             })),
       };
+      try {
+        const draft = JSON.parse(
+          localStorage.getItem(key + ".draft") || "null",
+        );
+        if (draft && canon(draft.v) !== canon(live.current))
+          loaded.history = [
+            { name: "Last device draft", v: clean(draft.v), color: "#ffea22" },
+          ];
+      } catch {}
       persisted.current = loaded;
-      set(loaded);
+      set(hydrate(loaded));
       storageReady.current = true;
       if (live.saved) {
         toast("Bitmoji confirmed your changes.");
         history.replaceState(null, "", "/studio" + location.hash);
       }
     } catch {
+      if (live.collection)
+        next({
+          stars: live.collection.stars,
+          folders: live.collection.folders,
+          cards: live.collection.cards,
+        });
       toast("Local storage unavailable");
     }
     const hash = () => {
@@ -351,6 +338,8 @@ export default function Locker() {
     if (ready && storageReady.current)
       try {
         const prev = persisted.current;
+        if (prev && prev.v !== s.v)
+          localStorage.setItem(key + ".draft", JSON.stringify({ v: s.v }));
         if (
           !prev ||
           prev.cards !== s.cards ||
@@ -471,8 +460,10 @@ export default function Locker() {
       "footwear",
       "outerwear",
       "glasses",
-    ])
-      f = change(f, k, pick(all[k].filter((n) => n !== v[k])), locks);
+    ]) {
+      const options = all[k].filter((n) => n !== v[k]);
+      if (options.length) f = change(f, k, pick(options), locks);
+    }
     apply(f);
   }
   const lock = (k: string) =>
@@ -810,10 +801,53 @@ export default function Locker() {
     }
     ids = ids.filter((t) => {
       const [k, n] = t.split(":");
+      if (
+        colour !== "Any colour" &&
+        !palette(live.gender, live.version, k, +n).some(({ primary }) => {
+          const r = (primary >> 16) & 255,
+            g = (primary >> 8) & 255,
+            b = primary & 255;
+          return colour === "Dark"
+            ? Math.max(r, g, b) < 85
+            : colour === "Light"
+              ? Math.min(r, g, b) > 180
+              : Math.max(r, g, b) - Math.min(r, g, b) > 95;
+        })
+      )
+        return false;
       return matching(k, +n) && !missing.includes(t);
     });
+    if (order !== "Default") {
+      const rank = new Map(
+        (order === "Most recent" ? s.recent : s.stars).map((x, i) => [x, i]),
+      );
+      ids.sort((a, b) => (rank.get(a) ?? Infinity) - (rank.get(b) ?? Infinity));
+    }
     return (
       <>
+        <div className="browse">
+          <select
+            aria-label="Sort items"
+            value={order}
+            onChange={(e) => sort(e.target.value)}
+          >
+            {["Default", "Favourites first", "Most recent"].map((o) => (
+              <option key={o}>{o}</option>
+            ))}
+          </select>
+          <select
+            aria-label="Catalogue colours"
+            value={colour}
+            onChange={(e) => selectColour(e.target.value)}
+          >
+            {["Any colour", "Dark", "Light", "Vivid"].map((o) => (
+              <option key={o}>{o}</option>
+            ))}
+          </select>
+          <button aria-pressed={dense} onClick={() => compact(!dense)}>
+            Compact
+          </button>
+        </div>
         <div className="row small">
           <span>{ids.length} items</span>
           {!vault ? (
@@ -829,7 +863,9 @@ export default function Locker() {
           )}
         </div>
         <div
-          className={"items " + (vault ? "vaultGrid" : "")}
+          className={
+            "items " + (dense ? "compact " : "") + (vault ? "vaultGrid" : "")
+          }
           onTouchStart={(e) => {
             swipe.current = [e.touches[0].clientX, e.touches[0].clientY];
           }}
@@ -1100,6 +1136,7 @@ export default function Locker() {
             Photo
           </button>
         </div>
+        <Mixer s={s} all={all} apply={apply} />
         <p className="small">
           Colour match · nearest catalogue colours for supported separates
         </p>
@@ -1246,6 +1283,7 @@ export default function Locker() {
                 </button>
               )}
             </div>
+            {editable && <OutfitNotes key={dna(l.v)} look={l} />}
           </article>
         ))}
       </div>
@@ -1277,6 +1315,22 @@ export default function Locker() {
           <button onClick={() => M("wrapped")}>
             {s.saved.length} saved fits <span>/</span> {s.stars.length}{" "}
             favourites <ChevronRight />
+          </button>
+        </div>
+        <div className="chips shortcuts">
+          <button onClick={() => go("Studio")}>
+            Mix a look <Sparkles />
+          </button>
+          <button
+            onClick={() => {
+              go("Vault");
+              F("Discoveries");
+            }}
+          >
+            Discover <ArrowUpRight />
+          </button>
+          <button onClick={() => M("history")}>
+            History <History />
           </button>
         </div>
         <div className="billboards">
@@ -1561,7 +1615,10 @@ export default function Locker() {
               </button>
             </div>
             {s.saved.length ? (
-              gallery(s.saved, true)
+              <>
+                <Stats looks={s.saved} />
+                {gallery(s.saved, true)}
+              </>
             ) : (
               <div className="empty">
                 Save a look here to start your own lineup.
@@ -1832,7 +1889,10 @@ export default function Locker() {
                 J(fits.find((l) => dna(l.v) === e.target.value) || fits[0])
               }
             >
-              {fits.map((l, i) => (
+              {[
+                chosen,
+                ...fits.filter((l) => canon(l.v) !== canon(chosen.v)),
+              ].map((l, i) => (
                 <option key={i} value={dna(l.v)}>
                   {l.name}
                 </option>
@@ -1878,20 +1938,14 @@ export default function Locker() {
         );
       case "history":
         return (
-          <>
-            <h2>Time Machine</h2>
-            <p>
-              Recent drafts and backed-up appearances. Restore to preview first.
-            </p>
-            {[...s.history, ...live.history].map((l, i) => (
-              <button key={i} className="history" onClick={() => restore(l)}>
-                <Art v={l.v} />
-                {l.name}
-                <code>{dna(l.v)}</code>
-                <History />
-              </button>
-            ))}
-          </>
+          <Timeline
+            s={s}
+            restore={restore}
+            compare={(l) => {
+              J(l);
+              M("compare");
+            }}
+          />
         );
       case "cleanup":
         return (
@@ -2011,8 +2065,8 @@ export default function Locker() {
             <p>Private studio · Style {live.version}</p>
             <p>
               Save fit keeps a look in your Locker collection. Apply to Bitmoji
-              changes your avatar after review. Cards and favourites stay in
-              this browser.
+              changes your avatar after review. Cards, folders and favourites
+              sync when online. Reload to see edits from another device.
             </p>
             <div className="tools">
               <button onClick={() => next({ sound: !s.sound })}>
@@ -2024,6 +2078,23 @@ export default function Locker() {
                 History
               </button>
             </div>
+            <h3>Accent colour</h3>
+            <div className="tones">
+              {["#ffea22", "#bbee80", "#96d4ff", "#c9b3ff", "#ffafd5"].map(
+                (c, i) => (
+                  <button
+                    key={c}
+                    aria-label={["Lemon", "Lime", "Sky", "Lilac", "Rose"][i]}
+                    aria-pressed={(prefs.accent || "#ffea22") === c}
+                    style={{ background: c, color: "#141414" }}
+                    onClick={() => preferences({ accent: c })}
+                  >
+                    {(prefs.accent || "#ffea22") === c && <Check />}
+                  </button>
+                ),
+              )}
+            </div>
+            <Recovery status={sync.status} retry={sync.again} />
             <h3>Bring your collection</h3>
             <p>
               Merge a Locker backup, exported item list or compatible saved
@@ -2186,7 +2257,7 @@ export default function Locker() {
                 : editor()}
         </motion.div>
         <footer>
-          <span>LOCKER / 02</span>
+          <button onClick={() => M("data")}>{sync.status}</button>
           <button onClick={() => M("data")}>
             <Info /> Connected · Account settings
           </button>

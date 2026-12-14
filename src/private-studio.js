@@ -93,6 +93,7 @@ function studioState(avatar, store, revision) {
         .report()
         .entries.filter((e) => e.style === style)
         .map((e) => ({
+          time: e.time,
           name: "Backup · " + new Date(e.time).toISOString().slice(0, 10),
           v: filter(e.values),
           color: "#96d4ff",
@@ -133,6 +134,7 @@ function studioState(avatar, store, revision) {
   }
   return {
     style,
+    collection: load("Collection sync", () => require("./collection").get(style), null),
     gender: avatar.gender,
     version: avatar.style,
     current,

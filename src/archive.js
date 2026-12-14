@@ -60,11 +60,15 @@ function checkpoint(){
   const target=path.join(dir,'collection-day-'+now.getUTCDay()+'.json');
   if(fs.existsSync(target)&&fs.statSync(target).mtime.toISOString().slice(0,10)===now.toISOString().slice(0,10))return;
   const data={};
-  for(const name of ['looks.json','seen-ids.json','scan-results.json','wardrobe-history.json']){
+  for(const name of ['studio-collection.json','looks.json','seen-ids.json','scan-results.json','wardrobe-history.json']){
     const file=path.join(dir,name);
     if(fs.existsSync(file))data[name]=JSON.parse(fs.readFileSync(file,'utf8'));
   }
-  if(Object.keys(data).length)sec.atomic(target,sec.seal(data,'catalogue-checkpoint'));
+  if(Object.keys(data).length){
+    sec.atomic(target,sec.seal(data,'catalogue-checkpoint'));
+    const restored=sec.unseal(JSON.parse(fs.readFileSync(target,'utf8')),'catalogue-checkpoint');
+    if(JSON.stringify(restored)!==JSON.stringify(data))throw Error('Checkpoint verification failed');
+  }
 }
 function schedule(server){
   const run=()=>{try{checkpoint();}catch{console.error('Collection checkpoint unavailable.');}};

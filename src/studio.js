@@ -381,7 +381,7 @@ function installStudio(ctx){
       const set=id=>{if(locked.has(key))return;const v=typed();if(id==='')delete v[key];else v[key]=id;replace(v);};
       n.onchange=()=>set(n.value);n.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();n.blur();}};
       const roll=button('Roll',()=>{
-        const present=valueMap()[key];const ids=[...new Set([...(known[key]||[]),...(confirmed[key]||[]),...(discovered[key]||[]),...[...index.values()].filter(r=>r.key===key).map(r=>r.id)])].filter(id=>id>=0&&id!==present&&ctx.eligible(key,id));
+        const present=valueMap()[key];const ids=[...new Set([...(known[key]||[]),...(confirmed[key]||[]),...(discovered[key]||[]),...[...index.values()].filter(r=>r.key===key).map(r=>r.id)])].filter(id=>id>=0&&id!==present);
         if(ids.length)set(ids[Math.floor(Math.random()*ids.length)]);
         else if(/_tone\d*$/.test(key))set(Math.floor(Math.random()*16777216));
         else tell('No alternative ID in the catalogue.');
@@ -727,7 +727,7 @@ function installStudio(ctx){
       if(shuffle)for(const key of categories){
         if(key==='outfit'&&!onePiece || layers.includes(key)&&(onePiece||locked.has('outfit')))continue;
         const source=palette.length?(key==='outfit'&&themed[aesthetic]||[...new Set([...(known[key]||[]),...(confirmed[key]||[])])]):archive.filter(r=>r.key===key).map(r=>r.id);
-        const ids=source.filter(n=>n>=0&&n!==next[key]&&ctx.eligible(key,n));
+        const ids=source.filter(n=>n>=0&&n!==next[key]);
         if(ids.length){
           next[key]=ids[Math.floor(Math.random()*ids.length)];
           if(layers.includes(key))pickedLayer=true;
@@ -1163,7 +1163,7 @@ function installStudio(ctx){
   let mergedPool;
   const itemPool=pool=>{
     if(!index.size)return pool;
-    return mergedPool ||= [...new Set([...pool,...[...index.keys()].filter(t=>allowed.has(t.split(':')[0])&&ctx.eligible(t.split(':')[0],+t.split(':')[1]))])];
+    return mergedPool ||= [...new Set([...pool,...[...index.keys()].filter(t=>allowed.has(t.split(':')[0]))])];
   };
   tint();
   return {personal,itemPool,loadIndex:()=>allRows().catch(()=>{}),render,bind,annotate,searchText,edited(){check.textContent='';tint();refresh?.();mutation?.edited();appearance?.edited();}};

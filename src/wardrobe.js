@@ -92,22 +92,19 @@ function installWardrobe(ctx,ui){
     const links=group(go('Rare Archive','archive'),go('Roulette','roulette'),go('My vault','vault'),go('Daily challenge','challenge'),go('Showroom','showroom'));box.append(stats,links);
     const highlights=el('div');box.append(highlights);
     request('/collection').then(data=>{
-      const latest=data.latest?.filter(r=>ctx.eligible(r.key,r.id)).slice(0,4)||[];
+      const latest=data.latest?.slice(0,4)||[];
       if(!latest.length)return;
       highlights.append(head('Latest discoveries'),group(...latest.map(r=>button(words(r.key)+' #'+r.id,()=>inspect(r.key,r.id))),go('See archive','archive')));
     }).catch(()=>{});
     const now=new Date(),seed=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/86400000;
-    const ids=known.outfit?.filter(id=>id>0&&ctx.eligible('outfit',id)&&confirmed.outfit?.includes(id))||[];
-    const id=ids[seed%ids.length],name='Outfit #'+id;
+    const ids=known.outfit?.filter(id=>id>0)||[];
+    const [id,name]=ids.length?[ids[seed%ids.length],'Outfit #'+ids[seed%ids.length]]:outfitGallery[seed%outfitGallery.length];
     const daily=el('div','sixDaily'),info=el('div');
-    if(ids.length){
     info.append(head('Today’s pick'),el('strong','',name),group(button('Preview',()=>{
       if(['outfit','top','bottom','footwear','outerwear','sock'].some(k=>locked.has(k)))return tell('Unlock the clothing layers in Studio first.');
       choose('outfit',id);
     },'primary'),button('Details',()=>inspect('outfit',id))));
-    const pick=preview({outfit:id});pick.onerror=()=>daily.remove();daily.append(pick,info);
-    }else daily.hidden=true;
-    box.append(daily);ctx.Locker?.overview?.(box,stats,links,highlights,daily);
+    daily.append(preview({outfit:id}),info);box.append(daily);ctx.Locker?.overview?.(box,stats,links,highlights,daily);
     if(fits.length){
       const line=grid();box.append(head('Recently saved'),line);
       for(const card of fits.slice(0,4)){

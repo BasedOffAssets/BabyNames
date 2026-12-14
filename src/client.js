@@ -146,33 +146,9 @@
   // One tidy menu. Colour slots such as top_tone2 are not categories of their own.
   const CLOTHES = ['outfit', 'top', 'bottom', 'footwear', 'outerwear', 'sock'];
   const baseCatalog={...known};
-  // Keep scanner records intact for research. Never promote an imported ID just because it exists.
-  const reviewKey='review-v1-'+styleKey;
-  const review=Locker.read(reviewKey,{})||{},failedHere=new Set();
-  const wornHere=(k,n)=>current[k]===n||!!confirmed[k]?.includes(n);
-  function eligible(k,n){
-    const t=k+':'+n;
-    if(n===-1)return true;
-    if(review[t]==='hide'||failedHere.has(t))return false;
-    if(review[t]==='keep'||current[k]===n)return true;
-    if(t==='outfit:1018757')return false; // reported placeholder, reversible in review
-    return wornHere(k,n)||(!review.strict&&!!baseCatalog[k]?.includes(n));
-  }
-  function decide(t,state){
-    if(state===undefined)delete review[t];else review[t]=state;
-    Locker.write(reviewKey,review);
-    if(Locker.read(reviewKey,{})[t]===state)location.reload();
-    else Locker.tell('Could not save review on this device.');
-  }
-  for(const [k,ids] of Object.entries(discovered))discovered[k]=ids.filter(n=>eligible(k,n));
-  for(const [k,ids] of Object.entries(confirmed))confirmed[k]=ids.filter(n=>eligible(k,n));
-  for(const k of new Set([...Object.keys(known),...Object.keys(discovered)])){
-    known[k]=[...new Set([...(discovered[k]||[]),...(known[k]||[]),...(confirmed[k]||[])])].filter(n=>eligible(k,n));
-  }
-  for(const [t,state] of Object.entries(review)){
-    if(state!=='keep')continue;
-    const [k,id]=t.split(':');
-    if(Array.isArray(known[k])&&!known[k].includes(+id))known[k].push(+id);
+  const manual = new Set(Object.keys(discovered).filter(key => !known[key]));
+  for (const [key, ids] of Object.entries(discovered)) {
+    known[key] = [...new Set([...ids,...(known[key] || [])])];
   }
   const found = $('discoveries');
   let onlyNew = false;
@@ -247,7 +223,7 @@
     if($('picker').hidden)return;
     const key = $('category').value;
     const fresh = discovered[key] || [];
-    const list = onlyNew ? fresh : known[key] || [];
+    const list = onlyNew ? fresh : manual.has(key) ? null : known[key];
     const freshSet = new Set(fresh);
     found.textContent = 'Discoveries ('+fresh.length+')';
     found.setAttribute('aria-pressed',String(onlyNew));
@@ -256,13 +232,16 @@
     $('range').hidden = !!list;
     showColours(key);
     markChip();
+    const first = Math.max(0, parseInt($('start').value, 10) || 0);
     const worn = confirmed[key] ?? [];
+    const mine = onlyNew ? [] : worn;
+    const extra = manual.has(key) ? [...new Set([...fresh,...mine])] : mine;
     const cacheKey=key+onlyNew;
-    if(!pageLists.has(cacheKey))pageLists.set(cacheKey,[...new Set([...(onlyNew?[]:worn),...list])]);
-    const all=pageLists.get(cacheKey);
-    const total=all.length;
-    page=Math.min(page,Math.max(0,Math.ceil(total/PAGE)-1));
-    const ids=all.slice(page*PAGE,(page+1)*PAGE).filter(n=>eligible(key,n));
+    if(list&&!pageLists.has(cacheKey))pageLists.set(cacheKey,[...new Set([...mine,...list])]);
+    const ids = list
+      ? pageLists.get(cacheKey).slice(page * PAGE, (page + 1) * PAGE)
+      : [...new Set([...extra.slice(page*PAGE,(page+1)*PAGE), ...Array.from({ length: PAGE }, (_, i) => first + Math.max(0,page * PAGE - extra.length) + i)])].slice(0,PAGE);
+    const total = list ? pageLists.get(cacheKey).length : Infinity;
     $('prev').disabled = page === 0;
     $('next').disabled = (page + 1) * PAGE >= total;
     const changes=typed();
@@ -270,8 +249,8 @@
     if(lastGrid===signature&&$('tiles').childElementCount)return;
     lastGrid=signature;
     let failed = 0;
-    const base = !total?'No matching items. See Discover → Rare Archive for unverified IDs.':
-      (onlyNew?'Reviewed discoveries':'Wardrobe')+' · ✓ Worn · '+total+' items';
+    const base = onlyNew && !fresh.length ? 'No discoveries here yet. Try another category.' :
+      fresh.length ? '◆ Discovered · ✓ Worn · Select to preview' : list ? 'From a public list. "✓" means you have worn it.' : 'No public list for this one. These are just numbers in order; some may not be real items. "✓" means you have worn it.';
     $('picker-info').textContent = base;
     $('tiles').replaceChildren(...ids.map(id => {
       const tile = document.createElement('button');
@@ -290,7 +269,10 @@
         pic.loading = 'lazy';pic.decoding='async';
         pic.alt = '';
         pic.addEventListener('error', () => {
-          failedHere.add(key+':'+id);
+          if (!prefs.hide) {
+            pic.replaceWith(document.createTextNode('No preview '));
+            return;
+          }
           if(!tile.isConnected)return;
           tile.closest('.cell')?.remove();
           $('picker-info').textContent = `${base} Hidden ${++failed} with no picture.`;
@@ -310,7 +292,7 @@
     $('tiles').scrollLeft = 0;
     const key = $('category').value;
     if(prefs.portrait!==false && /^(hat|hair|glasses|beard)$/.test(key))portrait();else frame();
-
+    if (!known[key] || manual.has(key)) $('start').value = Math.max(0, (current[key] ?? 0) - 12);
     show();
   };
   // Quick buttons for the categories people change most.
@@ -332,7 +314,7 @@
   // A random outfit, sometimes with a hat. Hair and face are left alone.
   // Tops, bottoms and shoes have no public ID list, so whole outfits are used.
   const pick = list => list[Math.floor(Math.random() * list.length)];
-  const real = key => (known[key] ?? []).filter(id => id >= 0 && eligible(key,id));
+  const real = key => (known[key] ?? []).filter(id => id >= 0);
   $('surprise').hidden = !real('outfit').length;
   $('surprise').addEventListener('click', () => {
     let changes=typed();
@@ -425,14 +407,14 @@
     for(const id of new Set([...(known[key]||[]),...(confirmed[key]||[]),current[key]]))
       if(Number.isInteger(id)&&id>=0)pool.push(tag(key,id));
   }
-  for(const [id] of outfitGallery)if(eligible('outfit',id)&&!pool.includes(tag('outfit',id)))pool.push(tag('outfit',id));
+  for(const [id] of outfitGallery)if(!pool.includes(tag('outfit',id)))pool.push(tag('outfit',id));
   function thumb(key,id){
     const pic=el('img');pic.loading='lazy';pic.decoding='async';pic.alt='';pic.draggable=false;
     const url=lookWith({...typed(),[key]:id});
     if(HEAD.test(key))url.pathname=url.pathname.replace(/body$/,'head');
     url.searchParams.set('scale',1);
     thumbnail(pic,url.href);
-    pic.onerror=()=>{pic.alt='Preview unavailable';failedHere.add(key+':'+id);pic.closest('.cell')?.remove();};
+    pic.onerror=()=>{pic.alt='No preview';if(prefs.hide)pic.closest('.cell')?.setAttribute('hidden','');};
     return pic;
   }
   function toggle(key,id){
@@ -459,15 +441,6 @@
     dialog.addEventListener('close',()=>dialog.classList.remove('refFull'),{once:true});
     box.append(pic,focus,el('p','sub',origin),tools);
     tools.append(button('Try on',()=>{dialog.close();choose(key,id);}),button('Copy ID',()=>copy(id)),button(favorites.has(t)?'Unfavourite':'Favourite',()=>{toggle(key,id);dialog.close();}));
-    if(id>=0){
-      const hide=button('Hide item',()=>decide(t,'hide'));
-      const keep=button('Approve preview',()=>decide(t,'keep'));
-      keep.disabled=true;
-      pic.addEventListener('load',()=>keep.disabled=false);
-      pic.addEventListener('error',()=>keep.disabled=true);
-      tools.append(hide,keep);
-      box.append(el('p','sub','Review applies to this style on this device. Changes reload the editor. A preview cannot confirm a save.'));
-    }
     studio.personal.actions(box,key,id);
     const add=button('New folder',()=>{
       const name=prompt('Folder name')?.trim().slice(0,36);
@@ -496,57 +469,6 @@
     }
     return cell;
   }
-  const quality=el('details'),reviewTools=el('div','tools');
-  quality.append(el('summary','','Item review · '+(review.strict?'Worn & approved':'Style catalogue')),reviewTools);
-  reviewTools.append(button(review.strict?'Use style catalogue':'Only worn & approved',()=>decide('strict',!review.strict)),
-    button('Review discoveries',()=>route('#archive')),button('Retry previews',()=>location.reload()));
-  quality.append(el('p','sub','Unverified imports stay in the archive. Use ••• to hide a blank item. Filters reload the editor.'));
-  for(const t of new Set(['outfit:1018757',...Object.keys(review)])){
-    if(t==='strict')continue;
-    const [k,n]=t.split(':');
-    const row=el('div','tools');
-    row.append(button((review[t]==='keep'?'Approved ':'Hidden ')+k+' #'+n,()=>inspect(k,+n)));
-    if(review[t])row.append(button('Reset',()=>decide(t,undefined)));
-    quality.append(row);
-  }
-  // Only compare the selected page. A matching image can also mean another layer
-  // hides the item, so keep these results temporary and never change saved IDs.
-  const auditStatus=el('p','sub');auditStatus.setAttribute('role','status');
-  const checkPage=button('Check this page for blank items',async()=>{
-    const key=$('category').value,view=lastGrid;
-    if(!wearSlot(key))return auditStatus.textContent='Choose clothing or accessories first.';
-    const tiles=[...$('tiles').querySelectorAll('.tile[data-item]')];
-    const sample=async id=>{
-      const url=lookWith({...typed(),[key]:id});
-      url.searchParams.set('scale',1);
-      return readSample(url.href,AbortSignal.timeout(6000));
-    };
-    checkPage.disabled=true;
-    let checked=0,hidden=0,unknown=0;
-    try{
-      auditStatus.textContent='Reading comparison preview…';
-      const none=await sample(-1);
-      if(!none.some((n,i)=>i%4===3&&n))throw Error();
-      for(const tile of tiles){
-        if(view!==lastGrid||$('picker').hidden||!quality.open)return auditStatus.textContent='Check stopped. Run again on the new page.';
-        const id=Number(tile.dataset.item.split(':')[1]);
-        if(id<0||wornHere(key,id)||review[tile.dataset.item]==='keep')continue;
-        try{
-          const bytes=await sample(id);
-          if(view!==lastGrid||!tile.isConnected)continue;
-          if(!bytes.some((n,i)=>i%4===3&&n)||bytes.every((n,i)=>n===none[i])){
-            failedHere.add(tile.dataset.item);tile.closest('.cell')?.remove();hidden++;
-          }
-          checked++;
-        }catch{unknown++;if(unknown>=3)break;}
-        auditStatus.textContent=checked+' checked · '+hidden+' hidden';
-      }
-      auditStatus.textContent=checked+' checked · '+hidden+' blank or unchanged previews hidden until reload. Worn and approved items skipped.'+(unknown?' Some previews could not be read.':'');
-    }catch{auditStatus.textContent='Comparison unavailable. No items removed.';}
-    finally{checkPage.disabled=false;}
-  });
-  quality.append(checkPage,auditStatus);
-  $('picker-info').after(quality);
   const outfitNames=new Map(outfitGallery.map(([id,name])=>['outfit:'+id,name.toLowerCase()]));
   let indexedPool,searchRows,lastQuery,lastMatches;
   const matchPool=q=>{
@@ -589,7 +511,7 @@
         windowGrid.replaceChildren();
       }
       for(const t of virtual?items.slice(w.first,w.last):items){
-        const [key,v]=t.split(':');if(!allowed.has(key)||!eligible(key,+v))continue;
+        const [key,v]=t.split(':');if(!allowed.has(key))continue;
         const id=Number(v),tile=button('',()=>choose(key,id),'tile');
         tile.append(thumb(key,id),words(key)+' · '+id);(virtual?windowGrid:grid).append(decorate(tile,key,id));
       }
@@ -736,11 +658,11 @@
     }catch{tell('Invalid fit code.');}
   }));
   $('looks').prepend(share);
-  const outfits=installOutfits({eligible,known,Locker,typed,replace,current,confirmed,lookWith,route,styleKey});
+  const outfits=installOutfits({Locker,typed,replace,current,confirmed,lookWith,route,styleKey});
   panel.prepend(outfits.box);
 
   const sections={outfits:outfits.box,picker:$('picker'),looks:$('looks'),manual:$('manual'),finds:$('finds'),studio:equipped,stars:rack};
-  const studio=installStudio({eligible,undoBtn,redoBtn,Locker,legacyHair,baseCatalog:Object.fromEntries(Object.entries(baseCatalog).map(([k,a])=>[k,a.filter(n=>eligible(k,n))])),form,el,button,read,write,tell,open,dialog,download,copy,allowed,lookWith,words,typed,replace,choose,current,locked,look,img,saved,thumb,panel,sections,route,known,discovered,styleKey,frame,inspect,confirmed});
+  const studio=installStudio({undoBtn,redoBtn,Locker,legacyHair,baseCatalog,form,el,button,read,write,tell,open,dialog,download,copy,allowed,lookWith,words,typed,replace,choose,current,locked,look,img,saved,thumb,panel,sections,route,known,discovered,styleKey,frame,inspect,confirmed});
   function route(hash){
     clearTimeout(searchTimer);
     const name=Object.hasOwn(sections,hash.slice(1))?hash.slice(1):'picker';

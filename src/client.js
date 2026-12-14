@@ -234,6 +234,7 @@
     const key = $('category').value;
     const fresh = discovered[key] || [];
     const list = onlyNew ? fresh : manual.has(key) ? null : known[key];
+    const freshSet = new Set(fresh);
     found.textContent = 'Discoveries ('+fresh.length+')';
     found.setAttribute('aria-pressed',String(onlyNew));
     found.style.borderColor = onlyNew ? 'white' : '';
@@ -242,7 +243,8 @@
     showColours(key);
     markChip();
     const first = Math.max(0, parseInt($('start').value, 10) || 0);
-    const mine = onlyNew ? [] : (confirmed[key] ?? []);
+    const worn = confirmed[key] ?? [];
+    const mine = onlyNew ? [] : worn;
     const extra = manual.has(key) ? [...new Set([...fresh,...mine])] : mine;
     const cacheKey=key+onlyNew;
     if(list&&!pageLists.has(cacheKey))pageLists.set(cacheKey,[...new Set([...mine,...list])]);
@@ -258,7 +260,7 @@
     lastGrid=signature;
     let failed = 0;
     const base = onlyNew && !fresh.length ? 'No discoveries here yet. Try another category.' :
-      list ? 'Tap to preview. Hold for details and similar pieces.' : 'Unverified IDs. Some may have no preview.';
+      fresh.length ? '◆ Discovered · ✓ Worn · Select to preview' : list ? 'From a public list. "✓" means you have worn it.' : 'No public list for this one. These are just numbers in order; some may not be real items. "✓" means you have worn it.';
     $('picker-info').textContent = base;
     $('tiles').replaceChildren(...ids.map(id => {
       const tile = document.createElement('button');
@@ -287,7 +289,7 @@
         });
         thumbnail(pic,url.href);
       }
-      tile.append(pic);
+      tile.append(pic, `${freshSet.has(id) ? '◆ ' : ''}${id === -1 ? 'None' : id}${worn.includes(id) ? ' ✓' : ''}`);
       tile.addEventListener('click', () => {
         choose(key, id);
       });
@@ -309,7 +311,7 @@
   const chips = QUICK.filter(([key]) => offered.has(key)).map(([key, text]) => {
     const chip = document.createElement('button');
     chip.type = 'button';
-    chip.textContent = text;chip.prepend(fashionIcon(key));
+    chip.textContent = text;
     chip.dataset.key = key;
     chip.addEventListener('click', () => { if(key==='outfit')return route('#outfits'); $('category').value = key; reset(); });
     return chip;
@@ -474,19 +476,6 @@
   }
   function decorate(tile,key,id){
     tile.dataset.item=tag(key,id);
-    const record=studio.record(key,id)||{},caption=el('span','caption15');
-    const badge=evidenceFor(record).find(t=>t==='Limited'||t==='Archived')||((discovered[key]||[]).includes(id)?'Found':record.worn?'Worn':'');
-    const title=id<0?'None':record.title||words(key);
-    caption.append(el('span','name15',title));
-    if(id>=0){
-      const tone=record.colour||record.color;
-      if(tone&&/^(#[0-9a-f]{6}|[a-z]{3,18})$/i.test(tone)&&CSS.supports('color',tone)){
-        const dot=el('i','tone15');dot.style.backgroundColor=tone;dot.title=tone;caption.prepend(dot);
-      }
-      caption.append(el('small','id15','#'+id));
-    }
-    tile.append(caption);if(badge)tile.append(el('span','badge15',badge));
-    tile.setAttribute('aria-label',title+' '+id+' '+badge);
     tile.classList.toggle('on',Number(typed()[key]??current[key])===id);
     studio.bind(tile,key,id);
     tile.oncontextmenu=e=>{e.preventDefault();inspect(key,id);};
@@ -546,7 +535,7 @@
       for(const t of virtual?items.slice(w.first,w.last):items){
         const [key,v]=t.split(':');if(!allowed.has(key))continue;
         const id=Number(v),tile=button('',()=>choose(key,id),'tile');
-        tile.append(thumb(key,id));(virtual?windowGrid:grid).append(decorate(tile,key,id));
+        tile.append(thumb(key,id),words(key)+' · '+id);(virtual?windowGrid:grid).append(decorate(tile,key,id));
       }
     }
     grid.observer?.disconnect();
@@ -700,29 +689,25 @@
 
   const sections={outfits:outfits.box,picker:$('picker'),looks:$('looks'),manual:$('manual'),finds:$('finds'),studio:equipped,stars:rack};
   const studio=installStudio({undoBtn,redoBtn,Locker,legacyHair,baseCatalog,form,el,button,read,write,tell,open,dialog,download,copy,allowed,lookWith,words,typed,replace,choose,current,locked,look,img,saved,thumb,panel,sections,route,known,discovered,styleKey,frame,inspect,confirmed});
-  let renderedIndex,lastPage='';
   function route(hash,initial=false){
     clearTimeout(searchTimer);
     const name=Object.hasOwn(sections,hash.slice(1))?hash.slice(1):'picker';
     if(!hash.startsWith('#try=')&&location.hash!=='#'+name)history[initial?'replaceState':'pushState'](null,'','#'+name);
     for(const [key,node] of Object.entries(sections))if(node)node.hidden=key!==name;
     studio.render(name);
-    const rank=k=>Object.values(lockerSections).findIndex(keys=>keys.includes(k));
-    const dx=rank(name)<rank(lastPage)?-16:16;
-    Locker.motion.play(sections[name],[{opacity:.35,translate:dx+'px 0'},{opacity:1,translate:'0 0'}],260);
-    lastPage=name;
+    Locker.motion.play(sections[name],[{opacity:.35,translate:'0 10px'},{opacity:1,translate:'0 0'}],260);
+    Locker.active(({
+      showroom:'Showroom',creators:'Creators',challenge:'Challenge',compatibility:'Compatibility',
+      discover:'Discover',history:'Discover',tracker:'Discover',combos:'Discover',timeline:'Timeline',compare:'Compare',smart:'Discover',
+      colours:'Mutate',features:'Mutate',experiments:'Mutate',mutation:'Mutate',home:'Home',wishlist:'Wishlist',journal:'Journal',
+      studio:'Studio',looks:'Fits',outfits:'Outfits',stars:'Favourites',lab:'Lab',database:'Database',photo:'Photo',backups:'Backups',activity:'Activity'
+    })[name]||'Wardrobe');
     mode='all';field.value='';$('picker').querySelector('.heading').after(field);
     if(name==='manual')$('manual').open=true;
     if(name==='outfits')outfits.show();
     if(name==='studio')builder();
     if(name==='stars')library('stars');
-    if(name==='picker'){
-      show();
-      if(!economy)studio.loadIndex().then(()=>{
-        if(!$('picker').hidden&&renderedIndex!==studio.itemPool(pool)){
-          renderedIndex=studio.itemPool(pool);lastGrid=null;show();
-        }
-      });field.placeholder='Search name, ID, brand, colour or tag';}
+    if(name==='picker'){show();field.placeholder='Search name, ID, brand, colour or tag';}
     panel.scrollTop=0;window.scrollTo(0,0);
   }
   Locker.route=route;

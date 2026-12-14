@@ -1,10 +1,3 @@
-const lockerSections={
-  Home:['home'],
-  Customise:'picker outfits studio manual roulette mix god dna inspector room photo mutation colours features experiments lab compare labPlus'.split(' '),
-  Discover:'archive discover match signals compatibility research database tracker history smart combos scan results finds'.split(' '),
-  Collection:'vault stars wishlist looks battle secrets binder showroom creators challenge museum cards book journal timeline evolution past bedroom'.split(' '),
-  Profile:'profile plus debug app backups activity'.split(' ')
-};
 // Shared page index. Only page keys are persisted here.
 function pageMatches(pages,query,group,hidden=[]){
   const terms=query.trim().toLowerCase().split(/\s+/);
@@ -16,7 +9,13 @@ function pageTrail(list,key,limit=6){
 }
 function installDirectory(api){
   const {el,button,prefs,read,write,dialog,open}=api;
-  const groups=Object.keys(lockerSections);
+  const groups=['Wardrobe','Discover','Studio','Collection','Plus'];
+  const routes={
+    Wardrobe:'home picker outfits studio manual stars looks finds wishlist roulette mix',
+    Discover:'archive discover match signals compatibility research database tracker history smart combos scan results',
+    Studio:'god evolution dna inspector room photo mutation colours features experiments lab compare',
+    Collection:'vault battle secrets binder showroom creators challenge museum cards book journal timeline backups activity'
+  };
   const aliases={studio:'builder equipped lock layers',home:'dashboard overview',manual:'exact ids custom',picker:'clothes wardrobe accessories hair',colours:'colors palette',looks:'saved outfits fits',discover:'rarity lookup',stars:'favorites hearts',debug:'diagnostics performance',journal:'presets',results:'catalogue vault',archive:'rare items',smart:'search',backups:'restore'};
   const pages=[],byKey=new Map();
   let pins=read('pagePins',[]),recent=read('pageVisits',[]),active;
@@ -25,7 +24,7 @@ function installDirectory(api){
   function configure(labels){
     pages.length=0;byKey.clear();
     for(const [key,name] of Object.entries(labels)){
-      const group=groups.find(g=>lockerSections[g].includes(key))||'Profile';
+      const group=Object.keys(routes).find(g=>routes[g].split(' ').includes(key))||'Plus';
       const p={key,name,group,alias:aliases[key]||''};pages.push(p);byKey.set(key,p);
     }
     pages.sort((a,b)=>groups.indexOf(a.group)-groups.indexOf(b.group)||a.name.localeCompare(b.name));
@@ -96,14 +95,13 @@ function installDirectory(api){
   }
   function mount(nav,key){
     const p=byKey.get(key);if(!p)return;
-    document.body.dataset.page=key;
     active=key;
     if(recent[0]!==key){recent=pageTrail(recent,key);write('pageVisits',recent);}
     document.title=p.name+' · Locker';
     document.body.dataset.area=p.group;
-    const home=button('⚙',()=>api.settings(),'dirHome');
-    home.title='Settings';home.setAttribute('aria-label','Settings');
-    const trail=button((key==='home'?'Your locker':p.name)+'  ▾',()=>show(p.group),'dirTrail');
+    const home=button('⌂',()=>visit('home'),'dirHome');
+    home.title='Overview';home.setAttribute('aria-label','Overview');
+    const trail=button(p.group+'  /  '+p.name+'  ▾',()=>show(p.group),'dirTrail');
     trail.title='Browse '+p.group;
     const all=button('All pages',()=>show(),'dirAll');
     api.refreshPin=()=>nav.replaceChildren(home,trail,pin(p,api.refreshPin),all);

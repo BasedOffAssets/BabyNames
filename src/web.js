@@ -29,12 +29,14 @@ const previewUrl = ({ gender, style, option_ids }) => {
 
 // Only the fitting room uses the editor. Keep preferences on every page.
 const readScript = name => fs.readFileSync(path.join(__dirname, name), 'utf8');
-const SHARED = [readScript('motion.js'),readScript('directory.js'),readScript('locker.js')].join('\n;\n');
+const WINTER=readScript('winter.js');
+const SHARED = [WINTER,readScript('motion.js'),readScript('directory.js'),readScript('locker.js')].join('\n;\n');
 const EXHIBIT = readScript('exhibit.js');
+const GALLERY=[WINTER,EXHIBIT].join('\n;\n');
 const toolsByName = {'showroom.js':readScript('showroom.js'),'discover.js':readScript('discover.js')};
 const moduleHashes=Object.fromEntries(Object.entries(toolsByName).map(([name,source])=>[name,'sha256-'+sha(source).toString('base64')]));
 const EDITOR = [SHARED, EXHIBIT, 'const lockerModules='+JSON.stringify(moduleHashes)+';', readScript('refine.js'), readScript('outfits.js'), readScript('collection.js'), readScript('wardrobe.js'), readScript('mutation.js'), readScript('appearance.js'), readScript('extras.js'), readScript('editions.js'), readScript('archive-ui.js'), readScript('collectors.js'), readScript('studio.js'), readScript('client.js')].join('\n;\n');
-const SCRIPT_HASHES = [SHARED, EDITOR, EXHIBIT,...Object.values(toolsByName)].map(script => "'sha256-" + sha(script).toString('base64') + "'").join(' ');
+const SCRIPT_HASHES = [SHARED, EDITOR, GALLERY,...Object.values(toolsByName)].map(script => "'sha256-" + sha(script).toString('base64') + "'").join(' ');
 // Known item IDs, keyed by "gender-style".
 const CATALOG = require('./catalog.json');
 
@@ -92,9 +94,9 @@ const note = message => message ? `<p class="msg${/^(Bitmoji confirms|Token save
 const page = (body, { narrow = false, editor = false, gallery = false, action = '' } = {}) => `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 40 40%27%3E%3Crect width=%2740%27 height=%2740%27 rx=%278%27/%3E%3Cpath fill=%27white%27 d=%27M13 6h8l-7 21h15l-3 7H4zM25 6h8l-5 16h-8z%27/%3E%3C/svg%3E"><title>Locker · Bitmoji studio</title><meta name="description" content="A private panel for changing the item IDs on your own Bitmoji.">
 <link rel="manifest" href="/app.webmanifest"><link rel="apple-touch-icon" href="/locker-192.png"><meta name="theme-color" content="#0b0b0d"><style>${CSS}\n.panel:has(#finds:target) nav a[href="#finds"]{color:var(--accent);border-color:currentColor}</style></head><body>
-<header class="top"><div class="top-in"><h1><svg viewBox="0 0 36 32" width="36" height="32" fill="currentColor" aria-hidden="true"><path d="M10 2h9l-8 21h10l-3 7H0zm13 0h9l-6 17h-9zm3 21h9l-3 7h-9z"/></svg>LOCKER</h1><span class="brand">Studio / 15</span>${action}</div></header>
+<header class="top"><div class="top-in"><h1><svg viewBox="0 0 36 32" width="36" height="32" fill="currentColor" aria-hidden="true"><path d="M10 2h9l-8 21h10l-3 7H0zm13 0h9l-6 17h-9zm3 21h9l-3 7h-9z"/></svg>LOCKER</h1><span class="brand">Studio / 14</span>${action}</div></header>
 <main${narrow ? ' class="narrow"' : ''}>
-${body}</main><script>${gallery ? EXHIBIT : editor ? EDITOR : SHARED}</script></body></html>`;
+${body}</main><script>${gallery ? GALLERY : editor ? EDITOR : SHARED}</script></body></html>`;
 
 const scanner = require('./scanner');
 const scanLink = '<a href="/scanner" style="margin-left:auto;padding:12px 4px">Scanner</a>';
@@ -169,12 +171,12 @@ main.narrow:has(.entry){border:0;border-radius:0;box-shadow:none;max-width:1100p
 .entryWord{font:900 24px/1 system-ui;letter-spacing:-.06em;display:flex;gap:10px;align-items:center;color:#fff}
 .entryArt small,.accessTag{font:600 11px/1.4 ui-monospace,monospace;letter-spacing:.14em}
 .entryOrbit{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
-.entryArt{background:radial-gradient(ellipse at 50% 50%,#44385e,#211a33 64%,#0f1419)}
+.entryArt{background:radial-gradient(ellipse at 50% 50%,#304c48,#141e24 64%,#0f1419)}
 .entryArt:before{display:none}
-.entryArt small{color:#cabaff}
-.entry form .accessTag{color:#ccb7ff}
-.entry form button.primary{background:#cab4ff;border-radius:16px}
-.entry form button.primary:hover{background:#eadfff}
+.entryArt small{color:#afe8cb}
+.entry form .accessTag{color:#a7ebc4}
+.entry form button.primary{background:#b6f6cf;border-radius:16px}
+.entry form button.primary:hover{background:#d7ffe6}
 .entry form{margin:auto;padding:clamp(24px,4vw,58px);width:100%;min-width:0;display:flex;flex-direction:column;gap:0}
 .entry h1{display:block;margin:12px 0 26px;font:700 clamp(32px,4vw,52px)/1.04 system-ui;letter-spacing:-.065em;text-transform:none;color:#fff}
 .entry label{margin:14px 0 8px;color:#cdd1d9;letter-spacing:0;text-transform:none;font:500 14px system-ui}
@@ -201,10 +203,10 @@ main.narrow:has(.entry){display:block;padding:0}
 <div class="entryArt" aria-hidden="true">
 <div class="entryWord"><svg viewBox="0 0 36 32" width="29" height="26" fill="currentColor"><path d="M10 2h9l-8 21h10l-3 7H0zm13 0h9l-6 17h-9zm3 21h9l-3 7h-9z"/></svg>LOCKER</div>
 <svg class="entryOrbit" viewBox="0 0 500 500" fill="none">
-<defs><linearGradient id="mint" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#dabfff"/><stop offset=".48" stop-color="#afa3ff"/><stop offset="1" stop-color="#8596ff"/></linearGradient></defs>
+<defs><linearGradient id="mint" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#affcd3"/><stop offset=".48" stop-color="#67c8bd"/><stop offset="1" stop-color="#8596ff"/></linearGradient></defs>
 <g transform="translate(250 250)" stroke="url(#mint)" stroke-width="1.7">
 <ellipse rx="204" ry="104" transform="rotate(0)"/><ellipse rx="204" ry="104" transform="rotate(5)"/><ellipse rx="204" ry="104" transform="rotate(10)"/><ellipse rx="204" ry="104" transform="rotate(15)"/><ellipse rx="204" ry="104" transform="rotate(20)"/><ellipse rx="204" ry="104" transform="rotate(25)"/><ellipse rx="204" ry="104" transform="rotate(30)"/><ellipse rx="204" ry="104" transform="rotate(35)"/><ellipse rx="204" ry="104" transform="rotate(40)"/><ellipse rx="204" ry="104" transform="rotate(45)"/><ellipse rx="204" ry="104" transform="rotate(50)"/><ellipse rx="204" ry="104" transform="rotate(55)"/><ellipse rx="204" ry="104" transform="rotate(60)"/><ellipse rx="204" ry="104" transform="rotate(65)"/><ellipse rx="204" ry="104" transform="rotate(70)"/><ellipse rx="204" ry="104" transform="rotate(75)"/><ellipse rx="204" ry="104" transform="rotate(80)"/><ellipse rx="204" ry="104" transform="rotate(85)"/><ellipse rx="204" ry="104" transform="rotate(90)"/><ellipse rx="204" ry="104" transform="rotate(95)"/><ellipse rx="204" ry="104" transform="rotate(100)"/><ellipse rx="204" ry="104" transform="rotate(105)"/><ellipse rx="204" ry="104" transform="rotate(110)"/><ellipse rx="204" ry="104" transform="rotate(115)"/><ellipse rx="204" ry="104" transform="rotate(120)"/><ellipse rx="204" ry="104" transform="rotate(125)"/><ellipse rx="204" ry="104" transform="rotate(130)"/><ellipse rx="204" ry="104" transform="rotate(135)"/><ellipse rx="204" ry="104" transform="rotate(140)"/><ellipse rx="204" ry="104" transform="rotate(145)"/><ellipse rx="204" ry="104" transform="rotate(150)"/><ellipse rx="204" ry="104" transform="rotate(155)"/><ellipse rx="204" ry="104" transform="rotate(160)"/><ellipse rx="204" ry="104" transform="rotate(165)"/><ellipse rx="204" ry="104" transform="rotate(170)"/><ellipse rx="204" ry="104" transform="rotate(175)"/>
-</g><path transform="translate(181 193) scale(3.7)" fill="#f4edff" d="M10 2h9l-8 21h10l-3 7H0zm13 0h9l-6 17h-9zm3 21h9l-3 7h-9z"/></svg>
+</g><path transform="translate(181 193) scale(3.7)" fill="#ddffe9" d="M10 2h9l-8 21h10l-3 7H0zm13 0h9l-6 17h-9zm3 21h9l-3 7h-9z"/></svg>
 <small>PRIVATE WARDROBE</small></div>
 <form method="post" action="/login"><div class="accessTag">PRIVATE ACCESS</div><h1>Open your locker</h1>
 ${note(message)}<label for="p">Locker password</label>

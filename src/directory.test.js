@@ -22,12 +22,12 @@ test('pin and unpin work across page changes and item search',()=>{
  const api={prefs:{},el,button:(title,click,cls)=>Object.assign(el('button',cls,title),{click}),read:(k,v)=>data[k]??v,write:(k,v)=>data[k]=v,dialog,open:()=>dialog,search:(node,q)=>node.append(el('button','',q))};
  const d=installDirectory(api);
  d.configure({home:'Overview',colours:'Colour Lab'});
- assert.equal(d.mount(nav,'home'),'Home');nav.children[2].click();
+ assert.equal(d.mount(nav,'home'),'Wardrobe');nav.children[2].click();
  assert.deepEqual(data.pagePins,['home']);
  d.mount(nav,'colours');d.mount(nav,'home');
  assert.deepEqual(data.pageVisits,['home','colours']);
  d.show();assert.equal(dialog.children[3].children[0].textContent,'Pinned');
  const field=dialog.children[0];field.value='colors';field.oninput();
- assert.equal(dialog.children[3].children[0].textContent,'Customise');
+ assert.equal(dialog.children[3].children[0].textContent,'Studio');
  nav.children[2].click();assert.deepEqual(data.pagePins,[]);
 });

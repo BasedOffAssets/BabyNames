@@ -1,12 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const source=['archive-ui.js','refine.js','directory.js','motion.js'].map(file=>require('node:fs').readFileSync(require('node:path').join(__dirname,file),'utf8')).join('\n;\n');
-const {lockerSections,accessoryShelf,similarPieces,motionLevel}=new Function(source+';return {lockerSections,accessoryShelf,similarPieces,motionLevel}')();
-test('five destinations have unique routes and stable landing pages',()=>{
-  assert.deepEqual(Object.keys(lockerSections),['Home','Customise','Discover','Collection','Profile']);
-  assert.deepEqual(Object.values(lockerSections).map(keys=>keys[0]),['home','picker','archive','vault','profile']);
-  const all=Object.values(lockerSections).flat();
-  assert.equal(all.length,new Set(all).size);
-});
+const {accessoryShelf,similarPieces,motionLevel}=new Function(source+';return {accessoryShelf,similarPieces,motionLevel}')();
 test('a reference accessory is not treated as rare',()=>{
   const rows=[{id:1,key:'hat',title:'Crown',referenceStyle:'5'},{id:2,key:'hat',missing:'yesterday'}];
   const allowed=new Set(['hat']);

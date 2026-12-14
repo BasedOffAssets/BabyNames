@@ -33,7 +33,7 @@ const Locker = (() => {
   }
   const palettes={
     Eclipse:['#100f18','#1d1b2a','#c7afff'],
-    Obsidian:['#0d0e11','#1b1c21','#dedfe8'],
+    Obsidian:['#0d1115','#171e24','#b6f6cf'],
     Arctic:['#f1f6fc','#ffffff','#174d92'],
     Sakura:['#1c111a','#301d2a','#ffb3d1'],
     Frost:['#f3f4f7','#e2e5eb','#17223c'],
@@ -47,7 +47,7 @@ const Locker = (() => {
   const prefs=read('options',{});
   const root=document.documentElement;
   function apply(){
-    const name=Object.hasOwn(palettes,prefs.theme)?prefs.theme:'Eclipse';
+    const name=Object.hasOwn(palettes,prefs.theme)?prefs.theme:'Obsidian';
     const [ink,panel,accent]=palettes[name];
     root.dataset.theme=name;
     const light=name==='Frost'||name==='Arctic';root.style.colorScheme=light?'light':'dark';
@@ -55,7 +55,7 @@ const Locker = (() => {
     const [r,g,b]=a.slice(1).match(/../g).map(x=>parseInt(x,16));
     for(const [key,value] of Object.entries({ink,panel,accent:a,contrast:r*.299+g*.587+b*.114>140?'#09090b':'white',paper:light?'#17181b':'#f4f4f6',muted:light?'#525566':'#b2b3ba',line:light?'#c4c6cf':'#ffffff24'}))root.style.setProperty('--'+key,value);
     root.classList.toggle('compact',!!prefs.compact);
-    root.classList.toggle('showIDs',!!prefs.ids);
+    winterTheme(prefs);
     motion?.sync();
     root.style.setProperty('--studio',prefs.customBg && /^#[a-f0-9]{6}$/i.test(prefs.bg)?prefs.bg:panel);
   }
@@ -95,7 +95,15 @@ const Locker = (() => {
       b.style.setProperty('--sample',colors[2]);
       swatches.append(b);
     }
-    box.append(el('h3','','Appearance'),swatches);
+    const rowLights=el('label','setting','Christmas lights'),lights=el('select');
+    for(const [value,title] of [['classic','Classic multicolour'],['warm','Warm white'],['off','Off']])lights.add(new Option(title,value));
+    lights.value=prefs.festive||'classic';
+    lights.onchange=()=>{prefs.festive=lights.value;refresh();};
+    rowLights.append(lights);
+    const twinkle=el('input'),twinkleRow=el('label','setting','Gentle twinkle');
+    twinkle.type='checkbox';twinkle.checked=prefs.twinkle!==false;
+    twinkle.onchange=()=>{prefs.twinkle=twinkle.checked;refresh();};twinkleRow.append(twinkle);
+    box.append(el('h3','','Christmas'),rowLights,twinkleRow,el('h3','','Appearance'),swatches);
     const level=el('select');level.name='motion';
     for(const [key,title] of Object.entries({minimal:'Minimal',smooth:'Smooth',cinematic:'Cinematic',off:'Off'}))level.add(new Option(title,key));
     level.value=motionLevel(prefs,false);
@@ -103,7 +111,7 @@ const Locker = (() => {
     const row=el('label','setting','Motion');row.append(level);box.append(row,el('p','sub','Device reduced motion overrides this setting. Low-powered devices start with Minimal. Smooth and Cinematic include ambient movement.'));
     refresh();
     api.preferences?.(box,refresh);
-    for(const [key,title] of Object.entries({accent:'Custom accent',bg:'Studio colour',customBg:'Use studio colour',portrait:'Automatic head zoom',ids:'Show item IDs on cards',compact:'Compact grid',trail:'Cursor trail',sound:'Interface sounds',hover:'Hover to preview',hide:'Hide failed previews',draft:'Remember unfinished looks',alerts:'Discovery alerts while open'})){
+    for(const [key,title] of Object.entries({accent:'Custom accent',bg:'Studio colour',customBg:'Use studio colour',portrait:'Automatic head zoom',compact:'Compact grid',trail:'Cursor trail',sound:'Interface sounds',hover:'Hover to preview',hide:'Hide failed previews',draft:'Remember unfinished looks',alerts:'Discovery alerts while open'})){
       const row=el('label','setting',title), input=el('input');
       input.type=['accent','bg'].includes(key)?'color':'checkbox';
       if(input.type==='color')input.value=prefs[key]|| (key==='bg'?'#313236':'#baf6e1');
@@ -194,33 +202,57 @@ const Locker = (() => {
     dialog.addEventListener('close',()=>stash.append(account,history));
   }
   const rail=el('aside','rail');
-  const paths={
+  const paths={Studio:'M12 2 22 12 12 22 2 12Z M12 8v8M8 12h8',Wardrobe:'M8 3 2 6v6l4-1v10h12V11l4 1V6l-6-3a4 4 0 0 1-8 0Z',Vault:'M3 4h18v16H3z M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0',Scanner:'M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6M2 12h20',Fits:'M5 3h14v18l-7-5-7 5z',Favourites:'M12 21 3 12C-2 5 7 0 12 7c5-7 14-2 9 5Z',Settings:'M3 6h18M3 12h18M3 18h18M7 3v6m9 0v6m-8 0v6'};
+  const routes={Studio:'/#studio',Wardrobe:'/#picker',Vault:'/results',Scanner:'/scanner',Fits:'/#looks',Favourites:'/#stars',Settings:'#settings'};
+  Object.assign(paths,{
+    Lab:'M9 3h6M10 3v7L4 20h16l-6-10V3M8 14h8',
+    Database:'M4 5q8-5 16 0v14q-8 5-16 0zM4 5q8 6 16 0M4 12q8 6 16 0',
+    Photo:'M3 7h5l2-3h4l2 3h5v13H3zM8 13a4 4 0 1 0 8 0 4 4 0 1 0-8 0',
+    Backups:'M3 5v5h5M3 10a9 9 0 1 1 1 7M12 7v6l4 2',
+    Activity:'M2 12h5l3-8 4 16 3-8h5'
+  });
+  Object.assign(routes,{Lab:'/#lab',Database:'/#database',Photo:'/#photo',Backups:'/#backups',Activity:'/#activity'});
+  Object.assign(paths,{
     Home:'M3 11 12 3l9 8v10h-6v-7H9v7H3z',
-    Customise:'M8 3 2 6v6l4-1v10h12V11l4 1V6l-6-3a4 4 0 0 1-8 0Z',
-    Discover:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M16 8l-3 5-5 3 3-5z',
-    Collection:'M5 3h14v18l-7-5-7 5z'
+    Wishlist:'M12 21 3 12Q-2 3 7 3q3 0 5 4 2-4 5-4 9 0 4 9z',
+    Mutate:'M5 3c0 9 14 9 14 18M19 3C19 12 5 12 5 21M6 6h12M6 18h12M9 10h6M9 14h6',
+    Journal:'M4 5h16v16H4zM4 10h16M8 3v4m8-4v4M8 14h2m4 0h2'
+  });
+  paths.Showroom='M3 5h18v14H3zM8 5v14M16 5v14M3 15h18';
+  routes.Showroom='/#showroom';
+  paths.Discover='M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M16 8l-3 5-5 3 3-5z';
+  Object.assign(routes,{Discover:'/#discover',Mutate:'/#mutation',Home:'/#home',Wishlist:'/#wishlist',Journal:'/#journal'});
+  function navigate(name){
+    if(name==='Settings')return settings();
+    if(api.route && routes[name].startsWith('/#')){
+      const hash=routes[name].slice(1);
+      api.route?.(hash);
+    }else location.assign(routes[name]);
+  }
+  const groups={
+    Wardrobe:['Wardrobe','Home','Outfits','Favourites','Wishlist'],
+    Discover:['Discover','Database','Compatibility','Scanner','Vault'],
+    Studio:['Studio','Mutate','Lab','Photo','Compare'],
+    Collection:['Showroom','Fits','Creators','Challenge','Journal','Timeline','Backups','Activity']
   };
-  paths.Profile='M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21v-2a8 6 0 0 1 16 0v2Z';
-  const labels={fr:['Accueil','Modifier','Découvrir','Collection','Profil'],es:['Inicio','Editar','Explorar','Colección','Perfil']};
-  for(const name of Object.keys(lockerSections)){
+  Object.assign(routes,{Outfits:'/#outfits',Compatibility:'/#compatibility',Creators:'/#creators',Challenge:'/#challenge',Compare:'/#compare',Timeline:'/#timeline'});
+  Object.assign(routes,{'Rare Archive':'/#archive',Roulette:'/#roulette','My vault':'/#vault',Evolution:'/#evolution','Fit battles':'/#battle',Extras:'/#secrets','Visual search':'/#match',Binder:'/#binder'});
+  paths.Collection=paths.Fits;
+  const labels={fr:['Tenues','Découvrir','Studio','Collection','Options'],es:['Armario','Descubrir','Estudio','Colección','Ajustes']};
+  for(const name of [...Object.keys(groups),'Settings']){
     const path=paths[name];
-    const b=button(labels[prefs.lang]?.[rail.children.length]||name,()=>{
-      const key=lockerSections[name][0];
-      if(api.route)api.route('#'+key);
-      else if(name==='Profile')settings();
-      else location.assign('/#'+key);
-    });
+    const b=button(labels[prefs.lang]?.[rail.children.length]||name,()=>navigate(groups[name]?.[0]||name));
     b.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="'+path+'"/></svg>');
     b.title=name;b.dataset.name=name;rail.append(b);
   }
   api.active=name=>{
-    const section=Object.hasOwn(lockerSections,name)?name:'Discover';
+    const section=Object.hasOwn(groups,name)?name:Object.keys(groups).find(k=>groups[k].includes(name))||'Wardrobe';
     for(const b of rail.children){
       b.setAttribute('aria-current',String(b.dataset.name===section));
       if(b.dataset.name===section)rail.style.setProperty('--dock',String([...rail.children].indexOf(b)));
     }
   };
-  api.active($('avatar')?'Home':'Discover');
+  api.active($('avatar')?'Wardrobe':location.pathname==='/scanner'?'Scanner':'Vault');
   head.querySelector('a').remove();
   document.body.append(rail);document.body.classList.add('inside');
   const collapse=button('☰',()=>setSlim(!document.body.classList.contains('slim')),'collapse');

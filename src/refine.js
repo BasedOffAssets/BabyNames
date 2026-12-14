@@ -87,7 +87,7 @@ function installRefinement({Locker,stage,img,saved,frame,scale,previous,lookWith
     for(const [key,title] of [['links','Overview shortcuts'],['hiddenTools','Hide menu entries']]){
       const part=group(title),set=new Set(key==='links'?shortcuts():prefs.hiddenTools||[]);
       for(const [name,label] of Object.entries(Locker.toolNames)){
-        if(['scan','results'].includes(name)||key==='hiddenTools'&&['home','picker','archive','profile','vault'].includes(name))continue;
+        if(['scan','results'].includes(name)||key==='hiddenTools'&&['picker','archive','god','vault'].includes(name))continue;
         const row=el('label','control',label),input=el('input');input.type='checkbox';input.checked=set.has(name);
         input.onchange=()=>{if(input.checked)set.add(name);else set.delete(name);prefs[key]=[...set];change();};
         row.append(input);part.append(row);
@@ -104,9 +104,7 @@ function installRefinement({Locker,stage,img,saved,frame,scale,previous,lookWith
     }
     links.classList.add('launchGrid');
     links.replaceChildren();
-    for(const k of shortcuts())if(Object.hasOwn(Locker.toolNames,k)){
-      const link=button(Locker.toolNames[k],()=>route('#'+k));link.prepend(fashionIcon(k));links.append(link);
-    }
+    for(const k of shortcuts())if(Object.hasOwn(Locker.toolNames,k))links.append(button(Locker.toolNames[k],()=>route('#'+k)));
     const recentBox=el('div');if(strip.childElementCount)recentBox.append(el('h3','','Recent picks'),strip);
     const nodes={stats,links,news,daily,recent:recentBox};
     const continueBox=el('div','resumeRow');
@@ -174,7 +172,6 @@ function installRefinement({Locker,stage,img,saved,frame,scale,previous,lookWith
     else tap=[...point,e.timeStamp];
   });
 }
-
 function accessoryShelf(rows,allowed,style,limit=8){
   const highlighted=[],references=[];
   for(const row of rows){
@@ -270,3 +267,4 @@ function installStudioGestures({look,panel,stage,grip,route,Locker,refresh}){
   },{passive:true});
   panel.addEventListener('touchcancel',()=>origin=null,{passive:true});
 }
+

@@ -402,6 +402,7 @@ const loginForm = (
   message,
 ) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101011"><title>Unlock Locker · Private studio</title><style>${entryCSS}</style></head>
 <body><main>
+${require("./editions").margins}
 <div class="spine" aria-hidden="true">LKR® / 03 <i></i> WARDROBE &nbsp; ✳ &nbsp; STUDIO &nbsp; ✳ &nbsp; COLLECTION</div>
 <div class="artwork"><aside aria-label="Locker artwork" role="radiogroup">${require("./editions")()}${pass.stickers}</aside>
 ${pass.tray}</div>

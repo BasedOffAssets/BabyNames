@@ -500,3 +500,54 @@ fieldset input:focus-visible+span{outline:2px solid white;outline-offset:3px}
  .stickers .smile{bottom:4%;left:26%}
  .stickers .bolt{top:38%}
 }
+
+/* Outer display rails follow the login card as the document scrolls. */
+.marginArt{display:none}
+@media(min-width:1480px){
+ main{--dye:#ffed34}
+ main:has(#edition02:checked){--dye:#c2acff}
+ main:has(#edition03:checked){--dye:#94eaff}
+ main:has(#edition04:checked){--dye:#ffb2d9}
+ main:has(#edition05:checked){--dye:#cafd63}
+ .spine{display:none}
+ .marginArt{
+   position:absolute;top:5%;bottom:5%;display:flex;align-items:center;
+   justify-content:space-around;container-type:inline-size;flex-direction:column;
+   width:min(256px,calc(50vw - 632px));color:#161619
+ }
+ .kit{right:calc(100% + max(31px,25vw - 413px))}
+ .goods{left:calc(100% + max(31px,25vw - 413px))}
+ .kitShot,.sampleBook,.keychain,.shoe{position:relative;width:86%;filter:drop-shadow(0 15px 16px #0008)}
+ .kitShot{transform:rotate(-8deg);background:#eeeae1;padding:4cqw;border-radius:2px}
+ .kitShot:before,.sampleBook:before{
+   content:"";position:absolute;top:-4cqw;left:29%;height:10cqw;width:42%;background:#f8d75acf;
+   transform:rotate(4deg);z-index:1
+ }
+ .kitBackdrop{background:repeating-linear-gradient(130deg,#fff1 0 2px,transparent 2px 8px),#35343e;overflow:hidden}
+ .kitBackdrop svg{display:block;transform:rotate(6deg);filter:drop-shadow(-3px 5px 0 #14141680)}
+ .kitShot b,.shoe b,.sampleBook b{font:400 9cqw/1 Anton;letter-spacing:-.02em}
+ .kitShot b{display:inline-block;margin-top:5cqw}
+ .kitShot small{float:right;font:700 4cqw monospace;margin-top:8cqw}
+ .keychain{width:53%;transform:rotate(14deg);display:grid;justify-items:center}
+ .keyring{width:26cqw;height:26cqw;border-radius:50%;background:linear-gradient(135deg,#666,#fff 25%,#858585 40%,#fff 70%,#666);padding:2.4cqw;margin-bottom:-6.5cqw;z-index:1;box-shadow:0 3px 5px #0008}
+ .keyring:before{content:"";display:block;background:#141416;height:100%;border-radius:50%;box-shadow:inset 0 0 3px #111}
+ .fob{display:grid;justify-items:center;gap:2cqw;width:100%;padding:11cqw 0 8cqw;background:var(--dye);border:2cqw solid #f8f5e8;border-radius:45% 45% 40% 40% / 34% 34% 27% 27%;box-shadow:inset 0 0 0 1cqw #161616,0 1.5cqw 0 #aaa}
+ .fob b{font:italic 10cqw/1 Anton}
+ .fob span{font:19cqw/1 Arial}
+ .fob small{font:700 4cqw monospace}
+ .sampleBook{display:grid;gap:1.5cqw;background:#eae7df;border-radius:4px;transform:rotate(6deg);padding:5cqw}
+ .sampleBook:before{background:#f4f3eb9c;transform:rotate(-12deg)}
+ .sampleBook b{margin:4cqw 0;font-size:8cqw}
+ .sampleBook label{display:flex;align-items:center;gap:4cqw;background:var(--chip);color:#151518;font:800 5.5cqw Manrope;margin:0;cursor:pointer;padding:2cqw 4cqw;min-height:36px;border-radius:4px;transition:transform .18s}
+ .sampleBook label:hover{transform:translateX(-4cqw)}
+ .sampleBook label span{font:8cqw/1 Arial;width:8cqw;text-align:center}
+ .sampleBook label small{margin-left:auto;font:700 4.5cqw monospace}
+ main:has(#edition01:checked) [for=edition01]:is(.sampleBook label),
+ main:has(#edition02:checked) [for=edition02]:is(.sampleBook label),
+ main:has(#edition03:checked) [for=edition03]:is(.sampleBook label),
+ main:has(#edition04:checked) [for=edition04]:is(.sampleBook label),
+ main:has(#edition05:checked) [for=edition05]:is(.sampleBook label){box-shadow:inset 0 0 0 2px #141416}
+ .shoe{transform:rotate(-14deg);text-align:center}
+ .shoe svg{display:block;width:100%}
+ .shoe b{display:inline-block;background:#151519;color:white;border:1.4cqw solid white;padding:2cqw 5cqw;transform:rotate(6deg);border-radius:3cqw;margin-top:-3cqw}
+}

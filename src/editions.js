@@ -16,7 +16,7 @@ function editions() {
   return deck
     .map(
       ([name, icon, angle, colour, edge, id], i) => `
- <input type="radio" name="edition" class="edition" aria-label="${name} locker" id="edition${i}" ${i === 0 ? "checked" : ""}>
+ <input type="radio" name="edition" class="edition" aria-label="${name} locker" id="edition${id}" ${i === 0 ? "checked" : ""}>
  <section class="print" style="--paper:${colour};--edge:${edge};--angle:${angle}">
  <div class="wall" aria-hidden="true"><div class="door">
  <div class="vents"></div><div class="plate">LKR – ${id}</div>
@@ -25,11 +25,12 @@ function editions() {
  </div></div>
  <div class="editionLabel">LKR® &nbsp; / &nbsp; ${name}</div>
  <div class="picker">
- <label for="edition${(i + deck.length - 1) % deck.length}" aria-label="Previous locker" title="Previous locker">←</label>
+ <label for="edition${deck[(i + deck.length - 1) % deck.length][5]}" aria-label="Previous locker" title="Previous locker">←</label>
  <span>0${i + 1} / 0${deck.length}</span>
- <label for="edition${(i + 1) % deck.length}" aria-label="Next locker" title="Next locker">→</label>
+ <label for="edition${deck[(i + 1) % deck.length][5]}" aria-label="Next locker" title="Next locker">→</label>
  </div></section>`,
     )
     .join("");
 }
+editions.margins = require("./margins")(covers);
 module.exports = editions;

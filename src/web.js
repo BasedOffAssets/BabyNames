@@ -18,6 +18,7 @@ const same = (a, b) => crypto.timingSafeEqual(sha(a), sha(b));
 const date = ms => new Date(ms).toLocaleString('en-GB', { timeZone: 'Europe/London', dateStyle: 'medium', timeStyle: 'short' });
 
 const archive = require('./archive');
+const studio=require('./private-studio');
 const CSS = fs.readFileSync(path.join(__dirname, 'site.css'), 'utf8');
 
 // Bitmoji's own preview renderer draws an avatar from its item IDs. The token is not part of the address.
@@ -130,7 +131,7 @@ function clothingPage(query){
     '<div class="pieceReport">'+(cards||'<p>No matching pieces yet.</p>')+'</div><div class="pager">'+
     (n>1?'<a href="'+pager(n-1)+'">Previous</a>':'')+(n<pages?'<a href="'+pager(n+1)+'">Next</a>':'')+'</div>');
 }
-const scanLink = '<a href="/scanner" style="margin-left:auto;padding:12px 4px">Scanner</a>';
+const scanLink = (studio.available?'<a style="margin-left:auto" href="/studio">Locker 2.0 ↗</a>':'')+'<a href="/scanner" style="margin-left:auto;padding:12px 4px">Scanner</a>';
 const scanErrors = [];
 function scanPage(store, results, query, message = '', avatar) {
   const state = scanner.load();
@@ -257,7 +258,7 @@ function startWeb({ password, port, items, state, persist, store }) {
     return value;
   }
   const signedIn=req=>Boolean(session(req));
-  function issue(req,res){
+  function issue(req,res,location='/'){
     const id=security.random(), now=Date.now();
     sessions.delete(sessionId(req));
     for(const [key,v] of sessions)if(now>=v.expiry||now-v.active>=30*60000)sessions.delete(key);
@@ -265,7 +266,7 @@ function startWeb({ password, port, items, state, persist, store }) {
     const agent=req.headers['user-agent']||'';
     const device=/iPhone|iPad/.test(agent)?'iOS':/Android/.test(agent)?'Android':/Windows/.test(agent)?'Windows':/Macintosh/.test(agent)?'Mac':/Linux/.test(agent)?'Linux':'Browser';
     sessions.set(id,{device,ref:security.random(),created:now,expiry:now+SESSION_MS,active:now,csrf:security.random(),attempts:[]});
-    return send(res,303,'',{Location:'/', 'Set-Cookie':cookie(id,SESSION_MS/1000)});
+    return send(res,303,'',{Location:location, 'Set-Cookie':cookie(id,SESSION_MS/1000)});
   }
   function guard(req,form){
     const auth=session(req);
@@ -503,6 +504,24 @@ ${state.token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) : ''
 
   async function handle(req, res) {
     const path = req.url.split('?')[0];
+    const reply=(status,data)=>send(res,status,JSON.stringify(data),{'Content-Type':'application/json','Referrer-Policy':'no-referrer'});
+    if(req.method==='GET'&&Object.hasOwn(studio.assets,path)){
+      if(!signedIn(req))return send(res,401,'');
+      const asset=studio.assets[path];
+      return send(res,200,asset.body,{'Content-Type':asset.type});
+    }
+    if(req.method==='GET'&&path==='/studio'){
+      if(!signedIn(req))return send(res,200,loginForm('Sign in to open Locker 2.0.'));
+      if(!studio.available)return send(res,503,page('<a href="/">Open classic Locker</a>'));
+      const token=state.token,avatar=await currentAvatar();
+      if(!signedIn(req)||token!==state.token)return send(res,401,loginForm('Sign in again.'));
+      if(!avatar)return send(res,503,page('<h2>Avatar unavailable</h2><p>Your Bitmoji could not be loaded. No changes were made.</p><a href="/studio">Retry</a> · <a href="/">Open classic Locker</a>'));
+      const view=studio.studioState(avatar,store,revision);
+      const viewer=session(req);
+      view.saved=!!viewer.studioSaved;
+      delete viewer.studioSaved;
+      return send(res,200,studio.html(view),{'Content-Security-Policy':studio.csp,'Referrer-Policy':'same-origin'});
+    }
     if(req.method==='GET'&&path.startsWith('/ui/')&&Object.hasOwn(toolsByName,path.slice(4))){
       return send(res,200,toolsByName[path.slice(4)],{'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'private, max-age=86400'});
     }
@@ -586,13 +605,54 @@ ${state.token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) : ''
       }
       fails=[];
       archive.audit('Signed in');
-      return issue(req,res);
+      return issue(req,res,studio.available&&state.token?'/studio':'/');
     }
 
     if (!signedIn(req)) return send(res, 401, loginForm('Please sign in.'));
     const form = await readForm(req,path==='/editions'?48000:10000);
 
     if(!guard(req,form))return send(res,403,page('<a href="/">Session changed. Reload Locker.</a>'));
+    if(['/studio/apply','/studio/fit','/studio/photo'].includes(path)){
+      const base=form.get('_base');
+      if(!base||!state.token)return reply(409,{error:'Reload your connected avatar first.'});
+      let delta;
+      try{delta=studio.changes(form);}catch{return reply(400,{error:'Unsupported item or ID.'});}
+      if(path==='/studio/apply'){
+        if(form.get('reviewed')!=='yes'||!Object.keys(delta).length)return reply(400,{error:'Review the changes first.'});
+        if(busy)return reply(409,{error:'A save is already in progress.'});
+        busy=true;
+        try{
+          const patch=new URLSearchParams({_base:base,other:Object.entries(delta).map(([k,n])=>k+'='+n).join(' ')});
+          const message=await applyChanges(patch);
+          if(!message.startsWith('Bitmoji confirms'))return reply(409,{error:message});
+          const viewer=session(req);
+          if(viewer)viewer.studioSaved=true;
+          return reply(200,{ok:true});
+        }finally{busy=false;}
+      }
+      const token=state.token,avatar=await currentAvatar();
+      if(!avatar||!signedIn(req)||state.token!==token||stale(form,avatar))return reply(409,{error:conflict});
+      const values={...avatar.option_ids,...delta};
+      if(path==='/studio/photo'){
+        const rotation=Number(form.get('rotation'));
+        if(!Number.isInteger(rotation)||rotation<0||rotation>7)return reply(400,{error:'Invalid rotation'});
+        const u=new URL(previewUrl({...avatar,option_ids:studio.filter(values)}));
+        u.searchParams.set('rotation',String(rotation));u.searchParams.set('scale','1');
+        try{
+          const image=await fetch(u,{signal:AbortSignal.timeout(15000),redirect:'error',credentials:'omit'});
+          if(!image.ok||!image.headers.get('content-type')?.startsWith('image/png'))throw Error();
+          const chunks=[];let size=0;
+          for await(const part of image.body){size+=part.length;if(size>5000000)throw Error();chunks.push(part)}
+          return send(res,200,Buffer.concat(chunks),{'Content-Type':'image/png'});
+        }catch{return reply(502,{error:'Preview unavailable.'});}
+      }
+      const list=store.looks();
+      if(list.length>=store.MAX_LOOKS)return reply(409,{error:'Saved fits are full. Manage them in classic Locker.'});
+      const look={id:crypto.randomBytes(8).toString('hex'),key:avatar.gender+'-'+avatar.style,name:(form.get('name')||'').trim().slice(0,40)||'My fit',option_ids:studio.filter(values)};
+      if(!store.saveLooks([...list,look]))return reply(503,{error:'Storage unavailable. Your fit was not saved.'});
+      archive.audit('Saved a studio fit');
+      return reply(200,{ok:true,id:look.id});
+    }
     if(path==='/editions'&&req.method==='POST')return extras.share(form,res,send);
     if(path.startsWith('/security/'))return changeAccess(req,res,path,form);
     if(path==='/backups'){

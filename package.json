@@ -4,10 +4,19 @@
   "description": "Discord bot that swaps item IDs in a Bitmoji avatar-builder URL",
   "main": "src/index.js",
   "scripts": {
-    "start": "node src/index.js"
+    "start": "node src/index.js",
+    "build": "node studio/build.cjs"
   },
   "dependencies": {
     "discord.js": "^14.16.3",
-    "pngjs": "7.0.0"
+    "pngjs": "7.0.0",
+    "esbuild": "0.28.2",
+    "motion": "15.0.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "lucide-react": "1.91.0",
+    "tailwindcss": "4.3.5",
+    "@fontsource/anton": "5.3.1",
+    "@fontsource-variable/manrope": "5.3.2"
   }
 }

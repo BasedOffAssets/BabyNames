@@ -1,9 +1,30 @@
-// Fixed editorial sets. IDs refer to Locker's existing catalogue, never entitlements.
+// Fixed editorial checklists. Rarity is a print designation, never a probability.
+// Last three cards are foil. A palette and an L2 accessory code follow the ten pieces.
 const sets = [
-  ["Apex", "Track club", "#cbff40", "#038770", [2546,2841,2787]],
-  ["Orbit", "After hours", "#79eaff", "#5b43ed", [2446,2571,2869]],
-  ["Muse", "Royal garden", "#ff9aca", "#c63537", [2415,2875,2776]]
+  ["Apex","Track club","#cbff40","#038770",[2546,2453,2571,2473,2875,2446,2869,2787,2841,2776],[0,2,3]],
+  ["Orbit","After hours","#79eaff","#5b43ed",[2446,2546,2453,2787,2841,2415,2875,2571,2869,2473],[1,5,4]],
+  ["Muse","Royal garden","#ff9aca","#c63560",[2415,2473,2546,2571,2453,2869,2841,2446,2875,2776],[2,6,7]],
+  ["Solar","Heat wave","#ffdc71","#ed5324",[2869,2787,2473,2546,2841,2571,2776,2453,2415,2875],[8,9,10]]
 ];
+const tiers = [
+  ["Common","●","#dedfe7"],["Uncommon","◆","#88e6be"],["Rare","★","#8cceff"],
+  ["Double Rare","★★","#b4a0ff"],["Ultra Rare","★★","#e6eeff"],
+  ["Illustration Rare","★","#ffc16a"],["Special Illustration Rare","★★","#ffb956"],
+  ["Hyper Rare","★★★","#ffe677"],["Shiny Rare","✦","#82ffe9"],
+  ["Shiny Ultra Rare","✦✦","#ffadec"],["Mega Hyper Rare","✧","#ffda61"]
+];
+function printInfo(i,j){
+  const rank=j<4?0:j<7?1:sets[i][5][j-7];
+  const [title,mark,tint]=tiers[rank];
+  const finish=j<7?"Matte":rank<2?"Reverse foil":rank===2?"Holo":rank>=8&&rank<=9?"Star foil":
+    rank===7||rank===10?"Gold etch":rank===5||rank===6?"Panorama":"Prism";
+  return {rank,title,mark,tint,finish};
+}
+function inserts(i){
+  const [, ,light,dark,ids]=sets[i];
+  const pair = Object.fromEntries(["hat","glasses"].map(k=>[k,[...ids].reverse().find(n=>slot(n)===k)]));
+  return {palette:[light,dark,"#151421"],code:"L2."+btoa(JSON.stringify(pair)),pair};
+}
 const art = {
   2546: '<path fill="url(#metal)" d="M34 114Q29 38 104 34Q166 31 176 110L114 133Z"/><path fill="url(#ink)" d="M34 114Q98 78 176 110L161 133L99 124Q22 166 10 137Z"/><path fill="white" d="M100 34Q126 49 123 96M34 114Q88 93 117 101Q67 111 10 137" fill-opacity=".2"/><path fill="currentColor" d="M77 50L95 50L77 71H91L56 93L68 73H56Z"/><circle cx="101" cy="32" r="6"/>',
   2787: '<path fill="url(#metal)" d="M28 115Q29 40 97 38Q169 36 172 114L190 125Q177 151 12 136V121Z"/><path fill="url(#ink)" d="M88 110L77 37Q94 26 118 35L116 110ZM26 114H174V124H26Z"/><path fill="none" d="M49 101L45 78M150 100L153 78"/><path fill="white" d="M90 88V71H98V63H106V71H114V79H106V87H98V79H90Z" stroke="none"/>',
@@ -12,15 +33,17 @@ const art = {
   2875: '<path d="M97 61L89 35L100 31L108 60M41 115L52 144L160 137L170 109Z"/><path fill="url(#metal)" d="M27 122C-14 108 34 52 98 48S216 100 166 121Q92 112 27 122Z"/><path fill="none" opacity=".6" stroke="white" d="M28 97Q43 67 90 61"/><path fill="url(#ink)" d="M148 69L155 83L171 87L155 94L148 111L142 94L127 87L142 83Z"/>',
   2776: '<path fill="url(#metal)" d="M21 55L65 88L100 31L135 88L179 55L158 136Q100 151 42 136Z"/><path fill="url(#ink)" d="M39 117Q100 130 161 117L158 136Q100 151 42 136ZM100 66L116 93L100 114L84 93Z"/><circle cx="21" cy="55" r="9"/><circle cx="100" cy="31" r="10"/><circle cx="179" cy="55" r="9"/>'
 };
-function illustration(id) {
-  const lens = id===2415 ? 'M56 134C-29 80 25 34 56 65C92 29 133 81 56 134Z' :
+function illustration(id, prefix) {
+  const lens = id===2473 ? 'M14 89a38 38 0 1 0 76 0a38 38 0 1 0-76 0Z' :
+    id===2453 ? 'M13 59H90V116H13Z' :
+    id===2415 ? 'M56 134C-29 80 25 34 56 65C92 29 133 81 56 134Z' :
     id===2446 ? 'M15 83Q17 58 74 59Q112 63 76 110Q20 164 15 83Z' :
     'M12 63Q41 56 91 67Q88 132 32 115Q16 110 12 63Z';
   const glass = '<path fill="url(#ink)" stroke-width="8" d="'+lens+'"/><path d="M27 85L44 70M33 96L55 76" stroke="white" opacity=".78"/>';
   const shape = art[id] || '<path d="M6 61Q100 81 194 61L187 79Q100 62 13 79Z"/>'+glass+'<g transform="translate(200) scale(-1 1)">'+glass+'</g>';
-  return ('<svg aria-hidden="true" viewBox="0 0 200 175"><defs><linearGradient id="metal" x2=".4" y2="1"><stop stop-color="white"/><stop offset=".27" stop-color="currentColor"/><stop offset=".68" stop-color="var(--deep)"/><stop offset=".94" stop-color="currentColor"/></linearGradient><linearGradient id="ink" x2=".55" y2="1"><stop stop-color="#131321"/><stop offset=".46" stop-color="var(--deep)"/><stop offset=".49" stop-color="#363447"/><stop offset="1" stop-color="#0e0b19"/></linearGradient></defs><g stroke="#12111d" stroke-width="4" stroke-linejoin="round" fill="#12111d">'+shape+'</g></svg>').replaceAll('metal','metal'+id).replaceAll('ink','ink'+id);
+  return ('<svg aria-hidden="true" viewBox="0 0 200 175"><defs><linearGradient id="metal" x2=".4" y2="1"><stop stop-color="white"/><stop offset=".27" stop-color="currentColor"/><stop offset=".68" stop-color="var(--deep)"/><stop offset=".94" stop-color="currentColor"/></linearGradient><linearGradient id="ink" x2=".55" y2="1"><stop stop-color="#131321"/><stop offset=".46" stop-color="var(--deep)"/><stop offset=".49" stop-color="#363447"/><stop offset="1" stop-color="#0e0b19"/></linearGradient></defs><g stroke="#12111d" stroke-width="4" stroke-linejoin="round" fill="#12111d">'+shape+'</g></svg>').replaceAll('metal','metal'+prefix+id).replaceAll('ink','ink'+prefix+id);
 }
-const slot = id => [2841,2446,2415].includes(id) ? "glasses" : "hat";
+const slot = id => [2841,2446,2415,2473,2453].includes(id) ? "glasses" : "hat";
 const num = n => String(n+1).padStart(2,"0");
 
 export function openEditions({label,style,catalog,locks,wear,sound,album=false}) {
@@ -34,15 +57,18 @@ export function openEditions({label,style,catalog,locks,wear,sound,album=false})
   const ui = root.attachShadow({mode:"open"});
   document.body.append(dialog);
   const storageKey = "locker.editions.1."+style;
+  let flipped=false, busy=false;
+  const reduced=matchMedia("(prefers-reduced-motion: reduce)");
   let opened = new Set(), persistent = true, audio, timer, page=album?"album":"shelf", set=0, index=0;
   function read(){
-    try { for(const n of JSON.parse(localStorage.getItem(storageKey)||"[]")) if(sets[n] && Number.isInteger(n)) opened.add(n); }
+    try { for(const n of JSON.parse(localStorage.getItem(storageKey)||"[]")) if(Number.isInteger(n) && sets[n]) opened.add(n); }
     catch { persistent=false; }
   }
   read();
   const overflow = document.documentElement.style.overflow;
   document.documentElement.style.overflow="hidden";
   function close(){
+    busy=true;
     clearTimeout(timer);
     document.documentElement.style.overflow=overflow;
     audio?.close().catch(()=>{});
@@ -67,86 +93,194 @@ export function openEditions({label,style,catalog,locks,wear,sound,album=false})
         const filter=ctx.createBiquadFilter();
         filter.type="highpass"; filter.frequency.value=1600;
         src.connect(filter).connect(ctx.destination);src.start();
-      } else for(const ratio of [1,1.5]){
-        const osc=ctx.createOscillator(), g=ctx.createGain(), at=t+(ratio-1)*.12;
-        osc.frequency.value=[440,554,659][index]*ratio;
+      } else for(const ratio of (index>=7 && index<10 ? [1,1.25,1.5,2] : [1,1.5])){
+        const osc=ctx.createOscillator(), g=ctx.createGain(), at=t+(ratio-1)*.21;
+        osc.frequency.value=[330,370,415,440,494,554,622,659,740,830,440,330][index]*ratio;
         g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(.055,at+.012);
         g.gain.exponentialRampToValueAtTime(.0001,at+.5);
         osc.connect(g).connect(ctx.destination);osc.start(at);osc.stop(at+.52);
       }
     } catch { /* Silent fallback for browsers that restrict audio. */ }
   }
+
+  const theme=i=>`--acid:${sets[i][2]};--deep:${sets[i][3]}`;
+  const item=n=>label(slot(n),n);
+  const wrap=i=>(i+sets.length)%sets.length;
+  const back=()=>`<div class="reverse"><span>LOCKER &nbsp; / &nbsp; ${num(set)}</span><strong>LKR</strong><span>${sets[set][0]} &nbsp; EDITION</span></div>`;
+  const sparks=(count)=>`<div class="sparks" aria-hidden="true">${Array.from({length:count},(_,n)=>`<i style="--a:${n*360/count}deg;--d:${(n*71)%210}ms;--r:${95+n%5*9}%"></i>`).join("")}</div>`;
   function open(){
     if(page!=="shelf")return;
     page="tearing"; fx(true);
-    ui.querySelector(".stage").classList.add("tearing");
-    ui.querySelector(".primary").disabled=true;
+    const stage=ui.querySelector(".stage");
+    stage.classList.add("tearing");
+    stage.insertAdjacentHTML("beforeend",`<div class="extract">${back()}</div>${sparks(26)}`);
+    ui.querySelectorAll("main button").forEach(b=>b.disabled=true);
     timer=setTimeout(()=>{
       read(); opened.add(set);
       try{localStorage.setItem(storageKey, JSON.stringify([...opened]))}catch{persistent=false}
-      index=0;page="card";render();fx();
-    },matchMedia("(prefers-reduced-motion: reduce)").matches?0:760);
+      page="card";index=0;render();fx();
+    },reduced.matches?0:1320);
+  }
+  function section(i,kind){
+    const [title,,,,ids]=sets[i];
+    const available=opened.has(i), checklist=kind==="contents";
+    return `<article style="${theme(i)}"><h2>${title}</h2>`+
+      (available||checklist?ids.map((id,j)=>{
+        const p=printInfo(i,j);
+        const inside=`<span>${illustration(id,"a"+i)}</span><b>${num(j)} · ${item(id)}</b><small style="color:${p.tint}">${p.title}</small><small>${p.finish}</small>`;
+        return checklist?`<div class="entry">${inside}</div>`:`<button data-item="${i}-${j}">${inside}</button>`;
+      }).join("")+`<div class="extras">${checklist?"Includes a colour palette and a Fit DNA code":`<button data-item="${i}-10">Colour energy</button><button data-item="${i}-11">Fit DNA</button><button data-set="${i}">Replay pack</button>`}</div>`:
+        `<button data-set="${i}">View pack →</button>`)+`</article>`;
+  }
+  function wrapper(i){
+    const [title,caption,,,items]=sets[i];
+    return `<div class="surface" style="${theme(i)}"><div class="print"><b>LKR® <span>${num(i)}/04</span></b>
+      <strong>${title}</strong><i></i><div class="art">${illustration(items[0],"w"+i)}</div>
+      <div class="bottom"><em>${caption}</em><small>10 accessories + 2 inserts</small></div></div></div>`;
+  }
+  function shelf(){
+    const name=sets[set][0];
+    return `<main><div class="overline">Accessory packs &nbsp; / &nbsp; Vol. 02</div>
+      <div class="stage shelf">${[-1,1].map(d=>{const i=wrap(set+d);return `<button class="side s${d}" data-set="${i}" aria-label="View ${sets[i][0]}">${wrapper(i)}</button>`}).join("")}
+      <div class="object"><div class="strip"></div><div class="seal"></div>${wrapper(set)}
+      <button class="tear" data-action="open" aria-label="Tear foil">✂ ┄ ┄ ┄ ┄ ┄ ┄ ┄ ┄ ┄ ┄ →</button></div></div>
+      <h1>${name}</h1><button class="link" data-action="contents">See all 10 accessories + 2 inserts →</button>
+      <div class="actions"><button data-set="${wrap(set-1)}" aria-label="Previous pack">←</button>
+      <button class="primary" data-action="open">${opened.has(set)?"Replay":"Open"} pack</button>
+      <button data-set="${wrap(set+1)}" aria-label="Next pack">→</button></div>
+      <small>Drag across the seam or tap to open</small></main>`;
+  }
+  function face(){
+    const [name,,,,ids]=sets[set], id=ids[index];
+    if(index>=10){
+      const {palette,code,pair}=inserts(set);
+      return `<div class="surface insert"><b>${name} &nbsp; / &nbsp; Insert ${index-9}</b>`+
+        (index===10?`<div class="orb">✦</div><em>Colour energy</em><div class="swatch">${palette.map(c=>`<span style="background:${c}">${c}</span>`).join("")}</div>`:
+          `<strong>L2.</strong><em>Fit DNA</em><span>${item(pair.hat)} + ${item(pair.glasses)}</span><code>${code}</code>`)+`</div>`;
+    }
+    const p=printInfo(set,index);
+    return `<div class="surface rank${p.rank} ${index>=7?"foil":""}"><div class="print"><b>LKR® <span>${num(set*10+index)}/40</span></b>
+      <strong>${name}</strong><i></i><div class="art">${illustration(id,"f")}</div>
+      <div class="bottom"><em>${item(id)}</em><small>${slot(id)} #${id} &nbsp; / &nbsp; ${p.finish}</small></div></div></div>`;
+  }
+  function reveal(){
+    const [name,,,,ids]=sets[set], id=ids[index], k=slot(id), bonus=index>=10;
+    const preview=catalog[k]?.includes(id)&&!locks.includes(k);
+    const p=bonus?{title:index===10?"Colour energy":"Fit DNA",mark:"",tint:sets[set][2]}:printInfo(set,index);
+    return `<main class="reveal" style="--tint:${p.tint}">
+      <div class="overline" aria-live="polite">${name} &nbsp; / &nbsp; ${bonus?"Insert "+num(index-10)+" of 02":"Card "+num(index)+" of 10"}</div>
+      <div class="progress">${Array.from({length:12},(_,j)=>`<i class="${j<=index?"passed":""}"></i>`).join("")}</div>
+      <div class="stage card ${index>=7&&!bonus?"special":""}">
+      ${index<11?`<div class="stack">${back()}</div>`:""}
+      ${index>=7&&!bonus?sparks(22):""}
+      <div class="object"><div class="turn">${face()}${back()}</div></div></div>
+      <h1>${p.title}</h1>
+      <div class="descriptor">${bonus?index===10?"Three shades from the wrapper":"Paste into Studio → Fit DNA":`<span aria-hidden="true">${p.mark}</span> ${item(id)} · ${p.finish}`}</div>
+      <div class="actions">
+      <button data-action="prev" aria-label="Previous card" ${index===0?"disabled":""}>←</button>
+      ${bonus?`<button data-action="copy">${index===10?"Copy colours":"Copy code"}</button>`:`<button data-action="wear" ${preview?"":"disabled"}>Try on</button>`}
+      <button class="primary" data-action="next">${index===11?"Summary":index>=9?"Next insert":"Next card"} →</button>
+      </div>
+      ${!bonus&&!preview?`<small>${locks.includes(k)?"Layer locked":"Unavailable for this style"}</small>`:""}
+      <div class="row"><button data-action="flip" class="link">Flip card</button><button data-action="summary" class="link">See all</button></div>
+      <small role="status">Swipe or use the arrow keys</small></main>`;
   }
   function render(){
-    const [name,sub,color,deep,ids]=sets[set], id=ids[index], k=slot(id);
-    const shelf=page==="shelf", card=page==="card";
-    const theme=i=>"--acid:"+sets[i][2]+";--deep:"+sets[i][3];
-    const item=n=>label(slot(n),n);
-    const preview=catalog[k]?.includes(id) && !locks.includes(k);
-    const panel = (i,mini=false)=>{
-      const [title,caption,,,items]=sets[i];
-      return '<div class="surface" style="'+theme(i)+'"><div class="print"><b>LKR® <span>0'+(i+1)+'/03</span></b><strong>'+title+'</strong><i></i><div class="art">'+illustration(mini?items[0]:card?id:items[0])+'</div><div class="bottom"><em>'+(card&&!mini?item(id):caption)+'</em><small>'+(card&&!mini?k+' &nbsp; / &nbsp; #'+id:'3 accessories &nbsp; ▰▰▰')+'</small></div></div></div>';
-    };
-    ui.innerHTML='<style>'+css+'</style><section style="'+theme(set)+'">'+
-      '<header><button data-action="back">'+(shelf?'← Locker':'← Packs')+'</button><b>LKR® &nbsp; / &nbsp; EDITIONS</b><button data-action="album">Album '+opened.size+'/3</button></header>'+
-      (page==="album"?'<main class="album"><h1>My album</h1><p>'+(persistent?'Opened packs on this device':'Session only · Device storage unavailable')+'</p>'+sets.map(([title,,,,items],i)=>
-      '<article style="'+theme(i)+'"><h2>'+title+'</h2>'+(opened.has(i)?items.map((n,j)=>'<button data-item="'+i+j+'"><span>'+illustration(n)+'</span>'+item(n)+'</button>').join(""):'<button data-set="'+i+'">View pack →</button>')+'</article>').join("")+'</main>':
-      '<main><div class="overline" aria-live="polite">'+(card?name+' &nbsp; / &nbsp; Card '+num(index)+' of 03':'Accessory packs &nbsp; / &nbsp; Vol. 01')+'</div>'+
-      '<div class="stage '+page+'">'+
-      (shelf?[-1,1].map(d=>{const i=(set+d+3)%3;return '<button class="side s'+d+'" data-set="'+i+'" aria-label="View '+sets[i][0]+'">'+panel(i,true)+'</button>'}).join(""):'')+
-      '<div class="object">'+(shelf?'<div class="strip"></div><div class="seal"></div>':'')+panel(set)+
-      (shelf?'<button class="tear" data-action="open" aria-label="Tear foil">✂ ┄ ┄ ┄ ┄ ┄ ┄ ┄ ┄ ┄ ┄ →</button>':'')+'</div></div>'+
-      (shelf?'<h1>'+name+'</h1><p>'+ids.map(item).join(' &nbsp;·&nbsp; ')+'</p><div class="actions"><button data-set="'+((set+2)%3)+'" aria-label="Previous pack">←</button><button class="primary" data-action="open">'+(opened.has(set)?'Replay':'Open')+' pack</button><button data-set="'+((set+1)%3)+'" aria-label="Next pack">→</button></div><small>Drag across the seam or tap to open</small>':
-      '<h1>'+item(id)+'</h1><p>'+(preview?'Preview in Wardrobe before applying':locks.includes(k)?'Unlock this layer in Wardrobe to try it':'Illustration only · Unavailable for this style')+'</p><div class="actions"><button data-action="wear" '+(preview?'':'disabled')+'>Try on</button><button class="primary" data-action="next">'+(index===2?'View album':'Next card →')+'</button></div><small>Locker artwork · Catalogue preview only</small>')+'</main>')+'</section>';
+    flipped=false;busy=false;
+    const content=page==="shelf"?shelf():page==="card"?reveal():
+      `<main class="album"><h1>${page==="album"?"My album":page==="contents"?"Pack contents":"Set complete"}</h1>
+        <p>${page==="album"?`${opened.size*10} / 40 prints · ${persistent?"On this device":"Session only"}`:
+        page==="contents"?"Fixed set · 4 commons, 3 uncommons and 3 foils":"10 prints + 2 inserts · Select a card to inspect it"}</p>
+        ${page==="album"?sets.map((_,i)=>section(i,page)).join(""):section(set,page)}
+        <button class="primary" data-action="back">Back to packs</button></main>`;
+    ui.innerHTML=`<style>${css}</style><section style="${theme(set)}">
+      <header><button data-action="back">${page==="shelf"?"← Locker":"← Packs"}</button><b>LKR® &nbsp; / &nbsp; EDITIONS</b>
+      <button data-action="album">Album ${opened.size}/${sets.length}</button></header>${content}</section>`;
     dialog.scrollTop=0;
     const obj=ui.querySelector(".object");
-    if(obj){
-      obj.onpointermove=e=>{
-        const b=obj.getBoundingClientRect(),x=(e.clientX-b.left)/b.width,y=(e.clientY-b.top)/b.height;
-        obj.style.setProperty("--rx",(0.5-y)*15+"deg");obj.style.setProperty("--ry",(x-.5)*22+"deg");obj.style.setProperty("--light",x*100+"%");
-      };
-      obj.onpointerleave=()=>obj.removeAttribute("style");
-      const tear=ui.querySelector(".tear");
-      if(tear){
-        let start;
-        tear.onpointerdown=e=>{start=e.clientX;tear.setPointerCapture(e.pointerId)};
-        tear.onpointermove=e=>{
-          if(start==null)return;
-          let p=Math.min(1,Math.abs(e.clientX-start)/(tear.offsetWidth*.63));
-          tear.style.setProperty("--cut",p*100+"%");
-          if(p>=1)open();
-        };
-        tear.onpointerup=tear.onpointercancel=()=>{start=null;tear.style.removeProperty("--cut")};
-      }
-    }
+    if(obj) gestures(obj);
     (ui.querySelector(".primary")||ui.querySelector("[data-action=back]")).focus({preventScroll:true});
   }
-  ui.addEventListener("click",e=>{
-    const b=e.target.closest("button");if(!b||b.disabled)return;
+  function gestures(obj){
+    let origin;
+    const tear=ui.querySelector(".tear");
+    obj.onpointerdown=e=>{
+      if(!e.isPrimary || e.button!==0 || busy)return;
+      if(tear && e.target!==tear)return;
+      origin=e.clientX;
+      e.currentTarget.setPointerCapture(e.pointerId);
+    };
+    obj.onpointermove=e=>{
+      if(!e.isPrimary||busy||page==="tearing")return;
+      const b=obj.getBoundingClientRect(),x=(e.clientX-b.left)/b.width,y=(e.clientY-b.top)/b.height;
+      obj.style.setProperty("--rx",(0.5-y)*15+"deg");
+      obj.style.setProperty("--ry",(x-.5)*22+"deg");
+      obj.style.setProperty("--light",x*100+"%");
+      if(origin==null)return;
+      const dx=e.clientX-origin;
+      if(tear){
+        const p=Math.min(1,Math.abs(dx)/(tear.offsetWidth*.63));
+        tear.style.setProperty("--cut",p*100+"%");
+        obj.style.setProperty("--lift",(-9*p)+"deg");
+        if(p>=1){origin=null;open()}
+      }else obj.style.translate=dx+"px";
+    };
+    obj.onpointerleave=()=>{if(origin==null)obj.removeAttribute("style")};
+    obj.onpointercancel=()=>{origin=null;obj.removeAttribute("style");tear?.removeAttribute("style")};
+    obj.onpointerup=e=>{
+      if(origin==null)return;
+      const dx=e.clientX-origin;
+      origin=null;obj.removeAttribute("style");tear?.removeAttribute("style");
+      if(tear){if(Math.abs(dx)<6)open();return}
+      if(Math.abs(dx)>40)advance(dx<0?1:-1);
+      else if(Math.abs(dx)<6)flip();
+    };
+  }
+  function flip(){
+    if(page!=="card"||busy)return;
+    flipped=!flipped;
+    ui.querySelector(".turn").classList.toggle("flipped",flipped);
+    ui.querySelector('[data-action="flip"]').textContent=flipped?"Show front":"Flip card";
+  }
+  function advance(d){
+    if(page!=="card"||busy||index+d<0)return;
+    busy=true;
+    ui.querySelector(".object").classList.add(d===1?"away":"returning");
+    timer=setTimeout(()=>{
+      if(index+d===12)page="summary";
+      else{index+=d;fx()}
+      render();
+    },reduced.matches?0:210);
+  }
+  dialog.onkeydown=e=>{
+    if(!["ArrowLeft","ArrowRight"].includes(e.key)||e.repeat||busy)return;
+    e.preventDefault();
+    const d=e.key==="ArrowRight"?1:-1;
+    if(page==="card")advance(d);
+    else if(page==="shelf"){set=wrap(set+d);render()}
+  };
+  ui.addEventListener("click",async e=>{
+    const b=e.target.closest("button");if(!b||b.disabled||busy)return;
     const a=b.dataset.action;
     if(page==="tearing"){if(a==="back")close();return}
     if(a==="back" && page==="shelf")return close();
     if(a==="open")return open();
+    if(a==="flip")return flip();
+    if(a==="next"||a==="prev")return advance(a==="next"?1:-1);
     if(a==="wear"){const id=sets[set][4][index];close();wear(slot(id),id);return}
-    if(a==="album")page="album";
-    else if(b.dataset.item){set=+b.dataset.item[0];index=+b.dataset.item[1];page="card";fx()}
-    else if(a==="next"){if(index===2)page="album";else{index++;fx()}}
+    if(a==="copy"){
+      const {palette,code}=inserts(set), status=ui.querySelector('[role="status"]');
+      try{await navigator.clipboard.writeText(index===10?palette.join(" "):code);status.textContent="Copied"}
+      catch{status.textContent="Select the text on the card to copy"}
+      return;
+    }
+    if(["album","summary","contents"].includes(a))page=a;
+    else if(b.dataset.item){[set,index]=b.dataset.item.split("-").map(Number);page="card";fx()}
     else {if(b.dataset.set!=null)set=+b.dataset.set;page="shelf";index=0}
     render();
   });
   dialog.showModal();render();
 }
-
 const css=`
 :host{display:block;color:white;font:650 15px/1.35 "Manrope Variable",Arial,sans-serif}
 *{box-sizing:border-box;margin:0}
@@ -219,5 +353,97 @@ h2{color:var(--acid);font-size:32px;margin-right:auto}
 @keyframes flash{0%,100%{opacity:0}40%{opacity:1}}
 @keyframes deal{from{opacity:0;transform:rotateY(-85deg) translateY(12%)}}
 @media(max-width:620px){header b{font-size:0}header b:before{content:"LKR®";font-size:15px}button{font-size:14px;padding:12px 15px}article{flex-direction:column;align-items:stretch;padding:14px}.stage{--w:min(34dvh,54vw)}}
-@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.object{transform:none!important}}
+
+.link{background:transparent;border:0;padding:12px 14px;font-size:14px;color:#dedde4;text-decoration:underline;text-underline-offset:4px}
+.shelf+h1+.link{margin-bottom:8px}
+.strip{transform-origin:100% 100%;transform:rotate(var(--lift,0deg));background-color:#acb6bf;transition:transform .08s}
+.tear{background:linear-gradient(90deg,var(--acid) var(--cut,0%),transparent 0) 0 50%/100% 4px no-repeat!important}
+.tearing .side{animation:scatter .45s both}
+.tearing .surface,.tearing .seal{animation:drop .82s .27s both}
+.tearing .strip{animation:rip .63s both}
+.tearing .object{z-index:3;pointer-events:none;animation:none;filter:none}
+.tearing .object>.surface{clip-path:inset(6% 0 0)}
+.tearing .object>.seal{opacity:0}
+.tearing:after{z-index:4;pointer-events:none}
+.extract,.stack,.turn,.reverse,.sparks{position:absolute;inset:0}
+.extract{animation:extract 1.32s both;box-shadow:5px 6px #c4c8cf,10px 11px #535361;border-radius:6% / 4%}
+.reverse{display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:12% 0;border-radius:6% / 4%;color:var(--acid);font:700 calc(var(--w)*.045)/1 monospace;letter-spacing:.12em;text-transform:uppercase;background:repeating-radial-gradient(ellipse at center,#ffffff1c 0 1px,transparent 2px 9px),linear-gradient(145deg,#080910,var(--deep),#11111e 85%);border:4px solid silver;box-shadow:inset 0 0 0 6px #10101a,inset 0 0 0 7px var(--acid)}
+.reverse strong{font:400 calc(var(--w)*.42)/1 Anton,Impact,sans-serif;letter-spacing:-.04em;transform:skew(-10deg) rotate(-15deg);text-shadow:0 6px #141320}
+.sparks{pointer-events:none;z-index:6}
+.sparks i{position:absolute;top:50%;left:50%;width:3.2%;height:4%;opacity:0;clip-path:polygon(50% 0,61% 39%,100% 50%,61% 60%,50% 100%,37% 62%,0 50%,38% 39%);background:var(--tint,var(--acid));animation:spray 1.1s var(--d) cubic-bezier(.15,.65,.25,1) both}
+.sparks i:nth-child(odd){background:white}
+.tearing .sparks i{top:7%;animation-duration:.8s}
+.stack{transform:translate(4%,1%) rotate(4deg);opacity:.84}
+.card .object{touch-action:pan-y;cursor:grab;animation:land .37s ease-out;transition:transform .16s,translate .14s;user-select:none}
+.card .object:active{cursor:grabbing}
+.turn{transform-style:preserve-3d;transition:transform .52s cubic-bezier(.2,.65,.25,1)}
+.turn.flipped{transform:rotateY(180deg)}
+.turn>.reverse{transform:rotateY(180deg)}
+.turn>*{backface-visibility:hidden}
+.card .object.away{animation:away .22s both}
+.card .object.returning{animation:away .22s both;--direction:1}
+.card .surface:not(.foil):not(.insert):after{opacity:.14}
+.card .surface:not(.foil) .print{background:radial-gradient(ellipse at 55% 45%,var(--deep),#14141e 65%)}
+.card .surface:not(.foil) .art{inset:25% 9% auto}
+.card .surface:not(.foil) .print:before{opacity:.4}
+.special .object{animation:showcase .76s cubic-bezier(.2,.74,.25,1)}
+.special:after{content:"";position:absolute;inset:-40%;z-index:-1;background:repeating-conic-gradient(var(--tint) 0deg,transparent 4deg 13deg);mask-image:radial-gradient(closest-side,black 0%,transparent 100%);animation:rays 1.8s both}
+.foil .print b{color:white}
+.foil:after{animation:gloss 1.6s both}
+.foil.rank0 .print,.foil.rank1 .print{background:repeating-linear-gradient(135deg,#ffffff36 0 2px,transparent 2px 7px),linear-gradient(140deg,var(--deep),#171720 55%,var(--deep))}
+.foil.rank2 .print i{background:conic-gradient(#79ffdd,#8866ff,#fff095,#79ffdd)}
+.foil.rank3 .print,.foil.rank4 .print{background:repeating-conic-gradient(from 45deg,#fff2 0deg 8deg,#1112 8deg 16deg),linear-gradient(135deg,#364575,var(--deep),#292039)}
+.foil.rank4 .art{filter:drop-shadow(0 0 9px white)}
+.foil.rank5 .print,.foil.rank6 .print{background:radial-gradient(circle at 73% 30%,#fff6c4 0 12%,transparent 12.5%),linear-gradient(#242451 5%,var(--deep) 40%,#ff906e 62%,#161433 73%)}
+.foil.rank5 .print:before,.foil.rank6 .print:before{top:46%;height:36%;transform:none;background:#171533;clip-path:polygon(0 60%,26% 15%,40% 50%,62% 8%,74% 38%,100% 20%,100% 100%,0 100%);mask-image:none}
+.foil.rank6 .print i{border:3px solid #fff4b6;box-shadow:0 0 19px gold}
+.foil.rank7,.foil.rank10{--acid:#ffe689!important;--deep:#ac6310!important;background:linear-gradient(112deg,#f4d889,#fff3b6,#ad6624,#ffde73)}
+.foil.rank7 .print,.foil.rank10 .print{background:repeating-radial-gradient(ellipse at 45% 50%,#ffdb7255 1px,transparent 2px 4px),linear-gradient(45deg,#281610,#a66a21,#43220b)}
+.foil.rank10 .art{filter:drop-shadow(0 0 12px #ffe488)}
+.foil.rank8 .print,.foil.rank9 .print{background:radial-gradient(white 4%,transparent 6%) 0 0/21px 21px,linear-gradient(140deg,#112638,#4a428d,#d24786,#11112c)}
+.foil.rank9 .art:before,.foil.rank8 .art:after{animation:shine 1.6s infinite alternate}
+.overline{line-height:1.4}
+.progress{display:flex;gap:4px;margin-top:10px;width:min(66vw,278px)}
+.progress i{height:4px;flex:1;background:#ffffff28;border-radius:2px}
+.progress i:nth-child(11){margin-left:6px}
+.progress .passed{background:var(--tint)}
+.reveal{padding-block:12px 18px}
+.reveal h1{font-size:clamp(28px,4.5vh,46px);color:var(--tint);line-height:1.15}
+.reveal .stage{--w:min(30dvh,54vw,310px);margin-block:clamp(20px,3.6vh,42px)}
+.descriptor{margin:8px 0 15px;font-size:14px}
+.descriptor span{color:var(--tint)}
+.reveal .actions{margin-bottom:0;gap:6px}
+.reveal button.primary{padding-inline:clamp(14px,4vw,40px)}
+.reveal .link{padding-block:10px}
+.reveal .row{margin:2px auto 6px}
+.card .insert{display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:2%;padding:12% 6%;background:radial-gradient(circle at 50% 30%,var(--deep),#14141e 68%);border:4px solid silver;user-select:text;text-align:center;font-size:4cqw}
+.insert b{font:700 4cqw monospace;letter-spacing:.1em;text-transform:uppercase}
+.insert strong{font:400 36cqw/1 Anton,Impact,sans-serif}
+.insert span{font-size:5cqw;color:white}
+.insert code{overflow-wrap:anywhere;width:100%;font:500 4cqw/1.5 monospace;background:#0005;padding:6%;border-radius:8px}
+.insert:after{opacity:.3}
+.orb{width:62%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 25% 20%,white,var(--acid) 15%,var(--deep) 57%,#151421 75%);box-shadow:0 0 20px var(--acid),inset -2px -2px 8px white;color:white;display:grid;place-items:center;font-size:28cqw}
+.swatch{width:92%;display:flex;gap:4px;flex-direction:column}
+.swatch span{padding:3%;border-radius:6px;font:600 4cqw monospace;text-shadow:0 1px 4px black}
+.swatch span:first-child{color:#14141e;text-shadow:none}
+.album article{grid-template-columns:repeat(5,minmax(0,1fr))}
+.album .entry,.album button[data-item]{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;background:#ffffff0e;border-radius:12px;border:1px solid #ffffff24;gap:5px;font-size:13px;padding:9px 4px}
+.album .entry span,.album button[data-item] span{width:70%;max-width:80px;color:var(--acid)}
+.album small{font-size:10px;letter-spacing:.025em}
+.album .primary{margin-top:20px}
+.extras{grid-column:1/-1;display:flex;justify-content:center;gap:6px;flex-wrap:wrap;font-size:13px;align-items:center}
+.extras button{padding:10px 13px}
+@media(max-width:680px){.album article{grid-template-columns:repeat(2,minmax(0,1fr))}.reveal .actions button{padding-inline:12px}.reveal .actions{font-size:13px}}
+@keyframes rip{to{transform:translate(85%,-430%) rotate(72deg) rotateX(135deg);opacity:0}}
+@keyframes drop{0%{transform:none}32%{transform:translateY(13%) scaleX(.93) skew(-3deg)}100%{transform:translateY(150%) rotate(18deg) scaleX(.84);opacity:0}}
+@keyframes scatter{to{opacity:0;filter:blur(9px)}}
+@keyframes extract{0%,18%{transform:scale(.87) rotate(-4deg)}53%{transform:translateY(-12%) rotate(5deg) scale(.97)}77%{transform:translateY(0) rotate(0deg)}100%{transform:rotateY(90deg)}}
+@keyframes spray{0%{opacity:0;transform:rotate(var(--a)) translateY(0)}14%{opacity:1}100%{opacity:0;transform:rotate(var(--a)) translateY(calc(var(--w)*-.96 - var(--r))) rotate(160deg) scale(.25)}}
+@keyframes away{to{opacity:0;transform:translateX(calc(var(--direction,-1)*118%)) rotate(calc(var(--direction,-1)*19deg))}}
+@keyframes land{from{transform:rotateY(-80deg) translateY(6%)}}
+@keyframes showcase{from{transform:rotateY(-87deg) scale(.7)}65%{transform:rotateY(8deg) scale(1.05)}}
+@keyframes gloss{0%{background-position:0 0,145% 50%}80%{background-position:0 0,-35% 50%}}
+@keyframes rays{0%{transform:scale(.4);opacity:0}32%{opacity:.4}100%{transform:rotate(40deg);opacity:.12}}
+@keyframes shine{to{transform:scale(1.24) rotate(24deg)}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}.object{transform:none!important;translate:none!important}.special:after{opacity:.12}}
 `;

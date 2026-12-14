@@ -154,8 +154,53 @@ function scanPage(store, results, query, message = '', avatar) {
     (n<pages?'<a href="'+url+(n+1)+'">Next</a>':'')+'</div>'+log,{action:scanLink});
 }
 
-const loginForm = message => page(`${note(message)}<div class="panel"><form method="post" action="/login"><h2>Open your locker</h2><label for="p">Password</label>
-<input id="p" name="password" type="password" autocomplete="current-password" required autofocus>${security.factor()?'<label for="code">Authenticator or recovery code</label><input name="code" id="code" required maxlength="32" autocapitalize="none" autocomplete="one-time-code">':''}<button class="primary">Sign in</button></form></div>`, { narrow: true });
+const loginForm = message => page(`<style>
+body:has(.entry){margin:0;background:#090a0c;color:#f0f2f6}
+body:has(.entry) .top{display:none}
+main.narrow:has(.entry){max-width:1100px;width:100%;margin:auto;padding:clamp(16px,4vw,60px);min-height:100svh;display:grid;align-items:center}
+.entry{display:grid;grid-template-columns:1.08fr 1fr;isolation:isolate;border:1px solid #303236;border-radius:24px;overflow:hidden;background:#111216;box-shadow:0 26px 90px #0006}
+.entryArt{display:flex;flex-direction:column;justify-content:space-between;position:relative;isolation:isolate;min-height:540px;padding:32px;overflow:hidden;background:radial-gradient(ellipse at 65% 30%,#515965,#252932 40%,#131519 80%)}
+.entryArt:before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(112deg,transparent 0 2px,#fff1 2px 3px);opacity:.24;z-index:-1}
+.entryWord{font:900 24px/1 system-ui;letter-spacing:-.06em;display:flex;gap:10px;align-items:center;color:#fff}
+.entryArt small,.accessTag,.entryPass{font:600 11px/1.4 ui-monospace,monospace;letter-spacing:.14em}
+.entryArt small{color:#c4cbd6}
+.entryPass{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-14deg) skewY(3deg);width:74%;aspect-ratio:1.57;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;padding:6%;border:1px solid #fffd;border-radius:18px;background:repeating-radial-gradient(ellipse at 90% 60%,#fff4 0 1px,transparent 1px 3px),linear-gradient(126deg,#616775,#e9f3ff 30%,#aab4c3 58%,#e2d6f8 70%,#8ec9d3 81%,#e9f5ec);color:#17191e;box-shadow:0 36px 40px #0008,0 3px #697487,inset 0 0 0 3px #fff2}
+.entryPass svg{position:absolute;top:24%;left:31%;width:38%;height:52%;filter:drop-shadow(0 1px 0 white)}
+.entryPass:after{content:'';position:absolute;inset:0;background:linear-gradient(110deg,transparent 39%,#fff8 49%,transparent 57%);background-size:260% 100%;animation:entryLight 10s ease-in-out infinite alternate}
+@keyframes entryLight{from{background-position:100% 0}to{background-position:0 0}}
+.entryPass b{align-self:end;font-size:10px}
+.entry form{margin:auto;padding:clamp(24px,4vw,58px);width:100%;min-width:0;display:flex;flex-direction:column;gap:0}
+.entry h1{display:block;margin:12px 0 26px;font:700 clamp(32px,4vw,52px)/1.04 system-ui;letter-spacing:-.065em;text-transform:none;color:#fff}
+.entry label{margin:14px 0 8px;color:#cdd1d9;letter-spacing:0;text-transform:none;font:500 14px system-ui}
+.entry input{margin:0;padding:14px;min-height:52px;width:100%;font-size:16px;background:#090a0d;border:1px solid #424650;border-radius:10px;color:white}
+.entry input:focus{outline:2px solid #b0cefa;outline-offset:2px}
+.entry .accessTag{color:#b8c7da}
+.entry button.primary{display:flex;align-items:center;justify-content:space-between;background:#edf2fa;color:#111216;padding:0 18px;border-radius:11px;min-height:52px;margin:22px 0 0;font-weight:700}
+.entry button.primary:after{content:'→';font-size:21px}
+.entry button.primary:hover{background:#c8dbf5}
+.entry .msg{margin:0;overflow-wrap:anywhere}
+@media(max-width:760px){
+main.narrow:has(.entry){display:block;padding:0}
+.entry{grid-template-columns:minmax(0,1fr);border:0;border-radius:0;min-height:100svh;grid-template-rows:clamp(140px,29svh,260px) 1fr}
+.entryArt{min-height:0;padding:22px}
+.entryArt small{display:none}
+.entryPass{width:min(60%,290px);left:69%;top:67%;font-size:8px;padding:4%}
+.entryWord{font-size:18px}
+.entry form{margin:0 auto;max-width:470px;padding:32px 24px 48px}
+.entry h1{margin:10px 0 18px}
+}
+@media(prefers-reduced-motion:reduce){.entryPass:after{animation:none}}
+</style>
+<section class="entry">
+<div class="entryArt" aria-hidden="true">
+<div class="entryWord"><svg viewBox="0 0 36 32" width="29" height="26" fill="currentColor"><path d="M10 2h9l-8 21h10l-3 7H0zm13 0h9l-6 17h-9zm3 21h9l-3 7h-9z"/></svg>LOCKER</div>
+<div class="entryPass"><span>ACCESS / 01</span><svg viewBox="0 0 36 32" fill="currentColor"><path d="M10 2h9l-8 21h10l-3 7H0zm13 0h9l-6 17h-9zm3 21h9l-3 7h-9z"/></svg><b>LOCKER</b></div>
+<small>PRIVATE WARDROBE</small></div>
+<form method="post" action="/login"><div class="accessTag">LOCKER / SIGN IN</div><h1>Open your locker</h1>
+${note(message)}<label for="p">Locker password</label>
+<input id="p" name="password" type="password" autocomplete="current-password" required>
+${security.factor()?'<label for="code">Locker authenticator or recovery code</label><input name="code" id="code" required maxlength="32" autocapitalize="none" autocomplete="one-time-code">':''}
+<button class="primary">Sign in</button></form></section>`, { narrow: true });
 
 function startWeb({ password, port, items, state, persist, store }) {
   const sessions = new Map();

@@ -1,5 +1,7 @@
 "use client";
 import { forStyle, variants } from "./palette";
+import { Closet } from "./closet-view";
+import type { Scan, Piece } from "./closet";
 import { Swatches } from "./swatches";
 import { Prism, printCard } from "./prism";
 import { live, delta, request, csrf } from "./account";
@@ -1498,18 +1500,58 @@ export default function Locker() {
       </>
     );
   }
+  const [closetScan, setClosetScan] = useState<Scan | null>(null);
+  function tryPiece(row: Piece) {
+    const draft = change(v, row.key, row.id, locks);
+    if (
+      draft === v ||
+      Object.entries(row.tones).some(
+        ([key, n]) => locks.includes(key) && n !== v[key],
+      )
+    )
+      return toast("Unlock the affected layer first.");
+    apply({ ...draft, ...row.tones }, tag(row.key, row.id));
+    C(row.key);
+    go("Wardrobe");
+  }
   function collection() {
     return (
       <>
         <div className="tabs">
-          {["My fits", "Cards", "Lookbook", "Photoshoot", "Wrapped"].map(
-            (t) => (
-              <button key={t} aria-pressed={tab === t} onClick={() => B(t)}>
-                {t}
-              </button>
-            ),
-          )}
+          {[
+            "My fits",
+            "My closet",
+            "Cards",
+            "Lookbook",
+            "Photoshoot",
+            "Wrapped",
+          ].map((t) => (
+            <button key={t} aria-pressed={tab === t} onClick={() => B(t)}>
+              {t}
+            </button>
+          ))}
         </div>
+        {tab === "My closet" && (
+          <Closet
+            scan={closetScan}
+            update={setClosetScan}
+            wear={tryPiece}
+            preview={(row) => (
+              <Art
+                v={{
+                  ...change(
+                    row.key === "top"
+                      ? change(live.current, "outerwear", -1)
+                      : live.current,
+                    row.key,
+                    row.id,
+                  ),
+                  ...row.tones,
+                }}
+              />
+            )}
+          />
+        )}
         {tab === "My fits" && (
           <>
             <div className="row subhead">

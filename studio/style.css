@@ -1987,3 +1987,91 @@ textarea {
     height: 24px;
   }
 }
+.myCloset h2 {
+  font-size: clamp(32px, 5vw, 58px);
+  letter-spacing: -0.055em;
+  line-height: 1.1;
+  margin-top: 25px;
+}
+.myCloset h2 span {
+  color: var(--y);
+}
+.myCloset .small {
+  margin: 10px 0 16px;
+  max-width: 610px;
+}
+.myCloset .tabs {
+  margin-bottom: 14px;
+}
+.myCloset .tabs button {
+  font-size: 13px;
+  min-height: 40px;
+  padding: 0 14px;
+}
+.closetFilters {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 12px 0;
+}
+.closetFilters select {
+  color: white;
+  background: #252528;
+  border-radius: 14px;
+  padding: 10px 14px;
+  max-width: 65%;
+  font-size: 14px;
+}
+.closetDots {
+  display: flex;
+  gap: 4px;
+  margin: 9px 10px 0;
+}
+.closetDots:empty {
+  display: none;
+}
+.closetDots i {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 1px solid #ffffff50;
+}
+.checkFile {
+  background: #1c1c1f;
+  padding: clamp(16px, 3vw, 28px);
+  border-radius: 20px;
+  max-width: 670px;
+}
+.checkFile strong {
+  font-size: 20px;
+  letter-spacing: -0.04em;
+}
+.checkFile button {
+  margin: 12px 8px 5px 0;
+}
+.checkFile p {
+  font-size: 14px;
+  color: #c4c4cb;
+  margin-top: 9px;
+}
+.exportId {
+  font: 25px var(--display);
+  background: #28282c;
+  color: var(--y);
+  padding: 18px 10px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 500px) {
+  .myCloset .items {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .myCloset .tabs button {
+    font-size: 12px;
+    padding: 0 10px;
+  }
+}
+.checkFile a {
+  color: var(--y);
+  font-weight: 750;
+}

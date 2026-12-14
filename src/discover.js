@@ -150,7 +150,15 @@ function renderDiscovery(name,box,ctx,ui){
       summary.textContent=diff.length?diff.length+' changed · '+diff.map(words).join(', '):'Identical settings. Select another backup or edit your draft.';
     };
     left.onchange=right.onchange=draw;
-    area.append(group(left,right),frame,range,summary);draw();
+    const reveal=button('Play reveal',()=>{
+      if(!ctx.Locker.motion.full()){range.value=range.value>50?'0':'100';move();return;}
+      const divider=frame.querySelector('i'),image=frame.querySelector('img:nth-child(2)');
+      if(!divider||!image)return;
+      range.value='100';move();
+      ctx.Locker.motion.play(image,[{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0 0% 0 0)'}],1200);
+      ctx.Locker.motion.play(divider,[{left:'0%'},{left:'100%'}],1200);
+    });
+    area.append(group(left,right,reveal),frame,range,summary);draw();
   }
   function catalogue(data,report){
     const rows=data.filter(r=>!r.key.includes('_tone')).map(r=>({...r,tag:r.key+':'+r.id}));
@@ -201,12 +209,17 @@ function renderDiscovery(name,box,ctx,ui){
       for(const {r,badge} of matches.slice(page*12,page*12+12)){
         const detail=[badge,r.uncommon&&'Uncommon',r.collection,r.archive&&'Archive '+r.archive,r.live&&'Listed '+r.live,r.missing&&'Missing since '+r.missing,r.coverage&&r.frequency+' / '+r.coverage+' snapshots'].filter(Boolean).join(' · ');
         const card=tile({...typed(),[r.key]:r.id},(r.title||words(r.key))+' #'+r.id,detail);
+        if(r.uncommon){card.classList.add('fxRare');card.prepend(el('span','fxBadge','✦ Uncommon'));}
         card.append(button('Details',()=>inspect(r.key,r.id)));
         if(allowed.has(r.key)&&!locked.has(r.key))card.append(button('Try',()=>choose(r.key,r.id)));
         out.append(card);
       }
     }
-    search.oninput=category.onchange=mode.onchange=left.onchange=right.onchange=period.onchange=()=>{page=0;draw();};
+    if(history)out.classList.add('fxHistory');
+    search.oninput=category.onchange=mode.onchange=left.onchange=right.onchange=period.onchange=e=>{
+      page=0;draw();
+      if(history&&[left,right].includes(e?.target))ctx.Locker.motion?.play(out,[{opacity:.2,translate:'22px 0'},{opacity:1,translate:'0 0'}],420);
+    };
     draw();
   }
   async function start(){

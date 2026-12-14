@@ -17,12 +17,13 @@ const Locker = (() => {
   toast.setAttribute('role','status');
   toast.hidden=true;
   document.body.append(toast);
-  let timer;
+  let timer,motion;
   function tell(text){
     toast.textContent=text;
     toast.hidden=false;
     clearTimeout(timer);
-    timer=setTimeout(()=>toast.hidden=true,3800);
+    motion?.notify(false);
+    timer=setTimeout(()=>{if(motion)motion.notify(true);else toast.hidden=true;},3800);
   }
   function read(key,alt){
     try{return JSON.parse(localStorage.getItem('locker2.'+key))??alt;}catch{return alt;}
@@ -50,7 +51,7 @@ const Locker = (() => {
     const [r,g,b]=a.slice(1).match(/../g).map(x=>parseInt(x,16));
     for(const [key,value] of Object.entries({ink,panel,accent:a,contrast:r*.299+g*.587+b*.114>140?'#09090b':'white',paper:name==='Frost'?'#17181b':'#f4f4f6',muted:name==='Frost'?'#525566':'#b2b3ba',line:name==='Frost'?'#c4c6cf':'#ffffff24'}))root.style.setProperty('--'+key,value);
     root.classList.toggle('compact',!!prefs.compact);
-    root.classList.toggle('still',!!prefs.still);
+    motion?.sync();
     root.style.setProperty('--studio',prefs.customBg && /^#[a-f0-9]{6}$/i.test(prefs.bg)?prefs.bg:panel);
   }
   apply();
@@ -90,8 +91,13 @@ const Locker = (() => {
       swatches.append(b);
     }
     box.append(el('h3','','Appearance'),swatches);
+    const level=el('select');level.name='motion';
+    for(const [key,title] of Object.entries({minimal:'Minimal',smooth:'Smooth',cinematic:'Cinematic',off:'Off'}))level.add(new Option(title,key));
+    level.value=motionLevel(prefs,false);
+    level.onchange=()=>{prefs.motion=level.value;prefs.still=false;refresh();};
+    const row=el('label','setting','Motion');row.append(level);box.append(row,el('p','sub','Device reduced motion overrides this setting. Smooth and Cinematic include ambient movement.'));
     refresh();
-    for(const [key,title] of Object.entries({accent:'Custom accent',bg:'Studio colour',customBg:'Use studio colour',portrait:'Automatic head zoom',compact:'Compact grid',still:'Reduce motion',sound:'Click sounds',hover:'Hover to preview',hide:'Hide failed previews',draft:'Remember unfinished looks',alerts:'Discovery alerts while open'})){
+    for(const [key,title] of Object.entries({accent:'Custom accent',bg:'Studio colour',customBg:'Use studio colour',portrait:'Automatic head zoom',compact:'Compact grid',trail:'Cursor trail',sound:'Interface sounds',hover:'Hover to preview',hide:'Hide failed previews',draft:'Remember unfinished looks',alerts:'Discovery alerts while open'})){
       const row=el('label','setting',title), input=el('input');
       input.type=['accent','bg'].includes(key)?'color':'checkbox';
       if(input.type==='color')input.value=prefs[key]|| (key==='bg'?'#313236':'#baf6e1');
@@ -151,18 +157,9 @@ const Locker = (() => {
     }));
     box.append(actions);
   }
-  let audio;
-  document.addEventListener('click',event=>{
-    if(!prefs.sound||!event.target.closest('button'))return;
-    try{
-      audio ||= new AudioContext();
-      const o=audio.createOscillator(),g=audio.createGain();
-      o.frequency.value=680;g.gain.value=.025;g.gain.exponentialRampToValueAtTime(.0001,audio.currentTime+.05);
-      o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+.05);
-    }catch{}
-  });
   if(!document.querySelector('.top-in'))return {};
   const api={$,el,button,read,write,tell,prefs,dialog,open,settings,copy,download};
+  api.motion=motion=installMotion(api,toast);
   if(!document.querySelector('.top-in a'))return api;
   window.addEventListener('pageshow',event=>{if(event.persisted)location.reload();});
   const head=document.querySelector('.top-in');
@@ -285,7 +282,7 @@ const Locker = (() => {
       if(!response.ok)throw Error();
       const data=await response.json();
       const previous=read('count',data.count);
-      if(data.count>previous && prefs.alerts!==false)tell((data.count-previous)+' discoveries · Reload the wardrobe to view');
+      if(data.count>previous && prefs.alerts!==false){tell((data.count-previous)+' discoveries · Reload the wardrobe to view');motion.celebrate();}
       write('count',data.count);
       const panel=$('metrics');
       if(!panel||panel.childElementCount)return;
@@ -296,7 +293,7 @@ const Locker = (() => {
         const num=el('strong');cell.append(num);stats.append(cell);
         const start=performance.now();
         function draw(now){
-          const p=prefs.still||matchMedia('(prefers-reduced-motion:reduce)').matches?1:Math.min(1,(now-start)/380);
+          const p=!motion.full()?1:Math.min(1,(now-start)/380);
           num.textContent=value==null?'—':Math.round(p*value).toLocaleString(prefs.locale||'en-GB');
           if(p<1)requestAnimationFrame(draw);
         }

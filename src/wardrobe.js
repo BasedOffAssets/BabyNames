@@ -87,7 +87,7 @@ function installWardrobe(ctx,ui){
     const stars=read('favourites',[]),fits=[...document.querySelectorAll('#looks .wear')].reverse();
     const stats=el('div','sixStats');
     for(const [label,count,to] of [['Saved',fits.length,'looks'],['Favourites',stars.length,'stars'],['Wishlist',wish.size,'wishlist'],['Presets',presets.filter(p=>p.style===styleKey).length,'journal']]){
-      const b=go('',to);b.append(el('strong','',String(count)),label);stats.append(b);
+      const b=go('',to),num=el('strong','',String(count));b.append(num,label);stats.append(b);ctx.Locker?.motion?.count(num,count);
     }
     box.append(stats,group(go('Discover','discover'),go('Smart search','smart'),go('Timeline','timeline'),go('Compare','compare'),go('Wardrobe','picker'),go('Outfits','outfits'),go('Mutation Lab','mutation'),go('Colours','colours'),go('Features','features'),go('Tests','experiments'),go('Generate','lab'),go('Calendar','journal'),go('Database','database')));
     const now=new Date(),seed=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/86400000;

@@ -2,7 +2,7 @@
   const img = document.getElementById('avatar'), form = document.getElementById('items');
   if (!img || !form) return;
   const FIXED = ['scale', 'gender', 'style', 'rotation'];
-  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
   const TURNS = 8;
   let rotation = 0;
   const ID = /^(-1|[0-9]+)$/;
@@ -22,9 +22,9 @@
     return url;
   };
   const hop = () => {
-    if (!calm.matches && !Locker.prefs.still) document.getElementById('hop').animate(
+    if (Locker.motion.full()) Locker.motion.play(document.getElementById('hop'),
       [{ transform: 'none' }, { transform: 'translateY(-14px) scale(1.04)' }, { transform: 'scale(1.03, .97)' }, { transform: 'none' }],
-      { duration: 420, easing: 'ease-out' });
+      240);
   };
   let timer;
   let onEdit=()=>{};
@@ -37,7 +37,7 @@
     title.textContent = changed ? 'Preview' : 'Your Bitmoji now';
     hint.textContent = changed ? 'Not saved yet.' : '';
     document.getElementById('undo').hidden = !changed;
-    if (img.src !== url) {img.classList.add('pending');img.src = url;}
+    if (img.src !== url) {stopSpin();img.classList.add('pending');img.src = url;}
   };
   form.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(update, 400); });
   for(const event of ['load','error'])img.addEventListener(event,()=>img.classList.remove('pending'));
@@ -46,7 +46,33 @@
 
   // Drag, swipe or press the buttons to spin.
   const stage = document.getElementById('stage'), figure = document.getElementById('figure');
-  const turn = step => { rotation = (rotation + step + TURNS) % TURNS; update(); };
+  const spin=Locker.button('▶',()=>spinning?stopSpin():startSpin());
+  spin.id='spin';spin.title='Rotate once';spin.setAttribute('aria-label','Rotate once');
+  document.getElementById('right').before(spin);
+  let spinning=false,spinTimer,steps=0;
+  function stopSpin(){
+    clearTimeout(spinTimer);spinning=false;spin.textContent='▶';
+    spin.setAttribute('aria-label','Rotate once');spin.title='Rotate once';
+  }
+  function advance(){
+    if(!spinning||document.hidden||!Locker.motion.full()||steps>=TURNS)return stopSpin();
+    steps++;rotation=(rotation+1)%TURNS;
+    const target=lookWith(typed());target.searchParams.set('rotation',rotation);
+    img.src=target.href;
+    spinTimer=setTimeout(stopSpin,6500);
+  }
+  function startSpin(){
+    if(!Locker.motion.full())return Locker.tell('Choose Smooth or Cinematic motion to spin.');
+    steps=0;spinning=true;spin.textContent='Ⅱ';spin.title='Stop rotation';spin.setAttribute('aria-label','Stop rotation');advance();
+  }
+  img.addEventListener('load',()=>{
+    if(!spinning)return;
+    clearTimeout(spinTimer);spinTimer=setTimeout(advance,320);
+  });
+  img.addEventListener('error',stopSpin);
+  document.addEventListener('visibilitychange',stopSpin);
+  document.addEventListener('locker-motion-stop',stopSpin);
+  const turn = step => {stopSpin(); rotation = (rotation + step + TURNS) % TURNS; update(); };
   document.querySelector('.turn').hidden = false;
   document.getElementById('left').addEventListener('click', () => turn(-1));
   document.getElementById('right').addEventListener('click', () => turn(1));
@@ -56,7 +82,7 @@
   // The figure leans towards the pointer.
   stage.addEventListener('pointermove', e => {
     if (from !== null && Math.abs(e.clientX - from) > 35) { turn(e.clientX > from ? 1 : -1); from = e.clientX; }
-    if (calm.matches) return;
+    if (!Locker.motion.full()) return;
     const box = stage.getBoundingClientRect();
     const x = (e.clientX - box.left) / box.width - .5, y = (e.clientY - box.top) / box.height - .5;
     figure.style.transform = `perspective(700px) rotateY(${x * 16}deg) rotateX(${y * -8}deg)`;
@@ -515,6 +541,7 @@
     for(const [key,node] of Object.entries(sections))if(node)node.hidden=key!==name;
     tabs.hidden=!['picker','outfits','studio','manual','finds'].includes(name);
     studio.render(name);
+    Locker.motion.play(sections[name],[{opacity:.35,translate:'0 10px'},{opacity:1,translate:'0 0'}],260);
     Locker.active((['discover','history','tracker','combos','timeline','compare','smart'].includes(name)?'Discover':null)||({colours:'Mutate',features:'Mutate',experiments:'Mutate',mutation:'Mutate',home:'Home',wishlist:'Wishlist',journal:'Journal',studio:'Studio',looks:'Fits',stars:'Favourites',lab:'Lab',database:'Database',photo:'Photo',backups:'Backups',activity:'Activity'})[name]||'Wardrobe');
     mode='all';field.value='';$('picker').querySelector('.heading').after(field);
     if(name==='manual')$('manual').open=true;

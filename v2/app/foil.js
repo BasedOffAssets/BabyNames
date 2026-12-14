@@ -1,4 +1,4 @@
-// Coordinates are millimetre-like design units, with a 400 x 584 pouch.
+// Coordinates are local design units, with a 400 x 584 pouch.
 // The crimp and the front web share one torn boundary until the last fibre breaks.
 const clamp = x => Math.max(0,Math.min(1,x));
 const smooth = (a,b,t) => { const x=clamp((t-a)/(b-a));return x*x*(3-2*x); };
@@ -112,7 +112,7 @@ function ribbon(c,fraction,release,t,edge){
   c.rotate(1.65*release);c.translate(-400,0);
   function section(s){
     const d=end-s;
-    const angle=(.50+.42*cos(d*.019+t*2)+.24*sin(.037*d))*smooth(0,37,d)+release*sin(d*.028)*.48;
+    const angle=(.44+.38*cos(d*.019+t*2)+.24*sin(.037*d))*smooth(0,37,d)+release*sin(d*.028)*.48;
     const twist=(.32+sin(d*.018+t*2)*.92)*smooth(0,91,d)+release*1.65;
     const width=edge(s)*cos(twist);
     const k=(.52+.33*sin(d*.058-t*3)+.14*cos(d*.11)+.10*cos(s*PI/2));
@@ -167,16 +167,16 @@ export function drawFoil(c,stock,time,amount,reverse=false){
   c.fillRect(0,0,400,600);
   for(let i=0;i<6;i++){
     const x=at(cut)+20*(i-3),y=lip(x),dx=(i-2.5)*48;
-    c.globalAlpha=strain*.9;
+    c.globalAlpha=strain*(.38+.14*sin(i*4));
     polygon(c,[[x-17,y],[x,y],[x+dx,y+164]],ramp(c,0,y,0,y+164,[[0,"#fff9"],[1,"#fff0"]]));
     polygon(c,[[x,y],[x+10,y],[x+dx,y+164]],ramp(c,0,y,0,y+164,[[0,"#000b"],[1,"#0000"]]));
   }
   c.restore();
   // Metallic inner lip, with an occlusion shadow against the stack.
   c.save();c.beginPath();
-  for(let x=0;x<=400;x+=2)c.lineTo(x,lip(x));
+  for(let x=0;x<=cut;x+=2)c.lineTo(at(x),lip(at(x)));
   c.shadowBlur=12;c.shadowColor="#000d";c.shadowOffsetY=-5;
-  c.lineWidth=4;c.strokeStyle=ramp(c,0,0,400,0,chrome);c.stroke();c.restore();
+  c.lineWidth=2.6;c.strokeStyle=ramp(c,0,0,400,0,chrome);c.stroke();c.restore();
   c.save();
   if(reverse){c.translate(400,0);c.scale(-1,1)}
   if(cut<400){

@@ -52,13 +52,218 @@ function installStudio(ctx){
   }
   const post=body=>request('/backups',{method:'POST',body:new URLSearchParams({...body,_csrf:document.querySelector('meta[name="csrf"]').content})});
   const discovery={discover:'Rarity inspector',history:'Catalogue time machine',tracker:'New item tracker',combos:'Combination finder',timeline:'Avatar timeline',compare:'Before & after',smart:'Smart search'};
-  const names={...discovery,colours:'Colour Lab',features:'Feature Explorer',experiments:'Experiments',mutation:'Mutation Lab',home:'Your locker',wishlist:'Wishlist',journal:'Journal',lab:'The Lab',database:'Item database',photo:'Photo studio',backups:'Backups',activity:'Activity'};
+  const specials={room:'Showroom',god:'God Mode',inspector:'Inspector',cards:'Trading cards',book:'Lookbook',research:'Research'};
+  const historic=[{"category":"outfit","id":1017862,"title":"bareft04","collection":"Forever 21"},{"category":"outfit","id":1017896,"title":"bareft04 hat","collection":"Forever 21"},{"category":"outfit","id":1017883,"title":"bareft04b","collection":"Forever 21"},{"category":"outfit","id":1017897,"title":"bareft04b hat","collection":"Forever 21"},{"category":"outfit","id":1017885,"title":"bareft04c","collection":"Forever 21"},{"category":"outfit","id":1017898,"title":"bareft04c hat","collection":"Forever 21"},{"category":"outfit","id":1017863,"title":"bareft05","collection":"Forever 21"},{"category":"outfit","id":1017887,"title":"bareft05b","collection":"Forever 21"},{"category":"outfit","id":1017888,"title":"bareft05c","collection":"Forever 21"},{"category":"outfit","id":1017864,"title":"bareft06","collection":"Forever 21"},{"category":"outfit","id":1017899,"title":"bareft06 hat","collection":"Forever 21"},{"category":"outfit","id":1017889,"title":"bareft06b","collection":"Forever 21"},{"category":"outfit","id":1017900,"title":"bareft06b hat","collection":"Forever 21"},{"category":"outfit","id":1017891,"title":"bareft06c","collection":"Forever 21"},{"category":"outfit","id":1017901,"title":"bareft06c hat","collection":"Forever 21"},{"category":"outfit","id":923271,"title":"baresm4","collection":"Steve Madden"},{"category":"outfit","id":944134,"title":"baresm4b","collection":"Steve Madden"},{"category":"outfit","id":923273,"title":"baresm5","collection":"Steve Madden"},{"category":"outfit","id":944135,"title":"baresm5b","collection":"Steve Madden"},{"category":"outfit","id":923275,"title":"baresm6","collection":"Steve Madden"},{"category":"outfit","id":944136,"title":"baresm6b","collection":"Steve Madden"},{"category":"outfit","id":971782,"title":"Batman","collection":"Batman v Superman"},{"category":"outfit","id":971785,"title":"Superman","collection":"Batman v Superman"},{"category":"outfit","id":971786,"title":"Wonder Woman","collection":"Batman v Superman"},{"category":"outfit","id":1017859,"title":"bareft01","collection":"Forever 21"},{"category":"outfit","id":1017874,"title":"bareft01b","collection":"Forever 21"},{"category":"outfit","id":1017875,"title":"bareft01c","collection":"Forever 21"},{"category":"outfit","id":1017860,"title":"bareft02","collection":"Forever 21"},{"category":"outfit","id":1017893,"title":"bareft02 hat","collection":"Forever 21"},{"category":"outfit","id":1017876,"title":"bareft02b","collection":"Forever 21"},{"category":"outfit","id":1017894,"title":"bareft02b hat","collection":"Forever 21"},{"category":"outfit","id":1017878,"title":"bareft02c","collection":"Forever 21"},{"category":"outfit","id":1017895,"title":"bareft02c hat","collection":"Forever 21"},{"category":"outfit","id":1017861,"title":"bareft03","collection":"Forever 21"},{"category":"outfit","id":1017881,"title":"bareft03b","collection":"Forever 21"},{"category":"outfit","id":1017882,"title":"bareft03c","collection":"Forever 21"},{"category":"outfit","id":975592,"title":"barebm18c","collection":"Fall Fashion"},{"category":"outfit","id":923267,"title":"baresm1","collection":"Steve Madden"},{"category":"outfit","id":944142,"title":"baresm1b","collection":"Steve Madden"},{"category":"outfit","id":923268,"title":"baresm2","collection":"Steve Madden"},{"category":"outfit","id":944143,"title":"baresm2b","collection":"Steve Madden"},{"category":"outfit","id":923270,"title":"baresm3","collection":"Steve Madden"},{"category":"outfit","id":944144,"title":"baresm3b","collection":"Steve Madden"},{"category":"outfit","id":944145,"title":"baresm3c","collection":"Steve Madden"},{"category":"outfit","id":957105,"title":"barejo4","collection":"Joie"},{"category":"outfit","id":957109,"title":"barejo4b","collection":"Joie"},{"category":"outfit","id":957110,"title":"barejo4c","collection":"Joie"},{"category":"outfit","id":957106,"title":"barejo5","collection":"Joie"},{"category":"outfit","id":957113,"title":"barejo5c","collection":"Joie"},{"category":"outfit","id":957107,"title":"barejo6","collection":"Joie"},{"category":"outfit","id":957114,"title":"barejo6b","collection":"Joie"},{"category":"outfit","id":944137,"title":"barejo1b","collection":"Joie"},{"category":"outfit","id":944138,"title":"barejo1c","collection":"Joie"},{"category":"outfit","id":944139,"title":"barejo1d","collection":"Joie"},{"category":"outfit","id":901027,"title":"barejo2","collection":"Joie"},{"category":"outfit","id":944140,"title":"barejo2b","collection":"Joie"},{"category":"outfit","id":944141,"title":"barejo2c","collection":"Joie"},{"category":"outfit","id":901028,"title":"barejo3","collection":"Joie"},{"category":"outfit","id":901029,"title":"barett1","collection":"Tanya Taylor"},{"category":"outfit","id":901030,"title":"barett2","collection":"Tanya Taylor"},{"category":"outfit","id":901031,"title":"barett3","collection":"Tanya Taylor"},{"category":"outfit","id":901032,"title":"barewm1","collection":"W Magazine"},{"category":"outfit","id":901033,"title":"barewm2","collection":"W Magazine"},{"category":"outfit","id":901034,"title":"barewm3","collection":"W Magazine"},{"category":"outfit","id":901021,"title":"barebg1","collection":"Bergdorf Goodman"},{"category":"outfit","id":901022,"title":"barebg2","collection":"Bergdorf Goodman"},{"category":"outfit","id":901023,"title":"barebg3","collection":"Bergdorf Goodman"},{"category":"outfit","id":901024,"title":"barebg4","collection":"Bergdorf Goodman"}];
+  const sky={Aurora:'#166559',Galaxy:'#352454',Lightning:'#304469',Snowfall:'#405567',Neon:'#65204d'};
+  let refresh;
+  const palette=v=>[...new Set(entries(v).filter(([k,id])=>/_tone\d*$/.test(k)&&id>=0).sort(([k],[l])=>Number(garment.test(l))-Number(garment.test(k))).map(([,id])=>hex(id)))];
+  const root=document.documentElement;
+  let beforeTint;
+  let adaptive=read('adaptive',false);
+  function tint(){
+    if(!adaptive)return;
+    beforeTint ||= ["--panel","--accent","--contrast"].map(k=>[k,root.style.getPropertyValue(k)]);
+    const color=palette(valueMap())[0]||'#8793af';
+    const rgb=color.slice(1).match(/../g).map(x=>parseInt(x,16));
+    const accent=rgb.map(n=>Math.round(n*.56+112));
+    root.style.setProperty('--accent','rgb('+accent.join(',')+')');
+    root.style.setProperty('--contrast','#09090b');
+    root.style.setProperty('--panel','rgb('+rgb.map(n=>Math.round(15+n*.08)).join(',')+')');
+  }
+  const css=el('style','',`
+    .nightnav{display:flex;max-width:100%;margin:0 0 12px;gap:6px;overflow:auto;padding:8px 0;scrollbar-width:thin}
+    .nightnav button{white-space:nowrap;flex:none;font-size:13px;min-height:38px}
+    .nightnav button[aria-pressed=true],.bay[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+    .rack .cell,.tiles .cell,.spec{content-visibility:auto;contain-intrinsic-size:auto 150px}
+    .spec{display:grid;grid-template-columns:minmax(95px,1fr) minmax(85px,1fr) auto auto;align-items:center;gap:6px;border-bottom:1px solid var(--line);padding:9px 0;contain-intrinsic-size:auto 64px;overflow-wrap:anywhere}
+    .spec input{min-width:0;width:100%}.spec button{padding:9px;font-size:13px}
+    .galleryRoom{background:linear-gradient(#0c0d12 76%,#35353d 76%,#101115);display:flex;overflow:auto;gap:12px;padding:22px 18px 34px;perspective:900px;scroll-snap-type:x proximity}
+    .bay{flex:1 0 152px;scroll-snap-align:center;position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 85%,#ffffff36,transparent 28%),#141519;color:white;box-shadow:0 12px 14px #0009;display:grid;justify-items:center;white-space:normal}
+    .bay img{width:100%;height:240px;object-fit:contain;position:relative}.bay:hover{border-color:var(--accent)}
+    .bay:before,.look[data-sky]:before{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 0%,var(--accent),transparent 58%);background-size:165% 130%;opacity:.38;animation:glide 8s ease-in-out alternate infinite}
+    .bay:nth-child(even):before{animation-delay:-4s}
+    .look[data-sky=Aurora]:before{background:linear-gradient(119deg,transparent 20%,#58ffdf,transparent 45%,#9265ff,transparent 70%);background-size:200% 150%}
+    .look[data-sky=Galaxy]:before,.look[data-sky=Snowfall]:before{background:radial-gradient(white 1px,transparent 2px) 0 0/37px 53px,radial-gradient(#fff9 2px,transparent 3px) 0 0/73px 87px;animation:drift 15s linear infinite}
+    .look[data-sky=Galaxy]:before{animation-duration:95s;background-color:#622aa8}
+    .look[data-sky=Lightning]:before{background:linear-gradient(115deg,transparent 30%,#bee1ff 47%,white 50%,transparent 65%);clip-path:polygon(68% 0,47% 38%,61% 33%,30% 100%,45% 48%,34% 53%);animation:pulse 5s ease infinite}
+    .look[data-sky=Neon]:before{box-shadow:inset 0 0 65px #ff32ae,inset 0 -90px 100px #19cfff}
+    @keyframes glide{from{background-position:0% 0%}to{background-position:100% 50%}}
+    @keyframes drift{to{background-position:37px 159px,-73px 174px}}
+    @keyframes pulse{0%,60%,100%{opacity:.06}78%{opacity:.54}}
+    html:is([data-motion=off],[data-motion=minimal]) :is(.look,.bay):before{animation:none}
+    .foil{width:min(100%,360px);margin:14px auto;border:1px solid var(--line);border-radius:18px;padding:18px;background:linear-gradient(145deg,var(--foil),#101115 42%,#21222a);color:white;box-shadow:0 15px 30px #0004}
+    .foil img{width:100%;object-fit:contain;height:310px}.foil strong{background:#101115c9;padding:6px;overflow-wrap:anywhere}
+    .swatches{display:flex;gap:5px;margin:12px 0;flex-wrap:wrap}.swatches span{width:32px;height:23px;border-radius:5px;border:1px solid #fff5}
+    @media(max-width:500px){.spec{grid-template-columns:1fr 1fr}.spec input{font-size:16px}}
+    @media(prefers-reduced-motion:reduce){.look[data-sky]:before,.bay:before{animation:none}}
+  `);
+  document.body.append(css);
+  const nav=el('nav','nightnav');nav.setAttribute('aria-label','Avatar tools');
+  for(const [id,title] of entries(specials))nav.append(button(title,()=>route('#'+id)));
+  panel.prepend(nav);
+  function looksList(){
+    const list=[{name:'Live look',values:valueMap()},{name:'Original',values:current}];
+    for(const n of document.querySelectorAll('.wear[data-look]')){
+      try{list.push({name:n.querySelector('span').textContent,values:JSON.parse(n.dataset.look)});}catch{}
+    }
+    for(const p of presets)if(p.values&&(!p.style||p.style===styleKey))list.push({name:p.title||p.name||'Preset',values:p.values});
+    return list;
+  }
+  function swatches(v){
+    const row=el('div','swatches');
+    for(const c of palette(v)){const chip=el('span');chip.style.background=c;chip.title=c;row.append(chip);}
+    return row;
+  }
+  function room(box){
+    const toggle=input('checkbox','','Adaptive theme');toggle.checked=adaptive;
+    toggle.onchange=()=>{adaptive=toggle.checked;write('adaptive',adaptive);if(adaptive)tint();else {for(const [k,v] of beforeTint||[])root.style.setProperty(k,v);beforeTint=null;}};
+    const theme=select({Theme:'Default',...Object.fromEntries(Object.keys(sky).map(k=>[k,k]))},'Environment');
+    theme.value=Object.hasOwn(sky,scene.value)?scene.value:'Theme';theme.onchange=()=>{scene.value=theme.value;backdrop(theme.value);};
+    const light=input('color',/^#[0-9a-f]{6}$/i.test(read('light',''))?read('light',''):'#213647','Custom light');
+    light.oninput=()=>{write('light',light.value);if(!Object.hasOwn(sky,theme.value))theme.value=scene.value='Aurora';backdrop(theme.value);};
+    box.append(group(field('Environment',theme),field('Light',light),field('Match avatar',toggle),button('Reset light',()=>{write('light','');backdrop(scene.value);})));
+    const hall=el('div','galleryRoom');
+    for(const p of looksList()){
+      const bay=button('',()=>{for(const b of hall.children)b.setAttribute('aria-pressed',String(b===bay));stage(p.values);},'bay');
+      bay.append(preview(p.values),el('span','',p.name));hall.append(bay);
+    }
+    box.append(hall,desc('Choose a display to preview it. Save more fits to fill the room.'));
+  }
+  function god(box){
+    const search=input('search','','Search properties');search.placeholder='Property or equipped ID';
+    const list=el('div'),rows=[];
+    const sync=()=>{const v=valueMap();for(const {key,n,row,roll,lock} of rows){
+      if(document.activeElement!==n)n.value=v[key]??'';
+      row.hidden=!(key+' '+words(key)+' '+(v[key]??'')).toLowerCase().includes(search.value.trim().toLowerCase());
+      n.disabled=roll.disabled=locked.has(key);lock.textContent=n.disabled?'Unlock':'Lock';
+    }};
+    search.oninput=sync;
+    const importCode=()=>{try{
+      const code=prompt('Paste L2 appearance code');if(!code)return;
+      if(!code.startsWith('L2.')||code.length>16000)throw Error();
+      const v=JSON.parse(atob(code.slice(3)));
+      if(!v||typeof v!=='object'||Array.isArray(v)||!Object.keys(v).length||entries(v).some(([k,id])=>!allowed.has(k)||!/^(-1|\d+)$/.test(String(id))||!Number.isSafeInteger(+id)))throw Error();
+      const now=valueMap();for(const k of locked){delete v[k];if(k in now)v[k]=now[k];}
+      replace(v);
+    }catch{tell('Invalid or incompatible appearance code.');}};
+    box.append(group(button('Undo',()=>ctx.undoBtn.click()),button('Redo',()=>ctx.redoBtn.click()),button('Export code',()=>copy('L2.'+btoa(JSON.stringify(valueMap())))),button('Import code',importCode)),search,desc('Enter an ID and press Enter or leave the field to preview. Locks protect edits, rolls and imports here. Undo and redo restore complete drafts.'),list);
+    for(const key of [...allowed].sort()){
+      const row=el('div','spec'),n=input('number','',words(key));n.min=-1;n.placeholder='Unset';
+      const set=id=>{if(locked.has(key))return;const v=typed();if(id==='')delete v[key];else v[key]=id;replace(v);};
+      n.onchange=()=>set(n.value);n.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();n.blur();}};
+      const roll=button('Roll',()=>{
+        const present=valueMap()[key];const ids=[...new Set([...(known[key]||[]),...(confirmed[key]||[]),...(discovered[key]||[]),...[...index.values()].filter(r=>r.key===key).map(r=>r.id)])].filter(id=>id>=0&&id!==present);
+        if(ids.length)set(ids[Math.floor(Math.random()*ids.length)]);
+        else if(/_tone\d*$/.test(key))set(Math.floor(Math.random()*16777216));
+        else tell('No alternative ID in the catalogue.');
+      });
+      const lock=button('Lock',()=>{if(locked.has(key))locked.delete(key);else locked.add(key);sync();});
+      row.append(el('span','',words(key)),n,roll,lock);list.append(row);rows.push({row,key,n,roll,lock});
+    }
+    refresh=sync;sync();allRows().catch(()=>{});
+  }
+  function inspector(box){
+    const fits=looksList().slice(1),compare=select(Object.fromEntries(fits.map((p,i)=>[i,p.name])),'Compare with');
+    const stats=desc(''),results=el('div');
+    let status='Loading catalogue…';
+    function draw(){
+      const v=valueMap(),p=fits[+compare.value]||fits[0],other=p.values;
+      const counts={},chips=palette(v);let changed=0;
+      results.replaceChildren(swatches(v),desc(chips.join('  ')),group(preview(v),preview(other)),head('Live / '+p.name));
+      for(const k of [...new Set([...Object.keys(v),...Object.keys(other)])].sort()){
+        const id=v[k],r=index.get(slug(k,id)),tone=/_tone\d*$/.test(k);
+        const label=id==null||id<0?'Off':tone?hex(id):r?.missing?'Missing from list':r?.archive||r?.source==='Archive'?'Historical':r?.source==='Reference'?'Reference':known[k]?.includes(id)?'Listed':'Unclassified';
+        if(!tone&&id>=0)counts[label]=(counts[label]||0)+1;
+        const line=el('div','spec');
+        if(id!==other[k]){changed++;line.style.color='var(--accent)';}
+        line.append(el('span','',words(k)),el('span','',label),el('code','',String(id??'–')),el('code','',String(other[k]??'–')));results.append(line);
+      }
+      stats.textContent=changed+' differences · '+entries(counts).map(([k,n])=>k+' '+n).join(' · ')+' '+status;
+    }
+    box.append(field('Compare with',compare),head('Catalogue rarity'),desc('Listing history is a clue only. Ownership rates are unknown. Colours come from equipped tone IDs.'),stats,results);
+    compare.onchange=refresh=draw;draw();
+    allRows().then(()=>{status='';draw();}).catch(()=>{status='Local data only';draw();});
+  }
+  function collectible(box,book){
+    const fits=looksList(),chosen=new Set([fits[0]]),title=input('text',book?'After hours':'Edition 01','Title');
+    title.maxLength=48;
+    const frame=el('div'),speed=select({2:'2 seconds',4:'4 seconds',6:'6 seconds'},'Slide time');
+    let cursor=0,timer;
+    function card(p){
+      const node=el('article','foil'),colors=palette(p.values);
+      node.style.setProperty('--foil',colors[0]||'#475473');
+      const pic=preview(p.values);pic.loading='eager';pic.alt=p.name;
+      const parts=entries(p.values).filter(([k,id])=>allowed.has(k)&&id>=0&&!/_tone/.test(k));
+      node.append(el('strong','',title.value),pic,el('div','',p.name),swatches(p.values),el('small','',parts.length+' features · '+colors.length+' colours · Outfit '+(p.values.outfit??'–')));
+      return node;
+    }
+    const draw=()=>{const all=[...chosen];cursor%=Math.max(1,all.length);frame.replaceChildren(all.length?card(all[cursor]):desc('Select a look.'));};
+    const stop=()=>{clearInterval(timer);timer=null;play.textContent='Play';};
+    const next=()=>{cursor++;draw();if(Locker.motion.full())frame.animate?.([{opacity:.3,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:450});};
+    const play=button('Play',()=>{if(timer)return stop();if(chosen.size<2)return tell('Choose at least two looks.');timer=setInterval(next,+speed.value*1000);play.textContent='Pause';});
+    speed.onchange=stop;title.oninput=draw;
+    const save=button(book?'Download lookbook':'Download card',async()=>{
+      if(!chosen.size)return tell('Select a look first.');
+      save.disabled=true;
+      try{
+        const cards=[...chosen].map(card),seconds=+speed.value||3,total=seconds*cards.length;
+        let external=false;
+        for(const [i,node] of cards.entries()){
+          const pic=node.querySelector('img');
+          try{
+            const r=await fetch(pic.src,{credentials:'omit',cache:'force-cache',signal:AbortSignal.timeout(6000)});
+            if(!r.ok||!/^image\/(png|jpeg|webp|avif)\b/.test(r.headers.get('content-type')))throw Error();
+            const file=await r.blob();
+            pic.src=await new Promise((ok,bad)=>{const reader=new FileReader();reader.onload=()=>ok(reader.result);reader.onerror=bad;reader.readAsDataURL(file);});
+          }catch{external=true;}
+          if(cards.length>1)node.style.animationDelay=i*seconds+'s';
+        }
+        const slides=cards.length>1?'@media(prefers-reduced-motion:no-preference){body{display:grid;place-items:center}article{grid-area:1/1;opacity:0;animation:slide '+total+'s infinite}}@keyframes slide{0%{opacity:0;transform:translateY(12px)}'+8/cards.length+'%, '+90/cards.length+'%{opacity:1;transform:none}'+100/cards.length+'%,100%{opacity:0}}':'';
+        const html='<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=referrer content=no-referrer><title>Locker edition</title><style>'+css.textContent+'*{box-sizing:border-box}body{background:#09090b;color:white;font:16px system-ui;min-height:96vh}article{width:min(90vw,360px)!important}'+slides+'</style><body>'+cards.map(n=>n.outerHTML).join('');
+        download(book?'lookbook.html':'card.html',new Blob([html],{type:'text/html'}));
+        tell(external?'Open online. Some images link to Bitmoji previews.':'Self-contained HTML exported.');
+      }catch{tell('Could not export this selection.');}finally{save.disabled=false;}
+    },'primary');
+    box.append(title,frame,book?group(play,button('Next',next),speed,save):group(save),desc('HTML export includes the selected appearances. Images may require an internet connection.'));
+    if(book){
+      box.append(head('Select in playback order'));
+      for(const p of fits){
+        const check=input('checkbox','',p.name);check.checked=chosen.has(p);
+        check.onchange=()=>{stop();if(check.checked)chosen.add(p);else chosen.delete(p);cursor=0;draw();};
+        box.append(field(p.name,check));
+      }
+    }
+    refresh=()=>{fits[0].values=valueMap();draw();};draw();return stop;
+  }
+  function research(box){
+    const source=el('a','','JoshCheek / bitmoji.json ↗');source.href='https://github.com/JoshCheek/bitmoji/blob/master/bitmoji.json';source.target='_blank';source.rel='noopener noreferrer';
+    const list=el('div'),status=desc('Checking catalogue…');
+    box.append(source,desc('Historical outfit references. Availability and rarity are unverified. Import runs the standard duplicate check and reloads the page.'),status,list);
+    allRows().then(()=>{
+      const missing=historic.filter(r=>!index.has(slug('outfit',r.id)));
+      status.textContent=missing.length+' of '+historic.length+' absent from the current index';
+      if(missing.length)list.append(button('Import missing outfits',()=>{
+        const f=el('form');f.method='post';f.action='/scanner';
+        for(const [name,value] of entries({from:1,json:JSON.stringify(missing),_csrf:document.querySelector('meta[name="csrf"]').content})){
+          const n=input('hidden',value,name);n.name=name;f.append(n);
+        }
+        document.body.append(f);f.submit();
+      }));
+      for(const r of historic)list.append(group(button('Try #'+r.id,()=>choose('outfit',r.id)),desc(r.collection+' · '+r.title+(missing.includes(r)?'':' · Indexed'))));
+    }).catch(()=>status.textContent='Catalogue unavailable. Reopen Research to retry.');
+  }
+  const pages={room,god,inspector,cards:b=>collectible(b,false),book:b=>collectible(b,true),research};
+  const names={...specials,...discovery,colours:'Colour Lab',features:'Feature Explorer',experiments:'Experiments',mutation:'Mutation Lab',home:'Your locker',wishlist:'Wishlist',journal:'Journal',lab:'The Lab',database:'Item database',photo:'Photo studio',backups:'Backups',activity:'Activity'};
   for(const name of Object.keys(names)){const n=el('section','workpage');n.hidden=true;sections[name]=n;panel.append(n);}
   const paper=el('div','poster','LOCKER');paper.setAttribute('aria-hidden','true');look.prepend(paper);
-  const scenes={Carbon:'#18191c',Chalk:'#787978',Merlot:'#4d202f',Harbour:'#24354b',Pine:'#20362f',Dusk:'#4c394b'};
+  const scenes={...sky,Carbon:'#18191c',Chalk:'#787978',Merlot:'#4d202f',Harbour:'#24354b',Pine:'#20362f',Dusk:'#4c394b'};
   const backdrop=name=>{
     if(Object.hasOwn(scenes,name))look.style.setProperty('--studio',scenes[name]);
     else look.style.removeProperty('--studio');
+    if(Object.hasOwn(sky,name)){
+      look.dataset.sky=name;
+      const light=read('light','');if(/^#[a-f0-9]{6}$/i.test(light))look.style.setProperty('--studio',light);
+    }else delete look.dataset.sky;
     write('scene',name);
   };
   if(read('scene',''))backdrop(read('scene',''));
@@ -493,10 +698,13 @@ function installStudio(ctx){
   }
   let mutation,appearance,cleanup;
   function render(name){
+    refresh=null;
+    [...nav.children].forEach((n,i)=>n.setAttribute('aria-pressed',String(Object.keys(specials)[i]===name)));
     const seq=++revision;tab=name;cleanup?.();cleanup=null;
     for(const [key] of entries(names))if(key!==name)sections[key].replaceChildren();
     if(!Object.hasOwn(names,name))return;
     const box=sections[name];box.replaceChildren(el('p','tag','Locker / 09'),el('h2','',names[name]));
+    if(Object.hasOwn(pages,name)){cleanup=pages[name](box);return;}
     if(['home','journal','wishlist'].includes(name))return personal[name](box);
     if(Object.hasOwn(discovery,name)){
       mutation ||= installMutation(ctx);
@@ -544,5 +752,6 @@ function installStudio(ctx){
     if(!index.size)return pool;
     return mergedPool ||= [...new Set([...pool,...[...index.keys()].filter(t=>allowed.has(t.split(':')[0]))])];
   };
-  return {personal,itemPool,loadIndex:()=>allRows().catch(()=>{}),render,bind,annotate,searchText,edited(){check.textContent='';mutation?.edited();appearance?.edited();}};
+  tint();
+  return {personal,itemPool,loadIndex:()=>allRows().catch(()=>{}),render,bind,annotate,searchText,edited(){check.textContent='';tint();refresh?.();mutation?.edited();appearance?.edited();}};
 }

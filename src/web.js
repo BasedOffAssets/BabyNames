@@ -398,27 +398,41 @@ const entryCSS =
   ) +
   fs.readFileSync(path.join(__dirname, "entry.css"), "utf8");
 const pass = require("./pass");
+const dial = require("./dial");
+const dialScript = fs.readFileSync(path.join(__dirname,"dial-client.js"),"utf8");
+const dialSource = "'sha256-"+crypto.createHash("sha256").update(dialScript).digest("base64")+"'";
+
 const loginForm = (
-  message,
+  message, setup=false,
 ) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101011"><title>Unlock Locker · Private studio</title><style>${entryCSS}</style></head>
 <body><main>
 ${require("./editions").margins}
 <div class="spine" aria-hidden="true">LKR® / 03 <i></i> WARDROBE &nbsp; ✳ &nbsp; STUDIO &nbsp; ✳ &nbsp; COLLECTION</div>
 <div class="artwork"><aside aria-label="Locker artwork" role="radiogroup">${require("./editions")()}${pass.stickers}</aside>
 ${pass.tray}</div>
-<form method="post" action="/login">
+<form method="post" action="${setup?"/security/dial":"/login"}">
 <div class="brand">${entryArt}Locker <small>MEMBER ACCESS</small></div>
-<h1>Welcome <br>back<span>.</span></h1>
-${message ? '<p role="alert" class="notice">' + esc(message) + "</p>" : "<p>Sign in to open your wardrobe.</p>"}
-${pass.picker}
-<label for="p">Locker password</label>
-<input id="p" placeholder="Enter your password" name="password" type="password" autocomplete="current-password" required>
+<h1>${setup?"Set dial":"Welcome <br>back"}<span>.</span></h1>
+${message ? '<p role="alert" class="notice">' + esc(message) + "</p>" : setup?"<p>Choose ten numbers from 00 to 49. Use at least five distinct numbers. Keep your password for recovery.</p>":"<p>Sign in to open your wardrobe.</p>"}
+${setup?"":pass.picker}
+<div id="combination" data-enabled="${dial.enabled()?"yes":"no"}" hidden>
+<header><span id="dots" aria-hidden="true"></span><span id="progress" role="status"></span></header>
+<div class="dialRow"><button type="button" id="minus" aria-label="Previous number">−</button><output id="value">00</output><button type="button" id="plus" aria-label="Next number">+</button></div>
+<div class="dialActions"><button type="button" id="undo">Undo</button><button type="button" id="add">Add number</button><button type="button" id="reset">Reset</button></div>
+<p id="hint" role="status">${!setup&&!dial.enabled()?"Practice only. Set up in Security after signing in. ":""}Turn the dial, then press its centre to add each number.</p>
+<input type="hidden" id="sequence" name="sequence" disabled><input type="hidden" id="repeat" name="repeat" disabled>
+</div>
+<div id="passwordBox"><label for="p">${setup?"Current site password":"Locker password"}</label>
+<input id="p" placeholder="Enter your password" name="password" type="password" autocomplete="current-password" required></div>
 ${security.factor() ? '<label for="code">Locker authenticator or recovery code</label><input name="code" id="code" required maxlength="32" autocapitalize="none" autocomplete="one-time-code">' : ""}
-<button>Unlock studio <span aria-hidden="true">→</span></button>
-${pass.ticket()}</form></main></body></html>`;
+<button id="unlock" ${setup?"disabled":""}>${setup?"Save combination":"Unlock studio"} <span aria-hidden="true">→</span></button>
+<button type="button" id="mode" hidden>Try dial</button>
+${setup?'<a href="/security" style="display:block;color:white;margin-top:12px">Cancel</a>':""}
+${pass.ticket()}</form></main><script>${dialScript}</script></body></html>`;
 
 function startWeb({ password, port, state, persist, store }) {
   const sessions = new Map();
+  let checkingDial = false;
   let fails = [];
   let lastFailureEvent = 0;
   let busy = false;
@@ -538,6 +552,9 @@ function startWeb({ password, port, state, persist, store }) {
         '<button class="primary">' +
         (active ? "Disable two-factor sign-in" : "Set up authenticator") +
         "</button></form>" +
+        '<h3>Combination dial</h3><p>Use ten dial positions to sign in. Your password stays available for recovery and account changes.</p><a href="/security/dial">'+
+        (dial.enabled()?"Change combination":"Set combination")+'</a>'+
+        (dial.enabled()?'<form method="post" action="/security/dial-off">'+passwordField.replaceAll("confirm-password","dial-password")+(active?otpField.replace('for="otp"','for="dial-otp"').replace('id="otp"','id="dial-otp"'):"")+'<button>Turn off dial sign-in</button></form>':"")+
         "<h3>Active sessions</h3>" +
         devices +
         '<label><input type="checkbox" id="erase-local"> Clear local drafts, favourites and preferences on explicit sign-out here</label>' +
@@ -545,7 +562,7 @@ function startWeb({ password, port, state, persist, store }) {
         events,
     );
   }
-  function changeAccess(req, res, path, form) {
+  async function changeAccess(req, res, path, form) {
     const auth = session(req);
     if (path === "/security/revoke") {
       for (const [id, v] of sessions)
@@ -599,6 +616,16 @@ function startWeb({ password, port, state, persist, store }) {
     }
     if (!same(form.get("password") || "", password))
       return send(res, 403, securityPage("Could not confirm your identity."));
+    if(path==="/security/dial"||path==="/security/dial-off"){
+      const off=path==="/security/dial-off";
+      const record=off?null:await dial.prepare(form.get("sequence"),form.get("repeat"));
+      if((!off&&!record)||session(req)!==auth||!security.verify((form.get("code")||"").trim()))
+        return send(res,400,securityPage("Could not confirm the change. Your dial settings are unchanged."));
+      if(off)dial.remove();else dial.save(record);
+      auth.attempts=[];
+      archive.audit(off?"Sign-in dial disabled":"Sign-in dial changed");
+      return send(res,303,"",{Location:"/security"});
+    }
     if (path === "/security/start" && !security.factor()) {
       auth.setup = {
         secret: crypto.randomBytes(20),
@@ -752,7 +779,7 @@ function startWeb({ password, port, state, persist, store }) {
       "X-Frame-Options": "DENY",
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "no-store",
-      "Content-Security-Policy": `default-src 'none'; worker-src 'self'; manifest-src 'self'; img-src 'self' ${PREVIEW} data:; connect-src 'self' ${PREVIEW}; script-src 'none'; font-src data:; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
+      "Content-Security-Policy": `default-src 'none'; worker-src 'self'; manifest-src 'self'; img-src 'self' ${PREVIEW} data:; connect-src 'self' ${PREVIEW}; script-src ${typeof html==="string"&&html.includes('<script>'+dialScript+'</script>')?dialSource:"'none'"}; font-src data:; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
       "Referrer-Policy": "same-origin",
       "X-Content-Type-Options": "nosniff",
       ...extra,
@@ -856,6 +883,8 @@ function startWeb({ password, port, state, persist, store }) {
       )
         return send(res, 415, "Unsupported form");
     }
+    if(req.method==="GET"&&path==="/security/dial")
+      return signedIn(req)?send(res,200,loginForm("",true)):send(res,401,loginForm("Sign in, then open Security."));
     if (req.method === "GET" && path === "/security")
       return signedIn(req)
         ? send(res, 200, securityPage("", req))
@@ -969,8 +998,14 @@ function startWeb({ password, port, state, persist, store }) {
       fails = fails.filter((t) => Date.now() - t < FAIL_WINDOW_MS);
       if (fails.length >= MAX_FAILS)
         return send(res, 429, loginForm("Too many tries. Wait 15 minutes."));
+      let confirmed=false;
+      if(form.has("sequence")){
+        if(checkingDial)return send(res,429,loginForm("Another dial check is in progress. Try again."));
+        checkingDial=true;
+        try{confirmed=await dial.verify(form.get("sequence"))}finally{checkingDial=false}
+      }else confirmed=same(form.get("password")??"",password);
       if (
-        !same(form.get("password") ?? "", password) ||
+        !confirmed ||
         !security.verify((form.get("code") || "").trim())
       ) {
         fails.push(Date.now());

@@ -551,3 +551,50 @@ fieldset input:focus-visible+span{outline:2px solid white;outline-offset:3px}
  .shoe svg{display:block;width:100%}
  .shoe b{display:inline-block;background:#151519;color:white;border:1.4cqw solid white;padding:2cqw 5cqw;transform:rotate(6deg);border-radius:3cqw;margin-top:-3cqw}
 }
+
+/* Dial entry */
+[hidden]{display:none!important}
+.dial{touch-action:none;cursor:grab;user-select:none;z-index:2}
+.dial:active{cursor:grabbing}
+.dial:focus-visible{outline:4px solid white;outline-offset:4px}
+.dialMode .dial{transform:scale(1.25)}
+.dialMode .dial .wheel{transform:rotate(var(--turn));transition:none;background:radial-gradient(#17181a 58%,transparent 59%),repeating-conic-gradient(white 0deg 1deg,#131416 1deg 7.2deg)}
+.dialMode .wheel b{transform:rotate(calc(-1 * var(--turn)));font:5.4cqw Anton}
+.dialMode .dial:before{z-index:1}
+.dialMode .plate{top:29%}
+.dialMode .wall{transform:none}
+.dialMode .door{height:100%}
+.dialMode h1{font-size:clamp(44px,4vw,68px);margin-top:.42em}
+.dialMode p{margin-bottom:12px}
+#combination{margin-top:14px;padding:14px;background:#202024;border:1px solid #38383d;border-radius:18px}
+#combination header,.dialRow,.dialActions{display:flex;align-items:center;justify-content:space-between;gap:6px}
+#dots{font:14px monospace;color:#ffea22;letter-spacing:2px}
+#progress{font:11px monospace;color:#eee}
+#hint{font-size:13px;margin:10px 0 0}
+.dialRow{justify-content:center;margin:12px 0}
+.dialRow output{font:32px Anton;min-width:60px;text-align:center}
+#combination button,#mode{width:auto;min-height:40px;justify-content:center;margin:0;border-radius:12px;padding:0 12px;font-size:13px}
+#combination button:not(#add),#mode{color:white;background:#343438}
+#combination .dialRow button{font-size:20px;width:44px}
+#mode{margin:12px auto 0;background:none;text-decoration:underline}
+button:disabled{opacity:.45;cursor:default}
+.dialMode .ticket{margin-top:14px}
+.dialMode .artwork aside{max-height:900px}
+.dialMode .patches{margin-top:auto}
+@media(max-width:760px){
+ .dialMode .artwork aside{height:clamp(190px,28svh,245px)}
+ .dialMode .artwork .door{width:min(61%,260px)}
+ .dialMode h1{font-size:32px}
+ .dialMode .patches,.dialMode .plate{display:none}
+ #combination{padding:10px}
+ #combination button{padding:0 9px}
+ #dots{letter-spacing:1px}
+}
+.dialMode .stickers{z-index:0}
+.dialMode .sticker{top:66%;left:4%}
+.dialMode .seal{top:64%;right:4%}
+@media(max-width:760px){
+ .dialMode .sticker{top:54%;left:-12%}
+ .dialMode .seal{top:52%;right:-4%}
+ .dialMode .picker{bottom:5px;right:5px}
+}

@@ -1,4 +1,6 @@
 "use client";
+import { openEditions } from "./editions";
+import { PackageOpen } from "lucide-react";
 import { usePeek } from "./peek";
 import { dailyPicks } from "./daily";
 import { forStyle, variants } from "./palette";
@@ -1348,6 +1350,17 @@ export default function Locker() {
       </div>
     );
   }
+  function packs(album = false) {
+    openEditions({
+      album, label, style: live.style, catalog: all, locks, sound: s.sound,
+      wear(k: string, id: number) {
+        choose(k, id);
+        C(k);
+        F("All");
+        go("Wardrobe");
+      },
+    });
+  }
   function home() {
     return (
       <>
@@ -1362,6 +1375,9 @@ export default function Locker() {
           </button>
         </div>
         <div className="chips shortcuts">
+          <button onClick={() => packs()}>
+            <PackageOpen /> Packs
+          </button>
           <button onClick={() => go("Studio")}>
             Mix a look <Sparkles />
           </button>
@@ -1648,6 +1664,11 @@ export default function Locker() {
               {t}
             </button>
           ))}
+        </div>
+        <div className="tools">
+          <button onClick={() => packs(true)}>
+            <PackageOpen /> Pack album
+          </button>
         </div>
         {tab === "My closet" && (
           <Closet

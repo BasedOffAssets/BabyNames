@@ -217,6 +217,8 @@ function installStudio(ctx){
     Studio:{god:'God Mode',evolution:'Evolution',dna:'Avatar DNA',inspector:'Inspector',room:'Scene settings',photo:'Photo',mutation:'Mutation',colours:'Colours',features:'Features',experiments:'Tests',lab:'Lab',cards:'Trading cards',book:'Lookbook'},
     Collection:{vault:'My vault',battle:'Fit battles',secrets:'Extras',binder:'Binder',showroom:'Showroom',creators:'Creator collections',challenge:'Daily challenge',looks:'Fits',museum:'Museum',cards:'Trading cards',book:'Lookbook',journal:'Journal',timeline:'Timeline',compare:'Compare',backups:'Backups',activity:'Activity',results:'Saved IDs'}
   };
+  Locker.toolNames=Object.assign({},...Object.values(hubs));
+  Locker.redrawTools=()=>{if(tab==='home')render(tab);else if(tab)subnav(tab);};
   const railButtons=[...document.querySelectorAll('.rail button[data-name]')];
   let section='Wardrobe';
   for(const b of railButtons){
@@ -235,7 +237,7 @@ function installStudio(ctx){
     nav.replaceChildren();
     const extra=button('Plus',()=>route('#plus'),'plusEntry');
     extra.setAttribute('aria-pressed',String(Object.hasOwn(extras,name)));nav.append(extra);
-    const links=entries(hubs[section]);
+    const links=entries(hubs[section]).filter(([k],i)=>!i||k===name||!prefs.hiddenTools?.includes(k));
     const visit=key=>{if(key==='scan'||key==='results')location.assign(key==='scan'?'/scanner':'/results');else route('#'+key);};
     const count=typeof matchMedia==='function'&&matchMedia('(max-width:760px)').matches?1:2;
     for(const [key,label] of links.slice(0,count)){
@@ -1099,7 +1101,20 @@ function installStudio(ctx){
     const seq=++revision;tab=name;cleanup?.();cleanup=null;
     for(const [key] of entries(names))if(key!==name)sections[key].replaceChildren();
     if(!Object.hasOwn(names,name))return;
-    const box=sections[name];box.replaceChildren(el('p','tag','Archive / 12'),el('h2','',names[name]));
+    const box=sections[name];box.replaceChildren(el('p','tag','Refinement / 13'),el('h2','',names[name]));
+    const chunk=Object.hasOwn(rooms,name)&&typeof installShowroom==='undefined'?'showroom.js':
+      Object.hasOwn(discovery,name)&&typeof renderDiscovery==='undefined'?'discover.js':null;
+    if(chunk){
+      box.append(el('p','refLoad','Loading '+names[name]+'…'));
+      loadLockerTool(chunk).then(()=>{
+        if(seq!==revision)return;
+        if(chunk==='showroom.js'?typeof installShowroom!=='function':typeof renderDiscovery!=='function')throw Error();
+        render(name);
+      }).catch(()=>{
+        if(seq===revision)box.replaceChildren(desc('Could not load '+names[name]+'. Check your connection.'),button('Retry',()=>render(name)));
+      });
+      return;
+    }
     if(name==='vault')box.append(group(button('Evolution',()=>route('#evolution')),button('Rare Archive',()=>route('#archive'))));
     if(Object.hasOwn(archiveNames,name)){cleanup=release.render(name,box);return;}
     if(Object.hasOwn(extras,name)){cleanup=plus.render(name,box);return;}

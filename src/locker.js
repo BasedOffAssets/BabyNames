@@ -97,6 +97,7 @@ const Locker = (() => {
     level.onchange=()=>{prefs.motion=level.value;prefs.still=false;refresh();};
     const row=el('label','setting','Motion');row.append(level);box.append(row,el('p','sub','Device reduced motion overrides this setting. Low-powered devices start with Minimal. Smooth and Cinematic include ambient movement.'));
     refresh();
+    api.preferences?.(box,refresh);
     for(const [key,title] of Object.entries({accent:'Custom accent',bg:'Studio colour',customBg:'Use studio colour',portrait:'Automatic head zoom',compact:'Compact grid',trail:'Cursor trail',sound:'Interface sounds',hover:'Hover to preview',hide:'Hide failed previews',draft:'Remember unfinished looks',alerts:'Discovery alerts while open'})){
       const row=el('label','setting',title), input=el('input');
       input.type=['accent','bg'].includes(key)?'color':'checkbox';
@@ -106,7 +107,7 @@ const Locker = (() => {
         prefs[key]=input.type==='color'?input.value:input.checked;
         if(key==='accent')prefs.theme='Custom';
         if(key==='bg'){prefs.customBg=true;box.querySelector('[name=customBg]').checked=true;}
-        if(key==='draft'&&!input.checked)write('draft',null);
+        if(key==='draft'&&!input.checked)for(const k of ['draft','priorLook','saveDraft'])write(k,null);
         refresh();
       };
       input.name=key;row.append(input);box.append(row);
@@ -144,7 +145,7 @@ const Locker = (() => {
     const actions=el('div','tools');
     actions.append(file,button('Back up',()=>download('locker.json',JSON.stringify({version:2,...Object.fromEntries(keys.map(k=>[k,read(k,['collections','annotations'].includes(k)?{}:[])]))}))),button('Restore',()=>file.click()),button('Clear local data',()=>{
       if(confirm('Clear this browser’s Locker preferences, collections and draft?')){
-        for(const key of [...keys,'draft','count','previews','scene','wardrobeCache','mutations','colourSets','showroom','pins','recentColours','slim'])localStorage.removeItem('locker2.'+key);
+        for(const key of [...keys,'draft','priorLook','saveDraft','count','previews','scene','wardrobeCache','mutations','colourSets','showroom','pins','recentColours','slim'])localStorage.removeItem('locker2.'+key);
         for(const key of Object.keys(localStorage))if(/^locker2[.]arc[12]-[145]/.test(key))localStorage.removeItem(key);
         location.reload();
       }
@@ -224,7 +225,10 @@ const Locker = (() => {
   }
   api.active=name=>{
     const section=Object.hasOwn(groups,name)?name:Object.keys(groups).find(k=>groups[k].includes(name))||'Wardrobe';
-    for(const b of rail.children)b.setAttribute('aria-current',String(b.dataset.name===section));
+    for(const b of rail.children){
+      b.setAttribute('aria-current',String(b.dataset.name===section));
+      if(b.dataset.name===section)rail.style.setProperty('--dock',String([...rail.children].indexOf(b)));
+    }
   };
   api.active($('avatar')?'Wardrobe':location.pathname==='/scanner'?'Scanner':'Vault');
   head.querySelector('a').remove();

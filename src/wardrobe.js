@@ -89,7 +89,7 @@ function installWardrobe(ctx,ui){
     for(const [label,count,to] of [['Saved',fits.length,'looks'],['Favourites',stars.length,'stars'],['Wishlist',wish.size,'wishlist'],['Presets',presets.filter(p=>p.style===styleKey).length,'journal']]){
       const b=go('',to),num=el('strong','',String(count));b.append(num,label);stats.append(b);ctx.Locker?.motion?.count(num,count);
     }
-    box.append(stats,group(go('Rare Archive','archive'),go('Roulette','roulette'),go('My vault','vault'),go('Daily challenge','challenge'),go('Showroom','showroom')));
+    const links=group(go('Rare Archive','archive'),go('Roulette','roulette'),go('My vault','vault'),go('Daily challenge','challenge'),go('Showroom','showroom'));box.append(stats,links);
     const highlights=el('div');box.append(highlights);
     request('/collection').then(data=>{
       const latest=data.latest?.slice(0,4)||[];
@@ -104,7 +104,7 @@ function installWardrobe(ctx,ui){
       if(['outfit','top','bottom','footwear','outerwear','sock'].some(k=>locked.has(k)))return tell('Unlock the clothing layers in Studio first.');
       choose('outfit',id);
     },'primary'),button('Details',()=>inspect('outfit',id))));
-    daily.append(preview({outfit:id}),info);box.append(daily);
+    daily.append(preview({outfit:id}),info);box.append(daily);ctx.Locker?.overview?.(box,stats,links,highlights,daily);
     if(fits.length){
       const line=grid();box.append(head('Recently saved'),line);
       for(const card of fits.slice(0,4)){

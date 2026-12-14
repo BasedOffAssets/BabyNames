@@ -52,7 +52,7 @@ function installStudio(ctx){
   }
   const post=body=>request('/backups',{method:'POST',body:new URLSearchParams({...body,_csrf:document.querySelector('meta[name="csrf"]').content})});
   const discovery={discover:'Rarity inspector',history:'Catalogue time machine',tracker:'New item tracker',combos:'Combination finder',timeline:'Avatar timeline',compare:'Before & after',smart:'Smart search'};
-  const specials={room:'Showroom',god:'God Mode',inspector:'Inspector',cards:'Trading cards',book:'Lookbook',research:'Research'};
+  const specials={museum:'Collection museum',dna:'Avatar DNA',mix:'Stylist',room:'Showroom',god:'God Mode',inspector:'Inspector',cards:'Trading cards',book:'Lookbook',research:'Research'};
   const historic=[{"category":"outfit","id":1017862,"title":"bareft04","collection":"Forever 21"},{"category":"outfit","id":1017896,"title":"bareft04 hat","collection":"Forever 21"},{"category":"outfit","id":1017883,"title":"bareft04b","collection":"Forever 21"},{"category":"outfit","id":1017897,"title":"bareft04b hat","collection":"Forever 21"},{"category":"outfit","id":1017885,"title":"bareft04c","collection":"Forever 21"},{"category":"outfit","id":1017898,"title":"bareft04c hat","collection":"Forever 21"},{"category":"outfit","id":1017863,"title":"bareft05","collection":"Forever 21"},{"category":"outfit","id":1017887,"title":"bareft05b","collection":"Forever 21"},{"category":"outfit","id":1017888,"title":"bareft05c","collection":"Forever 21"},{"category":"outfit","id":1017864,"title":"bareft06","collection":"Forever 21"},{"category":"outfit","id":1017899,"title":"bareft06 hat","collection":"Forever 21"},{"category":"outfit","id":1017889,"title":"bareft06b","collection":"Forever 21"},{"category":"outfit","id":1017900,"title":"bareft06b hat","collection":"Forever 21"},{"category":"outfit","id":1017891,"title":"bareft06c","collection":"Forever 21"},{"category":"outfit","id":1017901,"title":"bareft06c hat","collection":"Forever 21"},{"category":"outfit","id":923271,"title":"baresm4","collection":"Steve Madden"},{"category":"outfit","id":944134,"title":"baresm4b","collection":"Steve Madden"},{"category":"outfit","id":923273,"title":"baresm5","collection":"Steve Madden"},{"category":"outfit","id":944135,"title":"baresm5b","collection":"Steve Madden"},{"category":"outfit","id":923275,"title":"baresm6","collection":"Steve Madden"},{"category":"outfit","id":944136,"title":"baresm6b","collection":"Steve Madden"},{"category":"outfit","id":971782,"title":"Batman","collection":"Batman v Superman"},{"category":"outfit","id":971785,"title":"Superman","collection":"Batman v Superman"},{"category":"outfit","id":971786,"title":"Wonder Woman","collection":"Batman v Superman"},{"category":"outfit","id":1017859,"title":"bareft01","collection":"Forever 21"},{"category":"outfit","id":1017874,"title":"bareft01b","collection":"Forever 21"},{"category":"outfit","id":1017875,"title":"bareft01c","collection":"Forever 21"},{"category":"outfit","id":1017860,"title":"bareft02","collection":"Forever 21"},{"category":"outfit","id":1017893,"title":"bareft02 hat","collection":"Forever 21"},{"category":"outfit","id":1017876,"title":"bareft02b","collection":"Forever 21"},{"category":"outfit","id":1017894,"title":"bareft02b hat","collection":"Forever 21"},{"category":"outfit","id":1017878,"title":"bareft02c","collection":"Forever 21"},{"category":"outfit","id":1017895,"title":"bareft02c hat","collection":"Forever 21"},{"category":"outfit","id":1017861,"title":"bareft03","collection":"Forever 21"},{"category":"outfit","id":1017881,"title":"bareft03b","collection":"Forever 21"},{"category":"outfit","id":1017882,"title":"bareft03c","collection":"Forever 21"},{"category":"outfit","id":975592,"title":"barebm18c","collection":"Fall Fashion"},{"category":"outfit","id":923267,"title":"baresm1","collection":"Steve Madden"},{"category":"outfit","id":944142,"title":"baresm1b","collection":"Steve Madden"},{"category":"outfit","id":923268,"title":"baresm2","collection":"Steve Madden"},{"category":"outfit","id":944143,"title":"baresm2b","collection":"Steve Madden"},{"category":"outfit","id":923270,"title":"baresm3","collection":"Steve Madden"},{"category":"outfit","id":944144,"title":"baresm3b","collection":"Steve Madden"},{"category":"outfit","id":944145,"title":"baresm3c","collection":"Steve Madden"},{"category":"outfit","id":957105,"title":"barejo4","collection":"Joie"},{"category":"outfit","id":957109,"title":"barejo4b","collection":"Joie"},{"category":"outfit","id":957110,"title":"barejo4c","collection":"Joie"},{"category":"outfit","id":957106,"title":"barejo5","collection":"Joie"},{"category":"outfit","id":957113,"title":"barejo5c","collection":"Joie"},{"category":"outfit","id":957107,"title":"barejo6","collection":"Joie"},{"category":"outfit","id":957114,"title":"barejo6b","collection":"Joie"},{"category":"outfit","id":944137,"title":"barejo1b","collection":"Joie"},{"category":"outfit","id":944138,"title":"barejo1c","collection":"Joie"},{"category":"outfit","id":944139,"title":"barejo1d","collection":"Joie"},{"category":"outfit","id":901027,"title":"barejo2","collection":"Joie"},{"category":"outfit","id":944140,"title":"barejo2b","collection":"Joie"},{"category":"outfit","id":944141,"title":"barejo2c","collection":"Joie"},{"category":"outfit","id":901028,"title":"barejo3","collection":"Joie"},{"category":"outfit","id":901029,"title":"barett1","collection":"Tanya Taylor"},{"category":"outfit","id":901030,"title":"barett2","collection":"Tanya Taylor"},{"category":"outfit","id":901031,"title":"barett3","collection":"Tanya Taylor"},{"category":"outfit","id":901032,"title":"barewm1","collection":"W Magazine"},{"category":"outfit","id":901033,"title":"barewm2","collection":"W Magazine"},{"category":"outfit","id":901034,"title":"barewm3","collection":"W Magazine"},{"category":"outfit","id":901021,"title":"barebg1","collection":"Bergdorf Goodman"},{"category":"outfit","id":901022,"title":"barebg2","collection":"Bergdorf Goodman"},{"category":"outfit","id":901023,"title":"barebg3","collection":"Bergdorf Goodman"},{"category":"outfit","id":901024,"title":"barebg4","collection":"Bergdorf Goodman"}];
   const sky={Aurora:'#166559',Galaxy:'#352454',Lightning:'#304469',Snowfall:'#405567',Neon:'#65204d'};
   let refresh;
@@ -97,9 +97,158 @@ function installStudio(ctx){
     @media(max-width:500px){.spec{grid-template-columns:1fr 1fr}.spec input{font-size:16px}}
     @media(prefers-reduced-motion:reduce){.look[data-sky]:before,.bay:before{animation:none}}
   `);
+  css.textContent+=`    .inside .rail button[data-name]{order:var(--order);min-height:46px}
+    .inside .rail button[aria-current=true]{box-shadow:inset 0 0 0 1px #ffffff30;background:#ffffff14;color:var(--accent)}
+    .inside .nightnav{scroll-snap-type:x proximity;position:relative;flex-wrap:wrap;border:0;padding:16px 0;gap:5px}
+    .nightnav button{scroll-snap-align:start;border-radius:24px;padding:10px 14px}
+    .inside .nightnav button[aria-pressed=true]{color:var(--contrast);background:var(--accent)}
+    .bench .workpage h2{letter-spacing:-.055em}
+    .editionGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:12px;margin:18px 0}
+    .editionGrid button{display:grid;justify-items:center;gap:8px;min-width:0;padding:14px;background:linear-gradient(145deg,#ffffff0e,transparent);white-space:normal}
+    .editionGrid img{width:100%;height:160px;object-fit:contain}
+    .identity{font:600 12px monospace;letter-spacing:.11em;border-block:1px solid var(--line);padding:18px 0;margin:14px 0}
+    .foil.slab{box-sizing:border-box;position:relative;width:min(100%,390px);padding:12px;border:2px solid #e4f5ffa1;border-radius:19px;background:linear-gradient(112deg,#4f5d71,#cedce447 14%,#17212c 44%,#acbec9a1 78%,#52616e);box-shadow:0 18px 32px #0005,inset 0 0 0 4px #ffffff25,inset 0 0 0 6px #12141d85;font:600 13px/1.25 system-ui;color:white;transition:transform .16s ease-out;touch-action:pan-y;isolation:isolate}
+    .slab *{box-sizing:border-box}
+    .cert{display:grid;grid-template-columns:1fr auto;gap:4px 10px;background:#edf0eb;color:#14151b;padding:9px 12px;border-radius:8px;border:3px solid var(--seal);margin-bottom:12px;box-shadow:0 1px 0 #fff,0 4px 0 #12182066}
+    .cert b{font:900 13px system-ui;letter-spacing:.06em}.cert code{font:700 11px monospace}
+    .cert .grade{grid-row:1/4;grid-column:2;font:950 36px/.95 system-ui;align-self:center;border-left:1px solid #14151b44;padding-left:12px;text-align:center}
+    .grade i{font:800 9px system-ui;display:block;letter-spacing:.13em}
+    .barcode{height:10px;background:repeating-linear-gradient(90deg,#18191e 0 1px,transparent 1px 3px,#18191e 3px 6px,transparent 6px 7px,#18191e 7px 9px,transparent 9px 13px)}
+    .gem{position:relative;overflow:hidden;background:var(--metal);border-radius:14px;padding:6px;box-shadow:0 0 0 2px #0d1118}
+    .gem:after{content:'';pointer-events:none;position:absolute;inset:0;background:linear-gradient(115deg,transparent 30%,#71f6ff33 40%,#ffffffaa 47%,#ffa8ed55 51%,transparent 62%);background-size:280% 100%;background-position:var(--glint,80%) 50%;mix-blend-mode:screen;animation:prismPass 7s infinite}
+    .slab:hover .gem:after{animation:none}
+    @keyframes prismPass{0%,20%{background-position:110% 50%}75%,100%{background-position:-10% 50%}}
+    .gemBody{border-radius:10px;overflow:hidden;background:#10121b}
+    .gemName,.gemStats{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:12px 14px}
+    .gemName b{font:900 20px/1.1 system-ui;letter-spacing:-.05em;overflow-wrap:anywhere}.gemName span{font:800 11px monospace;white-space:nowrap}
+    .facet{position:relative;isolation:isolate;background:radial-gradient(ellipse,#ffffff68,transparent 60%),repeating-conic-gradient(from 23deg,#ffffff1f 0 9deg,#11132430 10deg 18deg),var(--metal);margin:0 7px;border-radius:6px;overflow:hidden}
+    .facet:before{content:'';position:absolute;inset:0;background:radial-gradient(white .9px,transparent 1.6px) 0 0/23px 29px,radial-gradient(#101125aa,transparent 69%);z-index:-1}
+    .slab .facet img{display:block;width:100%;height:clamp(204px,38vh,306px);object-fit:contain;filter:drop-shadow(0 9px 9px #13132299);margin:0}
+    .gemStats{font:700 11px monospace;letter-spacing:.04em}.gemStats b{font-size:19px;display:block}.gemBody .swatches{margin:0 14px 12px;gap:2px}.gemBody .swatches span{height:7px;flex:1}
+    .printline{padding:0 14px 12px;color:#d7dbe6;font:11px monospace;overflow-wrap:anywhere}
+    html[data-motion=off] .gem:after,html[data-motion=minimal] .gem:after{animation:none}
+    @media(prefers-reduced-motion:reduce){.gem:after{animation:none}}
+    @media(max-width:760px){
+      .inside .rail button[data-name]{min-width:0;flex:1;padding:6px 0;font-size:clamp(9px,2.6vw,11px);letter-spacing:-.03em}
+      .inside .rail{gap:0;justify-content:space-evenly;background:var(--ink);border-top:1px solid var(--line)}
+      .inside .nightnav{flex-wrap:nowrap;padding:9px 0;scrollbar-width:thin}
+      .nightnav button,.workpage button{min-height:44px}
+      .workpage :is(input,select,textarea){font-size:16px;max-width:100%}
+      body.printMode .look,body.printMode .grip{display:none}
+      body.printMode .bench{display:block}
+      .foil.slab{padding:9px;margin:10px auto}
+      .workpage .spec{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+    }
+`;
   document.body.append(css);
   const nav=el('nav','nightnav');nav.setAttribute('aria-label','Avatar tools');
   for(const [id,title] of entries(specials))nav.append(button(title,()=>route('#'+id)));
+  const hubs={
+    Home:{home:'Overview',museum:'Museum',cards:'Trading cards',room:'Showroom',dna:'Avatar DNA',mix:'Stylist',book:'Lookbook'},
+    Wardrobe:{picker:'Items',outfits:'Outfits',studio:'Equipped',manual:'Exact IDs',finds:'Worn finds',stars:'Favourites',wishlist:'Wishlist',mix:'Stylist'},
+    Studio:{god:'God Mode',dna:'Avatar DNA',inspector:'Inspector',room:'Showroom',photo:'Photo',mutation:'Mutation',colours:'Colours',features:'Features',experiments:'Tests',lab:'Lab',cards:'Trading cards',book:'Lookbook'},
+    Discover:{discover:'Rarity',research:'Research',database:'Database',tracker:'Tracker',history:'Time machine',smart:'Search',combos:'Combos',scan:'Scanner',results:'Results'},
+    Vault:{looks:'Fits',museum:'Museum',cards:'Trading cards',book:'Lookbook',journal:'Journal',timeline:'Timeline',compare:'Compare',backups:'Backups',activity:'Activity',results:'Saved IDs'}
+  };
+  const railButtons=[...document.querySelectorAll('.rail button[data-name]')];
+  let section='Home';
+  for(const b of railButtons){
+    const k=b.dataset.name,i=[...Object.keys(hubs),'Settings'].indexOf(k);
+    b.hidden=i<0;b.style.setProperty('--order',String(i));
+    if(Object.hasOwn(hubs,k))b.onclick=()=>{section=k;route('#'+Object.keys(hubs[k])[0]);};
+  }
+  const previousActive=Locker.active;
+  Locker.active=name=>previousActive(section||name);
+  function subnav(name){
+    if(!Object.hasOwn(hubs[section],name))section=Object.keys(hubs).find(k=>Object.hasOwn(hubs[k],name))||'Home';
+    document.body.classList.toggle('printMode',['cards','book'].includes(name));
+    nav.replaceChildren();
+    for(const [key,label] of entries(hubs[section])){
+      const b=button(label,()=>{if(key==='scan'||key==='results')location.assign(key==='scan'?'/scanner':'/results');else route('#'+key);});
+      b.setAttribute('aria-pressed',String(key===name));nav.append(b);
+      if(key===name)nav.prepend(b);
+    }
+    nav.scrollLeft=0;
+    const old=panel.querySelector('.tools.tabs');if(old)old.hidden=true;
+  }
+  function serial(v){
+    let h=2166136261;
+    for(const c of JSON.stringify([styleKey,...entries(v).filter(([k])=>allowed.has(k)).sort().map(([k,id])=>[k,+id])]))h=Math.imul(h^c.charCodeAt(0),16777619);
+    return (h>>>0).toString(16).padStart(8,'0').toUpperCase();
+  }
+  function dna(box){
+    const library=looksList().slice(1),ref=select(Object.fromEntries(library.map((p,i)=>[i,p.name])),'Reference fit');
+    const details=el('div'),pick=new Set(),fused=el('div');
+    function draw(){
+      const v=valueMap(),other=library[+ref.value||0].values;
+      const keys=[...new Set([...Object.keys(v),...Object.keys(other)])].filter(k=>allowed.has(k));
+      const changed=keys.filter(k=>+v[k]!==+other[k]);
+      const merge=()=>{const out={...typed()};for(const k of pick)if(!locked.has(k)&&other[k]!=null)out[k]=other[k];return out;};
+      const redraw=()=>fused.replaceChildren(group(preview(v),preview(merge())),button('Preview fusion',()=>replace(merge()),'primary'));
+      details.replaceChildren(el('div','identity','LK / '+serial(v)+' · '+Math.round(100*(1-changed.length/(keys.length||1)))+'% MATCH'),swatches(v),desc('Select features from the reference. Locked and missing values stay unchanged.'));
+      for(const k of changed){
+        const n=input('checkbox','',words(k));n.disabled=locked.has(k)||other[k]==null;n.checked=pick.has(k);
+        n.onchange=()=>{if(n.checked)pick.add(k);else pick.delete(k);redraw();};
+        details.append(field(words(k)+'   '+(v[k]??'–')+' → '+(other[k]??'–'),n));
+      }
+      redraw();
+    }
+    box.append(field('Compare or combine with',ref),fused,details);
+    refresh=ref.onchange=()=>{pick.clear();draw();};draw();
+  }
+  function mix(box){
+    const source=input('file','','Photo palette');source.accept='image/png,image/webp,image/jpeg';
+    const scheme=select(Object.fromEntries(Object.keys(palettes).filter(k=>palettes[k].length).map(k=>[k,k])),'Palette');
+    const gallery=el('div','editionGrid'),chips=el('div');
+    let sample=[];
+    const ids=[...new Set([...(known.outfit||[]),...(confirmed.outfit||[]),...(discovered.outfit||[])])].filter(id=>id>0);
+    function generate(){
+      const colors=sample.length?sample:palettes[scheme.value]||palettes.Dark;
+      const tones=colours().filter(([k])=>garment.test(k)&&!locked.has(k));
+      chips.replaceChildren(swatches(Object.fromEntries(colors.map((c,i)=>['hat_tone'+i,parseInt(c.slice(1),16)]))));
+      gallery.replaceChildren();
+      const pool=ids.slice();
+      for(let i=0;i<6;i++){
+        let v=typed();
+        if(pool.length&&![...locked].some(k=>garment.test(k)&&!/_tone/.test(k)))v=outfitChanges(v,pool.splice(Math.floor(Math.random()*pool.length),1)[0]);
+        tones.forEach(([k],j)=>{v[k]=parseInt(colors[(i+j)%colors.length].slice(1),16);});
+        const b=button('',()=>replace(v));b.append(preview(v),el('span','','Try '+(i+1)+' · #'+(v.outfit??current.outfit??'–')));gallery.append(b);
+      }
+    }
+    source.onchange=async()=>{try{
+      const file=source.files[0];if(!file||file.size>12000000)throw Error();
+      const bitmap=await createImageBitmap(file,{resizeWidth:48,resizeHeight:48});
+      const c=el('canvas');c.width=c.height=48;const context=c.getContext('2d');context.drawImage(bitmap,0,0);bitmap.close();
+      const pixels=context.getImageData(0,0,48,48).data,freq=new Map();
+      for(let i=0;i<pixels.length;i+=4)if(pixels[i+3]>128){const rgb=((pixels[i]&224)<<16)|((pixels[i+1]&224)<<8)|(pixels[i+2]&224);freq.set(rgb,(freq.get(rgb)||0)+1);}
+      sample=[...freq].sort((a,b)=>b[1]-a[1]).slice(0,5).map(([id])=>hex(id));generate();
+    }catch{tell('Choose a smaller JPEG, PNG or WebP.');}};
+    scheme.onchange=()=>{sample=[];source.value='';generate();};
+    box.append(group(field('Colour direction',scheme),button('Shuffle six',generate)),field('Extract colours on this device',source),chips,desc('Uses available outfits and editable clothing tones. Some outfits have fixed colours.'),gallery);generate();
+  }
+  function museum(box){
+    const fits=looksList().slice(1),counts=new Map(),tones=new Map();
+    const add=(map,key)=>map.set(key,(map.get(key)||0)+1);
+    for(const p of fits){
+      for(const [k,id] of entries(p.values))if(garment.test(k)&&!/_tone/.test(k)&&id>=0)add(counts,words(k)+' #'+id);
+      for(const c of palette(p.values))add(tones,c);
+    }
+    const ranked=m=>[...m].sort((a,b)=>b[1]-a[1]).slice(0,5).map(([k,n])=>k+' × '+n).join(' · ');
+    const daily=historic[Math.floor(Date.now()/86400000)%historic.length];
+    box.append(head('Daily discovery'),desc(daily.collection+' · '+daily.title+' · Historical reference, availability unknown'),group(button('Try #'+daily.id,()=>choose('outfit',daily.id)),button('Surprise me',()=>choose('outfit',historic[Math.floor(Math.random()*historic.length)].id))),head('Your collection'),el('div','identity',fits.length+' LOOKS INCLUDING ORIGINAL / '+counts.size+' GARMENTS'),desc(ranked(counts)),desc(ranked(tones)));
+    const wall=el('div','editionGrid');box.append(head('Historical outfits'),wall);
+    const list=historic.slice().sort((a,b)=>a.collection.localeCompare(b.collection));
+    let cursor=0;
+    const more=button('Next exhibits',()=>{
+      for(const r of list.slice(cursor,cursor+8)){
+        const tile=button('',()=>choose('outfit',r.id));
+        tile.append(preview({outfit:r.id}),el('span','',r.collection),desc(r.title+' · #'+r.id));wall.append(tile);
+      }
+      cursor+=8;more.hidden=cursor>=list.length;
+    });
+    box.append(more);more.click();
+  }
+
   panel.prepend(nav);
   function looksList(){
     const list=[{name:'Live look',values:valueMap()},{name:'Original',values:current}];
@@ -188,13 +337,41 @@ function installStudio(ctx){
     const fits=looksList(),chosen=new Set([fits[0]]),title=input('text',book?'After hours':'Edition 01','Title');
     title.maxLength=48;
     const frame=el('div'),speed=select({2:'2 seconds',4:'4 seconds',6:'6 seconds'},'Slide time');
+    const finishes={
+      Prism:['#b32146','linear-gradient(125deg,#a6ffff,#8d77f5,#ef96e2,#ffeeb0,#6ee9d3,#aaabff)'],
+      Solar:['#98600a','linear-gradient(135deg,#8e4704,#ffe9a0,#cf8738,#fff5ce,#c18b27)'],
+      Void:['#211d38','linear-gradient(130deg,#11101b,#7972a9,#242235,#928fe4,#15141b)'],
+      Glacier:['#075783','linear-gradient(135deg,#a2deff,#286ebf,#ccffff,#55b0e9,#ddeaff)'],
+      Avatar:['#32364b','linear-gradient(120deg,var(--foil),#fff,var(--foil),#7994ac)']
+    };
+    const finish=select(Object.fromEntries(Object.keys(finishes).map(k=>[k,k])),'Foil');
+    finish.value=Object.hasOwn(finishes,read('foil','Prism'))?read('foil','Prism'):'Prism';
     let cursor=0,timer;
     function card(p){
       const node=el('article','foil'),colors=palette(p.values);
       node.style.setProperty('--foil',colors[0]||'#475473');
       const pic=preview(p.values);pic.loading='eager';pic.alt=p.name;
       const parts=entries(p.values).filter(([k,id])=>allowed.has(k)&&id>=0&&!/_tone/.test(k));
-      node.append(el('strong','',title.value),pic,el('div','',p.name),swatches(p.values),el('small','',parts.length+' features · '+colors.length+' colours · Outfit '+(p.values.outfit??'–')));
+      const type=finish.value||'Prism',id=serial(p.values);
+      const [seal,metal]=finishes[type];
+      node.className='foil slab';node.style.setProperty('--seal',seal);node.style.setProperty('--metal',metal);
+      const cert=el('div','cert'),grade=el('div','grade','10');
+      grade.append(el('i','','GEM'));
+      cert.append(el('b','','LOCKER  /  '+type.toUpperCase()),grade,el('code','','LK–'+id),el('div','barcode'));
+      const gem=el('div','gem'),body=el('div','gemBody'),name=el('div','gemName'),scene=el('div','facet'),stats=el('div','gemStats');
+      name.append(el('b','',title.value||'Untitled'),el('span','','✦  '+styleKey));
+      scene.append(pic);
+      for(const [k,v] of [['FEATURES',parts.length],['TONES',colors.length],['OUTFIT',p.values.outfit??'–']]){
+        const cell=el('div','',k);cell.append(el('b','',String(v)));stats.append(cell);
+      }
+      body.append(name,scene,stats,swatches(p.values),el('div','printline',p.name+'  /  SERIES 04  •  '+type));gem.append(body);node.append(cert,gem);
+      node.onpointermove=e=>{
+        if(!Locker.motion.full())return;
+        const r=node.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
+        node.style.transform='perspective(900px) rotateY('+(x-.5)*14+'deg) rotateX('+(0.5-y)*12+'deg)';
+        node.style.setProperty('--glint',(1-x)*100+'%');
+      };
+      node.onpointerleave=node.onpointerup=node.onpointercancel=()=>{node.style.transform='';};
       return node;
     }
     const draw=()=>{const all=[...chosen];cursor%=Math.max(1,all.length);frame.replaceChildren(all.length?card(all[cursor]):desc('Select a look.'));};
@@ -224,7 +401,12 @@ function installStudio(ctx){
         tell(external?'Open online. Some images link to Bitmoji previews.':'Self-contained HTML exported.');
       }catch{tell('Could not export this selection.');}finally{save.disabled=false;}
     },'primary');
-    box.append(title,frame,book?group(play,button('Next',next),speed,save):group(save),desc('HTML export includes the selected appearances. Images may require an internet connection.'));
+    finish.onchange=()=>{write('foil',finish.value);draw();};
+    const choice=select(Object.fromEntries(fits.map((p,i)=>[i,p.name])),'Card appearance');
+    choice.onchange=()=>{chosen.clear();chosen.add(fits[+choice.value]);draw();};
+    box.append(group(field('Title',title),field('Finish',finish)));
+    if(!book)box.append(field('Appearance',choice));
+    box.append(desc('GEM 10 is a decorative Locker grade. The serial identifies your appearance.'),frame,book?group(play,button('Next',next),speed,save):group(save),desc('HTML export includes the selected appearances. Images may require an internet connection.'));
     if(book){
       box.append(head('Select in playback order'));
       for(const p of fits){
@@ -252,7 +434,7 @@ function installStudio(ctx){
       for(const r of historic)list.append(group(button('Try #'+r.id,()=>choose('outfit',r.id)),desc(r.collection+' · '+r.title+(missing.includes(r)?'':' · Indexed'))));
     }).catch(()=>status.textContent='Catalogue unavailable. Reopen Research to retry.');
   }
-  const pages={room,god,inspector,cards:b=>collectible(b,false),book:b=>collectible(b,true),research};
+  const pages={museum,dna,mix,room,god,inspector,cards:b=>collectible(b,false),book:b=>collectible(b,true),research};
   const names={...specials,...discovery,colours:'Colour Lab',features:'Feature Explorer',experiments:'Experiments',mutation:'Mutation Lab',home:'Your locker',wishlist:'Wishlist',journal:'Journal',lab:'The Lab',database:'Item database',photo:'Photo studio',backups:'Backups',activity:'Activity'};
   for(const name of Object.keys(names)){const n=el('section','workpage');n.hidden=true;sections[name]=n;panel.append(n);}
   const paper=el('div','poster','LOCKER');paper.setAttribute('aria-hidden','true');look.prepend(paper);
@@ -699,11 +881,11 @@ function installStudio(ctx){
   let mutation,appearance,cleanup;
   function render(name){
     refresh=null;
-    [...nav.children].forEach((n,i)=>n.setAttribute('aria-pressed',String(Object.keys(specials)[i]===name)));
+    subnav(name);
     const seq=++revision;tab=name;cleanup?.();cleanup=null;
     for(const [key] of entries(names))if(key!==name)sections[key].replaceChildren();
     if(!Object.hasOwn(names,name))return;
-    const box=sections[name];box.replaceChildren(el('p','tag','Locker / 09'),el('h2','',names[name]));
+    const box=sections[name];box.replaceChildren(el('p','tag','Locker / 04'),el('h2','',names[name]));
     if(Object.hasOwn(pages,name)){cleanup=pages[name](box);return;}
     if(['home','journal','wishlist'].includes(name))return personal[name](box);
     if(Object.hasOwn(discovery,name)){

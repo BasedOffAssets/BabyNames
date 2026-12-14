@@ -1120,3 +1120,12 @@ body.club main.narrow:has(.frontDoor){margin:0;border:0;max-width:none;padding:0
  .club .bench .layerMap button{font-size:13px}
 }
 @media(max-width:350px){.club .clubSticker{display:none}.club .top-in .secureLink{min-width:24px;width:24px}}
+
+/* Clothing shortcuts stay visible even on compact screens. */
+#picker .pieceStrip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin:12px 0}
+#picker .pieceStrip button{display:grid;justify-items:center;gap:6px;min-width:0;padding:10px 0;border-radius:15px;font-size:clamp(11px,3vw,14px);letter-spacing:-.02em;background:var(--card);color:inherit}
+#picker .pieceStrip svg{width:24px;height:24px}
+#picker .pieceStrip button[aria-pressed=true]{background:var(--accent);color:var(--ink);border-color:transparent}
+#picker .pieceTools:not([hidden]){display:flex;align-items:center;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+#picker .pieceTools input{min-width:0;flex:1 1 100px;font-size:16px}
+#picker .pieceTools button{padding:10px 12px;min-height:44px}

@@ -143,13 +143,21 @@
   const $ = id => document.getElementById(id);
   const PAGE = 24;
   const HEAD = /^(hair|hat|glasses|beard|brow|eye|ear|nose|mouth|jaw|face|cheek|lipstick|blush|pupil|skin)/;
-  const label = k => k[0].toUpperCase() + k.slice(1).replace(/_/g, ' ');
+  const label = k => garmentNames[k] || k[0].toUpperCase() + k.slice(1).replace(/_/g, ' ');
   // One tidy menu. Colour slots such as top_tone2 are not categories of their own.
   const CLOTHES = ['outfit', 'top', 'bottom', 'footwear', 'outerwear', 'sock'];
   const baseCatalog={...known};
   const manual = new Set(Object.keys(discovered).filter(key => !known[key]));
   for (const [key, ids] of Object.entries(discovered)) {
     known[key] = [...new Set([...ids,...(known[key] || [])])];
+  }
+  const savedPieces=[];
+  for(const node of document.querySelectorAll('#looks .wear[data-look]')){
+    try{const look=JSON.parse(node.dataset.look);if(look&&!(look.outfit>=0))savedPieces.push(look);}catch{}
+  }
+  for(const key of Object.keys(garmentNames)){
+    manual.delete(key);
+    known[key]=[...new Set([current[key],...savedPieces.map(v=>v[key]),...(known[key]||[])])].filter(n=>Number.isSafeInteger(n)&&n>=0);
   }
   const found = $('discoveries');
   let onlyNew = false;
@@ -201,6 +209,11 @@
   const choose = (key, id, quiet) => {
     if(locked.has(key)||locked.has(key.replace(/_tone\d*$/,''))||
        (locked.has('outfit')&&Number(typed().outfit??current.outfit)>=0&&/^(top|bottom|footwear|outerwear|sock)(_tone\d*)?$/.test(key)))return tell('Unlock the layer first.');
+    if(Object.hasOwn(garmentNames,key.replace(/_tone\d*$/,''))){
+      replace(itemDraft(typed(),current,key,id));
+      if(!quiet)hop();
+      return;
+    }
     if(key==='outfit' && Number(id)>=0){
       replace(outfitChanges(typed(),Number(id)));
       if(!quiet)hop();
@@ -223,6 +236,14 @@
   const show = () => {
     if($('picker').hidden)return;
     const key = $('category').value;
+    const garment=Object.hasOwn(garmentNames,key);
+    partTools.hidden=!garment;
+    if(garment){
+      if(partID.dataset.key!==key){partID.value='';partID.dataset.key=key;}
+      partID.placeholder=garmentNames[key]+' ID';
+      partID.setAttribute('aria-label',partID.placeholder);
+      clearPart.hidden=!['outerwear','sock'].includes(key);
+    }
     const fresh = discovered[key] || [];
     const list = onlyNew ? fresh : manual.has(key) ? null : known[key];
     const freshSet = new Set(fresh);
@@ -235,7 +256,7 @@
     markChip();
     const first = Math.max(0, parseInt($('start').value, 10) || 0);
     const worn = confirmed[key] ?? [];
-    const mine = onlyNew ? [] : worn;
+    const mine = onlyNew ? [] : garment ? worn.filter(n=>n>=0) : worn;
     const extra = manual.has(key) ? [...new Set([...fresh,...mine])] : mine;
     const cacheKey=key+onlyNew;
     if(list&&!pageLists.has(cacheKey))pageLists.set(cacheKey,[...new Set([...mine,...list])]);
@@ -250,7 +271,12 @@
     if(lastGrid===signature&&$('tiles').childElementCount)return;
     lastGrid=signature;
     let failed = 0;
-    const base = onlyNew && !fresh.length ? 'No discoveries here yet. Try another category.' :
+    const selected=changes[key];
+    const base = garment&&!onlyNew ?
+      (selected!==undefined?(selected==='-1'?'Removed':'Preview #'+selected)+' · ':'')+
+      (total?'✓ Worn · Other pieces come from saved looks or discoveries.':'No pieces yet. Enter an ID or wear an individual piece in Snapchat and reload Locker.')+
+      (Number(changes.outfit??current.outfit)>=0?' Trying a piece replaces the full outfit in preview.':'') :
+      onlyNew && !fresh.length ? 'No discoveries here yet. Try another category.' :
       fresh.length ? '◆ Discovered · ✓ Worn · Select to preview' : list ? 'From a public list. "✓" means you have worn it.' : 'No public list for this one. These are just numbers in order; some may not be real items. "✓" means you have worn it.';
     $('picker-info').textContent = base;
     $('tiles').replaceChildren(...ids.map(id => {
@@ -263,7 +289,7 @@
         pic.className = 'swatch';
         pic.style.background = id < 0 ? 'transparent' : '#' + (id & 0xffffff).toString(16).padStart(6, '0');
       } else {
-        const url = lookWith({ ...changes, [key]: id });
+        const url = lookWith(itemDraft(changes,current,key,id));
         if (HEAD.test(key)) url.pathname = url.pathname.replace(/body$/, 'head');
         url.searchParams.set('scale', 1);
         pic = document.createElement('img');
@@ -297,17 +323,42 @@
     show();
   };
   // Quick buttons for the categories people change most.
-  const QUICK = [['hat', 'Hats'], ['hair', 'Hair'], ['top', 'Tops'], ['bottom', 'Bottoms'], ['footwear', 'Shoes'], ['outerwear', 'Coats'], ['glasses', 'Glasses'], ['outfit', 'Outfits']];
+  const QUICK = [['hat','Hats'],['hair','Hair'],['glasses','Glasses'],['outfit','Outfits'],...Object.entries(garmentNames)];
+  const strip=Locker.el('div','pieceStrip');
+  strip.setAttribute('role','group');strip.setAttribute('aria-label','Mix and match');
+  const partTools=Locker.el('div','pieceTools'),partID=Locker.el('input');
+  partTools.hidden=true;
+  partID.type='text';partID.inputMode='numeric';partID.autocomplete='off';
+  function tryPiece(){
+    const key=$('category').value,id=partID.value.trim();
+    if(!Object.hasOwn(garmentNames,key))return;
+    if(!/^\d+$/.test(id)||!Number.isSafeInteger(Number(id)))return tell('Enter a whole item ID.');
+    choose(key,Number(id));
+  }
+  partID.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();tryPiece();}};
+  const clearPart=Locker.button('Remove',()=>choose($('category').value,-1));
+  partTools.append(partID,Locker.button('Try ID',tryPiece,'primary'),clearPart);
+  function browsePiece(key){
+    onlyNew=false;
+    $('category').value=key;
+    reset();
+    if($('picker').hidden)route('#picker');
+  }
   const offered = new Set(Object.values(groups).flat());
   const chips = QUICK.filter(([key]) => offered.has(key)).map(([key, text]) => {
     const chip = document.createElement('button');
     chip.type = 'button';
     chip.textContent = text;
     chip.dataset.key = key;
-    chip.addEventListener('click', () => { if(key==='outfit')return route('#outfits'); $('category').value = key; reset(); });
+    if(Object.hasOwn(garmentNames,key)){
+      chip.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="'+garmentPaths[key]+'"/></svg>'+text;
+      strip.append(chip);
+    }
+    chip.addEventListener('click', () => { if(key==='outfit')return route('#outfits'); browsePiece(key); });
     return chip;
   });
-  $('chips').append(...chips);
+  $('chips').append(...chips.filter(c=>!Object.hasOwn(garmentNames,c.dataset.key)));
+  $('chips').after(strip,partTools);
   const markChip = () => {
     for (const chip of chips) chip.setAttribute('aria-pressed', chip.dataset.key === $('category').value);
   };
@@ -411,7 +462,7 @@
   for(const [id] of outfitGallery)if(!pool.includes(tag('outfit',id)))pool.push(tag('outfit',id));
   function thumb(key,id){
     const pic=el('img');pic.loading='lazy';pic.decoding='async';pic.alt='';pic.draggable=false;
-    const url=lookWith({...typed(),[key]:id});
+    const url=lookWith(itemDraft(typed(),current,key,id));
     if(HEAD.test(key))url.pathname=url.pathname.replace(/body$/,'head');
     url.searchParams.set('scale',1);
     thumbnail(pic,url.href);
@@ -437,7 +488,7 @@
     const pic=thumb(key,id),focus=button('Full screen',()=>{
       const active=dialog.classList.toggle('refFull');
       focus.textContent=active?'Exit full screen':'Full screen';
-      if(active){const u=lookWith({...typed(),[key]:id});pic.src=u.href;}
+      if(active){const u=lookWith(itemDraft(typed(),current,key,id));pic.src=u.href;}
     });
     dialog.addEventListener('close',()=>dialog.classList.remove('refFull'),{once:true});
     box.append(pic,focus,el('p','sub',origin),tools);
@@ -476,7 +527,7 @@
     const items=studio.itemPool(pool),query=q.toLowerCase().replace('#','').trim();
     if(indexedPool!==items){
       indexedPool=items;lastQuery=null;
-      searchRows=items.map(x=>x.replaceAll('_',' ').replace(':',' ')+' '+studio.searchText(x)+' '+(outfitNames.get(x)||''));
+      searchRows=items.map(x=>x.replaceAll('_',' ').replace(':',' ')+' '+(garmentNames[x.split(':')[0]]||'').toLowerCase()+' '+studio.searchText(x)+' '+(outfitNames.get(x)||''));
     }
     if(query===lastQuery)return lastMatches;
     const terms=query.split(/\s+/);
@@ -659,7 +710,7 @@
     }catch{tell('Invalid fit code.');}
   }));
   $('looks').prepend(share);
-  const outfits=installOutfits({Locker,typed,replace,current,confirmed,lookWith,route,styleKey});
+  const outfits=installOutfits({Locker,typed,replace,current,confirmed,lookWith,route,styleKey,browsePiece});
   panel.prepend(outfits.box);
 
   const sections={outfits:outfits.box,picker:$('picker'),looks:$('looks'),manual:$('manual'),finds:$('finds'),studio:equipped,stars:rack};
@@ -776,7 +827,7 @@
     if(!fit&&!keys.length){e.preventDefault();tell('Select an item before saving.');return;}
     if(navigator.onLine===false){e.preventDefault();tell('Offline. Reconnect before saving.');return;}
     if(fit){pendingSubmit();return;}
-    const unverified=keys.filter(k=>Number(value[k])>=0&&known[k]?.length&&!known[k].includes(Number(value[k]))&&!confirmed[k]?.includes(Number(value[k])));
+    const unverified=keys.filter(k=>Number(value[k])>=0&&!confirmed[k]?.includes(Number(value[k]))&&(Object.hasOwn(garmentNames,k)?Number(current[k])!==Number(value[k]):known[k]?.length&&!known[k].includes(Number(value[k]))));
     const warning=!img.complete?'Preview still loading. ':unverified.length?'Unverified IDs in '+unverified.join(', ')+'. ':!img.naturalWidth?'Preview unavailable. ':'';
     if((warning||keys.length>=5||value.outfit!==undefined)&&!confirm(warning+'Apply '+keys.length+' changes to Bitmoji?')){e.preventDefault();return;}
     if(prefs.draft!==false){

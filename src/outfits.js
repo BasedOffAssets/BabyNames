@@ -8,6 +8,21 @@ const outfitGallery = [
   [1018550,'Sports'],[1018552,'Relaxed'],[1018553,'Urban'],[1018554,'Streetwear']
 ];
 
+const garmentNames={top:'Shirts',outerwear:'Jackets',bottom:'Bottoms',footwear:'Shoes',sock:'Socks'};
+const garmentPaths={
+  top:'M8 3 2 7l3 5 2-1v10h10V11l2 1 3-5-6-4a4 4 0 0 1-8 0Z',
+  outerwear:'M8 3 4 6 2 18l4 1 1-7v9h10v-9l1 7 4-1-2-12-4-3H8Zm0 0 4 6 4-6m-4 6v12',
+  bottom:'M6 3h12l2 18h-6L12 9l-2 12H4L6 3Zm0 4h12',
+  footwear:'M3 8v10h18v-3q0-2-5-3l-5-6-3 3Z M3 15h18m-8-6-2 2m4 0-2 2',
+  sock:'M9 3h9v12q0 3-3 4l-7 2a3 3 0 0 1-3-5l4-4V3Zm0 4h9m-4 11q0-4 4-4'
+};
+function itemDraft(values,current,key,id){
+  if(key==='outfit')return outfitChanges(values,id);
+  const next={...values,[key]:id};
+  if(Object.hasOwn(garmentNames,key.replace(/_tone\d*$/,''))&&Number(values.outfit??current.outfit)>=0)next.outfit=-1;
+  return next;
+}
+
 function outfitChanges(values, id) {
   const next={...values};
   if(id>=0){
@@ -19,7 +34,7 @@ function outfitChanges(values, id) {
   return next;
 }
 
-function installOutfits({Locker,typed,replace,current,confirmed,lookWith,route,styleKey}){
+function installOutfits({Locker,typed,replace,current,confirmed,lookWith,route,styleKey,browsePiece}){
   const {el,button}=Locker;
   const box=el('section','outfitGallery');
   const choices=el('div','tools'), gallery=el('div','tiles');
@@ -37,32 +52,18 @@ function installOutfits({Locker,typed,replace,current,confirmed,lookWith,route,s
   row.append(input,button('Preview',tryID,'primary'));
   const status=el('p','sub intro');
   status.setAttribute('role','status');
-  const whole=button('Full outfits',()=>mode(true,true));
+  const whole=button('Full outfits',()=>mode(true));
   const parts=button('Individual pieces',()=>mode(false));
   const pieces=el('div','tools');
-  for(const key of ['top','bottom','outerwear','footwear','sock']){
-    const category=Locker.$('category');
-    if(![...category.options].some(o=>o.value===key))continue;
-    pieces.append(button(key[0].toUpperCase()+key.slice(1),()=>{
-      route('#picker');category.value=key;category.dispatchEvent(new Event('change'));
-    }));
+  for(const [key,name] of Object.entries(garmentNames)){
+    pieces.append(button(name,()=>browsePiece(key)));
   }
   pieces.append(button('Exact IDs',()=>route('#manual')));
-  let previousID=null;
-  function mode(full, restore=false){
-    const id=Number(typed().outfit??current.outfit??-1);
-    if(!full && id>=0){
-      previousID=id;
-      replace(outfitChanges(typed(),-1));
-    }
+  function mode(full){
     gallery.hidden=row.hidden=!full;
     pieces.hidden=full;
     whole.setAttribute('aria-pressed',String(full));
     parts.setAttribute('aria-pressed',String(!full));
-    if(full && previousID!==null && id<0){
-      input.value=previousID;
-      if(restore)replace(outfitChanges(typed(),previousID));
-    }
     refresh();
   }
   choices.append(whole,parts);
@@ -74,7 +75,7 @@ function installOutfits({Locker,typed,replace,current,confirmed,lookWith,route,s
     if(active>=0 && document.activeElement!==input)input.value=active;
     const label=active<0?'Individual pieces':'Outfit #'+active;
     status.textContent=(values.outfit===undefined?'Current · ':'Preview · ')+label+'. '+
-      (gallery.hidden?'Choose a piece below.':'Choosing a full look replaces pending clothing edits. These are style 5 references. A picture does not guarantee a save.');
+      (gallery.hidden?'Choose a category. Trying a piece switches your preview out of a full outfit.':'Choosing a full look replaces pending clothing edits. These are style 5 references. A picture does not guarantee a save.');
     if(gallery.hidden)return;
     if(!cards.length){
       for(const [id,name] of outfitGallery){

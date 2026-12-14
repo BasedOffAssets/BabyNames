@@ -297,6 +297,21 @@ function startWeb({ password, port, items, state, persist, store }) {
   }
 
   // The changes typed into the form, as { category: id }.
+  // Compare the rendered base with the fresh avatar immediately before writing.
+  const revision = avatar => sha(JSON.stringify([avatar.gender,avatar.style,
+    Object.entries(avatar.option_ids).sort(([a],[b])=>a<b?-1:a>b?1:0)])).toString('hex');
+  const stale = (form,avatar) => form.has('_base') && form.get('_base')!==revision(avatar);
+  const conflict = 'Your avatar changed elsewhere. Review the preview before saving again.';
+  // Receipts keep refresh from replaying a successful POST. A different tab
+  // cannot consume the notice just by opening the dashboard.
+  function receipt(req,res,message,section,draft){
+    const auth=session(req);
+    if(!auth)return send(res,303,'',{Location:'/'});
+    const id=crypto.randomBytes(12).toString('hex');
+    if(draft)draft=new URLSearchParams([...draft].filter(([key])=>['outfit','other',...items].includes(key)));
+    auth.receipts=[{id,message,draft,until:Date.now()+120000},...(auth.receipts||[]).slice(0,3)];
+    return send(res,303,'',{Location:'/?receipt='+id+'#'+section});
+  }
   const readChanges = form => {
     const changes = {};
     for (const name of new Set(['outfit', ...items])) {
@@ -308,8 +323,10 @@ function startWeb({ password, port, items, state, persist, store }) {
     const extra = parseChanges(form.get('other') ?? '');
     const merged = { ...changes, ...extra };
     if (changes.outfit !== undefined) merged.outfit = changes.outfit;
-    if (merged.outfit !== undefined && (!Number.isSafeInteger(merged.outfit) || merged.outfit < -1))
-      throw new Error('Invalid outfit ID.');
+    for(const [key,id] of Object.entries(merged)){
+      if(!/^[a-z][a-z_0-9]{0,39}$/.test(key)||['gender','style','scale','rotation'].includes(key)||
+         !Number.isSafeInteger(id)||id< -1)throw new Error('Invalid cosmetic field or ID.');
+    }
     return merged;
   };
 
@@ -360,7 +377,7 @@ ${warning}<div class="name-row" style="margin-bottom:16px"><button type="button"
     const work = `<div class="panel">
 ${state.token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) : ''}
 <details id="manual" class="exact"${avatar ? '' : ' open'}><summary>Exact item IDs</summary><p class="sub intro">Fill in only what you want to change. Blank boxes stay as they are.</p>
-<form id="items" method="post" action="/save"><div class="grid">${fields}</div>
+<form id="items" method="post" action="/save">${avatar ? '<input type="hidden" name="_base" value="'+revision(avatar)+'">' : ''}<div class="grid">${fields}</div>
 <label for="other">Other settings</label><input id="other" name="other" placeholder="hat_tone1=123 hair_tone=456" value="${esc(draft.get('other') ?? '')}">${avatar ? '' : '<button class="primary">Save to Bitmoji</button>'}</form></details>
 <details id="account"><summary>Replace token</summary>${tokenForm}</details>`
       : `<section><h2>Add your token</h2><p class="sub intro">You need this before you can change anything.</p>${tokenForm}</section>`}
@@ -382,13 +399,22 @@ ${state.token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) : ''
     if (!state.token) return 'Add your token first.';
     const token = state.token;
     try {
+      let submitted=false;
       const changes = readChanges(form);
       if (!Object.keys(changes).length) throw new Error('Pick at least one thing to change.');
-      const {after}=await archive.change(token,changes,'Studio',()=>state.token===token,{fetchAvatar,saveAvatar});
+      const {after}=await archive.change(token,changes,'Studio',()=>state.token===token,{
+        async fetchAvatar(t){
+          const avatar=await fetchAvatar(t);
+          if(!submitted&&stale(form,avatar))throw Object.assign(Error(conflict),{stale:true});
+          return avatar;
+        },
+        saveAvatar(payload,t){submitted=true;return saveAvatar(payload,t);}
+      });
       store.logToken(token, 'ok');
       const missed = Object.entries(changes).filter(([k, v]) => after[k] !== v).map(([k, v]) => `${k} (wanted ${v}, now ${after[k]})`);
       return missed.length ? `Bitmoji accepted the save but did NOT apply: ${missed.join(', ')}.` : `Bitmoji confirms: ${Object.keys(changes).join(', ')} changed.`;
     } catch (e) {
+      if(e.stale)return conflict;
       if(e.backup)return 'No changes made. Check storage before saving again.';
       if (!e.auth) return 'Could not save. Check the item values and try again.';
       store.logToken(token, 'rejected', e.status);
@@ -457,7 +483,12 @@ ${state.token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) : ''
     }
     if(req.method==='GET' && path==='/security')return signedIn(req)?send(res,200,securityPage('',req)):send(res,401,loginForm('Sign in, then open the shield icon for Security.'));
     if (req.method === 'GET' && path === '/') {
-      return send(res, 200, signedIn(req) ? dashboard('', await currentAvatar()) : loginForm());
+      const auth=session(req);
+      if(!auth)return send(res,200,loginForm());
+      const id=new URLSearchParams(req.url.split('?')[1]).get('receipt');
+      const result=auth.receipts?.find(r=>r.id===id&&r.until>Date.now());
+      if(result)auth.receipts=auth.receipts.filter(r=>r!==result);
+      return send(res,200,dashboard(result?.message||'',await currentAvatar(),result?.draft));
     }
     if(req.method==='GET' && ['/backups','/database'].includes(path)){
       if(!signedIn(req))return send(res,401,'');
@@ -562,7 +593,7 @@ ${state.token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) : ''
       busy = true;
       try {
         const message = await applyChanges(form);
-        return send(res, 200, dashboard(message, await currentAvatar()));
+        return receipt(req,res,message,'picker',message.startsWith('Bitmoji confirms')?undefined:form);
       } finally { busy = false; }
     }
     if (path === '/looks/edit') {
@@ -587,6 +618,7 @@ ${state.token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) : ''
     if (path === '/looks') {
       const avatar = await currentAvatar();
       if (!avatar) return send(res, 400, dashboard('Could not read your Bitmoji, so the look was not saved.', avatar, form));
+      if(stale(form,avatar))return receipt(req,res,conflict,'picker',form);
       let changes;
       try { changes = readChanges(form); } catch (e) { return send(res, 400, dashboard(`Error: ${e.message}`, avatar, form)); }
       const list = store.looks();
@@ -595,12 +627,13 @@ ${state.token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) : ''
       const name = (form.get('look_name') ?? '').trim().slice(0, 40) || `Look ${list.length + 1}`;
       list.push({ id: crypto.randomBytes(8).toString('hex'), name, key: `${avatar.gender}-${avatar.style}`, option_ids });
       const ok = store.saveLooks(list);
-      if(ok)archive.audit('Saved a fit');
-      return send(res, 200, dashboard(ok ? `Look saved: ${name}.` : 'Could not save the look: no storage volume.', avatar, form));
+      if(ok){archive.audit('Saved a fit');return receipt(req,res,'Look saved: '+name+'.','looks',form);}
+      return send(res,500,dashboard('Could not save the look: no storage volume.',avatar,form));
     }
     if (path === '/looks/delete') {
-      store.saveLooks(store.looks().filter(l => l.id !== form.get('id')));
-      return send(res, 200, dashboard('Look deleted.', await currentAvatar()));
+      const looks=store.looks(),next=looks.filter(l=>l.id!==form.get('id'));
+      if(next.length===looks.length)return receipt(req,res,'Look already removed.','looks');
+      return receipt(req,res,store.saveLooks(next)?'Look deleted.':'Could not delete this look. Check storage.','looks');
     }
     return send(res, 404, page('<p>Not found.</p>'));
   }

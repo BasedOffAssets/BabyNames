@@ -58,7 +58,7 @@ function installRefinement({Locker,stage,img,saved,frame,scale,previous,lookWith
       const part=el('details');part.append(el('summary','',title));box.append(part);return part;
     }
     const layout=group('Layout & performance');
-    for(const [key,label,options] of [['size','Thumbnails',{regular:'Regular',small:'Small',large:'Large'}],['start','Open on',{home:'Overview',picker:'Items',studio:'Equipped',vault:'My vault',showroom:'Showroom'}]]){
+    for(const [key,label,options] of [['size','Thumbnails',{regular:'Regular',small:'Small',large:'Large'}],['start','Open on',{picker:'Items',home:'Overview',studio:'Equipped',vault:'My vault',showroom:'Showroom'}]]){
       const row=el('label','control',label),select=el('select');
       for(const [v,text] of Object.entries(options))select.add(new Option(text,v));
       select.value=prefs[key]||Object.keys(options)[0];
@@ -137,7 +137,8 @@ function installRefinement({Locker,stage,img,saved,frame,scale,previous,lookWith
     box.append(el('p','sub','Tap a thumbnail to preview it. Locked layers stay in place.'),list);
   }
   function keys(){open('Controls').append(el('p','sub','Double tap to zoom. Pinch to resize, drag to pan when zoomed or rotate at normal size. Swipe the item grid to change category. Hold a tile for details.'),el('p','sub','W Items · H Overview · M Mutation · D Database · G Lab · J Journal · / Search · ← → Rotate · Ctrl or ⌘ Z Undo · Shift with undo to redo · Esc Exit wide view'));}
-  bar.append(status,original,button('History',historyPanel),button('Help · ?',keys));document.querySelector('.grip').after(bar);
+  status.hidden=navigator.onLine!==false;window.addEventListener('online',()=>status.hidden=true);window.addEventListener('offline',()=>status.hidden=false);
+  bar.append(status,original,button('History',historyPanel),button('Help',keys));document.querySelector('.grip').after(bar);
   document.addEventListener('keydown',e=>{if(e.key==='?'&&!dialog.open&&!e.target.closest('input,textarea,select,[contenteditable]'))keys();});
   let tap,point;
   stage.addEventListener('pointerdown',e=>{point=e.isPrimary?[e.clientX,e.clientY]:null;},true);

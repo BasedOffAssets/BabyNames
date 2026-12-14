@@ -99,14 +99,20 @@ const Locker = (() => {
     const twinkle=el('input'),twinkleRow=el('label','setting','Gentle twinkle');
     twinkle.type='checkbox';twinkle.checked=prefs.twinkle!==false;
     twinkle.onchange=()=>{prefs.twinkle=twinkle.checked;refresh();};twinkleRow.append(twinkle);
-    box.append(el('h3','','Christmas'),rowLights,twinkleRow,el('h3','','Appearance'),swatches);
+    const effects=el('details'),editing=el('details'),regionPanel=el('details');
+    effects.append(el('summary','','Colours & effects'),rowLights,twinkleRow);
+    editing.append(el('summary','','Editing & alerts'));
+    regionPanel.append(el('summary','','Language & region'));
+    box.append(el('h3','','Appearance'),swatches);
     const level=el('select');level.name='motion';
     for(const [key,title] of Object.entries({minimal:'Minimal',smooth:'Smooth',cinematic:'Cinematic',off:'Off'}))level.add(new Option(title,key));
     level.value=motionLevel(prefs,false);
     level.onchange=()=>{prefs.motion=level.value;prefs.still=false;refresh();};
     const row=el('label','setting','Motion');row.append(level);box.append(row,el('p','sub','Device reduced motion overrides this setting. Low-powered devices start with Minimal. Smooth and Cinematic include ambient movement.'));
     refresh();
+    box.append(editing,effects);
     api.preferences?.(box,refresh);
+    box.append(regionPanel);
     for(const [key,title] of Object.entries({accent:'Custom accent',bg:'Studio colour',customBg:'Use studio colour',portrait:'Automatic head zoom',compact:'Compact grid',trail:'Cursor trail',sound:'Interface sounds',hover:'Hover to preview',hide:'Hide failed previews',draft:'Remember unfinished looks',alerts:'Discovery alerts while open'})){
       const row=el('label','setting',title), input=el('input');
       input.type=['accent','bg'].includes(key)?'color':'checkbox';
@@ -119,19 +125,20 @@ const Locker = (() => {
         if(key==='draft'&&!input.checked)for(const k of ['draft','priorLook','saveDraft'])write(k,null);
         refresh();
       };
-      input.name=key;row.append(input);box.append(row);
+      input.name=key;row.append(input);(['accent','bg','customBg','trail','sound'].includes(key)?effects:editing).append(row);
     }
     const lang=el('select');
     for(const [code,name] of Object.entries({en:'English',fr:'Français',es:'Español'}))lang.add(new Option(name,code));
     lang.value=prefs.lang||'en';
     lang.onchange=()=>{prefs.lang=lang.value;refresh();location.reload();};
-    const language=el('label','setting','Navigation language');language.append(lang);box.append(language);
+    const language=el('label','setting','Navigation language');language.append(lang);regionPanel.append(language);
     const locale=el('select');
     for(const code of ['en-GB','en-US','fr-FR','de-DE','es-ES','ar'])locale.add(new Option(code,code));
     locale.value=prefs.locale||'en-GB';
     locale.onchange=()=>{prefs.locale=locale.value;refresh();};
     const region=el('label','setting','Date and number format');region.append(locale);
-    box.append(region,el('h3','','Privacy & storage'),el('p','sub','Preferences, favourites, wishlist, presets, folders and drafts stay in this browser. Backups exclude drafts and credentials.'));
+    regionPanel.append(region);
+    box.append(el('h3','','Privacy & storage'),el('p','sub','Preferences, favourites, wishlist, presets, folders and drafts stay in this browser. Backups exclude drafts and credentials.'));
     const keys=['options','favourites','folders','recent','collections','annotations','presets','wishlist'];
     const file=el('input');file.type='file';file.accept='.json';file.hidden=true;
     file.onchange=async()=>{
@@ -139,6 +146,14 @@ const Locker = (() => {
         if(file.files[0].size>10000000)throw Error();
         const data=JSON.parse(await file.files[0].text());
         if(data.version!==2||!data.options||typeof data.options!=='object'||!Array.isArray(data.folders))throw Error();
+        if(Array.isArray(data.options)){
+          if(data.options.length)throw Error();
+          data.options={};
+        }
+        for(const k of ['links','hiddenTools','order']){
+          const list=data.options[k];
+          if(list!==undefined&&(!Array.isArray(list)||list.some(v=>typeof v!=='string')))throw Error();
+        }
         if(data.wishlist===undefined)data.wishlist=read('wishlist',[]);
         if(data.presets!==undefined&&(!Array.isArray(data.presets)||data.presets.some(p=>!p||typeof p.title!=='string'||typeof p.style!=='string'||!p.values||typeof p.values!=='object'||Array.isArray(p.values))))throw Error();
         for(const key of ['recent','favourites','wishlist',...data.folders.map(f=>f.ids)]){
@@ -152,7 +167,7 @@ const Locker = (() => {
       }catch{tell('Could not import this backup.');}
     };
     const actions=el('div','tools');
-    actions.append(file,button('Back up',()=>download('locker.json',JSON.stringify({version:2,...Object.fromEntries(keys.map(k=>[k,read(k,['collections','annotations'].includes(k)?{}:[])]))}))),button('Restore',()=>file.click()),button('Clear local data',()=>{
+    actions.append(file,button('Back up',()=>download('locker.json',JSON.stringify({version:2,...Object.fromEntries(keys.map(k=>[k,read(k,['options','collections','annotations'].includes(k)?{}:[])]))}))),button('Restore',()=>file.click()),button('Clear local data',()=>{
       if(confirm('Clear this browser’s Locker preferences, collections and draft?')){
         for(const key of [...keys,'draft','priorLook','saveDraft','count','previews','scene','wardrobeCache','mutations','colourSets','showroom','pins','recentColours','slim'])localStorage.removeItem('locker2.'+key);
         for(const key of Object.keys(localStorage))if(/^locker2[.]arc[12]-[145]/.test(key))localStorage.removeItem(key);
@@ -254,16 +269,36 @@ const Locker = (() => {
   setSlim(read('slim',false));
   function commands(){
     const box=open('Jump to'), search=el('input');
-    search.placeholder='Find a page, category or ID';box.append(search);
+    search.placeholder='Find tools, items or IDs';search.type='search';search.setAttribute('aria-label',search.placeholder);box.append(search);
     const list=el('div','commands');box.append(list);
     search.oninput=()=>{
       const q=search.value.toLowerCase().trim();list.replaceChildren();
-      for(const name of Object.keys(routes))if(name.toLowerCase().includes(q))list.append(button(name,()=>{dialog.close();navigate(name);}));
+      if(api.toolGroups&&api.route){
+        list.className='toolDirectory';
+        const seen=new Set();
+        for(const [group,tools] of Object.entries(api.toolGroups)){
+          let first=true;
+          for(const [key,label] of Object.entries(tools)){
+            if(seen.has(key)||(!q&&prefs.hiddenTools?.includes(key)))continue;
+            if(q&&!(group+' '+label+' '+key).toLowerCase().includes(q))continue;
+            seen.add(key);
+            if(first){list.append(el('h3','subhead',group));first=false;}
+            list.append(button(label,()=>{
+              dialog.close();
+              if(key==='scan'||key==='results')location.assign(key==='scan'?'/scanner':'/results');
+              else api.route('#'+key);
+            }));
+          }
+        }
+        if(!q||'settings'.includes(q))list.append(button('Settings',()=>settings()));
+      }else for(const name of Object.keys(routes))if(name.toLowerCase().includes(q))list.append(button(name,()=>{dialog.close();navigate(name);}));
       if(api.search && q)api.search(list,q);
+      if(!list.childElementCount)list.append(el('p','sub','No matching tools or items.'));
     };
-    search.onkeydown=e=>{if(e.key==='Enter')list.firstElementChild?.click();};
+    search.onkeydown=e=>{if(e.key==='Enter')list.querySelector('button')?.click();};
     search.oninput();search.focus();
   }
+  api.commands=commands;
   const jump=button('Search   ⌘ / Ctrl K',commands,'jump');head.querySelector('.brand').after(jump);
   document.addEventListener('keydown',e=>{
     if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();commands();}

@@ -51,6 +51,7 @@
   let timer;
   let onEdit=()=>{},previewTimer;
   const update = () => {
+    clearTimeout(timer);timer=null;
     onEdit();
     const changes = typed(), changed = Object.keys(changes).length > 0;
     const target = lookWith(changes);
@@ -59,7 +60,7 @@
     title.textContent = changed ? 'Preview' : 'Your Bitmoji now';
     hint.textContent = changed ? 'Not saved yet.' : '';
     document.getElementById('undo').hidden = !changed;
-    if (img.src !== url) {stopSpin();img.classList.add('pending');img.src = url;
+    if (img.src !== url) {retry.hidden=true;stopSpin();img.classList.add('pending');img.src = url;
       clearTimeout(previewTimer);
       previewTimer=setTimeout(()=>{
         if(img.src!==url||img.complete)return;
@@ -206,11 +207,11 @@
       return;
     }
     const input = form.querySelector(`input[name="${key}"]`);
-    if (input) input.value = id;
-    else {
-      const rest = form.elements.other.value.split(/[\s,&]+/).filter(p => p && !p.toLowerCase().startsWith(key + '='));
-      form.elements.other.value = [...rest, `${key}=${id}`].join(' ');
-    }
+    // The extra field has priority on the server. Remove stale overrides on tile selection.
+    const rest=form.elements.other.value.split(/[\s,&]+/).filter(p=>p&&!p.toLowerCase().startsWith(key+'='));
+    if(input)input.value=id;
+    else rest.push(key+'='+id);
+    form.elements.other.value=rest.join(' ');
     update();
     if (!quiet) {
       hop();
@@ -694,8 +695,9 @@
   panel.addEventListener('pointerdown',e=>{
     if(e.pointerType!=='touch')return;
     clearTimeout(press);consumed=false;
+    if(e.isPrimary===false){touch=null;return;}
     const target=e.target.closest('[data-item]');
-    touch={tiles:!!e.target.closest("#tiles"),x:e.clientX,y:e.clientY,swipe:!e.target.closest('input,select,textarea,.arcReel,.showFloor,.reveal,.nightnav,.showStrip,.grip,.tools,.chips,.tiles')};
+    touch={tiles:!!e.target.closest('#tiles'),x:e.clientX,y:e.clientY};
     if(target)press=setTimeout(()=>{
       const [k,id]=target.dataset.item.split(':');consumed=true;touch=null;
       inspect(k,Number(id));
@@ -709,10 +711,7 @@
     if(touch?.tiles&&Math.abs(e.clientY-touch.y)<35&&Math.abs(e.clientX-touch.x)>75){
       const list=chips.filter(c=>c.dataset.key!=='outfit');
       const idx=list.findIndex(c=>c.dataset.key===$('category').value);
-      consumed=true;list[(idx+(e.clientX<touch.x?1:-1)+list.length)%list.length]?.click();
-    }
-    if(touch?.swipe&&Math.abs(e.clientY-touch.y)<35&&Math.abs(e.clientX-touch.x)>90){
-      consumed=true;(e.clientX>touch.x?undoBtn:redoBtn).click();
+      if(idx>=0&&list.length>1){consumed=true;list[(idx+(e.clientX<touch.x?1:-1)+list.length)%list.length].click();}
     }
     touch=null;
   });
@@ -732,7 +731,7 @@
   grip.onpointerdown=e=>{dragged=false;initialHeight=look.offsetHeight;startY=e.clientY;grip.setPointerCapture(e.pointerId);};
   grip.onpointermove=e=>{
     if(!grip.hasPointerCapture(e.pointerId)||Math.abs(e.clientY-startY)<5)return;
-    dragged=true;document.body.style.setProperty('--height',(initialHeight+e.clientY-startY)+'px');
+    dragged=true;document.body.style.setProperty('--height',Math.max(innerHeight*.28,Math.min(innerHeight*.51,initialHeight+e.clientY-startY))+'px');
   };
   grip.onpointerup=()=>{if(dragged)setHeight(Math.round(look.offsetHeight/innerHeight*100));};
   grip.onpointercancel=()=>setHeight(prefs.drawer||38);
@@ -749,26 +748,48 @@
   });
   installRefinement({Locker,stage,img,saved,frame,scale:()=>zoom,previous,lookWith,replace,route,inspect,recent:()=>recent,allowed,current,styleKey});
   document.querySelector('.refBar').append(retry);
-  let signingOut=false;
+  let signingOut=false,submitting=false;
+  function pendingSubmit(){
+    submitting=true;
+    // A cancelled navigation must not leave the editor locked indefinitely.
+    setTimeout(()=>{submitting=false;},30000);
+  }
+  document.addEventListener('submit',e=>{
+    if(e.target.matches?.('form[action="/looks/delete"]')&&!confirm('Delete this saved look?'))e.preventDefault();
+  });
   form.addEventListener('submit',e=>{
-    if(e.submitter?.hasAttribute('formaction'))return;
+    if(e.defaultPrevented)return;
+    if(submitting){e.preventDefault();return;}
+    const fit=e.submitter?.hasAttribute('formaction');
+    if(timer)update();
     const value=typed(),keys=Object.keys(value);
+    const extra=form.elements.other.value.trim().split(/[\s,&]+/).filter(Boolean);
+    if(extra.some(p=>{
+      const [key,id]=p.toLowerCase().split('=');
+      return !/^[a-z][a-z0-9_]{0,39}=(-1|\d+)$/i.test(p)||FIXED.includes(key)||!Number.isSafeInteger(+id);
+    })||keys.some(k=>!Number.isSafeInteger(+value[k]))){
+      e.preventDefault();tell('Check Exact IDs. Use whole numbers and key=number for other settings.');return;
+    }
+    if(!fit&&!keys.length){e.preventDefault();tell('Select an item before saving.');return;}
     if(navigator.onLine===false){e.preventDefault();tell('Offline. Reconnect before saving.');return;}
+    if(fit){pendingSubmit();return;}
     const unverified=keys.filter(k=>Number(value[k])>=0&&known[k]?.length&&!known[k].includes(Number(value[k]))&&!confirmed[k]?.includes(Number(value[k])));
-    const warning=unverified.length?'Unverified IDs in '+unverified.join(', ')+'. ':!img.naturalWidth?'Preview unavailable. ':'';
+    const warning=!img.complete?'Preview still loading. ':unverified.length?'Unverified IDs in '+unverified.join(', ')+'. ':!img.naturalWidth?'Preview unavailable. ':'';
     if((warning||keys.length>=5||value.outfit!==undefined)&&!confirm(warning+'Apply '+keys.length+' changes to Bitmoji?')){e.preventDefault();return;}
     if(prefs.draft!==false){
       write('saveDraft',{style:styleKey,time:Date.now(),value});
       write('priorLook',{style:styleKey,value:Object.fromEntries(Object.entries(current).filter(([k])=>allowed.has(k)))});
       remember();
     }
+    pendingSubmit();
   });
   document.querySelector('form[action="/logout"]')?.addEventListener('submit',()=>{signingOut=true;clearTimeout(timer);for(const k of ['draft','saveDraft','priorLook'])write(k,null);});
   window.addEventListener?.('pagehide',()=>{if(!signingOut && timer && prefs.draft!==false)remember();});
   const message=document.querySelector('main>.msg');
+  if(location.search?.startsWith('?receipt='))history.replaceState(null,'','/'+location.hash);
   const success=message?.textContent.trim().startsWith('Bitmoji confirms');
   if(success){write('draft',null);Locker.motion.play(message,[{opacity:.3,scale:.97},{opacity:1,scale:1}],380);}
-  if(location.pathname==='/save'&&message){
+  if(message&&(location.pathname==='/save'||success||message.textContent.startsWith('Bitmoji accepted'))){
     if(!success&&prefs.draft!==false){
       const missed=recoverChanges(read('saveDraft',null),styleKey,current,Date.now());
       if(Object.keys(missed).length){replace(missed);tell('Restored unapplied changes');}
@@ -781,7 +802,7 @@
   }
   onEdit=()=>{remember();if(!outfits.box.hidden)outfits.refresh();studio.edited();if(!equipped.hidden)builder();};
   remember();
-  route(location.hash || '#'+(prefs.start||'home'));
+  route(location.hash || '#'+(prefs.start||'picker'));
 
   const match = /^#try=([a-z][a-z0-9_]*):(\d+)$/.exec(location.hash);
   if (match && Object.hasOwn(discovered,match[1]) && discovered[match[1]].includes(Number(match[2]))) {

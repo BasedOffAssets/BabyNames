@@ -73,6 +73,10 @@ function installStudio(ctx){
   }
   const css=el('style','',`
     .nightnav{display:flex;max-width:100%;margin:0 0 12px;gap:6px;overflow:auto;padding:8px 0;scrollbar-width:thin}
+    .toolDirectory{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(142px,100%),1fr));gap:7px}
+    .toolDirectory h3,.toolDirectory p{grid-column:1/-1;margin:14px 0 3px}
+    .toolDirectory button{min-height:44px;text-align:left;padding:9px 12px;overflow-wrap:anywhere}
+    .toolDirectory button:hover,.toolDirectory button:focus-visible{border-color:var(--accent)}
     .nightnav button{white-space:nowrap;flex:none;font-size:13px;min-height:38px}
     .nightnav button[aria-pressed=true],.bay[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
     .rack .cell,.tiles .cell,.spec{content-visibility:auto;contain-intrinsic-size:auto 150px}
@@ -218,6 +222,7 @@ function installStudio(ctx){
     Collection:{vault:'My vault',battle:'Fit battles',secrets:'Extras',binder:'Binder',showroom:'Showroom',creators:'Creator collections',challenge:'Daily challenge',looks:'Fits',museum:'Museum',cards:'Trading cards',book:'Lookbook',journal:'Journal',timeline:'Timeline',compare:'Compare',backups:'Backups',activity:'Activity',results:'Saved IDs'}
   };
   Locker.toolNames=Object.assign({},...Object.values(hubs));
+  Locker.toolGroups={...hubs,More:Object.fromEntries(entries(extras).filter(([k])=>!Object.hasOwn(Locker.toolNames,k)))};
   Locker.redrawTools=()=>{if(tab==='home')render(tab);else if(tab)subnav(tab);};
   const railButtons=[...document.querySelectorAll('.rail button[data-name]')];
   let section='Wardrobe';
@@ -227,19 +232,20 @@ function installStudio(ctx){
     if(Object.hasOwn(hubs,k))b.onclick=()=>{section=k;route('#'+Object.keys(hubs[k])[0]);};
   }
   const previousActive=Locker.active;
-  const narrowScreen=typeof matchMedia==='function'&&matchMedia('(max-width:380px)');
+  const narrowScreen=typeof matchMedia==='function'&&matchMedia('(max-width:760px)');
   narrowScreen?.addEventListener?.('change',()=>{if(tab)subnav(tab);});
   Locker.active=name=>previousActive(section||name);
   function subnav(name){
-    if(!Object.hasOwn(hubs[section],name))section=Object.keys(hubs).find(k=>Object.hasOwn(hubs[k],name))||'Wardrobe';
+    if(Object.hasOwn(extras,name)&&!Object.hasOwn(hubs[section],name)&&!Object.values(hubs).some(h=>Object.hasOwn(h,name)))section='Collection';
+    else if(!Object.hasOwn(hubs[section],name))section=Object.keys(hubs).find(k=>Object.hasOwn(hubs[k],name))||'Wardrobe';
     document.body.classList.toggle('printMode',['cards','book'].includes(name));
     document.body.classList.toggle('plusFull',['bedroom','binder','app','debug','profile','plus','past','signals'].includes(name));
     nav.replaceChildren();
-    const extra=button('Plus',()=>route('#plus'),'plusEntry');
-    extra.setAttribute('aria-pressed',String(Object.hasOwn(extras,name)));nav.append(extra);
+    const extra=button('Tools',()=>Locker.commands(),'plusEntry');
+    extra.setAttribute('aria-label','Find all tools');nav.append(extra);
     const links=entries(hubs[section]).filter(([k],i)=>!i||k===name||!prefs.hiddenTools?.includes(k));
     const visit=key=>{if(key==='scan'||key==='results')location.assign(key==='scan'?'/scanner':'/results');else route('#'+key);};
-    const count=typeof matchMedia==='function'&&matchMedia('(max-width:760px)').matches?1:2;
+    const count=narrowScreen?.matches?1:2;
     for(const [key,label] of links.slice(0,count)){
       const b=button(label,()=>visit(key));
       b.setAttribute('aria-pressed',String(key===name));nav.append(b);

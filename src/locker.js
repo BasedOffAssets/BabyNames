@@ -144,7 +144,7 @@ const Locker = (() => {
     const actions=el('div','tools');
     actions.append(file,button('Back up',()=>download('locker.json',JSON.stringify({version:2,...Object.fromEntries(keys.map(k=>[k,read(k,['collections','annotations'].includes(k)?{}:[])]))}))),button('Restore',()=>file.click()),button('Clear local data',()=>{
       if(confirm('Clear this browser’s Locker preferences, collections and draft?')){
-        for(const key of [...keys,'draft','count','previews','scene','wardrobeCache','mutations','colourSets','pins','recentColours','slim'])localStorage.removeItem('locker2.'+key);
+        for(const key of [...keys,'draft','count','previews','scene','wardrobeCache','mutations','colourSets','showroom','pins','recentColours','slim'])localStorage.removeItem('locker2.'+key);
         location.reload();
       }
     }));
@@ -193,6 +193,8 @@ const Locker = (() => {
     Mutate:'M5 3c0 9 14 9 14 18M19 3C19 12 5 12 5 21M6 6h12M6 18h12M9 10h6M9 14h6',
     Journal:'M4 5h16v16H4zM4 10h16M8 3v4m8-4v4M8 14h2m4 0h2'
   });
+  paths.Showroom='M3 5h18v14H3zM8 5v14M16 5v14M3 15h18';
+  routes.Showroom='/#showroom';
   paths.Discover='M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M16 8l-3 5-5 3 3-5z';
   Object.assign(routes,{Discover:'/#discover',Mutate:'/#mutation',Home:'/#home',Wishlist:'/#wishlist',Journal:'/#journal'});
   function navigate(name){
@@ -203,13 +205,25 @@ const Locker = (() => {
       api.route?.(hash);
     }else location.assign(routes[name]);
   }
-  for(const [name,path] of Object.entries(paths)){
-    const labels={fr:['Studio','Tenues','Archives','Scanner','Looks','Favoris','Options'],es:['Estudio','Armario','Archivo','Escáner','Looks','Favoritos','Ajustes']};
-    const b=button(labels[prefs.lang]?.[rail.children.length]||name,()=>navigate(name));
+  const groups={
+    Wardrobe:['Wardrobe','Home','Outfits','Favourites','Wishlist'],
+    Discover:['Discover','Database','Compatibility','Scanner','Vault'],
+    Studio:['Studio','Mutate','Lab','Photo','Compare'],
+    Collection:['Showroom','Fits','Creators','Challenge','Journal','Timeline','Backups','Activity']
+  };
+  Object.assign(routes,{Outfits:'/#outfits',Compatibility:'/#compatibility',Creators:'/#creators',Challenge:'/#challenge',Compare:'/#compare',Timeline:'/#timeline'});
+  paths.Collection=paths.Fits;
+  const labels={fr:['Tenues','Découvrir','Studio','Collection','Options'],es:['Armario','Descubrir','Estudio','Colección','Ajustes']};
+  for(const name of [...Object.keys(groups),'Settings']){
+    const path=paths[name];
+    const b=button(labels[prefs.lang]?.[rail.children.length]||name,()=>navigate(groups[name]?.[0]||name));
     b.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="'+path+'"/></svg>');
     b.title=name;b.dataset.name=name;rail.append(b);
   }
-  api.active=name=>{for(const b of rail.children)b.setAttribute('aria-current',String(b.dataset.name===name));};
+  api.active=name=>{
+    const section=Object.hasOwn(groups,name)?name:Object.keys(groups).find(k=>groups[k].includes(name))||'Wardrobe';
+    for(const b of rail.children)b.setAttribute('aria-current',String(b.dataset.name===section));
+  };
   api.active($('avatar')?'Wardrobe':location.pathname==='/scanner'?'Scanner':'Vault');
   head.querySelector('a').remove();
   document.body.append(rail);document.body.classList.add('inside');

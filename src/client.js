@@ -197,6 +197,7 @@
     }
   };
 
+  const pageLists=new Map();
   let lastGrid;
   const show = () => {
     if($('picker').hidden)return;
@@ -215,10 +216,12 @@
     const worn = confirmed[key] ?? [];
     const mine = onlyNew ? [] : worn;
     const extra = manual.has(key) ? [...new Set([...fresh,...mine])] : mine;
+    const cacheKey=key+onlyNew;
+    if(list&&!pageLists.has(cacheKey))pageLists.set(cacheKey,[...new Set([...mine,...list])]);
     const ids = list
-      ? [...new Set([...mine, ...list])].slice(page * PAGE, (page + 1) * PAGE)
+      ? pageLists.get(cacheKey).slice(page * PAGE, (page + 1) * PAGE)
       : [...new Set([...extra.slice(page*PAGE,(page+1)*PAGE), ...Array.from({ length: PAGE }, (_, i) => first + Math.max(0,page * PAGE - extra.length) + i)])].slice(0,PAGE);
-    const total = list ? new Set([...mine, ...list]).size : Infinity;
+    const total = list ? pageLists.get(cacheKey).length : Infinity;
     $('prev').disabled = page === 0;
     $('next').disabled = (page + 1) * PAGE >= total;
     const changes=typed();
@@ -430,12 +433,17 @@
     return cell;
   }
   const outfitNames=new Map(outfitGallery.map(([id,name])=>['outfit:'+id,name.toLowerCase()]));
+  let indexedPool,searchRows,lastQuery,lastMatches;
   const matchPool=q=>{
-    const terms=q.toLowerCase().replace('#','').trim().split(/\s+/);
-    return studio.itemPool(pool).filter(x=>{
-      const title=x.replaceAll('_',' ').replace(':',' ')+' '+studio.searchText(x)+' '+(outfitNames.get(x)||'');
-      return terms.every(term=>title.includes(term));
-    });
+    const items=studio.itemPool(pool),query=q.toLowerCase().replace('#','').trim();
+    if(indexedPool!==items){
+      indexedPool=items;lastQuery=null;
+      searchRows=items.map(x=>x.replaceAll('_',' ').replace(':',' ')+' '+studio.searchText(x)+' '+(outfitNames.get(x)||''));
+    }
+    if(query===lastQuery)return lastMatches;
+    const terms=query.split(/\s+/);
+    lastQuery=query;
+    return lastMatches=items.filter((_,i)=>terms.every(term=>searchRows[i].includes(term)));
   };
   Locker.search=(list,q)=>{
     for(const t of matchPool(q).slice(0,40)){
@@ -572,7 +580,12 @@
     for(const [key,node] of Object.entries(sections))if(node)node.hidden=key!==name;
     studio.render(name);
     Locker.motion.play(sections[name],[{opacity:.35,translate:'0 10px'},{opacity:1,translate:'0 0'}],260);
-    Locker.active((['discover','history','tracker','combos','timeline','compare','smart'].includes(name)?'Discover':null)||({colours:'Mutate',features:'Mutate',experiments:'Mutate',mutation:'Mutate',home:'Home',wishlist:'Wishlist',journal:'Journal',studio:'Studio',looks:'Fits',stars:'Favourites',lab:'Lab',database:'Database',photo:'Photo',backups:'Backups',activity:'Activity'})[name]||'Wardrobe');
+    Locker.active(({
+      showroom:'Showroom',creators:'Creators',challenge:'Challenge',compatibility:'Compatibility',
+      discover:'Discover',history:'Discover',tracker:'Discover',combos:'Discover',timeline:'Timeline',compare:'Compare',smart:'Discover',
+      colours:'Mutate',features:'Mutate',experiments:'Mutate',mutation:'Mutate',home:'Home',wishlist:'Wishlist',journal:'Journal',
+      studio:'Studio',looks:'Fits',outfits:'Outfits',stars:'Favourites',lab:'Lab',database:'Database',photo:'Photo',backups:'Backups',activity:'Activity'
+    })[name]||'Wardrobe');
     mode='all';field.value='';$('picker').querySelector('.heading').after(field);
     if(name==='manual')$('manual').open=true;
     if(name==='outfits')outfits.show();

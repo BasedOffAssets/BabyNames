@@ -95,17 +95,7 @@ function installAppearance(ctx,mutation){
     const pic=el('img');pic.alt=title;pic.loading='lazy';pic.decoding='async';pic.src=url;
     return pic;
   }
-  async function sample(url){
-    const r=await fetch(url,{cache:'force-cache',credentials:'omit'});
-    if(!r.ok)throw Error();
-    const image=await createImageBitmap(await r.blob());
-    try{
-      const canvas=el('canvas');canvas.width=canvas.height=64;
-      const pen=canvas.getContext('2d');
-      pen.drawImage(image,0,0,64,64);
-      return pen.getImageData(0,0,64,64).data;
-    }finally{image.close();}
-  }
+  const sample=readSample;
   let colours=[0x91a6f7,0x292145,0x9ef0d7,0xf7d03c],active=0,feature='face_proportion',epoch=0;
   const stored=read('colourSets',[]);
   const saved=Array.isArray(stored)?stored.filter(s=>s&&typeof s.name==='string'&&typeof s.code==='string'&&parsePalette(s.code)):[];
@@ -307,4 +297,24 @@ function installAppearance(ctx,mutation){
     epoch++;update=({colours:lab,features:explorer,experiments})[name](box);
     return ()=>{epoch++;update=null;};
   },edited(){update?.();}};
+}
+
+// Keep at most 1 MiB of reduced preview pixels in this page's memory.
+const sampleCache=new Map();
+async function readSample(url,signal){
+  if(sampleCache.has(url)){
+    const hit=sampleCache.get(url);
+    sampleCache.delete(url);sampleCache.set(url,hit);return hit;
+  }
+  const r=await fetch(url,{cache:'force-cache',credentials:'omit',signal});
+  if(!r.ok)throw Error('Preview unavailable');
+  const image=await createImageBitmap(await r.blob());
+  try{
+    const canvas=document.createElement('canvas');canvas.width=canvas.height=64;
+    const pen=canvas.getContext('2d');pen.drawImage(image,0,0,64,64);
+    const pixels=pen.getImageData(0,0,64,64).data;
+    sampleCache.set(url,pixels);
+    if(sampleCache.size>64)sampleCache.delete(sampleCache.keys().next().value);
+    return pixels;
+  }finally{image.close();}
 }

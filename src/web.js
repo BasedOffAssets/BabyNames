@@ -30,8 +30,9 @@ const previewUrl = ({ gender, style, option_ids }) => {
 // Only the fitting room uses the editor. Keep preferences on every page.
 const readScript = name => fs.readFileSync(path.join(__dirname, name), 'utf8');
 const SHARED = [readScript('motion.js'),readScript('locker.js')].join('\n;\n');
-const EDITOR = [SHARED, readScript('outfits.js'), readScript('collection.js'), readScript('wardrobe.js'), readScript('mutation.js'), readScript('appearance.js'), readScript('discover.js'), readScript('extras.js'), readScript('studio.js'), readScript('client.js')].join('\n;\n');
-const SCRIPT_HASHES = [SHARED, EDITOR].map(script => "'sha256-" + sha(script).toString('base64') + "'").join(' ');
+const EXHIBIT = readScript('exhibit.js');
+const EDITOR = [SHARED, EXHIBIT, readScript('showroom.js'), readScript('outfits.js'), readScript('collection.js'), readScript('wardrobe.js'), readScript('mutation.js'), readScript('appearance.js'), readScript('discover.js'), readScript('extras.js'), readScript('studio.js'), readScript('client.js')].join('\n;\n');
+const SCRIPT_HASHES = [SHARED, EDITOR, EXHIBIT].map(script => "'sha256-" + sha(script).toString('base64') + "'").join(' ');
 // Known item IDs, keyed by "gender-style".
 const CATALOG = require('./catalog.json');
 
@@ -86,12 +87,12 @@ function scanFinds(avatar) {
 
 const note = message => message ? `<p class="msg${/^(Bitmoji confirms|Token saved|Look saved|Look deleted)/.test(message) ? ' good' : ''}" role="status">${esc(message)}</p>` : '';
 
-const page = (body, { narrow = false, editor = false, action = '' } = {}) => `<!doctype html><html lang="en"><head><meta charset="utf-8">
+const page = (body, { narrow = false, editor = false, gallery = false, action = '' } = {}) => `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 40 40%27%3E%3Crect width=%2740%27 height=%2740%27 rx=%278%27/%3E%3Cpath fill=%27white%27 d=%27M13 6h8l-7 21h15l-3 7H4zM25 6h8l-5 16h-8z%27/%3E%3C/svg%3E"><title>Locker · Bitmoji studio</title><meta name="description" content="A private panel for changing the item IDs on your own Bitmoji.">
 <link rel="manifest" href="/app.webmanifest"><link rel="apple-touch-icon" href="/locker-192.png"><meta name="theme-color" content="#0b0b0d"><style>${CSS}\n.panel:has(#finds:target) nav a[href="#finds"]{color:var(--accent);border-color:currentColor}</style></head><body>
-<header class="top"><div class="top-in"><h1><svg viewBox="0 0 36 32" width="36" height="32" fill="currentColor" aria-hidden="true"><path d="M10 2h9l-8 21h10l-3 7H0zm13 0h9l-6 17h-9zm3 21h9l-3 7h-9z"/></svg>LOCKER</h1><span class="brand">Studio / 10</span>${action}</div></header>
+<header class="top"><div class="top-in"><h1><svg viewBox="0 0 36 32" width="36" height="32" fill="currentColor" aria-hidden="true"><path d="M10 2h9l-8 21h10l-3 7H0zm13 0h9l-6 17h-9zm3 21h9l-3 7h-9z"/></svg>LOCKER</h1><span class="brand">Studio / 11</span>${action}</div></header>
 <main${narrow ? ' class="narrow"' : ''}>
-${body}</main><script>${editor ? EDITOR : SHARED}</script></body></html>`;
+${body}</main><script>${gallery ? EXHIBIT : editor ? EDITOR : SHARED}</script></body></html>`;
 
 const scanner = require('./scanner');
 const scanLink = '<a href="/scanner" style="margin-left:auto;padding:12px 4px">Scanner</a>';
@@ -394,7 +395,7 @@ ${state.token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) : ''
 
   const send = (res, status, html, extra = {}) => {
     const auth=sessions.get(sessionId(res.req));
-    if(auth && typeof html==='string' && html.startsWith('<!doctype html>')){
+    if(auth && typeof html==='string' && !html.includes('<section id="exhibit"') && html.startsWith('<!doctype html>')){
       const hidden='<input type="hidden" name="_csrf" value="'+auth.csrf+'">';
       html=html.replace('<head>','<head><meta name="csrf" content="'+auth.csrf+'">')
         .replace(/<form\b[^>]*method="post"[^>]*>/g,tag=>tag+hidden);
@@ -439,6 +440,13 @@ ${state.token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) : ''
         return send(res,403,page('<p>Open Locker directly and try again.</p><a href="/">Reload</a>'));
       }
       if(!/^application\/x-www-form-urlencoded(?:;|$)/i.test(req.headers['content-type']||''))return send(res,415,'Unsupported form');
+    }
+    if(req.method==='GET' && path==='/gallery'){
+      const options=Object.fromEntries(Object.entries(CATALOG).map(([style,groups])=>[style,
+        Object.fromEntries(['hat','glasses','hair','hair_tone','pupil_tone','brow_tone','outfit'].filter(k=>groups[k]?.length).map(k=>[k,groups[k].slice(0,24)]))
+      ]));
+      const viewer='<section id="exhibit" class="workpage"><p>Open a complete collection link to view looks.</p></section><script type="application/json" id="remixOptions">'+JSON.stringify(options)+'</script>';
+      return send(res,200,page(viewer,{gallery:true}),{'Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex'});
     }
     if(req.method==='GET' && path==='/security')return signedIn(req)?send(res,200,securityPage('',req)):send(res,401,loginForm('Sign in, then open the shield icon for Security.'));
     if (req.method === 'GET' && path === '/') {

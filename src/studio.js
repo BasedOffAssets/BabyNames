@@ -24,7 +24,7 @@ function installStudio(ctx){
     const n=el('label','control',title);n.append(node);return n;
   }
   function preview(values){
-    const pic=el('img','preview');pic.alt='Avatar preview';pic.loading='lazy';pic.src=lookWith(values).href;
+    const pic=el('img','preview');pic.alt='Avatar preview';pic.loading='lazy';pic.decoding='async';pic.src=lookWith(values).href;
     return pic;
   }
   function stage(values,style){
@@ -53,7 +53,7 @@ function installStudio(ctx){
   const post=body=>request('/backups',{method:'POST',body:new URLSearchParams({...body,_csrf:document.querySelector('meta[name="csrf"]').content})});
   const discovery={discover:'Rarity inspector',history:'Catalogue time machine',tracker:'New item tracker',combos:'Combination finder',timeline:'Avatar timeline',compare:'Before & after',smart:'Smart search'};
   const extras={plus:'Plus',bedroom:'My room',binder:'Card binder',labPlus:'Remix lab',match:'Photo match',signals:'Rare finds',past:'Time machine',profile:'Profile',debug:'Diagnostics',app:'Install & offline'};
-  const specials={...extras,museum:'Collection museum',dna:'Avatar DNA',mix:'Stylist',room:'Showroom',god:'God Mode',inspector:'Inspector',cards:'Trading cards',book:'Lookbook',research:'Research'};
+  const specials={...extras,museum:'Collection museum',dna:'Avatar DNA',mix:'Stylist',room:'Scene settings',god:'God Mode',inspector:'Inspector',cards:'Trading cards',book:'Lookbook',research:'Research'};
   const historic=[{"category":"outfit","id":1017862,"title":"bareft04","collection":"Forever 21"},{"category":"outfit","id":1017896,"title":"bareft04 hat","collection":"Forever 21"},{"category":"outfit","id":1017883,"title":"bareft04b","collection":"Forever 21"},{"category":"outfit","id":1017897,"title":"bareft04b hat","collection":"Forever 21"},{"category":"outfit","id":1017885,"title":"bareft04c","collection":"Forever 21"},{"category":"outfit","id":1017898,"title":"bareft04c hat","collection":"Forever 21"},{"category":"outfit","id":1017863,"title":"bareft05","collection":"Forever 21"},{"category":"outfit","id":1017887,"title":"bareft05b","collection":"Forever 21"},{"category":"outfit","id":1017888,"title":"bareft05c","collection":"Forever 21"},{"category":"outfit","id":1017864,"title":"bareft06","collection":"Forever 21"},{"category":"outfit","id":1017899,"title":"bareft06 hat","collection":"Forever 21"},{"category":"outfit","id":1017889,"title":"bareft06b","collection":"Forever 21"},{"category":"outfit","id":1017900,"title":"bareft06b hat","collection":"Forever 21"},{"category":"outfit","id":1017891,"title":"bareft06c","collection":"Forever 21"},{"category":"outfit","id":1017901,"title":"bareft06c hat","collection":"Forever 21"},{"category":"outfit","id":923271,"title":"baresm4","collection":"Steve Madden"},{"category":"outfit","id":944134,"title":"baresm4b","collection":"Steve Madden"},{"category":"outfit","id":923273,"title":"baresm5","collection":"Steve Madden"},{"category":"outfit","id":944135,"title":"baresm5b","collection":"Steve Madden"},{"category":"outfit","id":923275,"title":"baresm6","collection":"Steve Madden"},{"category":"outfit","id":944136,"title":"baresm6b","collection":"Steve Madden"},{"category":"outfit","id":971782,"title":"Batman","collection":"Batman v Superman"},{"category":"outfit","id":971785,"title":"Superman","collection":"Batman v Superman"},{"category":"outfit","id":971786,"title":"Wonder Woman","collection":"Batman v Superman"},{"category":"outfit","id":1017859,"title":"bareft01","collection":"Forever 21"},{"category":"outfit","id":1017874,"title":"bareft01b","collection":"Forever 21"},{"category":"outfit","id":1017875,"title":"bareft01c","collection":"Forever 21"},{"category":"outfit","id":1017860,"title":"bareft02","collection":"Forever 21"},{"category":"outfit","id":1017893,"title":"bareft02 hat","collection":"Forever 21"},{"category":"outfit","id":1017876,"title":"bareft02b","collection":"Forever 21"},{"category":"outfit","id":1017894,"title":"bareft02b hat","collection":"Forever 21"},{"category":"outfit","id":1017878,"title":"bareft02c","collection":"Forever 21"},{"category":"outfit","id":1017895,"title":"bareft02c hat","collection":"Forever 21"},{"category":"outfit","id":1017861,"title":"bareft03","collection":"Forever 21"},{"category":"outfit","id":1017881,"title":"bareft03b","collection":"Forever 21"},{"category":"outfit","id":1017882,"title":"bareft03c","collection":"Forever 21"},{"category":"outfit","id":975592,"title":"barebm18c","collection":"Fall Fashion"},{"category":"outfit","id":923267,"title":"baresm1","collection":"Steve Madden"},{"category":"outfit","id":944142,"title":"baresm1b","collection":"Steve Madden"},{"category":"outfit","id":923268,"title":"baresm2","collection":"Steve Madden"},{"category":"outfit","id":944143,"title":"baresm2b","collection":"Steve Madden"},{"category":"outfit","id":923270,"title":"baresm3","collection":"Steve Madden"},{"category":"outfit","id":944144,"title":"baresm3b","collection":"Steve Madden"},{"category":"outfit","id":944145,"title":"baresm3c","collection":"Steve Madden"},{"category":"outfit","id":957105,"title":"barejo4","collection":"Joie"},{"category":"outfit","id":957109,"title":"barejo4b","collection":"Joie"},{"category":"outfit","id":957110,"title":"barejo4c","collection":"Joie"},{"category":"outfit","id":957106,"title":"barejo5","collection":"Joie"},{"category":"outfit","id":957113,"title":"barejo5c","collection":"Joie"},{"category":"outfit","id":957107,"title":"barejo6","collection":"Joie"},{"category":"outfit","id":957114,"title":"barejo6b","collection":"Joie"},{"category":"outfit","id":944137,"title":"barejo1b","collection":"Joie"},{"category":"outfit","id":944138,"title":"barejo1c","collection":"Joie"},{"category":"outfit","id":944139,"title":"barejo1d","collection":"Joie"},{"category":"outfit","id":901027,"title":"barejo2","collection":"Joie"},{"category":"outfit","id":944140,"title":"barejo2b","collection":"Joie"},{"category":"outfit","id":944141,"title":"barejo2c","collection":"Joie"},{"category":"outfit","id":901028,"title":"barejo3","collection":"Joie"},{"category":"outfit","id":901029,"title":"barett1","collection":"Tanya Taylor"},{"category":"outfit","id":901030,"title":"barett2","collection":"Tanya Taylor"},{"category":"outfit","id":901031,"title":"barett3","collection":"Tanya Taylor"},{"category":"outfit","id":901032,"title":"barewm1","collection":"W Magazine"},{"category":"outfit","id":901033,"title":"barewm2","collection":"W Magazine"},{"category":"outfit","id":901034,"title":"barewm3","collection":"W Magazine"},{"category":"outfit","id":901021,"title":"barebg1","collection":"Bergdorf Goodman"},{"category":"outfit","id":901022,"title":"barebg2","collection":"Bergdorf Goodman"},{"category":"outfit","id":901023,"title":"barebg3","collection":"Bergdorf Goodman"},{"category":"outfit","id":901024,"title":"barebg4","collection":"Bergdorf Goodman"}];
   const sky={Aurora:'#166559',Galaxy:'#352454',Lightning:'#304469',Snowfall:'#405567',Neon:'#65204d'};
   let refresh;
@@ -211,14 +211,13 @@ function installStudio(ctx){
   document.body.append(css);
   const nav=el('nav','nightnav');nav.setAttribute('aria-label','Avatar tools');
   const hubs={
-    Home:{home:'Overview',museum:'Museum',cards:'Trading cards',room:'Showroom',dna:'Avatar DNA',mix:'Stylist',book:'Lookbook'},
-    Wardrobe:{picker:'Items',outfits:'Outfits',studio:'Equipped',manual:'Exact IDs',finds:'Worn finds',stars:'Favourites',wishlist:'Wishlist',mix:'Stylist'},
-    Studio:{god:'God Mode',dna:'Avatar DNA',inspector:'Inspector',room:'Showroom',photo:'Photo',mutation:'Mutation',colours:'Colours',features:'Features',experiments:'Tests',lab:'Lab',cards:'Trading cards',book:'Lookbook'},
-    Discover:{discover:'Rarity',research:'Research',database:'Database',tracker:'Tracker',history:'Time machine',smart:'Search',combos:'Combos',scan:'Scanner',results:'Results'},
-    Vault:{looks:'Fits',museum:'Museum',cards:'Trading cards',book:'Lookbook',journal:'Journal',timeline:'Timeline',compare:'Compare',backups:'Backups',activity:'Activity',results:'Saved IDs'}
+    Wardrobe:{picker:'Items',home:'Overview',outfits:'Outfits',studio:'Equipped',manual:'Exact IDs',finds:'Worn finds',stars:'Favourites',wishlist:'Wishlist',mix:'Stylist'},
+    Discover:{discover:'Rarity',compatibility:'Compatibility',research:'Research',database:'Database',tracker:'Tracker',history:'Time machine',smart:'Search',combos:'Combos',scan:'Scanner',results:'Results'},
+    Studio:{god:'God Mode',dna:'Avatar DNA',inspector:'Inspector',room:'Scene settings',photo:'Photo',mutation:'Mutation',colours:'Colours',features:'Features',experiments:'Tests',lab:'Lab',cards:'Trading cards',book:'Lookbook'},
+    Collection:{showroom:'Showroom',creators:'Creator collections',challenge:'Daily challenge',looks:'Fits',museum:'Museum',cards:'Trading cards',book:'Lookbook',journal:'Journal',timeline:'Timeline',compare:'Compare',backups:'Backups',activity:'Activity',results:'Saved IDs'}
   };
   const railButtons=[...document.querySelectorAll('.rail button[data-name]')];
-  let section='Home';
+  let section='Wardrobe';
   for(const b of railButtons){
     const k=b.dataset.name,i=[...Object.keys(hubs),'Settings'].indexOf(k);
     b.hidden=i<0;b.style.setProperty('--order',String(i));
@@ -229,7 +228,7 @@ function installStudio(ctx){
   narrowScreen?.addEventListener?.('change',()=>{if(tab)subnav(tab);});
   Locker.active=name=>previousActive(section||name);
   function subnav(name){
-    if(!Object.hasOwn(hubs[section],name))section=Object.keys(hubs).find(k=>Object.hasOwn(hubs[k],name))||'Home';
+    if(!Object.hasOwn(hubs[section],name))section=Object.keys(hubs).find(k=>Object.hasOwn(hubs[k],name))||'Wardrobe';
     document.body.classList.toggle('printMode',['cards','book'].includes(name));
     document.body.classList.toggle('plusFull',['bedroom','binder','app','debug','profile','plus','past','signals'].includes(name));
     nav.replaceChildren();
@@ -605,7 +604,9 @@ function installStudio(ctx){
     }).catch(()=>status.textContent='Catalogue unavailable. Reopen Research to retry.');
   }
   const pages={museum,dna,mix,room,god,inspector,cards:b=>collectible(b,false),book:b=>collectible(b,true),research};
-  const names={...specials,...discovery,colours:'Colour Lab',features:'Feature Explorer',experiments:'Experiments',mutation:'Mutation Lab',home:'Your locker',wishlist:'Wishlist',journal:'Journal',lab:'The Lab',database:'Item database',photo:'Photo studio',backups:'Backups',activity:'Activity'};
+  let showroom;
+  const rooms={showroom:'Interactive showroom',creators:'Creator collections',challenge:'Daily challenge',compatibility:'Compatibility inspector'};
+  const names={...rooms,...specials,...discovery,colours:'Colour Lab',features:'Feature Explorer',experiments:'Experiments',mutation:'Mutation Lab',home:'Your locker',wishlist:'Wishlist',journal:'Journal',lab:'The Lab',database:'Item database',photo:'Photo studio',backups:'Backups',activity:'Activity'};
   for(const name of Object.keys(names)){const n=el('section','workpage');n.hidden=true;sections[name]=n;panel.append(n);}
   const paper=el('div','poster','LOCKER');paper.setAttribute('aria-hidden','true');look.prepend(paper);
   const scenes={...sky,Carbon:'#18191c',Chalk:'#787978',Merlot:'#4d202f',Harbour:'#24354b',Pine:'#20362f',Dusk:'#4c394b'};
@@ -659,7 +660,7 @@ function installStudio(ctx){
     const note=input('text',record.note||'','Private note'),tags=input('text',record.tags||'','Tags');
     note.maxLength=240;tags.maxLength=100;
     editor.append(field('Brand',brand),field('Colour name or HEX',colour),field('Note',note),field('Tags · separate with commas',tags),button('Save notes',()=>{
-      annotated[tag]={note:note.value,tags:tags.value,colour:colour.value,brand:brand.value};write('annotations',annotated);editor.open=false;
+      annotated[tag]={note:note.value,tags:tags.value,colour:colour.value,brand:brand.value};write('annotations',annotated);mergedPool=null;editor.open=false;
     }));
     box.append(editor);
     box.append(button('Inspect listing history',()=>{dialog.close();route('#discover');sections.discover.querySelector('input')?.dispatchEvent(new CustomEvent('lookup',{detail:tag}));}));
@@ -1063,10 +1064,14 @@ function installStudio(ctx){
     const seq=++revision;tab=name;cleanup?.();cleanup=null;
     for(const [key] of entries(names))if(key!==name)sections[key].replaceChildren();
     if(!Object.hasOwn(names,name))return;
-    const box=sections[name];box.replaceChildren(el('p','tag','Locker / 04'),el('h2','',names[name]));
+    const box=sections[name];box.replaceChildren(el('p','tag','Locker / 11'),el('h2','',names[name]));
     if(Object.hasOwn(extras,name)){cleanup=plus.render(name,box);return;}
     if(Object.hasOwn(pages,name)){cleanup=pages[name](box);return;}
     if(['home','journal','wishlist'].includes(name))return personal[name](box);
+    if(Object.hasOwn(rooms,name)){
+      showroom ||= installShowroom(ctx,{group,desc,head,select,input,preview,stage});
+      cleanup=showroom.render(name,box);return;
+    }
     if(Object.hasOwn(discovery,name)){
       mutation ||= installMutation(ctx);
       cleanup=renderDiscovery(name,box,ctx,{group,head,desc,input,select,preview,stage,day,request,allRows,mutation});

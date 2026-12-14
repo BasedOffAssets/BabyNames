@@ -1,5 +1,6 @@
+global.window={addEventListener(){}};
 const fs=require('fs'),assert=require('node:assert/strict');
-const {installStudio,mergeWardrobe,lockerGradient}=new Function(['outfits.js','wardrobe.js','studio.js'].map(x=>fs.readFileSync(require('node:path').join(__dirname,x),'utf8')).join('\n;\n')+'\nreturn {installStudio,mergeWardrobe,lockerGradient}')();
+const {installStudio,mergeWardrobe,lockerGradient}=new Function(['outfits.js','wardrobe.js','extras.js','exhibit.js','showroom.js','studio.js'].map(x=>fs.readFileSync(require('node:path').join(__dirname,x),'utf8')).join('\n;\n')+'\nreturn {installStudio,mergeWardrobe,lockerGradient}')();
 assert.deepEqual(lockerGradient('#000000','#ffffff',3),[0,8421504,16777215]);
 const rows=[{key:'hat',id:1,first:'2025-01-10',title:'Baseball cap',collection:'Club',missing:'2025-10-01'}];
 const current={hat:2,top:6,outfit:8,top_tone1:1,top_tone2:8};
@@ -16,20 +17,20 @@ function el(tag,cls='',textContent=''){
 }
 const button=(t,fn,c)=>Object.assign(el('button',c,t),{onclick:fn});
 const storage={},read=(k,d)=>storage[k]??d,write=(k,v)=>storage[k]=v;
-global.document={querySelector:()=>el('div'),querySelectorAll:()=>[],getElementById:()=>el('div')};
+global.document={addEventListener(){},body:el('body'),documentElement:el('html'),querySelector:()=>el('div'),querySelectorAll:()=>[],getElementById:()=>el('div')};
 global.fetch=async path=>({ok:true,json:async()=>path==='/database'?rows:{entries:[{time:Date.now(),values:current,style:'1-5'}]}});
 const sections={},dialog=el('dialog'),locked=new Set(['hat']);
 let edits={};
-const ctx={Locker:{$:()=>el('div'),prefs:{}},el,button,read,write,tell:console.log,open:()=>dialog,dialog,download(){},allowed:new Set(Object.keys(current)),lookWith:()=>new URL('https://example.org/'),words:String,typed:()=>edits,replace:v=>{edits=v},choose(){},current,locked,look:el('div'),img:el('img'),saved:'',thumb:()=>el('img'),panel:el('div'),sections,route(){},known,styleKey:'1-5',inspect(){},confirmed};
+const ctx={Locker:{active(){},$:()=>el('div'),prefs:{}},el,button,read,write,tell:console.log,open:()=>dialog,dialog,download(){},allowed:new Set(Object.keys(current)),lookWith:()=>new URL('https://example.org/'),words:String,typed:()=>edits,replace:v=>{edits=v},choose(){},current,locked,look:el('div'),img:el('img'),saved:'',thumb:()=>el('img'),panel:el('div'),sections,route(){},known,styleKey:'1-5',inspect(){},confirmed};
 const studio=installStudio(ctx);
 const find=t=>all.findLast(n=>n.textContent===t),tick=()=>new Promise(resolve=>setImmediate(resolve));
 (async()=>{
- studio.render('home');await tick();assert(find('Today’s pick'));assert(all.some(n=>n.children.includes('Baseball cap')));
+ studio.render('home');await tick();assert(find('Today’s pick'));assert(find('Daily challenge'));assert(find('Showroom'));
  studio.render('lab');const palette=all.findLast(n=>n['aria-label']==='Palette');palette.value='Halloween';palette.onchange();
  await find('Generate look').onclick();assert(!edits.hat);assert([3000008,3000012,1018794].includes(edits.outfit));
  find('Blend across layers').onclick();assert.equal(edits.top_tone1,0x151515);assert.equal(edits.top_tone2,0xeeeeee);
  studio.render('database');await tick();assert(find('Archive & missing'));find('Archive & missing').onclick();assert(all.some(n=>n.textContent.startsWith('1 item ·')));
- assert(studio.searchText('hat:1').includes('club'));
+ assert(studio.searchText('hat:1').includes('club'));assert(studio.searchText('hat:1').includes('baseball cap'));
  for(let i=1;i<=7;i++){
    studio.personal.actions(dialog,'hat',i);
    find('Add to comparison').onclick();

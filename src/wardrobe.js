@@ -89,7 +89,7 @@ function installWardrobe(ctx,ui){
     for(const [label,count,to] of [['Saved',fits.length,'looks'],['Favourites',stars.length,'stars'],['Wishlist',wish.size,'wishlist'],['Presets',presets.filter(p=>p.style===styleKey).length,'journal']]){
       const b=go('',to),num=el('strong','',String(count));b.append(num,label);stats.append(b);ctx.Locker?.motion?.count(num,count);
     }
-    box.append(stats);
+    box.append(stats,group(go('Showroom','showroom'),go('Creator collections','creators'),go('Daily challenge','challenge'),go('Compatibility','compatibility'),go('Smart search','smart')));
     const now=new Date(),seed=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/86400000;
     const ids=known.outfit?.filter(id=>id>0)||[];
     const [id,name]=ids.length?[ids[seed%ids.length],'Outfit #'+ids[seed%ids.length]]:outfitGallery[seed%outfitGallery.length];

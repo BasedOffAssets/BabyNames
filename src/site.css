@@ -698,3 +698,34 @@ html:is([data-motion=off],[data-motion=minimal]) .loft * ,html:is([data-motion=o
 .workpage .plusGrid button,.workpage .bound button{max-width:100%;overflow-wrap:anywhere}
 .loft .furniture button:focus-visible{outline:3px solid white;outline-offset:3px}
 @media(max-width:380px){.inside .bench .nightnav button{font-size:12px;padding-inline:7px}.inside .bench .nightnav select{width:42%;min-width:72px}}
+
+/* Showroom */
+.showFloor{--beam:#ab92ff;--spot:55%;position:relative;isolation:isolate;overflow:hidden;touch-action:pan-y;height:clamp(255px,43vh,485px);margin:18px 0;border-radius:22px;border:1px solid var(--line);background:radial-gradient(ellipse at var(--spot) 0%,color-mix(in srgb,var(--beam) 49%,#11121c),transparent 70%),linear-gradient(#131421 72%,#272736 72%,#10111b)}
+.showFloor[data-light=ice]{--beam:#60cfff}
+.showFloor[data-light=amber]{--beam:#ffae63}
+.showFloor[data-light=mint]{--beam:#7fffc1}
+.showFloor:before,.showFloor:after{content:'';position:absolute;inset:0;pointer-events:none;z-index:-1}
+.showFloor:before{background:radial-gradient(ellipse 48% 10% at 50% 84%,var(--beam),transparent),linear-gradient(90deg,transparent 49%,#ffffff0c 50%,transparent 51%);background-size:100% 100%,20% 72%}
+.showFloor:after{background:linear-gradient(transparent,#ffffff14);clip-path:polygon(calc(var(--spot) - 6%) 0,calc(var(--spot) + 6%) 0,85% 84%,15% 84%)}
+.showFloor .podium,.showFloor .podium:hover{position:absolute;inset:15% 0 14% auto;width:26%;padding:0;border:0;background:none;opacity:.7}
+.showFloor .podium[data-side="-1"]{left:0}
+.showFloor .podium[data-side="0"]{inset:4% 25% 9%;width:50%;z-index:2;opacity:1}
+.showFloor .podium:before{content:'';position:absolute;bottom:2%;left:5%;width:90%;height:9%;border-radius:50%;background:#222333;border:1px solid var(--beam);box-shadow:0 6px #14141e,0 7px var(--beam),0 12px 32px #080816}
+.showFloor .podium img.preview{position:relative;display:block;width:100%;height:94%;margin:0;object-fit:contain;background:none;filter:drop-shadow(0 12px 9px #0005)}
+.showFloor .podium:hover{opacity:1}
+.showLabel{display:block;text-align:center;overflow-wrap:anywhere}
+.showStrip{display:flex;gap:8px;overflow:auto;padding:5px 0 14px}
+.showStrip button{flex:none;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.showStrip [aria-pressed=true],.findGrid .findCard[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:-3px}
+#exhibit{max-width:1000px;padding:32px;margin:auto}
+#exhibit h2{overflow-wrap:anywhere}
+@supports(content-visibility:auto){
+ .findGrid>.findCard,.faceGrid>.faceTile,.snapshot{content-visibility:auto;contain-intrinsic-size:auto 270px}
+ .tiles>.cell{content-visibility:auto;contain-intrinsic-size:auto 185px}
+}
+.rail button[data-name]{order:0;min-width:0}
+@media(min-width:761px){.inside .rail{bottom:auto;top:50%;transform:translateY(-50%);max-height:calc(100dvh - 140px);border:1px solid var(--line);border-left:0;border-radius:0 20px 20px 0;box-shadow:0 8px 20px #0002}}
+@media(max-width:760px){.inside .rail button[data-name]{flex:1 1 0;font-size:clamp(9px,2.5vw,11px)}}
+#exhibit .entryPreview{display:block;margin:auto;object-fit:contain;width:100%;height:275px;background:#e7e8ed;border-radius:14px}
+#exhibit .testRow{margin-top:24px}
+#exhibit .testRow input{max-width:100%;margin:0 8px 10px 0}

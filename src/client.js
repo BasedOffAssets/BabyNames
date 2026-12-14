@@ -464,7 +464,19 @@
     if(mode==='search'&&field.parentElement!==rack)rack.insertBefore(field,bar);
     $('picker').hidden=true;renderLibrary();
   }
-  field.oninput=()=>{if(field.value){library('search');field.focus();}else{route('#picker');field.focus();}};
+  let searchTimer;
+  field.oninput=()=>{
+    clearTimeout(searchTimer);
+    if(!field.value){route('#picker');field.focus();return;}
+    searchTimer=setTimeout(async()=>{
+      const q=field.value;
+      if(!q||($('picker').hidden&&rack.hidden))return;
+      await studio.loadIndex();
+      if(field.value!==q||($('picker').hidden&&rack.hidden))return;
+      const focus=document.activeElement===field;
+      library('search');if(focus)field.focus();
+    },140);
+  };
   const camera=el('div','camera'), turnBar=document.querySelector('.turn');
   let zoom=1,panX=0,panY=0,pan=false,origin;
   function frame(scale=1,x=0,y=0){
@@ -550,16 +562,14 @@
   $('looks').prepend(share);
   const outfits=installOutfits({Locker,typed,replace,current,confirmed,lookWith,route,styleKey});
   panel.prepend(outfits.box);
-  const tabs=el('div','tools tabs');
-  tabs.append(button('Items',()=>route('#picker')),button('Outfits',()=>route('#outfits')),button('Equipped',()=>route('#studio')),button('Exact IDs',()=>route('#manual')),button('Worn finds',()=>route('#finds')));
-  panel.prepend(tabs);
+
   const sections={outfits:outfits.box,picker:$('picker'),looks:$('looks'),manual:$('manual'),finds:$('finds'),studio:equipped,stars:rack};
   const studio=installStudio({undoBtn,redoBtn,Locker,legacyHair,baseCatalog,form,el,button,read,write,tell,open,dialog,download,copy,allowed,lookWith,words,typed,replace,choose,current,locked,look,img,saved,thumb,panel,sections,route,known,discovered,styleKey,frame,inspect,confirmed});
   function route(hash){
+    clearTimeout(searchTimer);
     const name=Object.hasOwn(sections,hash.slice(1))?hash.slice(1):'picker';
     if(!hash.startsWith('#try=')&&location.hash!=='#'+name)history.replaceState(null,'','#'+name);
     for(const [key,node] of Object.entries(sections))if(node)node.hidden=key!==name;
-    tabs.hidden=!['picker','outfits','studio','manual','finds'].includes(name);
     studio.render(name);
     Locker.motion.play(sections[name],[{opacity:.35,translate:'0 10px'},{opacity:1,translate:'0 0'}],260);
     Locker.active((['discover','history','tracker','combos','timeline','compare','smart'].includes(name)?'Discover':null)||({colours:'Mutate',features:'Mutate',experiments:'Mutate',mutation:'Mutate',home:'Home',wishlist:'Wishlist',journal:'Journal',studio:'Studio',looks:'Fits',stars:'Favourites',lab:'Lab',database:'Database',photo:'Photo',backups:'Backups',activity:'Activity'})[name]||'Wardrobe');
@@ -568,8 +578,7 @@
     if(name==='outfits')outfits.show();
     if(name==='studio')builder();
     if(name==='stars')library('stars');
-    if(name==='picker'){studio.loadIndex().then(()=>{if(mode==='search'&&field.value)renderLibrary();});show();field.placeholder='Search name, ID, brand, colour or tag';}
-    for(const [i,b] of [...tabs.children].entries())b.setAttribute('aria-pressed',String(['picker','outfits','studio','manual','finds'][i]===name));
+    if(name==='picker'){show();field.placeholder='Search name, ID, brand, colour or tag';}
     window.scrollTo(0,0);
   }
   Locker.route=route;

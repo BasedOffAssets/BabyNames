@@ -15,7 +15,7 @@ main:has(.shelf){min-height:0;padding-top:18px}
 .shelf~.actions{margin-bottom:9px}
 .motion-choice{margin-top:9px}
 .opening{min-height:calc(100dvh - 70px)}
-.opening aside{bottom:4%}
+.opening aside{bottom:max(4%,calc(100% - 78dvh + 52px));pointer-events:auto}.opening aside button{min-height:44px;background:#202128;color:white}.opening aside button:first-child{background:#d6ff38;color:#101014}
 .room{width:min(1100px,100%);margin:auto;justify-content:flex-start;padding:24px clamp(12px,3cqw,32px) max(32px,env(safe-area-inset-bottom));gap:15px}
 .roomHeading small,.specs>small,.room .volume small{color:var(--acid)}
 .roomHeading h1,.specs h1{margin-top:9px;line-height:1.08;font-size:clamp(38px,5.5cqw,64px)}

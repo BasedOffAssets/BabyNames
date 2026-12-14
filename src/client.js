@@ -16,6 +16,26 @@
     if(ID.test(direct))pairs.push(['outfit',direct]);
     return Object.fromEntries(pairs.filter(([k, v]) => k && !FIXED.includes(k) && ID.test(v ?? '')));
   };
+  // Keep decoded thumbnail references across page changes. Never persist preview URLs.
+  const hotImages=new Map();
+  function thumbnail(pic,url){
+    pic.decoding='async';
+    pic.fetchPriority='low';
+    const cached=hotImages.get(url);
+    if(cached)hotImages.delete(url);
+    const keep=()=>{
+      if(!pic.naturalWidth)return;
+      const retained=pic.cloneNode(false);
+      retained.loading='eager';
+      hotImages.set(url,retained);
+      if(hotImages.size>72)hotImages.delete(hotImages.keys().next().value);
+    };
+    if(cached)hotImages.set(url,cached);
+    else pic.addEventListener('load',keep,{once:true});
+    if(cached)pic.loading='eager';
+    pic.src=cached?.src||url;
+  }
+  img.fetchPriority='high';
   const lookWith = changes => {
     const url = new URL(saved);
     for (const [k, v] of Object.entries(changes)) url.searchParams.set(k, v);
@@ -234,7 +254,7 @@
           tile.closest('.cell')?.remove();
           $('picker-info').textContent = `${base} Hidden ${++failed} with no picture.`;
         });
-        pic.src = url.href;
+        thumbnail(pic,url.href);
       }
       tile.append(pic, `${freshSet.has(id) ? '◆ ' : ''}${id === -1 ? 'None' : id}${worn.includes(id) ? ' ✓' : ''}`);
       tile.addEventListener('click', () => {
@@ -363,7 +383,7 @@
     const url=lookWith({...typed(),[key]:id});
     if(HEAD.test(key))url.pathname=url.pathname.replace(/body$/,'head');
     url.searchParams.set('scale',1);
-    pic.src=url.href;
+    thumbnail(pic,url.href);
     pic.onerror=()=>{pic.alt='No preview';if(prefs.hide)pic.closest('.tile')?.setAttribute('hidden','');};
     return pic;
   }
@@ -534,7 +554,7 @@
   tabs.append(button('Items',()=>route('#picker')),button('Outfits',()=>route('#outfits')),button('Equipped',()=>route('#studio')),button('Exact IDs',()=>route('#manual')),button('Worn finds',()=>route('#finds')));
   panel.prepend(tabs);
   const sections={outfits:outfits.box,picker:$('picker'),looks:$('looks'),manual:$('manual'),finds:$('finds'),studio:equipped,stars:rack};
-  const studio=installStudio({Locker,legacyHair,baseCatalog,form,el,button,read,write,tell,open,dialog,download,copy,allowed,lookWith,words,typed,replace,choose,current,locked,look,img,saved,thumb,panel,sections,route,known,discovered,styleKey,frame,inspect,confirmed});
+  const studio=installStudio({undoBtn,redoBtn,Locker,legacyHair,baseCatalog,form,el,button,read,write,tell,open,dialog,download,copy,allowed,lookWith,words,typed,replace,choose,current,locked,look,img,saved,thumb,panel,sections,route,known,discovered,styleKey,frame,inspect,confirmed});
   function route(hash){
     const name=Object.hasOwn(sections,hash.slice(1))?hash.slice(1):'picker';
     if(!hash.startsWith('#try=')&&location.hash!=='#'+name)history.replaceState(null,'','#'+name);

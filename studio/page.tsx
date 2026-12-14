@@ -2218,73 +2218,81 @@ export default function Locker() {
           </div>
         </div>
       </header>
-      {!wide && !modal && (
-        <Wings
-          deck={deck}
-          v={v}
-          rotate={R}
-          random={random}
-          tone={(n) => {
-            const fit = match(v, n, locks);
-            if (canon(fit) === canon(v))
-              toast("No closer colour on the unlocked pieces.");
-            else apply(fit);
-          }}
-        />
-      )}
-      <main className="wrap">
-        {live.notices.length > 0 && (
-          <p role="alert">{live.notices.join(" · ")}</p>
+      <div className="studioLayout">
+        {!wide && (
+          <Wings
+            deck={deck}
+            looks={[...s.saved, ...presets]}
+            preview={restore}
+            history={() => M("history")}
+            save={openSave}
+            stars={s.stars.length}
+            saved={s.saved.length}
+            v={v}
+            rotate={R}
+            random={random}
+            tone={(n) => {
+              const fit = match(v, n, locks);
+              if (canon(fit) === canon(v))
+                toast("No closer colour on the unlocked pieces.");
+              else apply(fit);
+            }}
+          />
         )}
-        {Object.keys(edits).length > 0 && (
-          <div className="draft">
-            <button disabled={sending} onClick={() => apply(live.current)}>
-              Reset to my avatar
-            </button>
-            {!["Wardrobe", "Studio"].includes(page) && (
-              <button disabled={sending} onClick={review}>
-                Apply to Bitmoji ↗
+        <main className="wrap">
+          {live.notices.length > 0 && (
+            <p role="alert">{live.notices.join(" · ")}</p>
+          )}
+          {Object.keys(edits).length > 0 && (
+            <div className="draft">
+              <button disabled={sending} onClick={() => apply(live.current)}>
+                Reset to my avatar
               </button>
-            )}
-          </div>
-        )}
-        <motion.div
-          key={page}
-          initial={ready ? { opacity: 0.6, y: 9 } : false}
-          animate={{ opacity: 1, y: 0 }}
-        >
-          {page !== "Home" && (
-            <div className="pageTitle row">
-              <h1>
-                {page}
-                <span>.</span>
-              </h1>
-              <button
-                onClick={() => {
-                  K("L2." + btoa(JSON.stringify(v)));
-                  M("code");
-                }}
-                className="id"
-              >
-                <ScanLine /> {dna(v)}
-              </button>
+              {!["Wardrobe", "Studio"].includes(page) && (
+                <button disabled={sending} onClick={review}>
+                  Apply to Bitmoji ↗
+                </button>
+              )}
             </div>
           )}
-          {page === "Home"
-            ? home()
-            : page === "Vault"
-              ? vault()
-              : page === "Collection"
-                ? collection()
-                : editor()}
-        </motion.div>
-        <footer>
-          <button onClick={() => M("data")}>{sync.status}</button>
-          <button onClick={() => M("data")}>
-            <Info /> Connected · Account settings
-          </button>
-        </footer>
-      </main>
+          <motion.div
+            key={page}
+            initial={ready ? { opacity: 0.6, y: 9 } : false}
+            animate={{ opacity: 1, y: 0 }}
+          >
+            {page !== "Home" && (
+              <div className="pageTitle row">
+                <h1>
+                  {page}
+                  <span>.</span>
+                </h1>
+                <button
+                  onClick={() => {
+                    K("L2." + btoa(JSON.stringify(v)));
+                    M("code");
+                  }}
+                  className="id"
+                >
+                  <ScanLine /> {dna(v)}
+                </button>
+              </div>
+            )}
+            {page === "Home"
+              ? home()
+              : page === "Vault"
+                ? vault()
+                : page === "Collection"
+                  ? collection()
+                  : editor()}
+          </motion.div>
+          <footer>
+            <button onClick={() => M("data")}>{sync.status}</button>
+            <button onClick={() => M("data")}>
+              <Info /> Connected · Account settings
+            </button>
+          </footer>
+        </main>
+      </div>
       {modal && (
         <Dialog
           close={() => {

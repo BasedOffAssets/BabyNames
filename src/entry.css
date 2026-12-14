@@ -436,3 +436,67 @@ footer i{margin-left:auto;width:70px;height:23px;background:repeating-linear-gra
  .picker label{width:40px;height:40px}
  .brand small{font-size:9px}
 }
+
+/* The artwork controls stay outside the sign-in form. */
+main{width:min(1140px,100%);grid-template-columns:1.06fr 1fr}
+.artwork{min-width:0;align-self:stretch;display:flex;flex-direction:column;gap:10px}
+.artwork aside{height:clamp(510px,68svh,690px);min-height:0;flex:1 0 auto;container-type:inline-size}
+form{width:min(84%,406px);padding:26px 0}
+h1{font-size:clamp(58px,5.8vw,85px);margin:.54em 0 .22em}
+p{margin-bottom:22px}
+fieldset{border:0;margin:0;padding:0;min-width:0}
+fieldset label{margin:0;cursor:pointer;position:relative}
+fieldset input{position:absolute;opacity:0;height:1px;width:1px;min-height:0;padding:0}
+fieldset input:focus-visible+span{outline:2px solid white;outline-offset:3px}
+.dest legend{font-size:14px;margin-bottom:9px}
+.dest{display:flex;flex-wrap:wrap;gap:5px}
+.dest span{display:block;padding:9px 10px;background:#222225;border:1px solid #35353b;border-radius:22px;color:#d5d5db;font-size:12px}
+.dest input:checked+span{background:#ffea22;color:#111;border-color:#ffea22;font-weight:800}
+.dest label:hover span{border-color:#ffea22}
+.ticket{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-top:26px;padding:16px 0 0;border-top:1px dashed #45454b;color:#afafb7;text-transform:uppercase;font:700 11px monospace;letter-spacing:.1em}
+.ticket span{color:#ffea22}
+.ticket i{width:20%;height:26px;background:repeating-linear-gradient(90deg,#949498 0 2px,transparent 2px 4px,#949498 4px 5px,transparent 5px 8px,#949498 8px 12px,transparent 12px 14px)}
+.patches{display:flex;align-items:center;justify-content:space-evenly;background:#202023;border:1px solid #36363b;border-radius:20px;padding:12px 6px;gap:4px}
+.patches legend{float:left;align-self:center;color:#ddd;font:700 11px monospace;letter-spacing:.12em;text-transform:uppercase}
+.patches label{display:grid;place-items:center;width:48px;height:48px;border-radius:12px}
+.patches label:has(:checked){background:#101011;box-shadow:inset 0 0 0 1px #ffffff80}
+.patch{display:grid;place-items:center;color:#111;background:#ffea22;border:3px solid white;box-shadow:0 3px 5px #0005;width:1.45em;aspect-ratio:1;border-radius:50%;font:900 24px/1 Arial;transform:rotate(-13deg);transition:scale .16s}
+.patch.heart{background:#ff9ac9;transform:rotate(13deg)}
+.patch.club{background:#141418;color:#fff;border-radius:.35em;width:3.2em;aspect-ratio:1.6;font:italic 13px Anton}
+.patch.bolt{background:#a5eeff;transform:rotate(16deg);border-radius:.35em}
+.patch.smile{background:#c1a0ff}
+.patches label:hover span{scale:1.12}
+.stickers{pointer-events:none;position:absolute;inset:0}
+.stickers .patch{display:none;position:absolute;font-size:clamp(22px,9cqw,54px);border-width:1cqw}
+.stickers .star{top:24%;left:14%}
+.stickers .heart{right:11%;top:12%}
+.stickers .club{left:5%;top:47%;font-size:clamp(15px,5cqw,32px);transform:rotate(10deg)}
+.stickers .bolt{right:7%;top:44%}
+.stickers .smile{bottom:7%;left:23%}
+.artwork:has(#pin-star:checked) .stickers .star,
+.artwork:has(#pin-heart:checked) .stickers .heart,
+.artwork:has(#pin-club:checked) .stickers .club,
+.artwork:has(#pin-bolt:checked) .stickers .bolt,
+.artwork:has(#pin-smile:checked) .stickers .smile{display:grid}
+@media(max-width:960px){.patches legend{max-width:64px}.dest span{padding:8px}.artwork .door{width:68%}}
+@media(max-width:760px){
+ main{grid-template-columns:1fr;gap:18px}
+ form{width:100%;padding:0 12px 16px}
+ .artwork aside{height:clamp(148px,23svh,222px);flex:none}
+ .artwork .door{width:53%}
+ .artwork{gap:7px}
+ .patches{padding:4px;border-radius:15px;gap:0}
+ .patches label{width:41px;height:42px}
+ .patches legend{font-size:10px}
+ .patches .patch{font-size:20px}
+ .patches .club{font-size:11px}
+ h1{font-size:clamp(32px,10.7vw,52px);margin:17px 0 9px}
+ p{margin-bottom:15px}
+ .dest span{font-size:11px;padding:8px 7px}
+ .dest{gap:4px}
+ .ticket{margin-top:18px}
+ .stickers .star{top:29%;left:10%}
+ .stickers .club{top:55%}
+ .stickers .smile{bottom:4%;left:26%}
+ .stickers .bolt{top:38%}
+}

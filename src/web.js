@@ -397,21 +397,24 @@ const entryCSS =
     "200 800",
   ) +
   fs.readFileSync(path.join(__dirname, "entry.css"), "utf8");
+const pass = require("./pass");
 const loginForm = (
   message,
 ) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101011"><title>Unlock Locker · Private studio</title><style>${entryCSS}</style></head>
 <body><main>
 <div class="spine" aria-hidden="true">LKR® / 03 <i></i> WARDROBE &nbsp; ✳ &nbsp; STUDIO &nbsp; ✳ &nbsp; COLLECTION</div>
-<aside aria-label="Locker artwork" role="radiogroup">${require("./editions")()}</aside>
+<div class="artwork"><aside aria-label="Locker artwork" role="radiogroup">${require("./editions")()}${pass.stickers}</aside>
+${pass.tray}</div>
 <form method="post" action="/login">
 <div class="brand">${entryArt}Locker <small>MEMBER ACCESS</small></div>
 <h1>Welcome <br>back<span>.</span></h1>
 ${message ? '<p role="alert" class="notice">' + esc(message) + "</p>" : "<p>Sign in to open your wardrobe.</p>"}
+${pass.picker}
 <label for="p">Locker password</label>
 <input id="p" placeholder="Enter your password" name="password" type="password" autocomplete="current-password" required>
 ${security.factor() ? '<label for="code">Locker authenticator or recovery code</label><input name="code" id="code" required maxlength="32" autocapitalize="none" autocomplete="one-time-code">' : ""}
 <button>Unlock studio <span aria-hidden="true">→</span></button>
-<footer>Private studio / 03 <i></i></footer></form></main></body></html>`;
+${pass.ticket()}</form></main></body></html>`;
 
 function startWeb({ password, port, state, persist, store }) {
   const sessions = new Map();
@@ -982,7 +985,7 @@ function startWeb({ password, port, state, persist, store }) {
       }
       fails = [];
       archive.audit("Signed in");
-      return issue(req, res, studio.available && state.token ? "/studio" : "/");
+      return issue(req, res, studio.available && state.token ? pass.destination(form.get("start")) : "/");
     }
 
     if (!signedIn(req)) return send(res, 401, loginForm("Please sign in."));

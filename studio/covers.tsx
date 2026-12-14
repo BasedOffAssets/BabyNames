@@ -1,7 +1,7 @@
 import { useState, useEffect, type CSSProperties } from "react";
 import { ArrowLeft, ArrowRight, Shuffle, Camera, Palette } from "lucide-react";
 import { Art } from "./art";
-import { dna, type Fit } from "./model";
+import { dna, label, type Look, type Fit } from "./model";
 
 const designs = [
   ["Fit", "Check", "#ffea22", "#ffb900", "#fff9c2", 0],
@@ -70,12 +70,24 @@ export function Switcher({ deck: d }: { deck: Deck }) {
 export function Wings({
   deck: d,
   v,
+  looks,
+  preview,
+  history,
+  save,
+  stars,
+  saved,
   rotate,
   random,
   tone,
 }: {
   deck: Deck;
   v: Fit;
+  looks: Look[];
+  preview: (l: Look) => void;
+  history: () => void;
+  save: () => void;
+  stars: number;
+  saved: number;
   rotate: (r: number) => void;
   random: () => void;
   tone: (n: number) => void;
@@ -88,7 +100,47 @@ export function Wings({
     media.addEventListener("change", check);
     return () => media.removeEventListener("change", check);
   }, []);
+  const [space, setSpace] = useState(0);
+  useEffect(() => {
+    const center = document.querySelector("main.wrap");
+    if (!show || !center) return;
+    const markers = Array.from(document.querySelectorAll(".wing .railMarker"));
+    const measure = () => {
+      const used = Math.max(
+        ...markers.map(
+          (m) =>
+            m.getBoundingClientRect().top - center.getBoundingClientRect().top,
+        ),
+      );
+      setSpace(Math.floor(center.getBoundingClientRect().height - used - 112));
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(center);
+    for (const item of document.querySelectorAll(
+      ".wing .receipt,.wing .railPass,.wing .film,.wing .miniCover",
+    ))
+      observer.observe(item);
+    return () => observer.disconnect();
+  }, [show]);
   if (!show) return null;
+  const pieces = [
+    "outfit",
+    "top",
+    "bottom",
+    "outerwear",
+    "footwear",
+    "hat",
+    "glasses",
+  ].filter((k) => v[k] >= 0);
+  const count = Math.min(
+    space < 150 ? 0 : Math.ceil(space / 310),
+    looks.length * 2,
+  );
+  const cardHeight = Math.min(292, Math.floor(space / Math.max(count, 1)) - 18);
+  const picks = Array.from(
+    { length: count },
+    (_, i) => looks[i % looks.length],
+  );
   return (
     <>
       <aside className="wing leftWing" aria-label="Photo booth">
@@ -115,6 +167,35 @@ export function Wings({
         </div>
         <button className="railAction" onClick={random}>
           <Shuffle /> Remix fit
+        </button>
+        <section className="receipt">
+          <small>LOCKER / {dna(v)}</small>
+          <h3>Fit receipt</h3>
+          {pieces.map((k) => (
+            <div key={k}>
+              <span>{label(k, v[k])}</span>
+              <b>×1</b>
+            </div>
+          ))}
+          <button onClick={save}>Save this fit ↗</button>
+        </section>
+        <div className="railMarker" aria-hidden="true" />
+        {picks.map((l, i) => (
+          <button
+            className="railLook"
+            key={i}
+            onClick={() => preview(l)}
+            style={{ background: l.color, height: cardHeight }}
+          >
+            <small>
+              {i < looks.length ? "LOOKBOOK" : "REVERSE"} / {num(i + 1)}
+            </small>
+            <Art v={l.v} r={i < looks.length ? 0 : 4} />
+            <strong>{l.name} ↗</strong>
+          </button>
+        ))}
+        <button className="railEnd" onClick={() => window.scrollTo(0, 0)}>
+          ↑ Back to top
         </button>
       </aside>
       <aside
@@ -146,6 +227,44 @@ export function Wings({
             />
           ))}
         </div>
+        <section className="railPass">
+          <small>STUDIO PASS</small>
+          <strong>{num(saved)}</strong> saved fits
+          <strong>{num(stars)}</strong> favourites
+          <button onClick={history}>Open history ↗</button>
+        </section>
+        <div className="railMarker" aria-hidden="true" />
+        {picks.map((l, i) => {
+          const design = designs[(i + d.id + 1) % designs.length];
+          return (
+            <section
+              className="railPalette"
+              key={i}
+              style={
+                { "--hint": design[2], height: cardHeight } as CSSProperties
+              }
+            >
+              <small>COLOUR STUDY / {num(i + 1)}</small>
+              <h3>
+                {design[0]} {design[1]}
+              </h3>
+              <div>
+                {design.slice(2, 5).map((c) => (
+                  <button
+                    key={c}
+                    style={{ background: String(c) }}
+                    aria-label={"Try " + c}
+                    onClick={() => tone(parseInt(String(c).slice(1), 16))}
+                  />
+                ))}
+              </div>
+              <span>Pick a shade to match</span>
+            </section>
+          );
+        })}
+        <button className="railEnd" onClick={() => window.scrollTo(0, 0)}>
+          ↑ Back to top
+        </button>
       </aside>
     </>
   );

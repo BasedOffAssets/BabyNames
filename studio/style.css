@@ -2141,9 +2141,9 @@ button:focus-visible,a:focus-visible,select:focus-visible,[tabindex]:focus-visib
  .hero.print .sticker{bottom:30%;left:47%}
  .hero.print .cta{padding:0 11px;font-size:12px}
 }
-.wing{position:fixed;top:50%;transform:translateY(-47%);width:min(235px,calc(50vw - 682px));text-align:center;display:grid;gap:18px;justify-items:center}
-.leftWing{left:max(21px,calc(25vw - 437.5px))}
-.rightWing{right:max(21px,calc(25vw - 437.5px))}
+.wing{width:min(235px,calc(50vw - 682px));text-align:center;display:grid;gap:18px;justify-items:center}
+.leftWing{grid-column:1}
+.rightWing{grid-column:3}
 .railHead,.filmCode,.miniCover small,.swatchRack div{font:700 10px/1.4 monospace;letter-spacing:.12em;text-transform:uppercase}
 .railHead,.railAction{display:flex;align-items:center;gap:9px}
 .railHead{color:#c1c1c6}
@@ -2171,3 +2171,41 @@ button:focus-visible,a:focus-visible,select:focus-visible,[tabindex]:focus-visib
 .swatchRack button:hover{transform:translateY(-3px)}
 @media(max-height:735px){.wing{gap:12px}.miniCover{max-width:18vh}.film{max-width:18vh}}
 .switcher .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+
+@media(min-width:1660px) and (min-height:620px){
+ .studioLayout{display:grid;grid-template-columns:1fr 1280px 1fr}
+ .studioLayout>main.wrap{grid-column:2;grid-row:1;width:100%;align-self:start;margin:0}
+ .wing{grid-row:1;justify-self:center;grid-template-rows:auto;grid-auto-rows:max-content;padding:64px 0 40px;align-content:start;min-width:0}
+ .wing .railEnd{align-self:end}
+}
+.wing{display:flex;flex-direction:column;align-items:center}
+.wing>*{flex:none}
+.wing .railEnd{margin-top:auto;align-self:center;min-height:48px;color:#b8b8bd;font-size:13px}
+.wing .railEnd:hover{color:var(--y)}
+.wing section,.railLook{width:94%;padding:16px;text-align:left;border-radius:16px}
+.wing section small,.railLook small{font:700 10px monospace;letter-spacing:.08em}
+.wing section h3{font:400 28px/1.1 var(--display);text-transform:uppercase;margin:10px 0}
+.wing .receipt{margin-top:26px;background:#eeeade;color:#161616;font:12px monospace;border-radius:3px;transform:rotate(2deg);box-shadow:0 8px 30px #0006}
+.receipt div{display:flex;justify-content:space-between;gap:5px;margin:9px 0}
+.receipt h3{border-bottom:1px dashed;padding-bottom:12px}
+.receipt span{overflow-wrap:anywhere}
+.receipt button,.railPass button{border-top:1px dashed;width:100%;padding:14px 0 5px;margin-top:10px;font-weight:bold}
+.railPass{display:grid;margin:24px 0 0;background:linear-gradient(140deg,#c6b3ff,#e9e6f3 45%,#a9eff9);color:#191921;font-size:13px}
+.railPass strong{font:400 46px/1 var(--display);margin-top:18px}
+.railLook,.railPalette{height:248px;position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start}
+.railLook{color:#121212}
+.railLook .art{height:112%;top:12%;left:50%;transform:translateX(-50%)}
+.railLook strong{position:relative;background:#121214;color:white;padding:7px 10px;border-radius:8px;font-size:13px;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.railLook:hover strong{background:white;color:black}
+.railPalette{background:#1d1d21;border:1px solid #343438}
+.railPalette h3{color:var(--hint)}
+.railPalette div{display:flex;width:100%;gap:3px}
+.railPalette button{flex:1;height:75px;border-radius:5px}
+.railPalette button:hover{transform:translateY(-4px)}
+.railPalette span{font-size:11px;color:#babac2}
+.railMarker{height:0;margin-bottom:-18px}
+.railPalette{container-type:size}
+.railPalette div button{height:35cqh}
+.railPalette h3{font-size:clamp(16px,14cqh,28px);margin:3px 0}
+.railPalette span{font-size:clamp(9px,6cqh,11px)}
+.railLook .art{max-height:310px}

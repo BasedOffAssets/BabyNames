@@ -59,25 +59,15 @@
     title.textContent = changed ? 'Preview' : 'Your Bitmoji now';
     hint.textContent = changed ? 'Not saved yet.' : '';
     document.getElementById('undo').hidden = !changed;
-    if (img.src !== url) {
-      if(Locker.motion.full()&&img.complete&&img.naturalWidth&&!spinning){
-        const old=img.cloneNode(false);old.removeAttribute('id');old.alt='';old.className='fade15';
-        img.parentElement.querySelector('.fade15')?.remove();img.before(old);
-      }
-      stopSpin();img.classList.add('pending');img.src = url;
+    if (img.src !== url) {stopSpin();img.classList.add('pending');img.src = url;
       clearTimeout(previewTimer);
       previewTimer=setTimeout(()=>{
         if(img.src!==url||img.complete)return;
-        stopSpin();clearOld();img.classList.remove('pending');hint.textContent='Preview delayed. Tap Retry.';
+        stopSpin();img.classList.remove('pending');hint.textContent='Preview delayed. Tap Retry.';
         retry.hidden=false;
       },12000);
     }
   };
-  function clearOld(){
-    const old=img.parentElement.querySelector('.fade15');if(!old)return;
-    Locker.motion.play(old,[{opacity:1},{opacity:0}],230,()=>old.remove());
-  }
-  img.addEventListener('load',clearOld);img.addEventListener('error',clearOld);
   const retry=Locker.button('Retry',()=>{retry.hidden=true;img.removeAttribute('src');update();},'refRetry');
   retry.hidden=!(img.complete&&!img.naturalWidth);
   for(const event of ['load','error'])img.addEventListener(event,()=>{clearTimeout(previewTimer);retry.hidden=event==='load';});
@@ -451,18 +441,6 @@
     dialog.addEventListener('close',()=>dialog.classList.remove('refFull'),{once:true});
     box.append(pic,focus,el('p','sub',origin),tools);
     tools.append(button('Try on',()=>{dialog.close();choose(key,id);}),button('Copy ID',()=>copy(id)),button(favorites.has(t)?'Unfavourite':'Favourite',()=>{toggle(key,id);dialog.close();}));
-    const similar=el('details'),line=el('div','refStrip');
-    similar.append(el('summary','','Similar pieces'),line);
-    similar.ontoggle=async()=>{
-      if(!similar.open||line.childElementCount)return;
-      await studio.loadIndex();if(!similar.isConnected||line.childElementCount)return;
-      for(const r of similarPieces(studio.records(),key,id)){
-        const b=button(r.title||words(key),()=>inspect(key,r.id));
-        b.prepend(thumb(key,r.id));line.append(b);
-      }
-      if(!line.childElementCount)line.append(el('p','sub','No related pieces yet.'));
-    };
-    box.append(similar);
     studio.personal.actions(box,key,id);
     const add=button('New folder',()=>{
       const name=prompt('Folder name')?.trim().slice(0,36);
@@ -600,10 +578,6 @@
   }
   function cameraMenu(){
     const box=open('Camera'), tools=el('div','tools');box.append(tools);
-    const light=el('input');light.type='range';light.min=65;light.max=145;light.value=read('exposure',100);
-    light.oninput=()=>{look.style.setProperty('--exposure',light.value+'%');write('exposure',Number(light.value));};
-    const row=el('label','setting','Preview brightness');row.append(light);
-    box.append(row,button('Lighting & backgrounds',()=>{dialog.close();route('#room');}));
     for(const [name,fn] of [['Full body',()=>frame()],['Portrait',portrait],['Zoom in',()=>frame(zoom+.25,panX,panY)],['Zoom out',()=>frame(zoom-.25,panX,panY)],[pan?'Rotate on drag':'Move on drag',()=>pan=!pan],['Fullscreen',()=>look.classList.toggle('expanded')],['Compare',compare],['Save PNG',png]])
       tools.append(button(name,()=>{dialog.close();fn();}));
   }
@@ -721,7 +695,7 @@
     if(e.pointerType!=='touch')return;
     clearTimeout(press);consumed=false;
     const target=e.target.closest('[data-item]');
-    touch={tiles:!!e.target.closest("#tiles"),x:e.clientX,y:e.clientY,swipe:!e.target.closest('input,select,textarea,.refStrip,.arcReel,.showFloor,.reveal,.nightnav,.showStrip,.grip,.tools,.chips,.tiles')};
+    touch={tiles:!!e.target.closest("#tiles"),x:e.clientX,y:e.clientY,swipe:!e.target.closest('input,select,textarea,.arcReel,.showFloor,.reveal,.nightnav,.showStrip,.grip,.tools,.chips,.tiles')};
     if(target)press=setTimeout(()=>{
       const [k,id]=target.dataset.item.split(':');consumed=true;touch=null;
       inspect(k,Number(id));
@@ -760,7 +734,7 @@
     if(!grip.hasPointerCapture(e.pointerId)||Math.abs(e.clientY-startY)<5)return;
     dragged=true;document.body.style.setProperty('--height',(initialHeight+e.clientY-startY)+'px');
   };
-  grip.onpointerup=()=>{if(dragged){const h=look.offsetHeight/innerHeight*100;setHeight(h<34?29:h<44?39:51);}};
+  grip.onpointerup=()=>{if(dragged)setHeight(Math.round(look.offsetHeight/innerHeight*100));};
   grip.onpointercancel=()=>setHeight(prefs.drawer||38);
   document.addEventListener('keydown',e=>{
     if(dialog.open||e.target.matches('input,textarea,select,[contenteditable]'))return;
@@ -773,9 +747,7 @@
     if(e.key==='ArrowLeft'||e.key==='ArrowRight')turn(e.key==='ArrowLeft'?-1:1);
     if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();(e.shiftKey?redoBtn:undoBtn).click();}
   });
-  installStudioGestures({look,panel,stage,grip,route,Locker,refresh:studio.refreshCatalogue});
-  look.style.setProperty('--exposure',Math.max(65,Math.min(145,Number(read('exposure',100))))+'%');
-  installRefinement({Locker,stage,img,saved,frame,scale:()=>zoom,previous,lookWith,replace,route,inspect,recent:()=>recent,allowed,current,styleKey,studio,thumb});
+  installRefinement({Locker,stage,img,saved,frame,scale:()=>zoom,previous,lookWith,replace,route,inspect,recent:()=>recent,allowed,current,styleKey});
   document.querySelector('.refBar').append(retry);
   let signingOut=false;
   form.addEventListener('submit',e=>{

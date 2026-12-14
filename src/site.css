@@ -951,12 +951,5 @@ html:is([data-winter=classic],[data-winter=warm]) .inside .bench .look:not([data
  .entryArt .winterStrand{height:46px}
  .entryArt .winterStrand svg{height:46px}
  html:is([data-winter=classic],[data-winter=warm]) .entryArt{padding-top:54px}
- .inside .sheet>.heading{touch-action:none}
 }
 @media print{.winterStrand{display:none}}
-.fade15{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;z-index:1}
-.inside .bench .look #hop{filter:brightness(var(--exposure,100%))}
-.shelf15 .heading{justify-content:space-between}
-.inside .bench .panel .shelf15 h3{margin:0}
-.shelf15 .heading button{white-space:nowrap}
-body.typing15 .rail{display:none}

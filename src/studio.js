@@ -1157,5 +1157,5 @@ function installStudio(ctx){
     return mergedPool ||= [...new Set([...pool,...[...index.keys()].filter(t=>allowed.has(t.split(':')[0]))])];
   };
   tint();
-  return {personal,itemPool,refreshCatalogue(){databasePromise=null;mergedPool=null;},record:(key,id)=>index.get(key+':'+id),records:()=>index.values(),loadIndex:()=>allRows().catch(()=>{}),render,bind,annotate,searchText,edited(){check.textContent='';tint();refresh?.();mutation?.edited();appearance?.edited();}};
+  return {personal,itemPool,loadIndex:()=>allRows().catch(()=>{}),render,bind,annotate,searchText,edited(){check.textContent='';tint();refresh?.();mutation?.edited();appearance?.edited();}};
 }

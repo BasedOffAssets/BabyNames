@@ -32,10 +32,7 @@ const Locker = (() => {
     try{localStorage.setItem('locker2.'+key,JSON.stringify(value));}catch{tell('Local storage unavailable. Changes last for this page only.');}
   }
   const palettes={
-    Eclipse:['#100f18','#1d1b2a','#c7afff'],
     Obsidian:['#0d1115','#171e24','#b6f6cf'],
-    Arctic:['#f1f6fc','#ffffff','#174d92'],
-    Sakura:['#1c111a','#301d2a','#ffb3d1'],
     Frost:['#f3f4f7','#e2e5eb','#17223c'],
     Midnight:['#090e19','#152036','#99baff'],
     Crimson:['#140c10','#28181f','#ff8291'],
@@ -50,10 +47,9 @@ const Locker = (() => {
     const name=Object.hasOwn(palettes,prefs.theme)?prefs.theme:'Obsidian';
     const [ink,panel,accent]=palettes[name];
     root.dataset.theme=name;
-    const light=name==='Frost'||name==='Arctic';root.style.colorScheme=light?'light':'dark';
     const a=name==='Custom' && /^#[a-f0-9]{6}$/i.test(prefs.accent)?prefs.accent:accent;
     const [r,g,b]=a.slice(1).match(/../g).map(x=>parseInt(x,16));
-    for(const [key,value] of Object.entries({ink,panel,accent:a,contrast:r*.299+g*.587+b*.114>140?'#09090b':'white',paper:light?'#17181b':'#f4f4f6',muted:light?'#525566':'#b2b3ba',line:light?'#c4c6cf':'#ffffff24'}))root.style.setProperty('--'+key,value);
+    for(const [key,value] of Object.entries({ink,panel,accent:a,contrast:r*.299+g*.587+b*.114>140?'#09090b':'white',paper:name==='Frost'?'#17181b':'#f4f4f6',muted:name==='Frost'?'#525566':'#b2b3ba',line:name==='Frost'?'#c4c6cf':'#ffffff24'}))root.style.setProperty('--'+key,value);
     root.classList.toggle('compact',!!prefs.compact);
     winterTheme(prefs);
     motion?.sync();
@@ -158,7 +154,7 @@ const Locker = (() => {
     const actions=el('div','tools');
     actions.append(file,button('Back up',()=>download('locker.json',JSON.stringify({version:2,...Object.fromEntries(keys.map(k=>[k,read(k,['collections','annotations'].includes(k)?{}:[])]))}))),button('Restore',()=>file.click()),button('Clear local data',()=>{
       if(confirm('Clear this browser’s Locker preferences, collections and draft?')){
-        for(const key of [...keys,'pagePins','pageVisits','exposure','draft','priorLook','saveDraft','count','previews','scene','wardrobeCache','mutations','colourSets','showroom','pins','recentColours','slim'])localStorage.removeItem('locker2.'+key);
+        for(const key of [...keys,'pagePins','pageVisits','draft','priorLook','saveDraft','count','previews','scene','wardrobeCache','mutations','colourSets','showroom','pins','recentColours','slim'])localStorage.removeItem('locker2.'+key);
         for(const key of Object.keys(localStorage))if(/^locker2[.]arc[12]-[145]/.test(key))localStorage.removeItem(key);
         location.reload();
       }

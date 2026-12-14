@@ -235,7 +235,6 @@ function plusSuite(ctx,ui){
    return ()=>{active=false;job++;};
  }
  function profile(box){
-   box.append(group(button('Settings',()=>Locker.settings(),'primary'),go('Backups','backups'),go('Activity','activity'),go('Advanced tools','plus'),go('Diagnostics','debug')));
    const saved=read('plusProfile',{}),name=input('text',saved.name||'My wardrobe','Display name'),tint=input('color',saved.tint||'#8198bf','Banner');
    const fits=looksList(),picks=new Set(saved.style===styleKey&&saved.fits?.length?saved.fits.map((v,i)=>{const p={name:'Profile '+(i+1),values:v};fits.push(p);return p;}):[fits[0]]),sample=el('div','profileStrip'),links=el('div');
    name.maxLength=40;

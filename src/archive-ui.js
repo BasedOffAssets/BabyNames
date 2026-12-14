@@ -87,7 +87,7 @@ function mountArchive(ctx,ui){
     function tile(r){
       const card=el('article','findCard');
       if(allowed.has(r.key))card.append(thumb(r.key,r.id));
-      card.append(el('strong','',r.title||words(r.key)),el('small','id15','#'+r.id),desc([r.brand,r.colour,r.source].filter(Boolean).join(' · ')));
+      card.append(el('strong','',(r.title||words(r.key))+' #'+r.id),desc([r.brand,r.colour,r.source].filter(Boolean).join(' · ')));
       for(const t of r.tags)card.append(el('span','proof '+t,t));
       card.append(desc([r.first&&'First '+r.first,r.firstLive&&'First public '+r.firstLive,r.last&&'Last '+r.last,r.missing&&'Missing '+r.missing,r.returned&&'Returned '+r.returned,r.sourceURL,r.limitedSource,r.unavailableSource].filter(Boolean).join(' · ')));
       if(r.sourceURL||r.limitedSource||r.unavailableSource){

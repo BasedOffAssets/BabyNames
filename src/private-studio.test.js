@@ -29,6 +29,7 @@ api.fetchAvatar = async () => {
 api.saveAvatar = async (payload) => {
   writes++;
   avatar.option_ids = payload.option_ids;
+  if (writes === 2) avatar.option_ids.top = 61;
   return {};
 };
 const site = require("./web"),
@@ -141,6 +142,16 @@ test("signed-in account, private assets, named fits, stale drafts, write confirm
   assert.equal(avatar.option_ids.hat, 2776);
   assert.equal(avatar.option_ids.hair, 123);
   assert.equal(archive.report().entries[0].values.hat, 2571);
+  const nextView = JSON.parse(
+    (await (await get("/studio")).text()).match(/id="account-view">([^<]+)/)[1],
+  );
+  const partial = await post("/studio/apply", {
+    _base: nextView.base,
+    reviewed: "yes",
+    changes: '{"top_tone1":123456}',
+  });
+  assert.equal(partial.status, 409);
+  assert.match((await partial.json()).error, /top .*304.*61/);
   unavailable = true;
   assert.equal((await get("/studio")).status, 503);
   await post("/logout", {});

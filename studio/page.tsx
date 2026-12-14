@@ -1,4 +1,6 @@
 "use client";
+import { forStyle, variants } from "./palette";
+import { Swatches } from "./swatches";
 import { Prism, printCard } from "./prism";
 import { live, delta, request, csrf } from "./account";
 import archive from "./archive.json";
@@ -863,7 +865,10 @@ export default function Locker() {
                   }
                   onClick={() => {
                     choose(k, id);
-                    if (vault) go("Wardrobe");
+                    if (vault) {
+                      if (Object.hasOwn(names, k)) C(k);
+                      go("Wardrobe");
+                    }
                   }}
                 >
                   <div className={"crop " + k}>
@@ -890,9 +895,14 @@ export default function Locker() {
                     {id >= 0 ? "#" + id : "Remove"}
                     {live.badges[t]?.length
                       ? " · " + live.badges[t].at(-1)
-                      : parts.includes(k) && refs[k]?.[id]
-                        ? " · Preview verified"
-                        : ""}
+                      : forStyle(live.gender, live.version)[t]
+                        ? " · Colours"
+                        : live.version === 5 &&
+                            variants[k]?.some((family) =>
+                              Object.hasOwn(family, id),
+                            )
+                          ? " · Variants"
+                          : ""}
                   </small>
                 </button>
                 {id >= 0 && (
@@ -1033,21 +1043,14 @@ export default function Locker() {
                 </button>
               )}
               {search}
-              {parts.includes(cat) && (
-                <div className="tones">
-                  <b>Colour</b>
-                  {tones.map((c) => (
-                    <button
-                      aria-label={"Use " + c}
-                      key={c}
-                      style={{ background: c }}
-                      onClick={() =>
-                        choose(cat + "_tone1", parseInt(c.slice(1), 16))
-                      }
-                    />
-                  ))}
-                </div>
-              )}
+              <Swatches
+                key={cat + ":" + v[cat]}
+                k={cat}
+                v={v}
+                locks={locks}
+                previous={s.history[0]?.v}
+                apply={apply}
+              />
               {tiles()}
             </>
           ) : (
@@ -1096,7 +1099,7 @@ export default function Locker() {
           </button>
         </div>
         <p className="small">
-          Colour match · choose an accent for your separates
+          Colour match · nearest catalogue colours for supported separates
         </p>
         <div className="tones">
           {tones.map((c) => (
@@ -1111,6 +1114,17 @@ export default function Locker() {
             />
           ))}
         </div>
+        <Swatches
+          key={field + v[field.split("_tone")[0]]}
+          k={field.split("_tone")[0]}
+          v={v}
+          locks={locks}
+          previous={s.history[0]?.v}
+          apply={apply}
+        />
+        {tone && /(_tone\d+)$/.test(field) && (
+          <p className="small">Manual colours are custom and may be ignored.</p>
+        )}
         <div className="editbox">
           <div className="row">
             <b>{title(field)}</b>

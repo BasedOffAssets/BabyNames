@@ -671,6 +671,7 @@ function startWeb({ password, port, state, persist, store }) {
     const token = state.token;
     try {
       let submitted = false;
+      const expected = { ...changes };
 
       if (!Object.keys(changes).length)
         throw new Error("Pick at least one thing to change.");
@@ -687,13 +688,24 @@ function startWeb({ password, port, state, persist, store }) {
             return avatar;
           },
           saveAvatar(payload, t) {
+            // A tone readback alone cannot confirm that the intended item is still equipped.
+            for (const field of Object.keys(changes)) {
+              const root = field.match(/^([a-z_]+)_tone(?:10|[1-9])$/)?.[1];
+              if (root && payload.option_ids[root] >= 0) {
+                expected[root] = payload.option_ids[root];
+                for (const [key, value] of Object.entries(payload.option_ids)) {
+                  if (key.startsWith(root + "_tone") && value >= 0)
+                    expected[key] = value;
+                }
+              }
+            }
             submitted = true;
             return saveAvatar(payload, t);
           },
         },
       );
       store.logToken(token, "ok");
-      const missed = Object.entries(changes)
+      const missed = Object.entries(expected)
         .filter(([k, v]) => after[k] !== v)
         .map(([k, v]) => `${k} (wanted ${v}, now ${after[k]})`);
       return missed.length

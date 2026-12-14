@@ -1,3 +1,4 @@
+import { palette, forStyle, paint } from "./palette";
 import base from "./base.json";
 import { live } from "./account";
 import pieces from "./refs.json";
@@ -69,6 +70,10 @@ for (const [k, v] of Object.entries(refs))
     catalog[k] = [
       ...new Set([...Object.keys(v).map(Number), ...(catalog[k] || [])]),
     ];
+for (const tag of Object.keys(forStyle(live.gender, live.version))) {
+  const [k, id] = tag.split(":");
+  if (!catalog[k].includes(+id)) catalog[k].push(+id);
+}
 for (const key of ["outerwear", "sock"]) catalog[key].push(-1);
 export const slots = [
   ...new Set([
@@ -150,18 +155,31 @@ export function change(v: Fit, k: string, n: number, locks: string[] = []) {
   }
   if (n === -1 && ["outfit", "outerwear", "sock"].includes(k)) delete out[k];
   else out[k] = n;
+  if (parts.includes(k) && n >= 0 && v[k] !== n) {
+    const first = palette(live.gender, live.version, k, n)[0];
+    if (first) {
+      const result = paint(out, k, first.values, locks);
+      if (result === out) return v;
+      return result;
+    }
+  }
   return out;
 }
 export function match(v: Fit, hue: number, locks: string[]) {
   let out = v;
   for (const k of ["top", "outerwear", "bottom", "footwear"]) {
     if (v[k] == null || v[k] < 0 || v.outfit >= 0) continue;
-    out = change(
-      out,
-      k + "_tone1",
-      k === "bottom" ? 0x202127 : k === "footwear" ? 0xf7f5e9 : hue,
-      locks,
-    );
+    const target =
+      k === "bottom" ? 0x202127 : k === "footwear" ? 0xf7f5e9 : hue;
+    const distance = (n: number) =>
+      [0, 8, 16].reduce(
+        (a, i) => a + (((n >> i) & 255) - ((target >> i) & 255)) ** 2,
+        0,
+      );
+    const nearest = palette(live.gender, live.version, k, v[k])
+      .slice()
+      .sort((a, b) => distance(a.primary) - distance(b.primary))[0];
+    if (nearest) out = paint(out, k, nearest.values, locks);
   }
   return out;
 }

@@ -89,7 +89,7 @@ function installWardrobe(ctx,ui){
     for(const [label,count,to] of [['Saved',fits.length,'looks'],['Favourites',stars.length,'stars'],['Wishlist',wish.size,'wishlist'],['Presets',presets.filter(p=>p.style===styleKey).length,'journal']]){
       const b=go('',to),num=el('strong','',String(count));b.append(num,label);stats.append(b);ctx.Locker?.motion?.count(num,count);
     }
-    box.append(stats,group(go('Discover','discover'),go('Smart search','smart'),go('Timeline','timeline'),go('Compare','compare'),go('Wardrobe','picker'),go('Outfits','outfits'),go('Mutation Lab','mutation'),go('Colours','colours'),go('Features','features'),go('Tests','experiments'),go('Generate','lab'),go('Calendar','journal'),go('Database','database')));
+    box.append(stats);
     const now=new Date(),seed=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/86400000;
     const ids=known.outfit?.filter(id=>id>0)||[];
     const [id,name]=ids.length?[ids[seed%ids.length],'Outfit #'+ids[seed%ids.length]]:outfitGallery[seed%outfitGallery.length];
@@ -99,13 +99,6 @@ function installWardrobe(ctx,ui){
       choose('outfit',id);
     },'primary'),button('Details',()=>inspect('outfit',id))));
     daily.append(preview({outfit:id}),info);box.append(daily);
-    const recent=grid();
-    box.append(head('Latest discoveries'),recent);
-    allRows().then(rows=>{
-      const items=rows.filter(r=>r.added||r.first).sort((a,b)=>String(b.added||b.first).localeCompare(String(a.added||a.first))).slice(0,4);
-      if(!items.length)recent.append(desc('No dated discoveries yet.'));
-      for(const r of items)recent.append(tagCard(r));
-    }).catch(()=>recent.append(desc('Discoveries unavailable.')));
     if(fits.length){
       const line=grid();box.append(head('Recently saved'),line);
       for(const card of fits.slice(0,4)){
@@ -116,8 +109,7 @@ function installWardrobe(ctx,ui){
       const line=grid();box.append(head('Favourite pieces'),line);
       for(const t of stars.slice(-4).reverse())line.append(tagCard(pick(t)));
     }
-    box.append(head('More tools'),group(go('Equipped','studio'),go('Exact IDs','manual'),go('Worn finds','finds'),go('Activity','activity'),go('Backups','backups'),button('Settings',()=>Locker.settings())));
-    box.append(head('Shortcuts'),desc('M mutations · W wardrobe · G generator · D database · H home · / search · Ctrl or ⌘ Z undo'));
+
   }
   function wishlist(box){
     box.append(group(button('Compare ('+compare.size+')',shortlist),go('Browse database','database')));

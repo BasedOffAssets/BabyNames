@@ -187,12 +187,6 @@ aside {
   color: white;
   font: italic 4cqw Anton;
 }
-main:focus-within .wheel {
-  transform: rotate(132deg);
-}
-main:has(button:hover) .wheel {
-  transform: rotate(216deg);
-}
 .sticker {
   position: absolute;
   left: 9%;
@@ -608,3 +602,8 @@ button:disabled{opacity:.45;cursor:default}
 .dialMode .dial .wheel{background:radial-gradient(#17181a 58%,transparent 59%),repeating-conic-gradient(from -.6deg,white 0deg 1.2deg,#131416 1.2deg 7.2deg)}
 .dialMode .dial .wheel b{font-size:5cqw}
 .dialMode .dial .wheel i{line-height:13cqw}
+
+/* Keep the metal bezel stationary while the indexed drum turns. */
+.dialMode .dial .wheel{will-change:transform;transform-origin:50% 50%}
+.dialMode .wheel:after{content:"";position:absolute;inset:21%;border-radius:50%;pointer-events:none;background:repeating-conic-gradient(#ffffff40 0deg 1deg,#070708 2deg 4deg);mask-image:radial-gradient(transparent 57%,black 59% 69%,transparent 71%)}
+.dialMode .wheel b{z-index:1}

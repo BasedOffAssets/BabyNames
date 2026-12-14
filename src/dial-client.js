@@ -26,6 +26,69 @@
     sound,
     spinning = false;
   const number = () => index(-angle);
+  // The rim tracks fractions of a notch. Only crossed detents reach the combination logic.
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  let position = 0,
+    frame = 0;
+  function paint(value) {
+    position = value;
+    for (const w of wheels) w.style.setProperty("--turn", value * 7.2 + "deg");
+  }
+  function stop() {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    if (spinning) {
+      spinning = false;
+      draw();
+    }
+  }
+  function track(value) {
+    paint(value);
+    // A small dead band keeps hand tremor from registering a reversal.
+    if (Math.abs(value - angle) >= 0.62) move(Math.round(value) - angle);
+  }
+  function animate(target, duration, advance, automatic = false) {
+    stop();
+    const start = position,
+      started = performance.now();
+    if (reduced.matches || Math.abs(target - start) < 0.001) {
+      if (advance) track(target);
+      else paint(target);
+      return;
+    }
+    spinning = automatic;
+    if (automatic) draw();
+    function update(now) {
+      const t = Math.min(1, Math.max(0, (now - started) / duration));
+      const progress = automatic
+        ? 1 - (1 - t) ** 3 * (1 + 3 * t)
+        : 1 - (1 - t) ** 3;
+      const value = start + (target - start) * progress;
+      if (advance) track(value);
+      else paint(value);
+      if (t < 1) frame = requestAnimationFrame(update);
+      else {
+        frame = 0;
+        spinning = false;
+        draw();
+      }
+    }
+    frame = requestAnimationFrame(update);
+  }
+  function settle(speed) {
+    // Slow releases stay on the displayed number. A deliberate flick coasts briefly.
+    const fast = Math.max(0, Math.abs(speed) - 0.045);
+    const extra = Math.min(7, fast * fast * 380);
+    const target =
+      extra > 0.5 ? Math.round(position + Math.sign(speed) * extra) : angle;
+    animate(target, 105 + Math.abs(target - angle) * 28, true);
+  }
+  function step(delta) {
+    if (ready() || drag) return;
+    stop();
+    move(delta);
+    animate(angle, 95, false);
+  }
   function tick() {
     if (!clicks || !sound) return;
     const osc = sound.createOscillator(),
@@ -72,7 +135,6 @@
   }
   function draw() {
     for (const w of wheels) {
-      w.style.setProperty("--turn", angle * 7.2 + "deg");
       w.parentElement.setAttribute("aria-valuenow", String(number()));
       w.querySelector("b").textContent = active ? pair(number()) : "LKR";
     }
@@ -120,9 +182,8 @@
     travel = 0;
     drag = null;
     notice = "";
-    for (const wheel of wheels)
-      wheel.getAnimations().forEach((a) => a.cancel());
-    spinning = false;
+    stop();
+    paint(0);
   }
   function mode(on) {
     active = on;
@@ -159,7 +220,7 @@
     draw();
   }
   function move(delta) {
-    if (!delta || spinning || ready()) return;
+    if (!delta || ready()) return;
     notice = "";
     if (!easy) {
       const direction = steps.length === 1 ? -1 : 1;
@@ -199,40 +260,20 @@
       mode(true);
       return;
     }
-    if (ready() || spinning) return;
+    if (ready() || spinning || drag) return;
+    stop();
+    paint(angle);
     notice = "";
     if (easy || steps.length === 2) {
       finish();
       return;
     }
     if (!steps.length && travel < 150) {
-      const start = angle;
-      angle += 150;
-      travel += 150;
-      const w = wheels.find((w) => w.offsetWidth);
-      if (
-        w &&
-        w.animate &&
-        !matchMedia("(prefers-reduced-motion: reduce)").matches
-      ) {
-        spinning = true;
-        const anim = w.animate(
-          [
-            { transform: "rotate(" + start * 7.2 + "deg)" },
-            { transform: "rotate(" + angle * 7.2 + "deg)" },
-          ],
-          { duration: 780, easing: "cubic-bezier(.25,.6,.3,1)" },
-        );
-        anim.onfinish = () => {
-          spinning = false;
-          draw();
-        };
-      }
-      draw();
+      animate(angle + 150, 760, true, true);
       return;
     }
     if (steps.length === 1 && travel < 50) return;
-    move(steps.length === 0 ? -1 : 1);
+    step(steps.length === 0 ? -1 : 1);
   }
   toggle.hidden = setup;
   toggle.onclick = () => mode(!active);
@@ -246,8 +287,8 @@
     draw();
   };
   add.onclick = record;
-  $("#minus").onclick = () => move(-1);
-  $("#plus").onclick = () => move(1);
+  $("#minus").onclick = () => step(-1);
+  $("#plus").onclick = () => step(1);
   for (const w of wheels) {
     const el = w.parentElement;
     el.tabIndex = 0;
@@ -268,35 +309,66 @@
       };
     };
     el.onpointerdown = (e) => {
-      if (!e.isPrimary || e.button !== 0 || spinning) return;
-      if (!active) {
-        mode(true);
-        return;
-      }
+      if (!e.isPrimary || e.button !== 0 || drag || ready()) return;
+      const initial = point(e),
+        wasActive = active;
+      if (!active) mode(true);
+      stop();
       el.setPointerCapture(e.pointerId);
-      drag = { id: e.pointerId, ...point(e), rest: 0 };
+      const p = point(e);
+      drag = {
+        id: e.pointerId,
+        bearing: p.bearing,
+        center: initial.center,
+        wasActive,
+        speed: 0,
+        time: e.timeStamp,
+      };
     };
-    el.onpointermove = (e) => {
-      if (!drag || drag.id !== e.pointerId || drag.center) return;
+    function follow(e) {
       const p = point(e);
       if (p.center) {
         drag.bearing = null;
+        drag.speed = 0;
         return;
       }
-      if (drag.bearing !== null)
-        drag.rest += (((p.bearing - drag.bearing + 540) % 360) - 180) / 7.2;
-      drag.bearing = p.bearing;
-      const delta = Math.trunc(drag.rest);
-      if (delta) {
-        drag.rest -= delta;
-        move(delta);
+      if (drag.bearing !== null) {
+        const delta = (((p.bearing - drag.bearing + 540) % 360) - 180) / 7.2;
+        const dt = e.timeStamp - drag.time;
+        if (dt > 0) {
+          const weight = 1 - Math.exp(-dt / 32);
+          drag.speed += (delta / dt - drag.speed) * weight;
+        }
+        track(position + delta);
       }
+      drag.bearing = p.bearing;
+      drag.time = e.timeStamp;
+    }
+    el.onpointermove = (e) => {
+      if (!drag || drag.id !== e.pointerId || drag.center) return;
+      const samples = e.getCoalescedEvents?.();
+      if (samples?.length) for (const sample of samples) follow(sample);
+      else follow(e);
     };
     el.onpointerup = (e) => {
-      if (drag?.id === e.pointerId && drag.center && point(e).center) record();
+      if (!drag || drag.id !== e.pointerId) return;
+      const held = drag;
       drag = null;
+      if (held.center) {
+        if (held.wasActive && point(e).center) record();
+        else settle(0);
+      } else
+        settle(
+          held.speed *
+            Math.exp(-Math.max(0, e.timeStamp - held.time - 12) / 24),
+        );
     };
-    el.onpointercancel = () => (drag = null);
+    el.onlostpointercapture = el.onpointercancel = (e) => {
+      if (drag?.id === e.pointerId) {
+        drag = null;
+        settle(0);
+      }
+    };
     el.onkeydown = (e) => {
       const delta = {
         ArrowLeft: -1,
@@ -309,7 +381,7 @@
       if (!delta && e.key !== "Enter" && e.key !== " ") return;
       e.preventDefault();
       if (!active) mode(true);
-      if (delta) move(delta);
+      if (delta) step(delta);
       else if (!e.repeat) record();
     };
   }

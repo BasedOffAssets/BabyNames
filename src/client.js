@@ -663,10 +663,12 @@
   panel.prepend(outfits.box);
 
   const sections={outfits:outfits.box,picker:$('picker'),looks:$('looks'),manual:$('manual'),finds:$('finds'),studio:equipped,stars:rack};
-  const studio=installStudio({undoBtn,redoBtn,Locker,legacyHair,baseCatalog,form,el,button,read,write,tell,open,dialog,download,copy,allowed,lookWith,words,typed,replace,choose,current,locked,look,img,saved,thumb,panel,sections,route,known,discovered,styleKey,frame,inspect,confirmed});
+  const studio=installStudio({previous,undoBtn,redoBtn,Locker,legacyHair,baseCatalog,form,el,button,read,write,tell,open,dialog,download,copy,allowed,lookWith,words,typed,replace,choose,current,locked,look,img,saved,thumb,panel,sections,route,known,discovered,styleKey,frame,inspect,confirmed});
   function route(hash){
     clearTimeout(searchTimer);
-    const name=Object.hasOwn(sections,hash.slice(1))?hash.slice(1):'picker';
+    const requested=hash.slice(1);
+    const aliases=new Map([['mix','roulette'],['labPlus','roulette'],['bedroom','showroom'],['timeline','evolution'],['plus','home']]);
+    const name=aliases.get(requested)||(Object.hasOwn(sections,requested)?requested:'picker');
     if(!hash.startsWith('#try=')&&location.hash!=='#'+name)history.replaceState(null,'','#'+name);
     for(const [key,node] of Object.entries(sections))if(node)node.hidden=key!==name;
     studio.render(name);

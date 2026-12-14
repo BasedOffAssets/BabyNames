@@ -1,4 +1,4 @@
-const archiveNames={archive:'Rare Archive',roulette:'Outfit Roulette',evolution:'Avatar Evolution',vault:'Your collection',battle:'Fit Battles',secrets:'Extras'};
+const archiveNames={archive:'Discovery Engine',roulette:'Smart Stylist',evolution:'Timeline',vault:'Your collection',battle:'Fit Battles',secrets:'Extras'};
 const archiveStyles={
  'Old Money':['e1cda9','332f2a','formal|polo|classic'],
  'UK Streetwear':['282931','a5cdff','street|urban|hood'],
@@ -61,6 +61,7 @@ function mountArchive(ctx,ui){
   const pick=arr=>arr[Math.floor(Math.random()*arr.length)];
   const array=k=>{const a=local(k);return Array.isArray(a)?a:[];};
   const record=(name,values)=>{const v={name,values,time:Date.now()};put('versions',[v,...array('versions')].slice(0,120));return v;};
+  const excluded=new Set(array('quarantine'));
   let anchor,active=0,teardown;
   const api={...ui,...ctx,local,put,go,pick,array,record,focus:r=>{anchor=r;route('#roulette');}};
   async function catalogue(){
@@ -75,11 +76,15 @@ function mountArchive(ctx,ui){
   }
   function archive(box,rows,token){
     const brands=groupRecords(rows,r=>r.brand),families=groupRecords(rows,archiveFamily);
-    const focusTip=desc('Select a piece to inspect its history or build a look around it. Dates refer to catalogue observations. Imported citations are supplied by the dataset author.');
-    box.append(focusTip);
+    const summary=desc('Checking catalogue updates…');
+    box.append(summary,group(button('Update settings',()=>location.assign('/scanner')),button('Saved results',()=>location.assign('/results'))));
+    request('/collection').then(d=>{
+      const last=d.runs?.[0];
+      summary.textContent=(d.paused?'Updates paused':'Daily public checks · weekly archive rotation')+(last?' · '+day(last.time)+' · '+last.added+' new · '+last.duplicates+' duplicates skipped':' · No completed run yet');
+    }).catch(()=>summary.textContent='Update history unavailable.');
     const query=input('search','','Search archive');query.placeholder='Brand, category, name, colour or ID';
     const brand=select({'':'All collections',...Object.fromEntries([...brands.keys()].sort().map(k=>[k,k]))},'Collection');
-    const mode=select({all:'All items',retired:'Retired candidates',drop:'Recent catalogue changes',missing:'Missing from my history',variants:'Possible variants',queue:'Verification queue',...Object.fromEntries(['Confirmed','Standard','Archived','Limited','Unavailable','Unknown'].map(k=>[k,k]))},'Evidence');
+    const mode=select({all:'All items',quarantine:'Quarantine',returned:'Returned',retired:'Retired candidates',drop:'Recent catalogue changes',missing:'Missing from my history',variants:'Possible variants',queue:'Verification queue',...Object.fromEntries(['Confirmed','Standard','Archived','Limited','Unavailable','Unknown'].map(k=>[k,k]))},'Evidence');
     const key=select({'':'All categories',...Object.fromEntries([...new Set(rows.map(r=>r.key))].map(k=>[k,words(k)]))},'Category');
     const stats=desc(''),grid=el('div','findGrid'),more=button('Show more',()=>draw(true)),visual=el('div');
     let found=[],cursor=0,job=0;
@@ -93,7 +98,16 @@ function mountArchive(ctx,ui){
       if(r.sourceURL||r.limitedSource||r.unavailableSource){
         card.append(desc('Citation supplied with dataset. Check the original source.'));
       }
-      if(allowed.has(r.key))card.append(button('Inspect',()=>inspect(r.key,r.id)),button('Build around',()=>{anchor=r;route('#roulette');}));
+      const tag=itemTag(r),hidden=excluded.has(tag);
+      card.append(desc(r.worn?'Worn before':r.missing?'Absent from latest list':r.live?'Listed · untested':'Reference only'));
+      if(allowed.has(r.key)){
+        card.append(button('Inspect',()=>inspect(r.key,r.id)));
+        if(!hidden)card.append(button('Build around',()=>{anchor=r;route('#roulette');}));
+      }
+      card.append(button(hidden?'Restore':'Quarantine',()=>{
+        if(hidden)excluded.delete(tag);else excluded.add(tag);
+        put('quarantine',[...excluded]);draw();tell(hidden?'Restored to Discovery':'Hidden from Discovery and Stylist on this device');
+      }));
       return card;
     }
     function draw(append=false){
@@ -101,10 +115,12 @@ function mountArchive(ctx,ui){
         cursor=0;job++;grid.replaceChildren();visual.replaceChildren();
         const q=query.value.toLowerCase().trim().replace(/^#/,'');
         found=rows.filter(r=>{
+          if(excluded.has(itemTag(r))!==(mode.value==='quarantine'))return false;
           if(brand.value&&brand.value!==r.brand||key.value&&key.value!==r.key)return false;
           if(q&&![r.key,r.id,r.title,r.brand,r.colour].join(' ').toLowerCase().includes(q))return false;
           switch(mode.value){
-            case 'all':return true;
+            case 'all':case 'quarantine':return true;
+            case 'returned':return !!r.returned&&!r.missing;
             case 'retired':return r.missing&&(r.live||r.archive);
             case 'missing':return !r.worn;
             case 'queue':return !r.worn&&(!r.live||r.missing);
@@ -128,7 +144,7 @@ function mountArchive(ctx,ui){
         if(active!==token||run!==job)return;
         try{
           const url=ctx.lookWith({...ctx.typed(),[r.key]:r.id});url.searchParams.set('scale',1);
-          const bytes=await readSample(url.href);
+          const bytes=await readSample(url.href,AbortSignal.timeout(6500));
           if(!bytes.some((n,i)=>i%4===3&&n))continue;
           const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
           const hash=r.key+digest.join('.');
@@ -139,10 +155,13 @@ function mountArchive(ctx,ui){
       if(active!==token||run!==job)return;
       const matches=[...groups.values()].filter(list=>list.length>1);
       status.textContent=checked?matches.length+' groups in '+checked+' readable previews. Identical thumbnails may also mean the renderer omitted an item.':'No readable images. Try possible variants by name.';
-      for(const list of matches)visual.append(group(...list.map(r=>button(itemTag(r),()=>inspect(r.key,r.id)))));
+      for(const list of matches){
+        const family=el('details');family.append(el('summary','',list.length+' identical '+words(list[0].key)+' previews'),group(...list.map(r=>button(itemTag(r),()=>inspect(r.key,r.id)))));
+        visual.append(family);
+      }
     });
     query.oninput=brand.onchange=mode.onchange=key.onchange=()=>draw();
-    box.append(desc('Confirmed uses wear history. Standard uses the last public listing. Retired candidates are missing from a later check. Limited and Unavailable require cited evidence. Drop changes cover 30 days.'),query,group(brand,key,mode),group(go('Visual search','match'),go('Read IDs','signals'),go('Compare dates','history'),button('Import catalogue',()=>location.assign('/scanner')),duplicates),visual,stats,grid,more);draw();
+    const guide=el('details');guide.append(el('summary','','How evidence works'),desc('Confirmed uses wear history. Standard uses the last public listing. Retired candidates are missing from a later check. Limited and Unavailable require cited evidence. Drop changes cover 30 days. Quarantine only affects Discovery and Smart Stylist on this device.'));box.append(guide,query,group(brand,key,mode),group(go('Visual search','match'),go('Read IDs','signals'),go('Compare dates','history'),button('Import catalogue',()=>location.assign('/scanner')),duplicates),visual,stats,grid,more);draw();
   }
   function roulette(box,rows){
     const preset=select({any:'Any style',...Object.fromEntries(Object.keys(archiveStyles).map(k=>[k,k]))},'Style');
@@ -151,13 +170,16 @@ function mountArchive(ctx,ui){
     const auto=input('checkbox','','Coordinate tones');auto.checked=true;
     const layers=select({full:'Complete outfits',parts:'Separate layers'},'Outfit mode');
     const status=desc(''),deck=el('div'),frozen=new Set(),scores=local('likes');
-    const valid=rows.filter(r=>allowed.has(r.key)&&(!r.referenceStyle||styleKey.endsWith('-'+r.referenceStyle))&&!r.missing&&!r.tags.includes('Unavailable')&&(!r.styles?.length||r.styles.includes(styleKey)||r.live||r.worn));
+    const valid=rows.filter(r=>!excluded.has(itemTag(r))&&allowed.has(r.key)&&(!r.referenceStyle||styleKey.endsWith('-'+r.referenceStyle))&&!r.missing&&!r.tags.includes('Unavailable')&&(!r.styles?.length||r.styles.includes(styleKey)||r.live||r.worn));
     if(!valid.some(r=>r.key==='outfit'))layers.value='parts';
     let pin=anchor;anchor=null;
+    const votes=local('votes'),stars=new Set(read('favourites',[])),gallery=el('div','findGrid');
+    if(pin&&excluded.has(itemTag(pin)))pin=null;
     if(pin&&(locked.has(pin.key)||pin.key==='outfit'&&[...locked].some(outfitPart)||outfitPart(pin.key)&&locked.has('outfit'))){tell('Unlock the corresponding Studio layer to anchor that piece.');pin=null;}
     let draft=valueMap(),pools;
-    if(pin){layers.value=outfitPart(pin.key)?'parts':layers.value;draft=wardrobeMix(draft,[pin],locked);frozen.add(pin.key);}
+    if(pin){layers.value=outfitPart(pin.key)?'parts':pin.key==='outfit'?'full':layers.value;layers.disabled=outfitPart(pin.key)||pin.key==='outfit';draft=wardrobeMix(draft,[pin],locked);frozen.add(pin.key);}
     function update(){
+      gallery.replaceChildren();
       const style=archiveStyles[preset.value],q=colour.value.trim().toLowerCase();
       const items=valid.filter(r=>(!brand.value||r.brand===brand.value)&&(!q||(r.colour+' '+r.title).toLowerCase().includes(q))&&(layers.value==='full'?!outfitPart(r.key):r.key!=='outfit'));
       pools=groupRecords(items,r=>r.key);
@@ -194,17 +216,51 @@ function mountArchive(ctx,ui){
       canvas.src=ctx.lookWith(draft).href;
     }
     const canvas=el('img','arcHero');canvas.alt='Outfit preview';
-    function shuffle(){
-      const list=[];
-      for(const options of pools.values()){
-        const fav=options.filter(r=>scores[itemTag(r)]>0);
-        list.push(pick(fav.length&&Math.random()<.6?fav:options));
+    const accent=input('color','#516da3','Main colour');
+    const harmony=select({style:'Style palette',pair:'Complementary',tonal:'Tonal'},'Colour harmony');
+    function palettePair(){
+      if(harmony.value==='style')return archiveStyles[preset.value]||['232634','bdc8e0'];
+      const hex=accent.value.slice(1),rgb=parseInt(hex,16);
+      const opposite=harmony.value==='pair'?0xffffff-rgb:(rgb&0xfefefe)>>1;
+      return [hex,opposite.toString(16).padStart(6,'0')];
+    }
+    function generate(){
+      gallery.replaceChildren();
+      const seen=new Set(),held=new Set([...locked,...frozen]);
+      const weights=[...pools].filter(([k])=>!held.has(k)).map(([k,a])=>{
+        const eligible=a.filter(r=>!(votes[itemTag(r)]<0));
+        return eligible.map(r=>{
+          const t=itemTag(r);
+          return [r,1+(r.worn?2:0)+(stars.has(t)?6:0)+Math.min(8,scores[t]||0)+(votes[t]>0?12:0)+(pin?.brand&&pin.brand===r.brand?6:0)];
+        });
+      }).filter(a=>a.length);
+      const weighted=a=>{
+        let x=Math.random()*a.reduce((n,p)=>n+p[1],0);
+        return (a.find(p=>(x-=p[1])<=0)||a[0])[0];
+      };
+      for(let i=0;i<36&&seen.size<6;i++){
+        const parts=weights.map(weighted);
+        const v=wardrobeMix(draft,parts,held,auto.checked?palettePair():null);
+        const id=serial(v);if(seen.has(id))continue;
+        seen.add(id);
+        const card=el('article','findCard'),use=button('Try '+seen.size,()=>{draft=v;paint();stage(v,styleKey);});
+        use.prepend(preview(v));
+        const rate=n=>{
+          for(const r of parts)if(v[r.key]===r.id)votes[itemTag(r)]=n;
+          put('votes',votes);tell(n>0?'Similar pieces favoured':'Skipped in future suggestions');
+          card.dataset.vote=String(n);if(n<0)card.remove();
+        };
+        card.append(use,group(button('Like',()=>rate(1)),button('Skip',()=>rate(-1))));gallery.append(card);
       }
-      mix(list);
+      status.textContent=seen.size+' combinations · Based on favourites, votes, catalogue details and editable colours. Preview before saving.';
     }
     preset.onchange=brand.onchange=layers.onchange=colour.oninput=update;
-    box.append(group(preset,brand,colour,layers),field('Coordinate colours',auto),status,canvas,group(button('Shuffle',shuffle,'primary'),button('Try outfit',()=>stage(draft,styleKey)),button('Save version',()=>{record(preset.value+' mix',draft);tell('Saved in Evolution.');}),go('Find a piece','archive')),deck);
-    update();if(pin)shuffle();
+    harmony.onchange=accent.onchange=auto.onchange=generate;
+    const advanced=el('details');advanced.append(el('summary','','Adjust individual layers'),canvas,deck,group(button('Try adjustments',()=>stage(draft,styleKey)),button('Save version',()=>{record(preset.value+' mix',draft);tell('Saved in Timeline.');})));
+    if(pin)box.append(head('Built around '+words(pin.key)+' #'+pin.id));
+    box.append(group(preset,layers),group(brand,colour),group(field('Coordinate colours',auto),harmony,accent),
+      group(button('Style six looks',generate,'primary'),go('Find a piece','archive'),button('Clear votes',()=>{for(const k of Object.keys(votes))delete votes[k];put('votes',{});generate();})),status,gallery,advanced);
+    update();generate();
   }
   return {render(name,box){
     const token=++active;

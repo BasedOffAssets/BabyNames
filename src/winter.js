@@ -41,7 +41,7 @@ function installWinter(){
     last=mode+width;strip.innerHTML=winterStrand(width,mode);
   }
   function apply(prefs){
-    mode=['off','warm','classic'].includes(prefs.festive)?prefs.festive:'classic';
+    mode=['off','warm','classic'].includes(prefs.festive)?prefs.festive:'off';
     root.dataset.winter=mode;
     root.classList.toggle('winterStill',!!prefs.battery||!!prefs.still||['minimal','off'].includes(prefs.motion)||prefs.twinkle===false);
     strip.hidden=mode==='off';draw();

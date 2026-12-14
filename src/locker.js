@@ -93,7 +93,7 @@ const Locker = (() => {
     }
     const rowLights=el('label','setting','Christmas lights'),lights=el('select');
     for(const [value,title] of [['classic','Classic multicolour'],['warm','Warm white'],['off','Off']])lights.add(new Option(title,value));
-    lights.value=prefs.festive||'classic';
+    lights.value=prefs.festive||'off';
     lights.onchange=()=>{prefs.festive=lights.value;refresh();};
     rowLights.append(lights);
     const twinkle=el('input'),twinkleRow=el('label','setting','Gentle twinkle');
@@ -111,7 +111,7 @@ const Locker = (() => {
     const row=el('label','setting','Motion');row.append(level);box.append(row,el('p','sub','Device reduced motion overrides this setting. Low-powered devices start with Minimal. Smooth and Cinematic include ambient movement.'));
     refresh();
     box.append(editing,effects);
-    api.preferences?.(box,refresh);
+    api.preferences?.(box,refresh);api.advanced?.(box);
     box.append(regionPanel);
     for(const [key,title] of Object.entries({accent:'Custom accent',bg:'Studio colour',customBg:'Use studio colour',portrait:'Automatic head zoom',compact:'Compact grid',trail:'Cursor trail',sound:'Interface sounds',hover:'Hover to preview',hide:'Hide failed previews',draft:'Remember unfinished looks',alerts:'Discovery alerts while open'})){
       const row=el('label','setting',title), input=el('input');

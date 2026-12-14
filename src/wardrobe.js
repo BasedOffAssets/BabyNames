@@ -89,22 +89,28 @@ function installWardrobe(ctx,ui){
     for(const [label,count,to] of [['Saved',fits.length,'looks'],['Favourites',stars.length,'stars'],['Wishlist',wish.size,'wishlist'],['Presets',presets.filter(p=>p.style===styleKey).length,'journal']]){
       const b=go('',to),num=el('strong','',String(count));b.append(num,label);stats.append(b);ctx.Locker?.motion?.count(num,count);
     }
-    const links=group(go('Rare Archive','archive'),go('Roulette','roulette'),go('My vault','vault'),go('Daily challenge','challenge'),go('Showroom','showroom'));box.append(stats,links);
+    const links=group(go('Discovery','archive'),go('Smart Stylist','roulette'),go('My vault','vault'),go('Daily challenge','challenge'),go('Character Studio','showroom'));box.append(stats,links);
     const highlights=el('div');box.append(highlights);
     request('/collection').then(data=>{
-      const latest=data.latest?.slice(0,4)||[];
+      const latest=data.latest?.filter(r=>!blocked.has(itemTag(r))).slice(0,4)||[];
       if(!latest.length)return;
       highlights.append(head('Latest discoveries'),group(...latest.map(r=>button(words(r.key)+' #'+r.id,()=>inspect(r.key,r.id))),go('See archive','archive')));
     }).catch(()=>{});
-    const now=new Date(),seed=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/86400000;
-    const ids=known.outfit?.filter(id=>id>0)||[];
-    const [id,name]=ids.length?[ids[seed%ids.length],'Outfit #'+ids[seed%ids.length]]:outfitGallery[seed%outfitGallery.length];
-    const daily=el('div','sixDaily'),info=el('div');
-    info.append(head('Today’s pick'),el('strong','',name),group(button('Preview',()=>{
-      if(['outfit','top','bottom','footwear','outerwear','sock'].some(k=>locked.has(k)))return tell('Unlock the clothing layers in Studio first.');
-      choose('outfit',id);
-    },'primary'),button('Details',()=>inspect('outfit',id))));
-    daily.append(preview({outfit:id}),info);box.append(daily);ctx.Locker?.overview?.(box,stats,links,highlights,daily);
+    const daily=el('div');
+    if(Object.keys(typed()).length)daily.append(head('Unfinished look'),group(go('Continue editing','picker'),go('Save a fit','looks')));
+    const votes=read('arc'+styleKey+'votes',{}),favs=new Set(stars),blocked=new Set(read('arc'+styleKey+'quarantine',[]));
+    const dayIndex=Math.floor(Date.now()/86400000);
+    allRows().then(rows=>{
+      if(!daily.isConnected)return;
+      const good=rows.filter(r=>allowed.has(r.key)&&wearSlot(r.key)&&!r.missing&&!blocked.has(itemTag(r))&&!evidenceFor(r).includes('Unavailable')&&(!r.styles?.length||r.styles.includes(styleKey)||r.worn));
+      const recent=good.filter(r=>r.returned||r.firstLive).sort((a,b)=>String(b.returned||b.firstLive).localeCompare(String(a.returned||a.firstLive))).slice(0,4);
+      if(recent.length)daily.append(head('Catalogue changes'),group(...recent.map(r=>button((r.returned?'Returned · ':'Listed · ')+title(r),()=>inspect(r.key,r.id)))));
+      const picks=good.filter(r=>r.key==='outfit'&&r.id>0&&votes[itemTag(r)]!==-1&&(r.worn||favs.has(itemTag(r))||votes[itemTag(r)]>0));
+      const pick=picks[dayIndex%picks.length];
+      if(pick){const b=button('Try '+title(pick),()=>choose('outfit',pick.id),'sixDaily');b.prepend(preview({outfit:pick.id}));daily.append(head('Picked for you'),b);}
+      daily.append(group(go('Personal suggestions','roulette'),go('Collection progress','vault'),go('Timeline','evolution')));
+    }).catch(()=>daily.append(desc('Catalogue temporarily unavailable.')));
+    box.append(daily);ctx.Locker?.overview?.(box,stats,links,highlights,daily);
     if(fits.length){
       const line=grid();box.append(head('Recently saved'),line);
       for(const card of fits.slice(0,4)){

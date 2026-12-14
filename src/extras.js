@@ -5,8 +5,8 @@ if(typeof navigator!=='undefined'&&navigator.serviceWorker)navigator.serviceWork
 function plusSuite(ctx,ui){
  const {Locker,el,button,read,write,download,tell,copy,route,allowed,current,typed,locked,styleKey,img,known,confirmed,replace,lookWith}=ctx;
  const {group,head,desc,field,input,select,preview,stage,valueMap,palette,serial,looksList,allRows,day,request,garment}=ui;
- const labels={bedroom:'My room',binder:'Binder',labPlus:'Remix lab',match:'Photo match',signals:'Rare finds',past:'Time machine',profile:'Profile',debug:'Diagnostics',app:'App'};
- const hidden=new Set(read('plusHidden',[])), settings=read('plusOptions',{});
+ const labels={binder:'Binder',match:'Photo match',signals:'Rare finds',past:'Time machine',profile:'Profile',debug:'Diagnostics',app:'App'};
+ const settings=read('plusOptions',{});
  const list=k=>{const a=read(k,[]);return Array.isArray(a)?a:[];};
  const code=v=>'L2.'+btoa(JSON.stringify(v));
  const trim=v=>Object.fromEntries(Object.entries(v).filter(([k,id])=>allowed.has(k)&&Number.isSafeInteger(id)));
@@ -26,52 +26,7 @@ function plusSuite(ctx,ui){
  document.addEventListener('click',e=>{if(settings.haptic&&e.target.closest?.('button')&&typeof navigator!=='undefined')navigator.vibrate?.(8);});
  document.documentElement.classList.toggle('plusGlass',!!settings.glass);
  function launcher(box){
-   const grid=el('div','plusGrid');
-   for(const [id,label] of Object.entries(labels))if(!hidden.has(id))grid.append(go(label,id));
-   box.append(grid,head('Customise Plus'));
-   const controls=el('details');controls.append(el('summary','','Show or hide modules'));
-   for(const [id,label] of Object.entries(labels)){
-     const n=input('checkbox','',label);n.checked=!hidden.has(id);
-     n.onchange=()=>{if(n.checked)hidden.delete(id);else hidden.add(id);write('plusHidden',[...hidden]);grid.replaceChildren(...Object.entries(labels).filter(([k])=>!hidden.has(k)).map(([k,v])=>go(v,k)));};
-     controls.append(field(label,n));
-   }
-   box.append(controls,toggle('Frosted controls','glass',v=>document.documentElement.classList.toggle('plusGlass',v)),toggle('Tap feedback where supported','haptic'),toggle('Swipe between Plus pages','swipe'));
- }
- function bedroom(box){
-   const shell=el('div','loft'),sky=el('div','windowPane'),rack=el('div','furniture'),avatar=preview(valueMap());
-   const clock=new Date().getHours(),light=input('color',settings.light||'#ad97ff','LED colour');
-   const weather=select({auto:'Local time',night:'Night',day:'Daylight',rain:'Rain',snow:'Snow'},'Outside');
-   weather.value=settings.weather||'auto';
-   function paint(){
-     shell.style.setProperty('--led',light.value);
-     shell.dataset.weather=weather.value==='auto'?(clock>=7&&clock<19?'day':'night'):weather.value;
-   }
-   light.oninput=paint;light.onchange=()=>put('light',light.value);weather.onchange=()=>{paint();put('weather',weather.value);};paint();
-   avatar.className='tenant';shell.append(sky,rack,avatar);
-   const edit=input('checkbox','','Arrange furniture');
-   let selected;
-   const layout=read('roomLayout',{});
-   const blocks=[['Wardrobe','picker',6,38],['Mirror','god',72,34],['Cards','binder',68,69],['Shoes','outfits',9,76],['Gallery','cards',12,10]];
-   const wallCard=list('plusCards').find(p=>p.style===styleKey);
-   function place(){
-     rack.replaceChildren();selected=null;
-     for(const [title,id,dx,dy] of blocks){
-       const b=button('',()=>{if(!edit.checked)return route('#'+id);selected=b;for(const n of rack.children)n.setAttribute('aria-pressed',String(n===b));});
-       b.dataset.piece=title;
-       const [x,y]=layout[title]||[dx,dy];b.style.left=x+'%';b.style.top=y+'%';
-       if(title==='Gallery'||title==='Mirror')b.append(preview(title==='Gallery'&&wallCard?wallCard.values:valueMap()));
-       b.append(el('span','',title));rack.append(b);
-     }
-   }
-   place();
-   function shift(dx,dy){
-     if(!selected)return tell('Turn on arrange and choose a display.');
-     const x=Math.max(0,Math.min(78,parseFloat(selected.style.left)+dx)),y=Math.max(1,Math.min(100-100*selected.offsetHeight/shell.clientHeight,parseFloat(selected.style.top)+dy));
-     selected.style.left=x+'%';selected.style.top=y+'%';layout[selected.dataset.piece]=[x,y];write('roomLayout',layout);
-   }
-   const move=group(...[['Left',-4,0],['Up',0,-4],['Down',0,4],['Right',4,0]].map(([k,x,y])=>button(k,()=>shift(x,y))),button('Reset room',()=>{for(const k of Object.keys(layout))delete layout[k];write('roomLayout',{});place();}));
-   move.hidden=true;edit.onchange=()=>{move.hidden=!edit.checked;shell.classList.toggle('arrange',edit.checked);};
-   box.append(shell,desc('Tap a display to open it. In Arrange, select a piece and use the arrows.'),group(weather,field('LED',light),field('Arrange',edit)),move);
+   box.append(toggle('Frosted controls','glass',v=>document.documentElement.classList.toggle('plusGlass',v)),toggle('Tap feedback where supported','haptic'));
  }
  function binder(box){
    const rows=list('plusCards'),grid=el('div','plusGrid');
@@ -88,30 +43,6 @@ function plusSuite(ctx,ui){
    const id=input('search','','Card serial');id.placeholder='Check serial in binder';const info=desc('');
    id.oninput=()=>{const p=rows.find(r=>[r.id,r.edition].includes(id.value.trim().toUpperCase()));info.textContent=p&&p.style===styleKey&&serial(p.values)===p.id?'Appearance matches '+p.name:'No matching local appearance';};
    box.append(id,info);
- }
- function labPlus(box){
-   const base=valueMap(),grid=el('div','plusGrid'),status=desc(''),limit=input('range',5,'Number of changes');limit.min=1;limit.max=20;
-   const filter=select({all:'All available traits',face:'Face and hair',wear:'Clothing only',tone:'Extreme colours'},'Vary');
-   const locks=el('details');locks.append(el('summary','','Feature locks'));
-   for(const k of [...allowed].sort()){
-     const n=input('checkbox','',k);n.checked=locked.has(k);n.onchange=()=>{if(n.checked)locked.add(k);else locked.delete(k);};locks.append(field(k.replaceAll('_',' '),n));
-   }
-   const shuffle=()=>{
-     const keys=[...allowed].filter(k=>!locked.has(k)&&(filter.value==='all'||(filter.value==='wear'&&garment.test(k))||(filter.value==='face'&&!garment.test(k))||(filter.value==='tone'&&/_tone\d*$/.test(k)))&&(known[k]?.length||confirmed[k]?.length||/_tone\d*$/.test(k)));
-     const seen=new Set([serial(base)]);grid.replaceChildren();
-     for(let i=0;i<140&&seen.size<=20;i++){
-       const next={...base},pool=keys.slice();
-       for(let j=0;j<Number(limit.value)&&pool.length;j++){
-         const k=pool.splice(Math.floor(Math.random()*pool.length),1)[0],ids=[...(known[k]||[]),...(confirmed[k]||[])];
-         next[k]=/_tone\d*$/.test(k)?Math.floor(Math.random()*16777216):ids[Math.floor(Math.random()*ids.length)];
-       }
-       const signature=serial(next);if(seen.has(signature))continue;seen.add(signature);
-       const b=button('',()=>{const v={...next},now=valueMap();for(const k of locked){delete v[k];if(k in now)v[k]=now[k];}stage(v);});
-       b.append(preview(next),el('span','',signature));grid.append(b);
-     }
-     status.textContent=(seen.size-1)+' variations · preview only. Save explicitly to apply.';
-   };
-   box.append(group(filter,field('Changes',limit),button('Generate 20',shuffle,'primary')),locks,group(button('Restore start',()=>stage(base)),go('Fusion','dna'),go('Compare','compare'),go('Tests','experiments')),status,grid);
  }
  function past(box){
    const days=list(journalKey),filter=input('month',days[0]?.date.slice(0,7)||'','Month'),panel=el('div'),screen=el('div'),cards=el('div','plusGrid');
@@ -292,15 +223,9 @@ function plusSuite(ctx,ui){
  }
  if(typeof navigator!=='undefined'){notices();window.addEventListener('focus',notices);}
  function render(name,box){
-   if(name!=='plus')box.append(go('← Plus','plus'));
-   if(settings.swipe){
-     let start;
-     box.ontouchstart=e=>{start=e.target.closest('input,button,select,textarea,canvas,.tools')?null:e.touches[0];};
-     box.ontouchend=e=>{if(!start)return;const end=e.changedTouches[0],dx=end.clientX-start.clientX;if(Math.abs(dx)>90&&Math.abs(end.clientY-start.clientY)<40){const pages=['plus',...Object.keys(labels).filter(k=>!hidden.has(k))];route('#'+pages[(pages.indexOf(name)+(dx<0?1:-1)+pages.length)%pages.length]);}};
-   }else box.ontouchstart=box.ontouchend=null;
-   return ({plus:launcher,bedroom,binder,labPlus,match,signals,past,profile,debug,app})[name](box);
+   return ({plus:launcher,binder,match,signals,past,profile,debug,app})[name](box);
  }
- return {labels,render};
+ return {labels,render,controls:launcher};
 }
 
 // Render locally to the format supported by the browser. No screen capture.

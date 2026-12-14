@@ -33,6 +33,9 @@ function installShowroom(ctx,ui){
     const collection=select({fits:'My saved fits',...Object.fromEntries(local().map((p,i)=>['p'+i,p.title]))},'Display collection');
     if(selected&&local().includes(selected))collection.value='p'+local().indexOf(selected);
     selected=null;
+    const backdrop=select({plain:'Studio',stars:'Night sky',snow:'Snowfall',aurora:'Aurora'},'Backdrop');
+    const platform=select({ring:'Light ring',glass:'Glass',none:'No platform'},'Platform');
+    const zoom=input('range','100','Camera zoom');zoom.min=70;zoom.max=155;
     const lights=select({dusk:'Violet hour',ice:'Polar blue',amber:'Sunset gold',mint:'Jade'},'Lighting');
     const dossier=desc('');
     const room=el('div','showFloor'),label=el('strong','showLabel'),strip=el('div','showStrip');
@@ -50,7 +53,7 @@ function installShowroom(ctx,ui){
         image.src=exhibitURL(styleKey,r.values,offset?0:angle);
         podium.append(image);cards.push(podium);
       }
-      room.replaceChildren(...cards);
+      room.replaceChildren(...cards,exit);
       dossier.textContent=Object.entries(items[index].values).filter(([k,v])=>wearSlot(k)&&v>=0).map(([k,v])=>words(k)+' #'+v).join(' · ');
       label.textContent=(index+1)+' / '+items.length+' · '+items[index].name;
       [...strip.children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));
@@ -63,9 +66,38 @@ function installShowroom(ctx,ui){
       strip.replaceChildren(...items.map((r,i)=>button(r.name,()=>move(i-index))));
       index=angle=0;draw();
     };
-    lights.onchange=()=>room.dataset.light=lights.value;
-    light.oninput=()=>room.style.setProperty('--spot',light.value+'%');
+    const apply=()=>{
+      room.dataset.light=lights.value;room.dataset.skyroom=backdrop.value;room.dataset.platform=platform.value;
+      room.style.setProperty('--lens',+zoom.value/100);
+      room.style.setProperty('--shadow',Math.round((50-light.value)/3)+'px');
+      room.style.setProperty('--spot',light.value+'%');
+    };
+    const savePoster=async()=>{
+      const r=items[index],url=exhibitURL(styleKey,r.values,angle);
+      let image;
+      try{
+        const res=await fetch(url,{credentials:'omit',cache:'force-cache',signal:AbortSignal.timeout(8000)});
+        if(!res.ok)throw Error();
+        image=await createImageBitmap(await res.blob());
+        const c=el('canvas');c.width=1080;c.height=1920;
+        const g=c.getContext('2d'),glow=g.createRadialGradient(10.8*light.value,700,0,540,850,1200);
+        glow.addColorStop(0,{ice:'#509acf',mint:'#288974',amber:'#cd7740',dusk:'#805ebd'}[lights.value]);glow.addColorStop(1,'#090b10');g.fillStyle=glow;g.fillRect(0,0,1080,1920);
+        if(backdrop.value!=='plain')for(let i=0;i<220;i++){g.fillStyle='#ffffff55';g.beginPath();g.arc(i*571%1080,i*i*71%1920,backdrop.value==='snow'?5:2,0,Math.PI*2);g.fill();}
+        if(platform.value!=='none'){g.fillStyle='#121421';g.strokeStyle='#ffffff99';g.lineWidth=5;g.beginPath();g.ellipse(540,1630,420,74,0,0,Math.PI*2);g.fill();g.stroke();}
+        const scale=Math.min(980/image.width,1400/image.height)*zoom.value/100;
+        g.shadowColor='#02030caa';g.shadowBlur=35;g.drawImage(image,540-image.width*scale/2,930-image.height*scale/2,image.width*scale,image.height*scale);
+        g.fillStyle='#fff';g.textAlign='center';g.font='bold 64px system-ui';g.fillText(r.name,540,1810,990);
+        c.toBlob(b=>b?ctx.download('locker-studio.png',b):tell('Export unavailable.'),'image/png');
+      }catch{tell('Image unavailable for export. Try another look.');}finally{image?.close();}
+    };
+    const focus=button('Full screen',()=>{const big=room.classList.toggle('stageFull');focus.textContent=big?'Exit full screen':'Full screen';});
+    const exit=button('Exit',()=>{room.classList.remove('stageFull');focus.textContent='Full screen';},'leaveStage');
+    const key=e=>{if(e.key==='Escape')exit.click();};document.addEventListener('keydown',key);
+    cleanup=()=>document.removeEventListener('keydown',key);
+    lights.onchange=backdrop.onchange=platform.onchange=zoom.oninput=apply;
+    light.oninput=apply;
     box.append(group(collection,lights),room,label,dossier,group(button('Previous',()=>move(-1)),button('Rotate',rotate),button('Next',()=>move(1)),button('Try look',()=>stage(items[index].values,styleKey),'primary')),strip,desc('Slide the spotlight or select a display. The centre display rotates on tap.'),light);
+    box.append(group(backdrop,platform),group(el('span','','Zoom'),zoom),group(focus,button('Wallpaper PNG',savePoster),button('Poster layouts',()=>route('#photo')),button('Environment',()=>route('#room'))));
     let x,suppress=false;
     room.addEventListener('click',e=>{if(suppress){e.stopPropagation();suppress=false;}},true);
     room.onpointerdown=e=>{x=e.clientX;};

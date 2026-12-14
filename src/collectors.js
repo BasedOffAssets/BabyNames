@@ -82,7 +82,7 @@ async function collectorPage(name,box,api,rows,live){
         stats(ranking,wins);
       }
     }
-    box.append(desc('Your votes stay on this device and influence Roulette suggestions.'),round,duel,group(button('Skip',play),go('Try recommendations','roulette'),button('Reset votes',()=>{
+    box.append(desc('Your votes stay on this device and influence Smart Stylist suggestions.'),round,duel,group(button('Skip',play),go('Try recommendations','roulette'),button('Reset votes',()=>{
       if(confirm('Clear all local votes and recommendations for this style?')){scores={};likes={};put('scores',scores);put('likes',likes);play();}
     })),ranking);play();return;
   }
@@ -91,26 +91,41 @@ async function collectorPage(name,box,api,rows,live){
     function list(){
       versionsBox.replaceChildren();
       for(const v of array('versions'))versionsBox.append(group(button(v.name,()=>stage(v.values,styleKey)),desc(day(v.time)),button('Remove',()=>{
-        if(confirm('Remove this version?')){put('versions',array('versions').filter(r=>r.time!==v.time));list();}
+        if(confirm('Remove this version?')){put('versions',array('versions').filter(r=>r.time!==v.time));route('#evolution');}
       })));
     }
-    box.append(group(title,button('Save draft version',()=>{if(!title.value.trim())return tell('Name this version first.');record(title.value.trim(),valueMap());title.value='';list();},'primary'),go('Compare','compare')),versionsBox);list();
-    let report=[];
-    try{report=(await request('/backups')).entries.filter(p=>p.style===styleKey);}catch{box.append(desc('Backups unavailable. Using local observations.'));}
+    box.append(group(title,button('Save draft version',()=>{if(!title.value.trim())return tell('Name this version first.');record(title.value.trim(),valueMap());route('#evolution');},'primary'),go('Compare','compare')),versionsBox);list();
+    let report=[],events=[];
+    try{const log=await request('/backups');events=log.events||[];report=log.entries.filter(p=>p.style===styleKey);}catch{box.append(desc('Backups unavailable. Using local observations.'));}
     if(!live())return;
     const dates=read('plusDays'+styleKey,[]).map(p=>({time:Date.parse(p.date),values:p.values}));
-    const history=[...report,...dates,{time:Date.now(),values:api.current}].filter(p=>Number.isFinite(p.time)).sort((a,b)=>a.time-b.time);
+    const history=[...report,...dates,...read('presets',[]).filter(p=>p.style===styleKey&&p.values&&Number.isFinite(p.time)).map(p=>({...p,source:p.title})),...versions.map(v=>({...v,source:v.name})),{time:Date.now(),values:api.current,source:'Current avatar'}].filter(p=>Number.isFinite(p.time)).sort((a,b)=>a.time-b.time);
     const periods=new Set();
     for(const p of history){p.month=new Date(p.time).toISOString().slice(0,7);periods.add(p.month);periods.add(p.month.slice(0,4));}
     const filter=select({all:'Full history',...Object.fromEntries([...periods].sort().reverse().map(k=>[k,k.length===4?'Fit Wrapped '+k:k]))},'Recap period');filter.value='all';
     const recap=el('div');let timer;
     function show(){
-      clearInterval(timer);recap.replaceChildren();
+      clearInterval(timer);timer=null;recap.replaceChildren();
       const items=history.filter(p=>filter.value==='all'||p.month.startsWith(filter.value));
+      const activity=el('details');activity.append(el('summary','','Activity in this period'));
+      for(const e of events.filter(e=>Number.isFinite(e.time)).filter(e=>filter.value==='all'||new Date(e.time).toISOString().startsWith(filter.value)).slice(0,40))activity.append(desc(day(e.time)+' · '+e.action));
+      recap.append(activity);
       recap.append(head(items.length+' recorded appearances'));
       const s=stats(recap,items);
       recap.append(desc(s.count+' distinct outfits · Longest observed run '+s.longest+' consecutive snapshots · '+s.champ),desc('Counts use recorded snapshots, including daily records where enabled. Gaps in wear history are unknown.'));
-      const slides=[...items.map(p=>({...p,name:day(p.time)})),...(filter.value==='all'?saved:[])];
+      const slides=items.map(p=>({...p,name:day(p.time)+' · '+(p.source||'Daily look')}));
+      const feed=grid(),more=button('Earlier looks',append);let cursor=slides.length;
+      function append(){
+        for(const p of slides.slice(Math.max(0,cursor-8),cursor).reverse())feed.append(tile(p));
+        cursor=Math.max(0,cursor-8);more.hidden=!cursor;
+      }
+      append();recap.append(feed,more);
+      const left=menu(slides,'Before'),right=menu(slides,'After'),comparison=grid();
+      right.value=String(slides.length-1);
+      const compare=()=>comparison.replaceChildren(tile(slides[+left.value]),tile(slides[+right.value]));
+      left.onchange=right.onchange=compare;
+      const pair=el('details');pair.append(el('summary','','Compare two dates'),group(left,right),comparison);
+      pair.ontoggle=()=>{if(pair.open)compare();};recap.append(pair);
       const frame=el('div','arcFilm');let step=0;
       const draw=()=>{
         const p=slides[step++%slides.length];frame.replaceChildren(tile(p));
@@ -126,7 +141,7 @@ async function collectorPage(name,box,api,rows,live){
         lockerFilm(frames.map(p=>lookWith(p.values).href),'EVOLUTION',filter.value,download,tell);
       })));draw();
     }
-    box.append(head('Monthly recap & Fit Wrapped'),filter,recap);filter.onchange=show;show();return ()=>clearInterval(timer);
+    box.append(group(go('Daily capture','past'),go('Journal','journal'),go('Activity','activity'),go('Backups','backups')),head('Monthly recap & Fit Wrapped'),filter,recap);filter.onchange=show;show();return ()=>clearInterval(timer);
   }
   const collections=groupRecords(rows,r=>r.brand);
   if(name==='vault'){

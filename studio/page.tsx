@@ -1,4 +1,5 @@
 "use client";
+import { Prism, printCard } from "./prism";
 import { live, delta, request, csrf } from "./account";
 import archive from "./archive.json";
 const archived = new Map(archive.map((r) => [r.id, r]));
@@ -574,45 +575,46 @@ export default function Locker() {
         URL.revokeObjectURL(url);
       }
       const c = document.createElement("canvas");
-      c.width = 1080;
-      c.height = 1440;
-      const g = c.getContext("2d")!;
-      g.fillStyle = "#101011";
-      g.fillRect(0, 0, 1080, 1440);
-      const grad = g.createLinearGradient(0, 0, 1080, 1440);
-      [l.color, "#fff", l.color, "#c0c9fa", l.color].forEach((x, i) =>
-        grad.addColorStop(i / 4, x),
-      );
-      g.fillStyle = card ? grad : l.color;
-      g.fillRect(28, 28, 1024, 1384);
-      g.fillStyle = "#101011";
-      g.font = "56px Anton";
-      g.fillText("LOCKER   /   " + (card ? "EDITION 01" : "STUDIO"), 74, 125);
-      g.save();
-      g.translate(540, 708);
-      g.fillStyle = "#ffffff55";
-      for (let i = 0; i < 24; i++) {
-        g.rotate(Math.PI / 12);
-        g.beginPath();
-        g.moveTo(0, 0);
-        g.lineTo(680, 0);
-        g.lineTo(680, 55);
-        g.fill();
+      if (card) {
+        await document.fonts.load("40px Anton").catch(() => {});
+        printCard(c, l, a, 3);
+      } else {
+        c.width = 1080;
+        c.height = 1440;
+        const g = c.getContext("2d")!;
+        g.fillStyle = "#101011";
+        g.fillRect(0, 0, 1080, 1440);
+        g.fillStyle = l.color;
+        g.fillRect(28, 28, 1024, 1384);
+        g.fillStyle = "#101011";
+        g.font = "56px Anton";
+        g.fillText("LOCKER   /   " + "STUDIO", 74, 125);
+        g.save();
+        g.translate(540, 708);
+        g.fillStyle = "#ffffff55";
+        for (let i = 0; i < 24; i++) {
+          g.rotate(Math.PI / 12);
+          g.beginPath();
+          g.moveTo(0, 0);
+          g.lineTo(680, 0);
+          g.lineTo(680, 55);
+          g.fill();
+        }
+        g.restore();
+        g.drawImage(a, 40, 14, 1000, 1333);
+        g.fillStyle = "#121212";
+        g.fillRect(28, 1200, 1024, 212);
+        g.fillStyle = "white";
+        g.font = "84px Anton";
+        g.fillText(l.name.toUpperCase(), 74, 1302, 920);
+        g.font = "34px monospace";
+        g.fillText("FIT DNA   " + dna(l.v) + "   /   " + "PHOTO", 74, 1370);
       }
-      g.restore();
-      g.drawImage(a, 40, 14, 1000, 1333);
-      g.fillStyle = "#121212";
-      g.fillRect(28, 1200, 1024, 212);
-      g.fillStyle = "white";
-      g.font = "84px Anton";
-      g.fillText(l.name.toUpperCase(), 74, 1302, 920);
-      g.font = "34px monospace";
-      g.fillText(
-        "FIT DNA   " + dna(l.v) + "   /   " + (card ? "PRISM 10" : "PHOTO"),
-        74,
-        1370,
+      const png = await new Promise<Blob | null>((resolve) =>
+        c.toBlob(resolve),
       );
-      c.toBlob((b) => b && download(b, "locker-" + dna(l.v) + ".png"));
+      if (!png) throw Error();
+      download(png, "locker-" + dna(l.v) + ".png");
     } catch {
       toast("Preview unavailable. Try a different look.");
     } finally {
@@ -627,6 +629,8 @@ export default function Locker() {
     return b ? Math.hypot(a.x - b.x, a.y - b.y) : 1;
   };
   const turn = (step: number) => R((o) => (o + step + 8) % 8);
+  const [light, setLight] = useState(0);
+  const lighting = [tint, "#879aff", "#ff7294", "#69ffe1", "#edf5ff"];
   function stage() {
     return (
       <div
@@ -642,7 +646,12 @@ export default function Locker() {
             .split(":");
           if (Object.hasOwn(all, k) && all[k].includes(+n)) choose(k, +n);
         }}
-        style={{ ...vars(tint), "--height": height + "dvh" } as CSSProperties}
+        style={
+          {
+            ...vars(lighting[light]),
+            "--height": height + "dvh",
+          } as CSSProperties
+        }
       >
         <div className="stageTop">
           <button
@@ -657,12 +666,26 @@ export default function Locker() {
             Ghost
           </button>
           <button
+            className="circle lamp"
+            title="Change room lighting"
+            aria-label="Change room lighting"
+            onClick={() => setLight((i) => (i + 1) % lighting.length)}
+          >
+            <i />
+          </button>
+          <button
             className="circle"
             aria-label="Full screen"
             onClick={() => W(!wide)}
           >
             {wide ? <Minimize2 /> : <Maximize2 />}
           </button>
+        </div>
+        <div className="rig" aria-hidden="true">
+          <em>LKR</em>
+          <i />
+          <i />
+          <b />
         </div>
         <div className="plinth" />
         <div
@@ -1461,46 +1484,6 @@ export default function Locker() {
       </>
     );
   }
-  function card(l: Look) {
-    return (
-      <div
-        className="slab"
-        style={vars(l.color)}
-        onPointerMove={(e) => {
-          const el = e.currentTarget,
-            b = el.getBoundingClientRect(),
-            x = (e.clientX - b.left) / b.width,
-            y = (e.clientY - b.top) / b.height;
-          el.style.transform =
-            "perspective(950px) rotateY(" +
-            (x - 0.5) * 24 +
-            "deg) rotateX(" +
-            (y - 0.5) * -24 +
-            "deg)";
-          el.style.setProperty("--shine", x * 100 + "%");
-        }}
-        onPointerLeave={(e) => (e.currentTarget.style.transform = "")}
-      >
-        <div className="grade">
-          <div>
-            LOCKER · 02
-            <br />
-            {dna(l.v)}
-          </div>
-          <div className="barcode" />
-          <b>10</b>
-        </div>
-        <div className="foil">
-          <strong>{l.name}</strong>
-          <div className="sun" />
-          <Art v={l.v} />
-          <div className="cardBottom">
-            PRISM SERIES <span>✦ ✦ ✦</span>
-          </div>
-        </div>
-      </div>
-    );
-  }
   function collection() {
     return (
       <>
@@ -1535,19 +1518,20 @@ export default function Locker() {
         {tab === "Cards" && (
           <>
             <div className="split">
-              {card({ ...current, name: name.trim() || current.name })}
+              <Prism look={{ ...current, name: name.trim() || current.name }} />
               <div>
                 <p className="micro">Prism series / 01</p>
                 <h2>Make your card.</h2>
                 <p className="muted">
-                  Tilt the card to catch the light. Pick a foil colour and give
-                  your look a name.
+                  Drag across the card to catch the light. Pick a foil colour
+                  and give your look a name.
                 </p>
                 <div className="tones">
                   {tones.map((c) => (
                     <button
                       key={c}
                       aria-label={"Foil " + c}
+                      aria-pressed={c === tint}
                       style={{ background: c }}
                       onClick={() => H(c)}
                     />
@@ -1560,16 +1544,30 @@ export default function Locker() {
                   value={name}
                   onChange={(e) => N(e.target.value)}
                 />
-                <button className="cta" onClick={() => save(true)}>
-                  Add to binder <Plus />
-                </button>
+                <div className="printActions">
+                  <button className="cta" onClick={() => save(true)}>
+                    Add to binder <Plus />
+                  </button>{" "}
+                  <button
+                    className="round"
+                    disabled={pending}
+                    onClick={() =>
+                      photo(
+                        { ...current, name: name.trim() || current.name },
+                        true,
+                      )
+                    }
+                  >
+                    <Download /> Card PNG
+                  </button>
+                </div>
               </div>
             </div>
             <h2 className="subhead">Binder · {s.cards.length}</h2>
             <div className="binder">
               {s.cards.map((l, i) => (
                 <button key={i} onClick={() => openCard(l)}>
-                  {card(l)}
+                  <Prism look={l} mini />
                 </button>
               ))}
             </div>
@@ -1903,7 +1901,7 @@ export default function Locker() {
       case "card":
         return (
           <>
-            {card(chosen)}
+            <Prism look={chosen} />
             <div className="tools">
               <button disabled={pending} onClick={() => photo(chosen, true)}>
                 <Download />

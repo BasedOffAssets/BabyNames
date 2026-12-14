@@ -379,19 +379,42 @@ function scanPage(store, results, query, message = "", avatar) {
   );
 }
 
-const loginForm = (message) =>
-  page(
-    `
-<section><span class="serviceMark">02 / Private studio</span>
+const entryArt = fs.readFileSync(
+  path.join(__dirname, "../studio/mark.svg"),
+  "utf8",
+);
+const entryFont = (name, file, weight) =>
+  `@font-face{font-family:${name};src:url(data:font/woff2;base64,${fs.readFileSync(require.resolve(file)).toString("base64")}) format('woff2');font-weight:${weight};font-display:swap}`;
+const entryCSS =
+  entryFont(
+    "Anton",
+    "@fontsource/anton/files/anton-latin-400-normal.woff2",
+    "400",
+  ) +
+  entryFont(
+    "Manrope",
+    "@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2",
+    "200 800",
+  ) +
+  fs.readFileSync(path.join(__dirname, "entry.css"), "utf8");
+const loginForm = (
+  message,
+) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101011"><title>Unlock Locker · Private studio</title><style>${entryCSS}</style></head>
+<body><main>
+<aside aria-hidden="true"><div class="wall"><div class="door">
+<div class="vents"></div><div class="plate">LKR – 02</div>
+<div class="dial"><div class="wheel">${Array.from({ length: 10 }, (_, i) => '<i style="--r:' + 36 * i + 'deg">' + i * 5 + "</i>").join("")}<b>LKR</b></div></div>
+<div class="sticker">LOCKER</div><div class="seal">✦</div><div class="vents end"></div>
+</div></div></aside>
 <form method="post" action="/login">
-<h1>Welcome back<span>.</span></h1>
-${note(message)}<label for="p">Locker password</label>
+<div class="brand">${entryArt}Locker</div>
+<h1>Welcome <br>back<span>.</span></h1>
+${message ? '<p role="alert" class="notice">' + esc(message) + "</p>" : "<p>Sign in to open your wardrobe.</p>"}
+<label for="p">Locker password</label>
 <input id="p" placeholder="Enter your password" name="password" type="password" autocomplete="current-password" required>
 ${security.factor() ? '<label for="code">Locker authenticator or recovery code</label><input name="code" id="code" required maxlength="32" autocapitalize="none" autocomplete="one-time-code">' : ""}
-<button class="primary">Unlock studio <span aria-hidden="true">↗</span></button></form>
-</section>`,
-    { narrow: true },
-  );
+<button>Unlock studio <span aria-hidden="true">→</span></button>
+<footer>Private studio / 02</footer></form></main></body></html>`;
 
 function startWeb({ password, port, state, persist, store }) {
   const sessions = new Map();
@@ -716,7 +739,7 @@ function startWeb({ password, port, state, persist, store }) {
       "X-Frame-Options": "DENY",
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "no-store",
-      "Content-Security-Policy": `default-src 'none'; worker-src 'self'; manifest-src 'self'; img-src 'self' ${PREVIEW} data:; connect-src 'self' ${PREVIEW}; script-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
+      "Content-Security-Policy": `default-src 'none'; worker-src 'self'; manifest-src 'self'; img-src 'self' ${PREVIEW} data:; connect-src 'self' ${PREVIEW}; script-src 'none'; font-src data:; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
       "Referrer-Policy": "same-origin",
       "X-Content-Type-Options": "nosniff",
       ...extra,
@@ -759,8 +782,7 @@ function startWeb({ password, port, state, persist, store }) {
       return send(res, 200, asset.body, { "Content-Type": asset.type });
     }
     if (req.method === "GET" && ["/", "/studio"].includes(path)) {
-      if (!signedIn(req))
-        return send(res, 200, loginForm("Sign in to open Locker 2.0."));
+      if (!signedIn(req)) return send(res, 200, loginForm());
       if (!studio.available)
         return send(res, 503, page("Studio build unavailable."));
       if (!state.token) return send(res, 200, connection());

@@ -1,0 +1,8 @@
+[
+{"name":"After Hours","color":"#ffeb22","v":{"hat":2571,"hat_tone1":15860011,"hat_tone2":15193879,"glasses":2841,"glasses_tone1":924707,"hair_tone":1774860,"top_tone1":1184277,"outerwear":531,"outerwear_tone1":2171174,"bottom":116,"bottom_tone1":1842206,"footwear":745,"footwear_tone1":16316664,"footwear_tone3":1973790}},
+{"name":"Royal Flush","color":"#c9b3ff","v":{"hat":2776,"glasses":2446,"hair_tone":2171169,"top_tone1":8073150,"bottom":114,"bottom_tone1":1776411,"footwear":745}},
+{"name":"Pit Stop","color":"#ff805e","v":{"hat":2546,"glasses":2841,"top":61,"top_tone1":15655132,"outerwear":531,"outerwear_tone1":13117731,"bottom":683,"bottom_tone1":3026481,"footwear":745}},
+{"name":"Cold Front","color":"#96d4ff","v":{"hat":2875,"glasses":2473,"top_tone1":16578551,"bottom":362,"bottom_tone1":1598619,"footwear":745}},
+{"name":"Off Duty","color":"#bbee80","v":{"hat":2869,"glasses":2453,"top":179,"top_tone1":15655132,"bottom":134,"footwear":468}},
+{"name":"Heartbreak","color":"#ffafd5","v":{"hat":-1,"glasses":2415,"top":304,"top_tone1":11677825,"hair_tone":3348514,"bottom":116,"footwear":745}}
+]

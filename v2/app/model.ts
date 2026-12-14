@@ -1,0 +1,244 @@
+import base from "./base.json";
+import raw from "./catalog.json";
+import pieces from "./refs.json";
+import looks from "./looks.json";
+export type Fit = Record<string, number>;
+export type Look = { name: string; color: string; v: Fit };
+export const presets: Look[] = looks.map((l) => ({
+  ...l,
+  v: { ...base, ...l.v } as Fit,
+}));
+export const names: Record<string, string> = {
+  hat: "Hats",
+  top: "Shirts",
+  outerwear: "Jackets",
+  bottom: "Bottoms",
+  footwear: "Shoes",
+  sock: "Socks",
+  glasses: "Glasses",
+  hair: "Hair",
+  outfit: "Outfits",
+};
+export const refs: Record<string, Record<string, string>> = {
+  ...pieces,
+  hat: {
+    2776: "Gold crown",
+    2869: "Cowboy hat",
+    2875: "Beret",
+    2787: "Hard hat",
+    2546: "Baseball cap",
+    2571: "Beanie",
+  },
+  glasses: {
+    2841: "Shades",
+    2473: "Round frames",
+    2453: "Square frames",
+    2446: "Aviators",
+    2415: "Heart shades",
+  },
+  outfit: {
+    927623: "Santa",
+    927624: "Elf",
+    1018066: "Snowman",
+    1018794: "Robot",
+    1018544: "Casual",
+    1018545: "Formal",
+    1018548: "Winter",
+    1018553: "Urban",
+    1018554: "Streetwear",
+  },
+};
+export const parts = Object.keys(pieces);
+export const catalog: Record<string, number[]> = { ...raw };
+for (const [k, v] of Object.entries(refs))
+  catalog[k] = [
+    ...new Set([...Object.keys(v).map(Number), ...(catalog[k] || [])]),
+  ];
+for (const key of ["outerwear", "sock"]) catalog[key].push(-1);
+export const slots = [
+  ...new Set([
+    ...Object.keys(names),
+    ...Object.keys(catalog),
+    ...Object.keys(base),
+    ...parts.flatMap((k) =>
+      Array.from(
+        { length: k === "sock" ? 4 : 10 },
+        (_, i) => k + "_tone" + (i + 1),
+      ),
+    ),
+    ...Array.from({length:10},(_,i)=>"hat_tone"+(i+1)),
+    "glasses_tone1",
+  ]),
+];
+export const title = (key: string) =>
+  names[key] || key.replaceAll("_", " ").replace(/^./, (t) => t.toUpperCase());
+export const label = (k: string, id: number) =>
+  id === -1 ? "None" : refs[k]?.[id] || title(k) + " #" + id;
+export const hex = (n: number) =>
+  "#" + (n & 0xffffff).toString(16).padStart(6, "0");
+export const tag = (k: string, id: number) => k + ":" + id;
+export function clean(v: unknown): Fit {
+  if (!v || typeof v !== "object" || Array.isArray(v))
+    throw Error("Invalid look");
+  const rows = Object.entries(v).filter(
+    ([k, n]) =>
+      slots.includes(k) &&
+      Number.isSafeInteger(n) &&
+      n >= -1 &&
+      n <= Math.max(16777215, ...(catalog[k] || [])),
+  );
+  if (!rows.length) throw Error("No supported items");
+  return Object.fromEntries(rows);
+}
+export const canon = (v: Fit) =>
+  Object.keys(v)
+    .sort()
+    .map((k) => k + "=" + v[k])
+    .join("&");
+export function dna(v: Fit) {
+  let n = 2166136261;
+  for (const c of canon(v)) n = Math.imul(n ^ c.charCodeAt(0), 16777619);
+  return (n >>> 0).toString(16).toUpperCase().padStart(8, "0");
+}
+export function src(v: Fit, r = 0) {
+  const idx = presets.findIndex((l) => canon(l.v) === canon(v));
+  return idx >= 0 && !r
+    ? "/" + idx + ".webp"
+    : "/api/render?r=" + r + "&" + canon(v);
+}
+export function change(v: Fit, k: string, n: number, locks: string[] = []) {
+  const root = k.split("_tone")[0],
+    out = { ...v };
+  if (locks.includes(k) || locks.includes(root)) return v;
+  if (k === "outfit" && n >= 0) {
+    if (locks.some((x) => parts.includes(x.split("_tone")[0]))) return v;
+    for (const key in out)
+      if (parts.includes(key.split("_tone")[0])) delete out[key];
+    out.clothing_type = 3;
+  } else if (parts.includes(root) || k === "outfit") {
+    if (v.outfit >= 0 && locks.includes("outfit")) return v;
+    delete out.outfit;
+    out.clothing_type = 1;
+    for (const key of ["top", "bottom", "footwear"] as const)
+      out[key] ??= base[key];
+  }
+  if (n === -1 && ["outfit", "outerwear", "sock"].includes(k)) delete out[k];
+  else out[k] = n;
+  return out;
+}
+export function match(v: Fit, hue: number, locks: string[]) {
+  let out = v;
+  for (const k of ["top", "outerwear", "bottom", "footwear"]) {
+    if (v[k] == null || v[k] < 0 || v.outfit >= 0) continue;
+    out = change(
+      out,
+      k + "_tone1",
+      k === "bottom" ? 0x202127 : k === "footwear" ? 0xf7f5e9 : hue,
+      locks,
+    );
+  }
+  return out;
+}
+export type Store = {
+  v: Fit;
+  stars: string[];
+  saved: Look[];
+  cards: Look[];
+  history: Look[];
+  folders: Record<string, string[]>;
+  extra: Record<string, number[]>;
+  recent: string[];
+  events: number[];
+  locks: string[];
+  sound: boolean;
+};
+export const initial: Store = {
+  v: presets[0].v,
+  stars: [],
+  saved: [],
+  cards: [],
+  history: [],
+  folders: {},
+  extra: {},
+  recent: [],
+  events: [],
+  locks: [],
+  sound: false,
+};
+export function importData(raw: any, s: Store): Store {
+  const result = structuredClone(s);
+  const items = (arr: any) =>
+    Array.isArray(arr)
+      ? arr.filter(
+          (t) =>
+            typeof t === "string" &&
+            /^[a-z_]+:\d{1,9}$/.test(t) &&
+            Object.hasOwn(catalog, t.split(":")[0]),
+        )
+      : [];
+  let recognised = false;
+  if (raw?.version === 2 || raw?.version === "locker-studio-1") {
+    recognised = true;
+    result.stars = [
+      ...new Set([...s.stars, ...items(raw.favourites || raw.stars)]),
+    ];
+    for (const f of Array.isArray(raw.folders)
+      ? raw.folders
+      : Object.entries(raw.folders || {}).map(([name, ids]) => ({
+          name,
+          ids,
+        }))) {
+      const name = String(f.name || "Imported").slice(0, 40);
+      if (Object.hasOwn(Object.prototype, name)) continue;
+      result.folders[name] = [
+        ...new Set([...(result.folders[name] || []), ...items(f.ids)]),
+      ];
+    }
+  }
+  for (const field of ["saved", "cards", "history"] as const) {
+    const rows =
+      field === "saved"
+        ? Array.isArray(raw)
+          ? raw
+          : raw.looks || raw.saved || raw.presets
+        : field === "cards"
+          ? raw.cards || raw.plusCards
+          : raw.history || raw.entries;
+    if (!Array.isArray(rows)) continue;
+    for (const r of rows.slice(0, 500)) {
+      if (!r || (r.style && r.style !== "1-5") || (r.key && r.key !== "1-5"))
+        continue;
+      try {
+        const v = clean(r.v || r.values || r.option_ids);
+        recognised = true;
+        if (!result[field].some((l) => canon(l.v) === canon(v)))
+          result[field].push({
+            v,
+            name: String(r.name || r.title || "Imported").slice(0, 40),
+            color: /^#[a-f0-9]{6}$/i.test(r.color) ? r.color : "#ffe721",
+          });
+      } catch {}
+    }
+  }
+  const records = Array.isArray(raw) ? raw : raw.rows || [];
+  for (const r of [
+    ...records,
+    ...Object.entries(raw.extra || {}).flatMap(([category, ids]) =>
+      Array.isArray(ids) ? ids.map((id) => ({ category, id })) : [],
+    ),
+  ]) {
+    const k = r?.category || r?.key;
+    if (
+      !Object.hasOwn(catalog, k) ||
+      !Number.isSafeInteger(r.id) ||
+      r.id < 1 ||
+      r.id > 16777215
+    )
+      continue;
+    recognised = true;
+    if (!catalog[k].includes(r.id) && !(result.extra[k] ||= []).includes(r.id))
+      result.extra[k].push(r.id);
+  }
+  if (!recognised) throw Error("No compatible records");
+  return result;
+}

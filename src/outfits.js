@@ -81,11 +81,11 @@ function installOutfits({Locker,typed,replace,current,confirmed,lookWith,route,s
         const tile=button('',()=>{input.value=id;replace(outfitChanges(typed(),id));},'tile');
         const pic=el('img'), note=el('span','sub');
         pic.alt='';pic.loading='lazy';pic.decoding='async';
-        pic.onload=()=>{note.textContent='Preview loaded';};
+        pic.onload=()=>{note.textContent='';};
         pic.onerror=()=>{note.textContent='Preview unavailable';pic.hidden=true;};
         const source=current.outfit===id?'Equipped':worn.has(id)?'Worn before':
           styleKey.endsWith('-5')?'Unverified':'Different style';
-        tile.append(pic,el('strong','',name),el('span','','#'+id),el('span','sub',source),note);
+        tile.append(pic,el('strong','',name),el('span','id15','#'+id),el('span','sub',source),note);
         cards.push({id,tile,pic,note});gallery.append(tile);
       }
     }

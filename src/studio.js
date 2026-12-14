@@ -62,6 +62,7 @@ function installStudio(ctx){
   let beforeTint;
   let adaptive=read('adaptive',false);
   function tint(){
+    if(look?.style?.setProperty)look.style.setProperty('--outfitLight',palette(valueMap())[0]||'var(--accent)');
     if(!adaptive)return;
     beforeTint ||= ["--panel","--accent","--contrast"].map(k=>[k,root.style.getPropertyValue(k)]);
     const color=palette(valueMap())[0]||'#8793af';
@@ -211,29 +212,12 @@ function installStudio(ctx){
   css.textContent+=editionCSS;
   document.body.append(css);
   const nav=el('nav','nightnav');nav.setAttribute('aria-label','Avatar tools');
-  const hubs={
-    Wardrobe:{picker:'Items',roulette:'Roulette',home:'Overview',outfits:'Outfits',studio:'Equipped',manual:'Exact IDs',finds:'Worn finds',stars:'Favourites',wishlist:'Wishlist',mix:'Stylist'},
-    Discover:{archive:'Rare Archive',discover:'Rarity',match:'Visual search',signals:'Read IDs',compatibility:'Compatibility',research:'Research',database:'Database',tracker:'Tracker',history:'Time machine',smart:'Search',combos:'Combos',scan:'Scanner',results:'Results'},
-    Studio:{god:'God Mode',evolution:'Evolution',dna:'Avatar DNA',inspector:'Inspector',room:'Scene settings',photo:'Photo',mutation:'Mutation',colours:'Colours',features:'Features',experiments:'Tests',lab:'Lab',cards:'Trading cards',book:'Lookbook'},
-    Collection:{vault:'My vault',battle:'Fit battles',secrets:'Extras',binder:'Binder',showroom:'Showroom',creators:'Creator collections',challenge:'Daily challenge',looks:'Fits',museum:'Museum',cards:'Trading cards',book:'Lookbook',journal:'Journal',timeline:'Timeline',compare:'Compare',backups:'Backups',activity:'Activity',results:'Saved IDs'}
-  };
-  Locker.toolNames=Object.assign({},...Object.values(hubs));
   Locker.redrawTools=()=>{if(tab==='home')render(tab);else if(tab)subnav(tab);};
-  const railButtons=[...document.querySelectorAll('.rail button[data-name]')];
-  let section='Wardrobe';
-  for(const b of railButtons){
-    const k=b.dataset.name,i=[...Object.keys(hubs),'Settings'].indexOf(k);
-    b.hidden=i<0;b.style.setProperty('--order',String(i));
-    if(Object.hasOwn(hubs,k))b.onclick=()=>{section=k;route('#'+Object.keys(hubs[k])[0]);};
-  }
-  const previousActive=Locker.active;
-  Locker.active=name=>previousActive(section||name);
   function subnav(name){
-    if(!Object.hasOwn(hubs[section],name))section=Object.keys(hubs).find(k=>Object.hasOwn(hubs[k],name))||'Wardrobe';
     document.body.classList.toggle('printMode',['cards','book'].includes(name));
     document.body.classList.toggle('plusFull',['bedroom','binder','app','debug','profile','plus','past','signals'].includes(name));
     const area=Locker.directory.mount(nav,name);
-    if(Object.hasOwn(hubs,area))section=area;
+    Locker.active(area);
   }
   function serial(v){
     let h=2166136261;
@@ -599,9 +583,10 @@ function installStudio(ctx){
   const pages={museum,dna,mix,room,god,inspector,cards:b=>collectible(b,false),book:b=>collectible(b,true),research};
   let showroom;
   const rooms={showroom:'Interactive showroom',creators:'Creator collections',challenge:'Daily challenge',compatibility:'Compatibility inspector'};
-  const names={...archiveNames,...rooms,...specials,...discovery,colours:'Colour Lab',features:'Feature Explorer',experiments:'Experiments',mutation:'Mutation Lab',home:'Your locker',wishlist:'Wishlist',journal:'Journal',lab:'The Lab',database:'Item database',photo:'Photo studio',backups:'Backups',activity:'Activity'};
+  const names={...archiveNames,...rooms,...specials,...discovery,colours:'Colour Lab',features:'Feature Explorer',experiments:'Experiments',mutation:'Mutation Lab',home:'Your wardrobe',wishlist:'Wishlist',journal:'Journal',lab:'The Lab',database:'Item database',photo:'Photo studio',backups:'Backups',activity:'Activity'};
   for(const name of Object.keys(names)){const n=el('section','workpage');n.hidden=true;sections[name]=n;panel.append(n);}
-  Locker.directory.configure({...Locker.toolNames,...names,home:'Overview',looks:'Saved fits',studio:'Equipped',picker:'Items',manual:'Exact IDs',finds:'Worn finds',stars:'Favourites',results:'Catalogue results'});
+  Locker.toolNames={...names,home:'Overview',looks:'Saved fits',studio:'Equipped',picker:'Items',manual:'Exact IDs',finds:'Worn finds',stars:'Favourites',scan:'Scanner',results:'Catalogue results'};
+  Locker.directory.configure(Locker.toolNames);
   let pendingLookup;
   const paper=el('div','poster','');paper.setAttribute('aria-hidden','true');look.prepend(paper);
   const scenes={...sky,Carbon:'#18191c',Chalk:'#787978',Merlot:'#4d202f',Harbour:'#24354b',Pine:'#20362f',Dusk:'#4c394b'};
@@ -629,6 +614,7 @@ function installStudio(ctx){
   function bind(tile,key,id){
     tile.dataset.item=slug(key,id);
     const pic=tile.querySelector('img');
+    if(pic)tile.classList.add('hasPic');
     if(!pic||id<0)return;
     const mark=status=>{
       results[styleKey+':'+slug(key,id)]={status,time:Date.now()};
@@ -636,7 +622,7 @@ function installStudio(ctx){
       saveTimer=setTimeout(()=>write('previews',Object.fromEntries(entries(results).sort((a,b)=>b[1].time-a[1].time).slice(0,1500))),500);
     };
     pic.addEventListener('load',()=>{mark('Preview loaded');tile.classList.add('loaded');});
-    pic.addEventListener('error',()=>mark('Preview failed'));
+    pic.addEventListener('error',()=>{tile.classList.add('loaded');mark('Preview failed');});
     const reset=()=>{clearTimeout(hoverTimer);hover?.remove();hover=null;};
     tile.addEventListener('pointerenter',e=>{
       if(!prefs.hover||e.pointerType!=='mouse')return;
@@ -1157,5 +1143,5 @@ function installStudio(ctx){
     return mergedPool ||= [...new Set([...pool,...[...index.keys()].filter(t=>allowed.has(t.split(':')[0]))])];
   };
   tint();
-  return {personal,itemPool,loadIndex:()=>allRows().catch(()=>{}),render,bind,annotate,searchText,edited(){check.textContent='';tint();refresh?.();mutation?.edited();appearance?.edited();}};
+  return {personal,itemPool,refreshCatalogue(){databasePromise=null;mergedPool=null;},record:(key,id)=>index.get(key+':'+id),records:()=>index.values(),loadIndex:()=>allRows().catch(()=>{}),render,bind,annotate,searchText,edited(){check.textContent='';tint();refresh?.();mutation?.edited();appearance?.edited();}};
 }

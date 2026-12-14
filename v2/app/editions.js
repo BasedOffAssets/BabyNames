@@ -60,7 +60,10 @@ export function openEditions({label,style,catalog,locks,wear,sound,album=false})
   document.body.append(dialog);
   const storageKey = "locker.editions.1."+style;
   let flipped=false, busy=false;
-  const reduced=matchMedia("(prefers-reduced-motion: reduce)");
+  // Pack playback is explicitly started by the user. Keep its setting local to Locker.
+  const motionKey="locker.editions.motion";
+  let fullMotion=true;
+  try{fullMotion=localStorage.getItem(motionKey)!=="gentle"}catch{}
   let opened = new Set(), persistent = true, audio, timer, page=album?"album":"shelf", set=0, index=0;
   function read(){
     try { for(const n of JSON.parse(localStorage.getItem(storageKey)||"[]")) if(Number.isInteger(n) && sets[n]) opened.add(n); }
@@ -115,7 +118,7 @@ export function openEditions({label,style,catalog,locks,wear,sound,album=false})
   const back=()=>`<div class="reverse"><span>LOCKER &nbsp; / &nbsp; ${num(set)}</span><strong>LKR</strong><span>${sets[set][0]} &nbsp; EDITION</span></div>`;
   const sparks=(count)=>`<div class="sparks" aria-hidden="true">${Array.from({length:count},(_,n)=>`<i style="--a:${n*360/count}deg;--d:${(n*71)%210}ms;--r:${95+n%5*9}%"></i>`).join("")}</div>`;
 
-  let fullMotion=!reduced.matches;
+
   let opening=null;
   function finishOpening(){
     if(page!=="tearing"||busy)return;
@@ -130,7 +133,10 @@ export function openEditions({label,style,catalog,locks,wear,sound,album=false})
 
   const stocks=new Map();
   function stockFor(i){
-    if(!stocks.has(i))stocks.set(i,foilStock(sets[i],i,illustration(sets[i][4][0],"pack")));
+    if(!stocks.has(i)){
+      try{stocks.set(i,foilStock(sets[i],i,illustration(sets[i][4][0],"pack")))}
+      catch{return null}
+    }
     return stocks.get(i);
   }
   function printShelf(obj){
@@ -140,10 +146,12 @@ export function openEditions({label,style,catalog,locks,wear,sound,album=false})
     if(!stock)return;
     const paint=()=>{
       if(!sheet.isConnected||!stock.art.naturalWidth)return;
+      try{
       const ctx=sheet.getContext("2d");
       if(!ctx)return;
       ctx.drawImage(stock.stock,0,0);
       obj.classList.add("printed");
+      }catch{obj.classList.remove("printed")}
     };
     if(stock.art.complete)paint();
     else stock.art.addEventListener("load",paint,{once:true});
@@ -168,20 +176,44 @@ export function openEditions({label,style,catalog,locks,wear,sound,album=false})
     const stack=stage.querySelector(".stack"),front=stage.querySelector(".object");
     const turn=front.querySelector(".turn");
     stage.insertAdjacentHTML("afterbegin",`<div class="liner"></div>`);
-    stage.insertAdjacentHTML("beforeend",`<div class="sleeve">${wrapper(set)}<canvas width="1200" height="1752"></canvas></div>`);
+    stage.insertAdjacentHTML("beforeend",`<div class="sleeve">${wrapper(set)}<div class="foil-tab"></div><canvas width="1200" height="1752"></canvas></div>`);
     const liner=stage.querySelector(".liner"),sleeve=stage.querySelector(".sleeve");
     const canvas=sleeve.querySelector("canvas");
-    const gentle=()=>{
-      turn.style.transform="none";liner.style.display="none";
-      stack.style.transform=front.style.transform="none";
-      canvas.style.display="none";sleeve.classList.remove("printed");
-      timer=setTimeout(done,1600);
-      sleeve.animate([{opacity:1},{opacity:0},{opacity:0}],{delay:150,duration:1050,fill:"both"}).finished.then(done,()=>{});
-    };
-    if(!fullMotion){gentle();return}
-    const c=canvas.getContext?.("2d");
+    // Keep the same timeline if Canvas is unavailable or the artwork fails to decode.
+    const tab=sleeve.querySelector(".foil-tab"),paper=sleeve.querySelector(".surface");
+    const status=scene.querySelector("aside span");
+    let c=null;
+    try{c=canvas.getContext?.("2d")}catch{}
     const stock=c&&stockFor(set);
-    if(!stock){gentle();return}
+    function drawWrapper(time,cut,dir){
+      if(c && stock?.art.naturalWidth){
+        try{
+          drawFoil(c,stock.stock,time,cut,dir<0);
+          sleeve.classList.add("printed");
+          return;
+        }catch{c=null}
+      }
+      sleeve.classList.remove("printed");
+      const release=smooth(1320,1890,time);
+      const gap=4*cut;
+      paper.style.clipPath=`polygon(0 ${8+(dir===1?gap:0)}%,25% 8.6%,55% 8%,75% 8.5%,100% ${8+(dir===-1?gap:0)}%,100% 100%,0 100%)`;
+      tab.style.transformOrigin=dir===1?"right center":"left center";
+      tab.style.transform=`translate(${dir*55*release}%,${-280*release}%) rotate(${dir*(17*cut+23*release)}deg)`;
+      tab.style.opacity=String(1-release);
+    }
+    if(!fullMotion){
+      // A short, low-motion sequence keeps the seal break and the card reveal distinct.
+      liner.style.display="none";
+      canvas.style.display="none";
+      timer=setTimeout(done,3000);
+      tab.animate([{transform:"none"},{transform:"translateY(-65%)",opacity:0}],{duration:690,fill:"both"});
+      paper.animate([{clipPath:"inset(8% 0 0)"},{clipPath:"inset(100% 0 0)"}],{delay:590,duration:1150,fill:"both",easing:"ease-in-out"}).finished.then(()=>{
+        if(opening!==token)return;
+        turn.style.transform="none";
+        clearTimeout(timer);timer=setTimeout(done,240);
+      },()=>{});
+      return;
+    }
     const rect=stage.getBoundingClientRect();
     const dy=previous?previous.top+previous.height/2-rect.top-rect.height/2:0;
     const startScale=previous?previous.width/(rect.width*1.16):.9;
@@ -216,12 +248,10 @@ export function openEditions({label,style,catalog,locks,wear,sound,album=false})
       turn.style.transform=`rotateY(${dir*180*(1-smooth(2680,3410,time))}deg)`;
       if(time>=330&&!sounded){sounded=true;fx(true)}
       if(time>=1320&&!snapped){snapped=true;fx("snap")}
-      if(time<=2730){
-        if(stock.art.naturalWidth){
-          drawFoil(c,stock.stock,time,cut,dir<0);
-          sleeve.classList.add("printed");
-        }
-      }else sleeve.hidden=true;
+      if(time<=2730)drawWrapper(time,cut,dir);
+      else sleeve.hidden=true;
+      const phase=time<1320?"Tearing foil":time<2680?"Lifting cards":"Turning first card";
+      if(status.textContent!==phase)status.textContent=phase;
       if(time>=3450){done();return}
       requestAnimationFrame(frame);
     }
@@ -255,7 +285,11 @@ export function openEditions({label,style,catalog,locks,wear,sound,album=false})
       <button class="primary" data-action="open">${opened.has(set)?"Replay":"Open"} pack</button>
       <button data-set="${wrap(set+1)}" aria-label="Next pack">→</button></div>
       <small>Drag across the seam or tap to open</small>
-      <button class="link" data-action="motion" aria-pressed="${fullMotion}">Opening animation · ${fullMotion?"Full":"Gentle"}</button></main>`;
+      <div class="motion-choice" role="group" aria-label="Opening animation">
+        <span>Animation</span>
+        <button data-action="motion" data-mode="full" aria-pressed="${fullMotion}">Full</button>
+        <button data-action="motion" data-mode="gentle" aria-pressed="${!fullMotion}">Gentle</button>
+      </div></main>`;
   }
   function face(){
     const [name,,,,ids]=sets[set], id=ids[index];
@@ -300,7 +334,7 @@ export function openEditions({label,style,catalog,locks,wear,sound,album=false})
         page==="contents"?"Fixed set · 4 commons, 3 uncommons and 3 foils":"10 prints + 2 inserts · Select a card to inspect it"}</p>
         ${page==="album"?sets.map((_,i)=>section(i,page)).join(""):section(set,page)}
         <button class="primary" data-action="back">Back to packs</button></main>`;
-    ui.innerHTML=`<style>${css}</style><section style="${theme(set)}">
+    ui.innerHTML=`<style>${css}</style><section data-motion="${fullMotion?"full":"gentle"}" style="${theme(set)}">
       <header><button data-action="back">${page==="shelf"?"← Locker":"← Packs"}</button><b>LKR® &nbsp; / &nbsp; EDITIONS</b>
       <button data-action="album">Album ${opened.size}/${sets.length}</button></header>${content}</section>`;
     dialog.scrollTop=0;
@@ -387,7 +421,7 @@ export function openEditions({label,style,catalog,locks,wear,sound,album=false})
       if(index+d===12)page="summary";
       else{index+=d;fx()}
       render();
-    },reduced.matches?0:210);
+    },fullMotion?210:0);
   }
   dialog.onkeydown=e=>{
     if(!["ArrowLeft","ArrowRight"].includes(e.key)||e.repeat||busy)return;
@@ -405,9 +439,11 @@ export function openEditions({label,style,catalog,locks,wear,sound,album=false})
       return;
     }
     if(a==="motion"){
-      fullMotion=!fullMotion;
-      b.setAttribute("aria-pressed",String(fullMotion));
-      b.textContent="Opening animation · "+(fullMotion?"Full":"Gentle");
+      fullMotion=b.dataset.mode==="full";
+      try{localStorage.setItem(motionKey,b.dataset.mode)}catch{}
+      ui.querySelector("section").dataset.motion=b.dataset.mode;
+      for(const choice of ui.querySelectorAll("[data-mode]"))
+        choice.setAttribute("aria-pressed",String(choice===b));
       return;
     }
     if(b.dataset.replay!=null){set=+b.dataset.replay;page="shelf";return open()}
@@ -518,7 +554,14 @@ h2{color:var(--acid);font-size:32px;margin-right:auto}
 .opening .turn{transform:rotateY(180deg)}
 .opening .liner,.opening .sleeve{position:absolute;inset:-8%;will-change:transform}
 .opening .liner:before{content:"";position:absolute;inset:8% 0 1%;background:linear-gradient(101deg,#43434a,#eee 9%,#777 17%,#282832 40%,#4c4d55 84%,#fff 97%,#32323c);clip-path:polygon(0 0,13% .5%,30% .15%,57% .6%,78% 0,100% .4%,100% 100%,0 100%)}
+.motion-choice{display:flex;align-items:center;justify-content:center;gap:5px;margin-top:12px;color:#c4c4cd;font-size:13px}
+.motion-choice span{margin-right:6px}
+.motion-choice button{padding:7px 14px;font-size:13px}
+.motion-choice [aria-pressed=true]{color:#101014;background:var(--acid);border-color:var(--acid)}
 .opening .sleeve{z-index:3}
+.opening .sleeve>.surface{clip-path:inset(8% 0 0)}
+.foil-tab{position:absolute;inset:0 0 92%;background:repeating-linear-gradient(90deg,#0003 0 1px,#fff5 1px 2px,transparent 2px 4px),linear-gradient(105deg,#555760,#fafaff,#8c929f,#fff,#747782);border-bottom:2px solid var(--acid)}
+.printed>.foil-tab{display:none}
 .opening .sleeve canvas{position:absolute;width:200%;height:200%;left:-50%;top:-49.31507%;max-width:none}
 .card .stack{opacity:1;box-shadow:1px 2px #ccc,2px 4px #52525a,3px 6px #eee,4px 8px #444,5px 10px #aaa,0 22px 32px #0008;border-radius:6% / 4%}
 .opening .stage .object{filter:drop-shadow(0 5px 6px #0005)}
@@ -598,5 +641,8 @@ h2{color:var(--acid);font-size:32px;margin-right:auto}
 @keyframes gloss{0%{background-position:0 0,145% 50%}80%{background-position:0 0,-35% 50%}}
 @keyframes rays{0%{transform:scale(.4);opacity:0}32%{opacity:.4}100%{transform:rotate(40deg);opacity:.12}}
 @keyframes shine{to{transform:scale(1.24) rotate(24deg)}}
-@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}.object{transform:none!important;translate:none!important}.special:after{opacity:.12}}
+[data-motion=gentle] :is(.stage,.stage *),[data-motion=gentle] .special:after{animation:none!important;transition:none!important}
+[data-motion=gentle] .object{transform:none!important;translate:none!important}
+[data-motion=gentle] .special:after{opacity:.12}
+@media(prefers-reduced-motion:reduce){.shelf .object,.shelf .side,.special .art:before,.special .art:after{animation:none!important;transition:none!important}}
 `;

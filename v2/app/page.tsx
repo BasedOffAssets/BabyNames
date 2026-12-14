@@ -101,53 +101,7 @@ function download(blob: Blob, name: string) {
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 2000);
 }
-function Art({
-  v,
-  r = 0,
-  eager = false,
-}: {
-  v: Fit;
-  r?: number;
-  eager?: boolean;
-}) {
-  const [retry, set] = useState(0),
-    [error, fail] = useState(""),
-    [loaded, finish] = useState("");
-  const url = src(v, r);
-  if (error === url)
-    return (
-      <span className="noart" role="status">
-        No preview{" "}
-        <span
-          onClick={(e) => {
-            e.stopPropagation();
-            fail("");
-            set(retry + 1);
-          }}
-        >
-          Retry ↻
-        </span>
-      </span>
-    );
-  return (
-    <img
-      alt=""
-      draggable={false}
-      className={
-        loaded === url || url.startsWith("/api/") === false
-          ? "art"
-          : "art loading"
-      }
-      onLoad={() => finish(url)}
-      loading={eager ? "eager" : "lazy"}
-      decoding="async"
-      src={
-        url + (retry ? (url.includes("?") ? "&" : "?") + "retry=" + retry : "")
-      }
-      onError={() => fail(url)}
-    />
-  );
-}
+import { Art } from "./art";
 function Sticker() {
   return (
     <svg className="sticker" viewBox="0 0 100 100" aria-hidden>

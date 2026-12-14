@@ -23,10 +23,9 @@ function known(store) {
   for (const look of store.looks()) add(index, look.option_ids);
   if (fs.existsSync(dir)) {
     for (const name of fs.readdirSync(dir)) {
-      if (/^finds-\d+-\d+\.json$/.test(name) || name === 'seen-ids.json' || name === 'looks.json') {
+      if (/^finds-\d+-\d+\.json$/.test(name)) {
         const data = JSON.parse(fs.readFileSync(path.join(dir,name),'utf8'));
-        if (name === 'looks.json') for (const look of data) add(index,look.option_ids);
-        else add(index,data);
+        add(index,data);
       }
     }
   }

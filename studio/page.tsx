@@ -330,6 +330,19 @@ export default function Locker() {
     return () => window.removeEventListener("hashchange", hash);
   }, []);
   useEffect(() => {
+    if (!ready) return;
+    const match = location.hash.match(/^#try=([a-z_0-9]+):([0-9]+)$/);
+    if (!match) return;
+    const k = match[1],
+      id = Number(match[2]);
+    history.replaceState(null, "", "/studio#wardrobe");
+    go("Wardrobe");
+    if (!Object.hasOwn(all, k) || !all[k].includes(id))
+      return toast("Item unavailable for this wardrobe.");
+    C(k);
+    choose(k, id);
+  }, [ready, page]);
+  useEffect(() => {
     if (ready && storageReady.current)
       try {
         const prev = persisted.current;
@@ -1165,12 +1178,25 @@ export default function Locker() {
             </button>
             <div className="row">
               <button onClick={() => restore(l)}>{l.name}</button>
-              {editable && !l.id ? (
+              {editable ? (
                 <button
                   aria-label="Remove saved fit"
-                  onClick={() => {
-                    if (confirm("Remove this saved fit from this browser?"))
-                      next({ saved: s.saved.filter((a) => a !== l) });
+                  onClick={async () => {
+                    if (!confirm("Delete this saved fit from Locker?")) return;
+                    try {
+                      if (l.id) await request("remove", v, { id: l.id });
+                      set((o) => ({
+                        ...o,
+                        saved: o.saved.filter((a) => a !== l),
+                      }));
+                      toast("Fit removed");
+                    } catch (e) {
+                      toast(
+                        e instanceof Error
+                          ? e.message
+                          : "Could not remove fit.",
+                      );
+                    }
                   }}
                 >
                   <Trash2 />
@@ -2000,14 +2026,12 @@ export default function Locker() {
                 Export
               </button>
             </div>
-            <a href="/" className="round">
-              Classic Locker <ArrowUpRight />
-            </a>
+
             <div className="tools">
               <a href="/security">Security</a>
               <a href="/results">Discovery history</a>
               <a href="/scanner">Scanner</a>
-              <a href="/#looks">Manage fits</a>
+              <a href="/connection">Account connection</a>
             </div>
             <form method="post" action="/logout">
               <input type="hidden" name="_csrf" value={csrf} />

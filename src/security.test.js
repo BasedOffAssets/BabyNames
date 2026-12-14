@@ -13,10 +13,10 @@ const store=require('./store');
 const {startWeb}=require('./web');
 test('protected storage, sign-in, sessions, scanner and MFA',async t=>{
   const sample='synthetic-secret-only';
-  fs.writeFileSync(path.join(dir,'state.json'),JSON.stringify({token:sample,owner:'owner'}));
+  fs.writeFileSync(path.join(dir,'state.json'),JSON.stringify({token:sample,obsolete:'retired'}));
   fs.writeFileSync(path.join(dir,'token-history.json'),JSON.stringify([{token:sample,addedAt:1}]));
   assert.equal(store.load().token,sample);
-  assert.equal(store.load().owner,'owner');
+  assert.deepEqual(store.load(),{token:sample});
   store.logToken(sample,'ok');
   assert.equal(store.history().length,1);
   for(const file of ['state.json','token-history.json']){

@@ -14,23 +14,12 @@ const headers = token => ({
   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36',
 });
 
-// Errors from a 401/403 are flagged so the bot can forget the dead token.
+// Errors from a 401/403 are flagged so Locker can forget the dead token.
 function apiError(message, status) {
   const e = new Error(message);
   e.status = status;
   e.auth = status === 401 || status === 403;
   return e;
-}
-
-// "hat_tone1=123 hair_tone=456" -> { hat_tone1: 123, hair_tone: 456 }
-function parseChanges(text) {
-  const changes = {};
-  for (const part of text.split(/[\s,&]+/).filter(Boolean)) {
-    const m = part.match(/^([a-z_0-9]+)=(-1|\d+)$/i);
-    if (!m) throw new Error(`Bad entry "${part}". Use key=number, e.g. hat_tone1=123`);
-    changes[m[1].toLowerCase()] = Number(m[2]);
-  }
-  return changes;
 }
 
 // Find {gender, style, option_ids} anywhere in the GET /avatar response.
@@ -71,4 +60,4 @@ async function saveAvatar(payload, token) {
   try { return JSON.parse(text); } catch { return {}; }
 }
 
-module.exports = { parseChanges, findAvatar, fetchAvatar, saveAvatar };
+module.exports = { findAvatar, fetchAvatar, saveAvatar };

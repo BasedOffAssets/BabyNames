@@ -1,4 +1,4 @@
-// Keeps the owner and Bitmoji token on disk so they survive restarts.
+// Keeps the encrypted account connection on disk so they survive restarts.
 // Point DATA_DIR at a persistent volume (Railway: mount one at /data).
 const fs = require('fs');
 const path = require('path');
@@ -12,7 +12,12 @@ function load() {
   let saved;
   try { saved=JSON.parse(fs.readFileSync(file,'utf8')); }
   catch(e){if(e.code==='ENOENT')return {};throw e;}
-  if(saved.box)return sec.unseal(saved,'settings');
+  if(saved.box){
+    const data=sec.unseal(saved,'settings');
+    if(Object.keys(data).every(k=>k==='token'))return data;
+    saved=data;
+  }
+  saved={token:saved.token??null};
   // Upgrade legacy data only after successful authenticated encryption.
   sec.atomic(file,sec.seal(saved,'settings'));
   return saved;

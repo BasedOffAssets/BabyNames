@@ -1,22 +1,22 @@
 {
-  "name": "bitmoji-id-bot",
+  "name": "locker-studio",
   "version": "1.0.0",
-  "description": "Discord bot that swaps item IDs in a Bitmoji avatar-builder URL",
+  "description": "Private Locker wardrobe and clothing discovery",
   "main": "src/index.js",
   "scripts": {
     "start": "node src/index.js",
-    "build": "node studio/build.cjs"
+    "build": "node studio/build.cjs",
+    "test": "npm run build && node --test src/*.test.js"
   },
   "dependencies": {
-    "discord.js": "^14.16.3",
-    "pngjs": "7.0.0",
+    "@fontsource-variable/manrope": "5.3.2",
+    "@fontsource/anton": "5.3.1",
     "esbuild": "0.28.2",
+    "lucide-react": "1.91.0",
     "motion": "15.0.2",
+    "pngjs": "7.0.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "lucide-react": "1.91.0",
-    "tailwindcss": "4.3.5",
-    "@fontsource/anton": "5.3.1",
-    "@fontsource-variable/manrope": "5.3.2"
+    "tailwindcss": "4.3.5"
   }
 }

@@ -78,6 +78,10 @@ test("signed-in account, private assets, named fits, stale drafts, write confirm
     { id: "other", name: "other-style", key: "1-5", option_ids: { hair: 5 } },
   ]);
   archive.snapshot(avatar, "Test");
+  assert.match(await (await get("/")).text(), /id="account-view"/);
+  for (const old of ["/gallery", "/ui/showroom.js", "/ui/discover.js"])
+    assert.equal((await get(old)).status, 404);
+  assert.equal((await post("/save", {})).status, 403);
   const page = await get("/studio");
   assert.equal(page.headers.get("cache-control"), "no-store");
   const html = await page.text();
@@ -98,6 +102,14 @@ test("signed-in account, private assets, named fits, stale drafts, write confirm
     200,
   );
   assert.equal(store.looks().at(-1).option_ids.hat, 2776);
+  const id = store.looks().at(-1).id;
+  assert.equal(
+    (await post("/studio/remove", { id, _csrf: "bad" })).status,
+    403,
+  );
+  assert.equal((await post("/studio/remove", { id })).status, 200);
+  assert.equal(store.looks().length, 2);
+  assert.equal((await post("/save", {})).status, 404);
   assert.equal(
     (await post("/studio/apply", { ...edit, reviewed: "yes", _csrf: "bad" }))
       .status,

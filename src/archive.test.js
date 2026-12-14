@@ -45,6 +45,6 @@ test('snapshots, save ordering, data separation and cross-style index',async t=>
   assert.ok(db.some(r=>r.styles?.length>1));
   assert.equal(db.find(r=>r.id===999999999).collection,'Summer');
   fs.writeFileSync(path.join(dir,'wardrobe-history.json'),'{');
-  await assert.rejects(archive.change('fake',{hat:18},'Discord',()=>true,api),{backup:true});
+  await assert.rejects(archive.change('fake',{hat:18},'Studio',()=>true,api),{backup:true});
   assert.equal(saves,1);
 });

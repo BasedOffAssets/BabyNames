@@ -30,7 +30,7 @@ export function delta(v: Fit) {
   return result;
 }
 export async function request(
-  route: "apply" | "fit" | "photo",
+  route: "apply" | "fit" | "remove" | "photo",
   v: Fit,
   fields: Record<string, string> = {},
 ) {

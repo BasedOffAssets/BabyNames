@@ -55,6 +55,11 @@ function extract(data, imported=false) {
       for(const [field,value] of [['title',record?.outfit||record?.label||record?.title],['collection',record?.collection||record?.brand]]){
         if(typeof value==='string' && /^[\p{L}\p{N} _.'’&()-]{1,70}$/u.test(value))row[field]=value;
       }
+      for(const k of ['limitedSource','unavailableSource','sourceURL']){
+        const v=record?.[k];if(typeof v==='string'&&v.length<=300&&/^https:\/\/[^\s]+$/.test(v))row[k]=v;
+      }
+      if(row.unavailableSource&&/^20\d\d-\d\d-\d\d$/.test(record?.checked))row.checked=record.checked;
+      if(typeof record?.colour==='string')row.colour=record.colour.slice(0,40);
       rows.push(row);
     }
     if (rows.length > 200000) throw new Notice('Too many entries. Split the input into smaller catalogues.');
@@ -212,16 +217,17 @@ async function run(form,store) {
     let matched = 0, added = 0;
     const counts = new Map();
     const covered = new Set();
-    for (const {key,id,title,collection} of candidates) {
+    for (const {key,id,title,collection,...evidence} of candidates) {
       covered.add(key);
       if ((filter && filter !== key) || id < Number(from) || id > Number(to)) continue;
       matched++;
       const tag = pair(key,id);
-      if(title||collection){
+      if(title||collection||Object.keys(evidence).length){
         state.details ||= {};
         const info=state.details[tag] ||= {};
         if(title)info.title=title;
         if(collection)info.collection=collection;
+        Object.assign(info,evidence);
       }
       if (index.has(tag)) continue;
       index.add(tag);

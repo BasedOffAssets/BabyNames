@@ -34,6 +34,7 @@ function installShowroom(ctx,ui){
     if(selected&&local().includes(selected))collection.value='p'+local().indexOf(selected);
     selected=null;
     const lights=select({dusk:'Violet hour',ice:'Polar blue',amber:'Sunset gold',mint:'Jade'},'Lighting');
+    const dossier=desc('');
     const room=el('div','showFloor'),label=el('strong','showLabel'),strip=el('div','showStrip');
     const light=input('range','55','Spotlight position');
     let index=0,angle=0,items=[];
@@ -50,6 +51,7 @@ function installShowroom(ctx,ui){
         podium.append(image);cards.push(podium);
       }
       room.replaceChildren(...cards);
+      dossier.textContent=Object.entries(items[index].values).filter(([k,v])=>wearSlot(k)&&v>=0).map(([k,v])=>words(k)+' #'+v).join(' · ');
       label.textContent=(index+1)+' / '+items.length+' · '+items[index].name;
       [...strip.children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));
       Locker.motion?.play(room.querySelector('[data-side="0"]'),[{opacity:.3,scale:'.92'},{opacity:1,scale:'1'}],300);
@@ -63,7 +65,7 @@ function installShowroom(ctx,ui){
     };
     lights.onchange=()=>room.dataset.light=lights.value;
     light.oninput=()=>room.style.setProperty('--spot',light.value+'%');
-    box.append(group(collection,lights),room,label,group(button('Previous',()=>move(-1)),button('Rotate',rotate),button('Next',()=>move(1)),button('Try look',()=>stage(items[index].values,styleKey),'primary')),strip,desc('Slide the spotlight or select a display. The centre display rotates on tap.'),light);
+    box.append(group(collection,lights),room,label,dossier,group(button('Previous',()=>move(-1)),button('Rotate',rotate),button('Next',()=>move(1)),button('Try look',()=>stage(items[index].values,styleKey),'primary')),strip,desc('Slide the spotlight or select a display. The centre display rotates on tap.'),light);
     let x,suppress=false;
     room.addEventListener('click',e=>{if(suppress){e.stopPropagation();suppress=false;}},true);
     room.onpointerdown=e=>{x=e.clientX;};

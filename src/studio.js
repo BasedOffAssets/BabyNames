@@ -208,13 +208,14 @@ function installStudio(ctx){
     @keyframes glassLight{from{background-position:center,95% center}to{background-position:center,5% center}}
     @media(prefers-reduced-motion:reduce){.vaultSlab :is(.sleeve,.stock):after{animation:none}}
   `;
+  css.textContent+=editionCSS;
   document.body.append(css);
   const nav=el('nav','nightnav');nav.setAttribute('aria-label','Avatar tools');
   const hubs={
-    Wardrobe:{picker:'Items',home:'Overview',outfits:'Outfits',studio:'Equipped',manual:'Exact IDs',finds:'Worn finds',stars:'Favourites',wishlist:'Wishlist',mix:'Stylist'},
-    Discover:{discover:'Rarity',compatibility:'Compatibility',research:'Research',database:'Database',tracker:'Tracker',history:'Time machine',smart:'Search',combos:'Combos',scan:'Scanner',results:'Results'},
-    Studio:{god:'God Mode',dna:'Avatar DNA',inspector:'Inspector',room:'Scene settings',photo:'Photo',mutation:'Mutation',colours:'Colours',features:'Features',experiments:'Tests',lab:'Lab',cards:'Trading cards',book:'Lookbook'},
-    Collection:{showroom:'Showroom',creators:'Creator collections',challenge:'Daily challenge',looks:'Fits',museum:'Museum',cards:'Trading cards',book:'Lookbook',journal:'Journal',timeline:'Timeline',compare:'Compare',backups:'Backups',activity:'Activity',results:'Saved IDs'}
+    Wardrobe:{picker:'Items',roulette:'Roulette',home:'Overview',outfits:'Outfits',studio:'Equipped',manual:'Exact IDs',finds:'Worn finds',stars:'Favourites',wishlist:'Wishlist',mix:'Stylist'},
+    Discover:{archive:'Rare Archive',discover:'Rarity',match:'Visual search',signals:'Read IDs',compatibility:'Compatibility',research:'Research',database:'Database',tracker:'Tracker',history:'Time machine',smart:'Search',combos:'Combos',scan:'Scanner',results:'Results'},
+    Studio:{god:'God Mode',evolution:'Evolution',dna:'Avatar DNA',inspector:'Inspector',room:'Scene settings',photo:'Photo',mutation:'Mutation',colours:'Colours',features:'Features',experiments:'Tests',lab:'Lab',cards:'Trading cards',book:'Lookbook'},
+    Collection:{vault:'My vault',battle:'Fit battles',secrets:'Extras',binder:'Binder',showroom:'Showroom',creators:'Creator collections',challenge:'Daily challenge',looks:'Fits',museum:'Museum',cards:'Trading cards',book:'Lookbook',journal:'Journal',timeline:'Timeline',compare:'Compare',backups:'Backups',activity:'Activity',results:'Saved IDs'}
   };
   const railButtons=[...document.querySelectorAll('.rail button[data-name]')];
   let section='Wardrobe';
@@ -471,10 +472,12 @@ function installStudio(ctx){
     const editions=['Black Diamond','Liquid Mercury','24K Gold','Crystal Ice','Cosmic Nebula','Blood Moon','First Edition','Secret Rare','Negative Foil','Sumi'];
     const hues=['#424359','#cbd8dd','#f5bd48','#81faff','#9864ff','#ff424f','#d3ab70','#ff97fc','#66ffb9','#db3145'];
     editions.forEach((k,i)=>finishes[k]=[hues[i],'linear-gradient('+(113+i*12)+'deg,#10131c,'+hues[i]+',#fff,'+hues[i]+',#1b172d)']);
+    Object.assign(finishes,foilStyles);
     const finish=select(Object.fromEntries(Object.keys(finishes).map(k=>[k,k])),'Foil');
     finish.value=Object.hasOwn(finishes,read('foil','Prism'))?read('foil','Prism'):'Prism';
     if(opened&&Object.hasOwn(finishes,opened.finish))finish.value=opened.finish;
     let cursor=0,timer;
+    let effects;
     function card(p){
       const node=el('article','vaultSlab'),colors=palette(p.values);
       node.style.setProperty('--foil',colors[0]||'#475473');
@@ -490,13 +493,15 @@ function installStudio(ctx){
         Avatar:[colors[0]||'#85ebb9','Signature Fit','Colour Burst']
       })[type]||[finishes[type][0],type,'Spectrum Rush'];
       node.dataset.finish=type;
+      if(Object.hasOwn(foilStyles,type))node.classList.add('newFoil');
+      node.style.setProperty('--fleck',parseInt(id.slice(-2),16)%100+'%');
       node.style.setProperty('--metal',metal);
       node.style.setProperty('--aura',aura);
       const shell=el('div','shell'),ticket=el('div','ticket'),lab=el('div','labText'),rating=el('div','rating');
       const number=1+parseInt(id.slice(-4),16)%999,num=String(number).padStart(3,'0');
       const name=title.value.trim()||'Locker Ace';
       lab.append(el('b','','LOCKER  •  SERIES 01'),el('b','',name),el('span','',type+' holo  /  full art'),el('div','bars'));
-      rating.append(el('span','','#'+num),el('span','','GEM MT'),el('b','','10'),el('small','',id));
+      rating.append(el('span','','#'+num),el('span','',effects.grade.value),el('b','','10'),el('small','',effects.edition));
       ticket.append(lab,rating,el('div','stamp','LKR'));
       const sleeve=el('div','sleeve'),stock=el('div','stock'),land=el('div','land');
       land.style.setProperty('--vista',vista(id,aura));
@@ -515,7 +520,7 @@ function installStudio(ctx){
       moves.append(ability,el('div','rule',flavour.value||'This look draws power from '+colors.length+' equipped colours.'),attack,marks,line);
       stock.append(land,pic,header,moves);sleeve.append(stock);shell.append(ticket,sleeve);node.append(shell);
       const reverse=el('div','shell backPrint');
-      reverse.append(el('small','',type.toUpperCase()+' / '+id),el('b','','LOCKER'),el('em','',signField.value||name),el('small','','DIGITAL COLLECTIBLE'));
+      reverse.append(el('small','',type.toUpperCase()+' / '+id+' / '+effects.edition),el('b','','LOCKER'),el('em','',signField.value||name),el('small','','DIGITAL COLLECTIBLE'));
       node.append(reverse);
       node.onpointermove=e=>{
         if(!Locker.motion.full())return;
@@ -563,10 +568,11 @@ function installStudio(ctx){
       const edits=el('details');edits.append(el('summary','','Card details'),field('Ability',ability),field('Card text',flavour),field('Signature on back',signature));
       box.append(field('Appearance',choice),edits,group(button('Flip',()=>frame.querySelector('.vaultSlab')?.classList.toggle('reverse')),button('Save to binder',()=>{
         const p=[...chosen][0];if(!p)return;
-        const row={style:styleKey,name:title.value||'Locker Ace',id:serial(p.values),finish:finish.value,values:p.values,ability:ability.value,flavour:flavour.value,signature:signature.value};
+        const row={style:styleKey,name:title.value||'Locker Ace',id:serial(p.values),grade:effects.grade.value,edition:effects.edition,finish:finish.value,values:p.values,ability:ability.value,flavour:flavour.value,signature:signature.value};
         const rows=read('plusCards',[]);
         if(rows.length>=80)return tell('Binder is full. Remove a card first.');
-        write('plusCards',[row,...rows]);tell('Saved to local binder');
+        if(rows.some(old=>old.edition===row.edition))row.edition=crypto.randomUUID().split('-')[0].toUpperCase();
+        effects.edition=row.edition;write('plusCards',[row,...rows]);draw();tell('Saved to local binder');
       }),button('Binder',()=>route('#binder'))));
     }
     const movie=button('Export motion poster',async()=>{
@@ -584,7 +590,8 @@ function installStudio(ctx){
         box.append(field(p.name,check));
       }
     }
-    refresh=()=>{fits[opened?1:0].values=valueMap();draw();};draw();return stop;
+    effects=cardExtras(frame,{el,button,group,input,field,opened,serial,chosen,finish,title,download,tell,draw,Locker,card,fits,book,box,vista});
+    refresh=()=>{fits[opened?1:0].values=valueMap();draw();};draw();return ()=>{effects.stop();stop();};
   }
   function research(box){
     const source=el('a','','JoshCheek / bitmoji.json ↗');source.href='https://github.com/JoshCheek/bitmoji/blob/master/bitmoji.json';source.target='_blank';source.rel='noopener noreferrer';
@@ -606,7 +613,7 @@ function installStudio(ctx){
   const pages={museum,dna,mix,room,god,inspector,cards:b=>collectible(b,false),book:b=>collectible(b,true),research};
   let showroom;
   const rooms={showroom:'Interactive showroom',creators:'Creator collections',challenge:'Daily challenge',compatibility:'Compatibility inspector'};
-  const names={...rooms,...specials,...discovery,colours:'Colour Lab',features:'Feature Explorer',experiments:'Experiments',mutation:'Mutation Lab',home:'Your locker',wishlist:'Wishlist',journal:'Journal',lab:'The Lab',database:'Item database',photo:'Photo studio',backups:'Backups',activity:'Activity'};
+  const names={...archiveNames,...rooms,...specials,...discovery,colours:'Colour Lab',features:'Feature Explorer',experiments:'Experiments',mutation:'Mutation Lab',home:'Your locker',wishlist:'Wishlist',journal:'Journal',lab:'The Lab',database:'Item database',photo:'Photo studio',backups:'Backups',activity:'Activity'};
   for(const name of Object.keys(names)){const n=el('section','workpage');n.hidden=true;sections[name]=n;panel.append(n);}
   const paper=el('div','poster','LOCKER');paper.setAttribute('aria-hidden','true');look.prepend(paper);
   const scenes={...sky,Carbon:'#18191c',Chalk:'#787978',Merlot:'#4d202f',Harbour:'#24354b',Pine:'#20362f',Dusk:'#4c394b'};
@@ -974,7 +981,12 @@ function installStudio(ctx){
   }
   function photo(box){
     const canvas=el('canvas','artboard'),c=canvas.getContext('2d');
-    const format=select({magazine:'Magazine',record:'Album cover',instant:'Instant print',passport:'ID portrait',square:'Profile · 1080 × 1080',story:'Story · 1080 × 1920',banner:'Banner · 1500 × 500',card:'Outfit card',pair:'Before & after',custom:'Custom size'},'Layout');
+    const format=select({...boothLayouts,magazine:'Magazine',record:'Album cover',instant:'Instant print',passport:'ID portrait',square:'Profile · 1080 × 1080',story:'Story · 1080 × 1920',banner:'Banner · 1500 × 500',card:'Outfit card',pair:'Before & after',custom:'Custom size'},'Layout');
+    format.value='magazine';
+    const choices=looksList(),options=Object.fromEntries(choices.map((p,i)=>[i,p.name]));
+    const first=select(options,'First look'),second=select(options,'Second look');second.value=String(Math.min(1,choices.length-1));
+    const pairControls=group(field('First look',first),field('Second look',second));
+    let photos=[],job=0;
     const caption=input('text','LOCKER','Cover title');caption.maxLength=30;
     const width=input('number',1080,'Width'),height=input('number',1080,'Height');
     const dimensions=group(field('Width',width),field('Height',height));
@@ -994,7 +1006,7 @@ function installStudio(ctx){
     upload.onchange=async()=>{try{wall=await local(upload);paint();}catch{tell('Choose an image up to 12 MB.');}};
     fallback.onchange=async()=>{try{avatar=await local(fallback);status.textContent='Using your local image.';paint();}catch{tell('Could not open image.');}};
     function paint(){
-      const sizes={magazine:[1080,1440],record:[1080,1080],instant:[1080,1310],passport:[700,900],square:[1080,1080],story:[1080,1920],banner:[1500,500],card:[1080,1350],pair:[1600,1000]};
+      const sizes={strip:[720,2160],football:[1080,1350],campaign:[1080,1440],cinema:[1080,1620],wallpaper:[1290,2796],cutout:[1080,1080],stickers:[1500,2000],duo:[1600,1100],magazine:[1080,1440],record:[1080,1080],instant:[1080,1310],passport:[700,900],square:[1080,1080],story:[1080,1920],banner:[1500,500],card:[1080,1350],pair:[1600,1000]};
       dimensions.hidden=format.value!=='custom';
       const clamp=v=>Math.max(128,Math.min(3072,Math.floor(Number(v)||1080)));
       const [w,h]=sizes[format.value]||[clamp(width.value),clamp(height.value)];
@@ -1011,6 +1023,13 @@ function installStudio(ctx){
           const g=c.createRadialGradient(w*.5,h*.35,0,w*.5,h*.35,Math.max(w,h)*.72);
           g.addColorStop(0,lighting.value==='Rim'?'#bbd6ff99':'#ffffff40');g.addColorStop(1,'#00000066');c.fillStyle=g;c.fillRect(0,0,w,h);
         }
+      }
+      pairControls.hidden=!['duo','strip','stickers'].includes(format.value);
+      if(Object.hasOwn(boothLayouts,format.value)){
+        const sources=pairControls.hidden?[avatar]:photos;
+        paintBooth(c,format.value,sources.length?sources:[avatar],w,h,caption.value,Number(zoom.value)/100);
+        save.disabled=pairControls.hidden?!avatar:photos.length<2;
+        return;
       }
       const pair=format.value==='pair',card=format.value==='card';
       function draw(pic,offset){
@@ -1044,18 +1063,34 @@ function installStudio(ctx){
     const save=button('Export PNG',()=>canvas.toBlob(blob=>blob?download('locker-'+format.value+'.png',blob):tell('Export unavailable.')),'primary');
     for(const n of [caption,format,width,height,lighting,background,gradient,endColour,transparent,zoom,x,y,blur])n.oninput=paint;
     const source=el('a','filter','Open source image');source.href=img.src;source.target='_blank';source.rel='noreferrer';
-    box.append(canvas,status,group(format,lighting),field('Cover title',caption),dimensions,group(field('Background',background),field('Gradient',gradient),field('End colour',endColour),field('Transparent',transparent)),field('Scale',zoom),field('Horizontal',x),field('Vertical',y),field('Local background',upload),field('Background blur',blur),field('Use local avatar image',fallback),group(save,source));
+    box.append(canvas,status,group(format,lighting),pairControls,field('Cover title',caption),dimensions,group(field('Background',background),field('Gradient',gradient),field('End colour',endColour),field('Transparent',transparent)),field('Scale',zoom),field('Horizontal',x),field('Vertical',y),field('Local background',upload),field('Background blur',blur),field('Use local avatar image',fallback),group(save,source));
     paint();
     const image=async url=>{const r=await fetch(url,{credentials:'omit',cache:'force-cache'});if(!r.ok)throw Error();return createImageBitmap(await r.blob());};
+    async function loadPair(){
+      const token=++job;paint();
+      if(pairControls.hidden)return;
+      photos.forEach(pic=>pic.close());photos=[];save.disabled=true;
+      status.textContent='Loading selected looks…';
+      const results=await Promise.allSettled([first,second].map(n=>image(lookWith(choices[Number(n.value)].values).href)));
+      const loaded=results.filter(r=>r.status==='fulfilled').map(r=>r.value);
+      if(token!==job||!active||loaded.length<2){
+        loaded.forEach(p=>p.close());
+        if(active&&job===token)status.textContent='One or more looks could not be rendered. Choose another pair.';
+        return;
+      }
+      photos=loaded;status.textContent='Selected looks ready';paint();
+    }
+    first.onchange=second.onchange=format.onchange=loadPair;
     const url=img.src;
     image(url).then(async pic=>{
       if(!active){pic.close();return;}
-      if(!avatar)avatar=pic;status.textContent='Local editing · PNG export';
+      if(!avatar)avatar=pic;if(pairControls.hidden)status.textContent='Local editing · PNG export';
       paint();
       try{original=url===saved?pic:await image(saved);paint();}catch{status.textContent='Original unavailable for comparison.';}
     }).catch(()=>{if(!avatar)status.textContent='The renderer did not provide an editable image. Open the source and load a saved image locally.';});
-    return ()=>{active=false;avatar?.close();wall?.close();if(original!==avatar)original?.close();};
+    return ()=>{active=false;photos.forEach(pic=>pic.close());avatar?.close();wall?.close();if(original!==avatar)original?.close();};
   }
+  const release=mountArchive(ctx,{group,head,desc,field,input,select,preview,stage,valueMap,palette,serial,looksList,allRows,day,request,garment,annotated,historic});
   const plus=plusSuite(ctx,{group,head,desc,field,input,select,preview,stage,valueMap,palette,serial,looksList,allRows,day,request,garment});
   let mutation,appearance,cleanup;
   function render(name){
@@ -1064,7 +1099,9 @@ function installStudio(ctx){
     const seq=++revision;tab=name;cleanup?.();cleanup=null;
     for(const [key] of entries(names))if(key!==name)sections[key].replaceChildren();
     if(!Object.hasOwn(names,name))return;
-    const box=sections[name];box.replaceChildren(el('p','tag','Locker / 11'),el('h2','',names[name]));
+    const box=sections[name];box.replaceChildren(el('p','tag','Archive / 12'),el('h2','',names[name]));
+    if(name==='vault')box.append(group(button('Evolution',()=>route('#evolution')),button('Rare Archive',()=>route('#archive'))));
+    if(Object.hasOwn(archiveNames,name)){cleanup=release.render(name,box);return;}
     if(Object.hasOwn(extras,name)){cleanup=plus.render(name,box);return;}
     if(Object.hasOwn(pages,name)){cleanup=pages[name](box);return;}
     if(['home','journal','wishlist'].includes(name))return personal[name](box);

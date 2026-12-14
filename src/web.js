@@ -31,7 +31,7 @@ const previewUrl = ({ gender, style, option_ids }) => {
 const readScript = name => fs.readFileSync(path.join(__dirname, name), 'utf8');
 const SHARED = [readScript('motion.js'),readScript('locker.js')].join('\n;\n');
 const EXHIBIT = readScript('exhibit.js');
-const EDITOR = [SHARED, EXHIBIT, readScript('showroom.js'), readScript('outfits.js'), readScript('collection.js'), readScript('wardrobe.js'), readScript('mutation.js'), readScript('appearance.js'), readScript('discover.js'), readScript('extras.js'), readScript('studio.js'), readScript('client.js')].join('\n;\n');
+const EDITOR = [SHARED, EXHIBIT, readScript('showroom.js'), readScript('outfits.js'), readScript('collection.js'), readScript('wardrobe.js'), readScript('mutation.js'), readScript('appearance.js'), readScript('discover.js'), readScript('extras.js'), readScript('editions.js'), readScript('archive-ui.js'), readScript('collectors.js'), readScript('studio.js'), readScript('client.js')].join('\n;\n');
 const SCRIPT_HASHES = [SHARED, EDITOR, EXHIBIT].map(script => "'sha256-" + sha(script).toString('base64') + "'").join(' ');
 // Known item IDs, keyed by "gender-style".
 const CATALOG = require('./catalog.json');
@@ -90,7 +90,7 @@ const note = message => message ? `<p class="msg${/^(Bitmoji confirms|Token save
 const page = (body, { narrow = false, editor = false, gallery = false, action = '' } = {}) => `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 40 40%27%3E%3Crect width=%2740%27 height=%2740%27 rx=%278%27/%3E%3Cpath fill=%27white%27 d=%27M13 6h8l-7 21h15l-3 7H4zM25 6h8l-5 16h-8z%27/%3E%3C/svg%3E"><title>Locker · Bitmoji studio</title><meta name="description" content="A private panel for changing the item IDs on your own Bitmoji.">
 <link rel="manifest" href="/app.webmanifest"><link rel="apple-touch-icon" href="/locker-192.png"><meta name="theme-color" content="#0b0b0d"><style>${CSS}\n.panel:has(#finds:target) nav a[href="#finds"]{color:var(--accent);border-color:currentColor}</style></head><body>
-<header class="top"><div class="top-in"><h1><svg viewBox="0 0 36 32" width="36" height="32" fill="currentColor" aria-hidden="true"><path d="M10 2h9l-8 21h10l-3 7H0zm13 0h9l-6 17h-9zm3 21h9l-3 7h-9z"/></svg>LOCKER</h1><span class="brand">Studio / 11</span>${action}</div></header>
+<header class="top"><div class="top-in"><h1><svg viewBox="0 0 36 32" width="36" height="32" fill="currentColor" aria-hidden="true"><path d="M10 2h9l-8 21h10l-3 7H0zm13 0h9l-6 17h-9zm3 21h9l-3 7h-9z"/></svg>LOCKER</h1><span class="brand">Archive / 12</span>${action}</div></header>
 <main${narrow ? ' class="narrow"' : ''}>
 ${body}</main><script>${gallery ? EXHIBIT : editor ? EDITOR : SHARED}</script></body></html>`;
 
@@ -119,7 +119,7 @@ function scanPage(store, results, query, message = '', avatar) {
     <select id="year" name="year" style="width:100%;max-width:none"><option value="">Live public catalogue</option>
     ${Array.from({length:new Date().getUTCFullYear()-2017},(_,i)=>'<option value="'+(2018+i)+'">Wayback · '+(2018+i)+'</option>').reverse().join('')}</select>
     <details><summary>Import community JSON or CSV instead</summary>
-    <p class="sub">Paste JSON or two-column CSV with a category,id header. Pasted data overrides the source. Import only trusted public lists.</p>
+    <p class="sub">Paste JSON or two-column CSV with a category,id header. Pasted data overrides the source. JSON records can include category, id, title, collection, colour, sourceURL, limitedSource, unavailableSource and checked (YYYY-MM-DD). Cite public HTTPS sources for release claims. Import only trusted public lists.</p>
     <label for="json">Category map or array of item records · 1 MB encoded request limit</label>
     <textarea id="json" name="json" rows="5" style="width:100%;padding:12px;background:#191919;color:white" placeholder='{"hat":[123],"hair":[456]}'></textarea></details>
     <button class="primary">Start Scan</button></form>

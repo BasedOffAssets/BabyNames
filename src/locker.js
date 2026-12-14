@@ -95,7 +95,7 @@ const Locker = (() => {
     for(const [key,title] of Object.entries({minimal:'Minimal',smooth:'Smooth',cinematic:'Cinematic',off:'Off'}))level.add(new Option(title,key));
     level.value=motionLevel(prefs,false);
     level.onchange=()=>{prefs.motion=level.value;prefs.still=false;refresh();};
-    const row=el('label','setting','Motion');row.append(level);box.append(row,el('p','sub','Device reduced motion overrides this setting. Smooth and Cinematic include ambient movement.'));
+    const row=el('label','setting','Motion');row.append(level);box.append(row,el('p','sub','Device reduced motion overrides this setting. Low-powered devices start with Minimal. Smooth and Cinematic include ambient movement.'));
     refresh();
     for(const [key,title] of Object.entries({accent:'Custom accent',bg:'Studio colour',customBg:'Use studio colour',portrait:'Automatic head zoom',compact:'Compact grid',trail:'Cursor trail',sound:'Interface sounds',hover:'Hover to preview',hide:'Hide failed previews',draft:'Remember unfinished looks',alerts:'Discovery alerts while open'})){
       const row=el('label','setting',title), input=el('input');
@@ -145,6 +145,7 @@ const Locker = (() => {
     actions.append(file,button('Back up',()=>download('locker.json',JSON.stringify({version:2,...Object.fromEntries(keys.map(k=>[k,read(k,['collections','annotations'].includes(k)?{}:[])]))}))),button('Restore',()=>file.click()),button('Clear local data',()=>{
       if(confirm('Clear this browser’s Locker preferences, collections and draft?')){
         for(const key of [...keys,'draft','count','previews','scene','wardrobeCache','mutations','colourSets','showroom','pins','recentColours','slim'])localStorage.removeItem('locker2.'+key);
+        for(const key of Object.keys(localStorage))if(/^locker2[.]arc[12]-[145]/.test(key))localStorage.removeItem(key);
         location.reload();
       }
     }));
@@ -212,6 +213,7 @@ const Locker = (() => {
     Collection:['Showroom','Fits','Creators','Challenge','Journal','Timeline','Backups','Activity']
   };
   Object.assign(routes,{Outfits:'/#outfits',Compatibility:'/#compatibility',Creators:'/#creators',Challenge:'/#challenge',Compare:'/#compare',Timeline:'/#timeline'});
+  Object.assign(routes,{'Rare Archive':'/#archive',Roulette:'/#roulette','My vault':'/#vault',Evolution:'/#evolution','Fit battles':'/#battle',Extras:'/#secrets','Visual search':'/#match',Binder:'/#binder'});
   paths.Collection=paths.Fits;
   const labels={fr:['Tenues','Découvrir','Studio','Collection','Options'],es:['Armario','Descubrir','Estudio','Colección','Ajustes']};
   for(const name of [...Object.keys(groups),'Settings']){

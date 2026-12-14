@@ -1,6 +1,6 @@
 global.window={addEventListener(){}};
 const fs=require('fs'),assert=require('node:assert/strict');
-const {installStudio,mergeWardrobe,lockerGradient}=new Function(['outfits.js','wardrobe.js','extras.js','exhibit.js','showroom.js','studio.js'].map(x=>fs.readFileSync(require('node:path').join(__dirname,x),'utf8')).join('\n;\n')+'\nreturn {installStudio,mergeWardrobe,lockerGradient}')();
+const {installStudio,mergeWardrobe,lockerGradient}=new Function(['outfits.js','wardrobe.js','extras.js','exhibit.js','showroom.js','editions.js','archive-ui.js','collectors.js','studio.js'].map(x=>fs.readFileSync(require('node:path').join(__dirname,x),'utf8')).join('\n;\n')+'\nreturn {installStudio,mergeWardrobe,lockerGradient}')();
 assert.deepEqual(lockerGradient('#000000','#ffffff',3),[0,8421504,16777215]);
 const rows=[{key:'hat',id:1,first:'2025-01-10',title:'Baseball cap',collection:'Club',missing:'2025-10-01'}];
 const current={hat:2,top:6,outfit:8,top_tone1:1,top_tone2:8};

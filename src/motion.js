@@ -1,6 +1,7 @@
 // Cosmetic effects only. No form values, avatar data or server writes.
 function motionLevel(prefs,reduced){
   if(reduced||prefs.still)return 'off';
+  if(!prefs.motion&&typeof navigator!=='undefined'&&(navigator.connection?.saveData||navigator.deviceMemory<=2||navigator.hardwareConcurrency<=2))return 'minimal';
   return ['off','minimal','smooth','cinematic'].includes(prefs.motion)?prefs.motion:'smooth';
 }
 function installMotion({$,el,prefs,dialog},toast){

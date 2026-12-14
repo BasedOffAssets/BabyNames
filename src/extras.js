@@ -82,11 +82,11 @@ function plusSuite(ctx,ui){
        if(p.style!==styleKey)return tell('Switch avatar styles before reopening.');
        write('openCard',p);route('#cards');
      });
-     tile.append(preview(p.values),el('b','',p.name),desc(p.finish+' · '+p.id));
+     tile.append(preview(p.values),el('b','',p.name),desc(p.finish+' · '+(p.edition||p.id)));
      side.append(tile,button('Remove',()=>{if(confirm('Remove this card from your binder?')){write('plusCards',rows.filter(r=>r!==p));route('#binder');}}));grid.append(side);
    }
    const id=input('search','','Card serial');id.placeholder='Check serial in binder';const info=desc('');
-   id.oninput=()=>{const p=rows.find(r=>r.id===id.value.trim().toUpperCase());info.textContent=p&&p.style===styleKey&&serial(p.values)===p.id?'Appearance matches '+p.name:'No matching local appearance';};
+   id.oninput=()=>{const p=rows.find(r=>[r.id,r.edition].includes(id.value.trim().toUpperCase()));info.textContent=p&&p.style===styleKey&&serial(p.values)===p.id?'Appearance matches '+p.name:'No matching local appearance';};
    box.append(id,info);
  }
  function labPlus(box){
@@ -173,9 +173,14 @@ function plusSuite(ctx,ui){
  }
  function match(box){
    const upload=input('file','','Outfit photo');upload.accept='image/jpeg,image/png,image/webp';
-   const status=desc('Photo stays on this device. Crop it to your clothing for closer results. Scores compare colours only.'),grid=el('div','plusGrid'),previewCanvas=el('canvas','photoSample');
+   const status=desc('Photo stays on this device. Crop it to your clothing for closer results. Scores combine palette and spatial colour patterns.'),grid=el('div','plusGrid'),previewCanvas=el('canvas','photoSample');
    const cat=select({outfit:'Outfit',hat:'Hat',glasses:'Glasses',footwear:'Shoes',top:'Top',bottom:'Bottom'},'Item type');
-   const detail=desc('');let active=true,job=0,tones=[];
+   const detail=desc('');let active=true,job=0,tones=[],reference;
+   function mosaic(pic){
+     const canvas=el('canvas');canvas.width=canvas.height=8;
+     const pen=canvas.getContext('2d');pen.drawImage(pic,0,0,8,8);
+     return pen.getImageData(0,0,8,8).data;
+   }
    const rgb=x=>[(x>>16)&255,(x>>8)&255,x&255];
    const distance=(a,b)=>Math.sqrt(rgb(a).reduce((n,v,i)=>n+(v-rgb(b)[i])**2,0));
    function sample(pic){
@@ -190,14 +195,14 @@ function plusSuite(ctx,ui){
    upload.onchange=async()=>{
      const f=upload.files[0];if(!f||f.size>12000000)return tell('Choose a picture under 12 MB.');
      let pic;try{
-       pic=await createImageBitmap(f);tones=sample(pic);
+       pic=await createImageBitmap(f);tones=sample(pic);reference=mosaic(pic);
        previewCanvas.width=360;previewCanvas.height=216;
        const g=previewCanvas.getContext('2d');g.drawImage(pic,0,0,360,180);
        tones.forEach((x,i)=>{g.fillStyle=swatch(x);g.fillRect(i*72,180,72,36);});
        detail.textContent=tones.map(swatch).join(' · ');
      }catch{tell('Choose a readable image.');}finally{pic?.close();}
    };
-   const find=button('Match colours',async()=>{
+   const find=button('Find similar looks',async()=>{
      if(!tones.length)return tell('Choose a clothing photo first.');
      const key=cat.value;if(!allowed.has(key))return tell('Choose a supported category.');
      const run=++job,ids=[...new Set([...(confirmed[key]||[]),...(known[key]||[])])].filter(n=>n>=0),results=[];
@@ -212,14 +217,14 @@ function plusSuite(ctx,ui){
            const r=await fetch(url.href,{cache:'force-cache',credentials:'omit',signal:AbortSignal.timeout(5500)});
            if(!r.ok)continue;pic=await createImageBitmap(await r.blob());const colors=sample(pic);if(!colors.length)continue;
            const d=tones.reduce((n,a)=>n+Math.min(...colors.map(b=>distance(a,b))),0)/tones.length;
-           results.push({id,score:Math.round(100*(1-d/442))});
+           results.push({id,score:Math.round(100*(1-.65*d/442-.35*pixelDistance(reference,mosaic(pic))/255))});
          }catch{}finally{pic?.close();}
        }
      }
      await Promise.all([step(),step(),step()]);find.disabled=false;if(!active||run!==job)return;
-     status.textContent=results.length?'Closest colour palettes among '+results.length+' full avatar previews. Colours include skin and hair.':'No readable previews. You can still use the extracted palette.';
+     status.textContent=results.length?'Closest visual matches among '+results.length+' full avatar previews. Colours include skin and hair.':'No readable previews. You can still use the extracted palette.';
      for(const r of results.sort((a,b)=>b.score-a.score).slice(0,6)){
-       const tile=button('',()=>locked.has(key)?tell('Feature locked'):ctx.choose(key,r.id));tile.append(ctx.thumb(key,r.id),el('span','','#'+r.id+' · '+r.score+'% colour match'));grid.append(tile);
+       const tile=button('',()=>locked.has(key)?tell('Feature locked'):ctx.choose(key,r.id));tile.append(ctx.thumb(key,r.id),el('span','','#'+r.id+' · '+r.score+'% visual match'));grid.append(tile);
      }
    });
    box.append(status,upload,previewCanvas,detail,group(cat,find,button('Preview palette',()=>{

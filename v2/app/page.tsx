@@ -1,4 +1,6 @@
 "use client";
+import { openEditions } from "./editions";
+import { PackageOpen } from "lucide-react";
 import archive from "./archive.json";
 const archived = new Map(archive.map((r) => [r.id, r]));
 import {
@@ -993,6 +995,17 @@ export default function Locker() {
       </div>
     );
   }
+  function packs(album = false) {
+    openEditions({
+      album, label, style: "preview", catalog: all, locks, sound: s.sound,
+      wear(k: string, id: number) {
+        choose(k, id);
+        C(k);
+        F("All");
+        go("Wardrobe");
+      },
+    });
+  }
   function home() {
     const liked = s.stars.map((t) => t.split(":")[0]);
     const score = (look: Look) =>
@@ -1020,6 +1033,9 @@ export default function Locker() {
             {s.saved.length} saved fits <span>/</span> {s.stars.length}{" "}
             favourites <ChevronRight />
           </button>
+        </div>
+        <div className="tools">
+          <button onClick={() => packs()}><PackageOpen /> Packs</button>
         </div>
         <div className="billboards">
           <section className="hero">
@@ -1297,6 +1313,9 @@ export default function Locker() {
               </button>
             ),
           )}
+        </div>
+        <div className="tools">
+          <button onClick={() => packs(true)}><PackageOpen /> Pack album</button>
         </div>
         {tab === "My fits" && (
           <>

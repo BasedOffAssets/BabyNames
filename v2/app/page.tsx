@@ -1,4 +1,6 @@
 "use client";
+import archive from "./archive.json";
+const archived = new Map(archive.map((r) => [r.id, r]));
 import {
   useState,
   useRef,
@@ -109,7 +111,8 @@ function Art({
   eager?: boolean;
 }) {
   const [retry, set] = useState(0),
-    [error, fail] = useState("");
+    [error, fail] = useState(""),
+    [loaded, finish] = useState("");
   const url = src(v, r);
   if (error === url)
     return (
@@ -130,7 +133,12 @@ function Art({
     <img
       alt=""
       draggable={false}
-      className="art"
+      className={
+        loaded === url || url.startsWith("/api/") === false
+          ? "art"
+          : "art loading"
+      }
+      onLoad={() => finish(url)}
       loading={eager ? "eager" : "lazy"}
       decoding="async"
       src={
@@ -220,7 +228,7 @@ export default function Locker() {
     [redo, E] = useState<Look[]>([]),
     [missing, hide] = useState<string[]>([]),
     [pending, I] = useState(false);
-  const [height, resize] = useState(27),
+  const [height, resize] = useState(24),
     drag = useRef([0, 0]),
     swipe = useRef([0, 0]);
   const timer = useRef<any>(0),
@@ -473,6 +481,17 @@ export default function Locker() {
     return (
       <div
         className={"stage " + (wide ? "expanded" : "")}
+        onDragOver={(e) => {
+          if (e.dataTransfer.types.includes("application/x-locker"))
+            e.preventDefault();
+        }}
+        onDrop={(e) => {
+          e.preventDefault();
+          const [k, n] = e.dataTransfer
+            .getData("application/x-locker")
+            .split(":");
+          if (Object.hasOwn(all, k) && all[k].includes(+n)) choose(k, +n);
+        }}
         style={{ ...vars(tint), "--height": height + "dvh" } as CSSProperties}
       >
         <div className="stageTop">
@@ -580,7 +599,19 @@ export default function Locker() {
     );
   }
   const matching = (k: string, id: number) =>
-    (label(k, id) + " " + id + " " + title(k))
+    (
+      label(k, id) +
+      " " +
+      id +
+      " " +
+      title(k) +
+      " " +
+      (k === "outfit"
+        ? (archived.get(id)?.collection || "") +
+          " " +
+          (archived.get(id)?.title || "")
+        : "")
+    )
       .toLowerCase()
       .includes(q.trim().toLowerCase().replace("#", ""));
   function tiles(vault = false) {
@@ -590,6 +621,8 @@ export default function Locker() {
     if (vault) {
       if (fav) ids = s.stars;
       if (filter === "Folders") ids = group || [];
+      if (filter === "Archive")
+        ids = archive.map((row) => tag("outfit", row.id));
       if (filter === "Recent") ids = s.recent;
       if (filter === "Imported")
         ids = Object.entries(s.extra).flatMap(([k, arr]) =>
@@ -651,6 +684,10 @@ export default function Locker() {
               <div className={"tile " + (active ? "on" : "")} key={t}>
                 <button
                   className="pick"
+                  draggable={!vault}
+                  onDragStart={(e) =>
+                    e.dataTransfer.setData("application/x-locker", t)
+                  }
                   onClick={() => {
                     choose(k, id);
                     if (vault) go("Wardrobe");
@@ -671,7 +708,11 @@ export default function Locker() {
                       />
                     )}
                   </div>
-                  <strong>{label(k, id)}</strong>
+                  <strong>
+                    {k === "outfit" && archived.has(id)
+                      ? archived.get(id)?.collection
+                      : label(k, id)}
+                  </strong>
                   <small>
                     {id >= 0 ? "#" + id : "Remove"}
                     {parts.includes(k) && refs[k]?.[id] ? " · Verified" : ""}
@@ -853,6 +894,15 @@ export default function Locker() {
           </button>
         </div>
         <div className="tools">
+          <button
+            onClick={() => {
+              J(fits.find((l) => canon(l.v) !== canon(v)) || fits[0]);
+              M("compare");
+            }}
+          >
+            <Repeat2 />
+            Compare
+          </button>
           <button onClick={() => M("history")}>
             <History />
             Time Machine
@@ -1200,6 +1250,7 @@ export default function Locker() {
           {[
             "All",
             "Reviewed",
+            "Archive",
             "Favourites",
             "Folders",
             "Recent",
@@ -1228,6 +1279,12 @@ export default function Locker() {
               ))}
             </select>
           </label>
+        )}
+        {filter === "Archive" && (
+          <p className="small">
+            68 historical outfit references · Search by collection or ID.
+            Availability varies.
+          </p>
         )}
         {filter === "All" && categories()}
         {search}
@@ -1481,6 +1538,46 @@ export default function Locker() {
         );
       case "wrapped":
         return wrapped();
+      case "compare":
+        return (
+          <>
+            <h2>Side by side</h2>
+            <div className="compare">
+              {[current, chosen].map((l, i) => (
+                <div key={i}>
+                  <Art v={l.v} />
+                  <strong>{i ? l.name : "Current"}</strong>
+                </div>
+              ))}
+            </div>
+            <select
+              aria-label="Compare with"
+              value={dna(chosen.v)}
+              onChange={(e) =>
+                J(fits.find((l) => dna(l.v) === e.target.value) || fits[0])
+              }
+            >
+              {fits.map((l, i) => (
+                <option key={i} value={dna(l.v)}>
+                  {l.name}
+                </option>
+              ))}
+            </select>
+            <button className="round" onClick={() => restore(chosen)}>
+              Try on
+            </button>
+            {slots
+              .filter((k) => v[k] !== chosen.v[k])
+              .map((k) => (
+                <div className="row track" key={k}>
+                  {title(k)}
+                  <code>
+                    {v[k] ?? "—"} → {chosen.v[k] ?? "—"}
+                  </code>
+                </div>
+              ))}
+          </>
+        );
       case "map":
         return (
           <>

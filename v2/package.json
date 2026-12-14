@@ -4,10 +4,9 @@
   "description": "",
   "scripts": {
     "test": "node --import tsx --test tests/*.test.mts",
-    "build": "next build --webpack",
+    "build": "node prepare.cjs && next build --webpack",
     "start": "next start",
     "dev": "next dev --webpack",
-    "prebuild": "node prepare.cjs",
     "predev": "node prepare.cjs"
   },
   "keywords": [],

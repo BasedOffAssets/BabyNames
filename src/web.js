@@ -29,7 +29,7 @@ const previewUrl = ({ gender, style, option_ids }) => {
 
 // Only the fitting room uses the editor. Keep preferences on every page.
 const readScript = name => fs.readFileSync(path.join(__dirname, name), 'utf8');
-const SHARED = [readScript('motion.js'),readScript('locker.js')].join('\n;\n');
+const SHARED = [readScript('motion.js'),readScript('directory.js'),readScript('locker.js')].join('\n;\n');
 const EXHIBIT = readScript('exhibit.js');
 const toolsByName = {'showroom.js':readScript('showroom.js'),'discover.js':readScript('discover.js')};
 const moduleHashes=Object.fromEntries(Object.entries(toolsByName).map(([name,source])=>[name,'sha256-'+sha(source).toString('base64')]));
@@ -92,7 +92,7 @@ const note = message => message ? `<p class="msg${/^(Bitmoji confirms|Token save
 const page = (body, { narrow = false, editor = false, gallery = false, action = '' } = {}) => `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 40 40%27%3E%3Crect width=%2740%27 height=%2740%27 rx=%278%27/%3E%3Cpath fill=%27white%27 d=%27M13 6h8l-7 21h15l-3 7H4zM25 6h8l-5 16h-8z%27/%3E%3C/svg%3E"><title>Locker · Bitmoji studio</title><meta name="description" content="A private panel for changing the item IDs on your own Bitmoji.">
 <link rel="manifest" href="/app.webmanifest"><link rel="apple-touch-icon" href="/locker-192.png"><meta name="theme-color" content="#0b0b0d"><style>${CSS}\n.panel:has(#finds:target) nav a[href="#finds"]{color:var(--accent);border-color:currentColor}</style></head><body>
-<header class="top"><div class="top-in"><h1><svg viewBox="0 0 36 32" width="36" height="32" fill="currentColor" aria-hidden="true"><path d="M10 2h9l-8 21h10l-3 7H0zm13 0h9l-6 17h-9zm3 21h9l-3 7h-9z"/></svg>LOCKER</h1><span class="brand">Refinement / 13</span>${action}</div></header>
+<header class="top"><div class="top-in"><h1><svg viewBox="0 0 36 32" width="36" height="32" fill="currentColor" aria-hidden="true"><path d="M10 2h9l-8 21h10l-3 7H0zm13 0h9l-6 17h-9zm3 21h9l-3 7h-9z"/></svg>LOCKER</h1><span class="brand">Studio / 14</span>${action}</div></header>
 <main${narrow ? ' class="narrow"' : ''}>
 ${body}</main><script>${gallery ? EXHIBIT : editor ? EDITOR : SHARED}</script></body></html>`;
 
@@ -111,7 +111,7 @@ function scanPage(store, results, query, message = '', avatar) {
   const log = '<details><summary>Debug log</summary>' +
     [...scanErrors,...state.logs].sort().reverse().slice(0,20).map(l=>'<p style="padding:10px 0;overflow-wrap:anywhere">'+esc(l)+'</p>').join('')+'</details>';
   if (!results) return page(menu + note(message) + `
-    <h2>Scanner</h2><div id="metrics"></div>
+    <p class="indexTag">Discover / Catalogue</p><h2>Scanner</h2><div id="metrics"></div>
     <p class="sub intro">Search the public Bitmoji catalogue or paste a list below. Only listed IDs are checked. Matches are unverified.</p>
     <form method="post" action="/scanner">
     <div class="grid"><div><label for="from">Start ID</label><input name="from" id="from" type="number" required min="0" value="1"></div>
@@ -150,7 +150,7 @@ function scanPage(store, results, query, message = '', avatar) {
       (h?'<p class="sub">First seen '+esc(h.first)+'<br>Last seen '+esc(h.last)+'</p>':r.added?'<p>Added '+esc(r.added)+'</p>':'')+
       '<a style="display:block;padding:12px 0;text-decoration:underline" href="/#try='+r.key+':'+r.id+'">Try on ↗</a></li>';
   }).join('');
-  return page(menu+'<h2>The Vault</h2><p class="sub intro">Dates reflect observed listings. Missing means absent from a later catalogue check. Rarity and wearability are unverified.</p>'+
+  return page(menu+'<p class="indexTag">Discover / Results</p><h2>The Vault</h2><p class="sub intro">Dates reflect observed listings. Missing means absent from a later catalogue check. Rarity and wearability are unverified.</p>'+
     '<div class="chips">'+Object.entries({all:'All',recent:'Last 30 days',archive:'Archived',missing:'Missing',import:'Community'}).map(([value,title])=>'<a class="filter" aria-current="'+((mode||'all')===value)+'" href="/results?view='+value+'&amp;category='+encodeURIComponent(selected)+'">'+title+'</a>').join('')+'</div>'+
     '<form class="name-row" method="get" action="/results"><input type="hidden" name="view" value="'+esc(mode)+'"><select aria-label="Category" name="category">'+options+'</select><button>Filter</button></form>'+
     '<p class="intro">'+list.length+' results</p><ul class="tiles">'+cards+'</ul>'+
@@ -167,13 +167,14 @@ main.narrow:has(.entry){border:0;border-radius:0;box-shadow:none;max-width:1100p
 .entryArt{display:flex;flex-direction:column;justify-content:space-between;position:relative;isolation:isolate;min-height:540px;padding:32px;overflow:hidden;background:radial-gradient(ellipse at 65% 30%,#515965,#252932 40%,#131519 80%)}
 .entryArt:before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(112deg,transparent 0 2px,#fff1 2px 3px);opacity:.24;z-index:-1}
 .entryWord{font:900 24px/1 system-ui;letter-spacing:-.06em;display:flex;gap:10px;align-items:center;color:#fff}
-.entryArt small,.accessTag,.entryPass{font:600 11px/1.4 ui-monospace,monospace;letter-spacing:.14em}
-.entryArt small{color:#c4cbd6}
-.entryPass{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-14deg) skewY(3deg);width:74%;aspect-ratio:1.57;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;padding:6%;border:1px solid #fffd;border-radius:18px;background:repeating-radial-gradient(ellipse at 90% 60%,#fff4 0 1px,transparent 1px 3px),linear-gradient(126deg,#616775,#e9f3ff 30%,#aab4c3 58%,#e2d6f8 70%,#8ec9d3 81%,#e9f5ec);color:#17191e;box-shadow:0 36px 40px #0008,0 3px #697487,inset 0 0 0 3px #fff2}
-.entryPass svg{position:absolute;top:24%;left:31%;width:38%;height:52%;filter:drop-shadow(0 1px 0 white)}
-.entryPass:after{content:'';position:absolute;inset:0;background:linear-gradient(110deg,transparent 39%,#fff8 49%,transparent 57%);background-size:260% 100%;animation:entryLight 10s ease-in-out infinite alternate}
-@keyframes entryLight{from{background-position:100% 0}to{background-position:0 0}}
-.entryPass b{align-self:end;font-size:10px}
+.entryArt small,.accessTag{font:600 11px/1.4 ui-monospace,monospace;letter-spacing:.14em}
+.entryOrbit{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.entryArt{background:radial-gradient(ellipse at 50% 50%,#304c48,#141e24 64%,#0f1419)}
+.entryArt:before{display:none}
+.entryArt small{color:#afe8cb}
+.entry form .accessTag{color:#a7ebc4}
+.entry form button.primary{background:#b6f6cf;border-radius:16px}
+.entry form button.primary:hover{background:#d7ffe6}
 .entry form{margin:auto;padding:clamp(24px,4vw,58px);width:100%;min-width:0;display:flex;flex-direction:column;gap:0}
 .entry h1{display:block;margin:12px 0 26px;font:700 clamp(32px,4vw,52px)/1.04 system-ui;letter-spacing:-.065em;text-transform:none;color:#fff}
 .entry label{margin:14px 0 8px;color:#cdd1d9;letter-spacing:0;text-transform:none;font:500 14px system-ui}
@@ -189,19 +190,23 @@ main.narrow:has(.entry){display:block;padding:0}
 .entry{grid-template-columns:minmax(0,1fr);border:0;border-radius:0;min-height:100svh;grid-template-rows:clamp(140px,29svh,260px) 1fr}
 .entryArt{min-height:0;padding:22px}
 .entryArt small{display:none}
-.entryPass{width:min(60%,290px);left:69%;top:67%;font-size:8px;padding:4%}
+.entryOrbit{width:85%;left:28%}
 .entryWord{font-size:18px}
 .entry form{margin:0 auto;max-width:470px;padding:32px 24px 48px}
 .entry h1{margin:10px 0 18px}
 }
-@media(prefers-reduced-motion:reduce){.entryPass:after{animation:none}}
+
 </style>
 <section class="entry">
 <div class="entryArt" aria-hidden="true">
 <div class="entryWord"><svg viewBox="0 0 36 32" width="29" height="26" fill="currentColor"><path d="M10 2h9l-8 21h10l-3 7H0zm13 0h9l-6 17h-9zm3 21h9l-3 7h-9z"/></svg>LOCKER</div>
-<div class="entryPass"><span>ACCESS / 01</span><svg viewBox="0 0 36 32" fill="currentColor"><path d="M10 2h9l-8 21h10l-3 7H0zm13 0h9l-6 17h-9zm3 21h9l-3 7h-9z"/></svg><b>LOCKER</b></div>
+<svg class="entryOrbit" viewBox="0 0 500 500" fill="none">
+<defs><linearGradient id="mint" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#affcd3"/><stop offset=".48" stop-color="#67c8bd"/><stop offset="1" stop-color="#8596ff"/></linearGradient></defs>
+<g transform="translate(250 250)" stroke="url(#mint)" stroke-width="1.7">
+<ellipse rx="204" ry="104" transform="rotate(0)"/><ellipse rx="204" ry="104" transform="rotate(5)"/><ellipse rx="204" ry="104" transform="rotate(10)"/><ellipse rx="204" ry="104" transform="rotate(15)"/><ellipse rx="204" ry="104" transform="rotate(20)"/><ellipse rx="204" ry="104" transform="rotate(25)"/><ellipse rx="204" ry="104" transform="rotate(30)"/><ellipse rx="204" ry="104" transform="rotate(35)"/><ellipse rx="204" ry="104" transform="rotate(40)"/><ellipse rx="204" ry="104" transform="rotate(45)"/><ellipse rx="204" ry="104" transform="rotate(50)"/><ellipse rx="204" ry="104" transform="rotate(55)"/><ellipse rx="204" ry="104" transform="rotate(60)"/><ellipse rx="204" ry="104" transform="rotate(65)"/><ellipse rx="204" ry="104" transform="rotate(70)"/><ellipse rx="204" ry="104" transform="rotate(75)"/><ellipse rx="204" ry="104" transform="rotate(80)"/><ellipse rx="204" ry="104" transform="rotate(85)"/><ellipse rx="204" ry="104" transform="rotate(90)"/><ellipse rx="204" ry="104" transform="rotate(95)"/><ellipse rx="204" ry="104" transform="rotate(100)"/><ellipse rx="204" ry="104" transform="rotate(105)"/><ellipse rx="204" ry="104" transform="rotate(110)"/><ellipse rx="204" ry="104" transform="rotate(115)"/><ellipse rx="204" ry="104" transform="rotate(120)"/><ellipse rx="204" ry="104" transform="rotate(125)"/><ellipse rx="204" ry="104" transform="rotate(130)"/><ellipse rx="204" ry="104" transform="rotate(135)"/><ellipse rx="204" ry="104" transform="rotate(140)"/><ellipse rx="204" ry="104" transform="rotate(145)"/><ellipse rx="204" ry="104" transform="rotate(150)"/><ellipse rx="204" ry="104" transform="rotate(155)"/><ellipse rx="204" ry="104" transform="rotate(160)"/><ellipse rx="204" ry="104" transform="rotate(165)"/><ellipse rx="204" ry="104" transform="rotate(170)"/><ellipse rx="204" ry="104" transform="rotate(175)"/>
+</g><path transform="translate(181 193) scale(3.7)" fill="#ddffe9" d="M10 2h9l-8 21h10l-3 7H0zm13 0h9l-6 17h-9zm3 21h9l-3 7h-9z"/></svg>
 <small>PRIVATE WARDROBE</small></div>
-<form method="post" action="/login"><div class="accessTag">LOCKER / SIGN IN</div><h1>Open your locker</h1>
+<form method="post" action="/login"><div class="accessTag">PRIVATE ACCESS</div><h1>Open your locker</h1>
 ${note(message)}<label for="p">Locker password</label>
 <input id="p" name="password" type="password" autocomplete="current-password" required>
 ${security.factor()?'<label for="code">Locker authenticator or recovery code</label><input name="code" id="code" required maxlength="32" autocapitalize="none" autocomplete="one-time-code">':''}

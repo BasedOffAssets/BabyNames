@@ -46,7 +46,15 @@ if(typeof location!=='undefined'&&location.pathname==='/gallery'){
         const card=document.createElement('article'),pic=document.createElement('img'),label=document.createElement('strong');
         card.className='findCard';pic.className='preview';pic.loading='lazy';pic.decoding='async';
         pic.alt='Preview unavailable';pic.src=exhibitURL(pack.style,look.values);label.textContent=look.name;
-        card.append(pic,label);grid.append(card);
+        let angle=0;
+        const controls=document.createElement('div');controls.className='galleryTurn';
+        for(const direction of [-1,1]){
+          const turn=document.createElement('button');turn.type='button';turn.textContent=direction<0?'↶':'↷';
+          turn.setAttribute('aria-label','Turn '+look.name+(direction<0?' left':' right'));
+          turn.onclick=()=>{angle=(angle+direction+8)%8;pic.src=exhibitURL(pack.style,look.values,angle);};
+          controls.append(turn);
+        }
+        card.append(pic,label,controls);grid.append(card);
       }
       const hint=document.createElement('p');hint.className='sub';
       hint.textContent=(pack.day?'Challenge · '+pack.day+' UTC · ':'')+'To import these looks, paste this page’s link into Creator collections in your Locker.';

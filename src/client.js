@@ -663,10 +663,10 @@
 
   const sections={outfits:outfits.box,picker:$('picker'),looks:$('looks'),manual:$('manual'),finds:$('finds'),studio:equipped,stars:rack};
   const studio=installStudio({undoBtn,redoBtn,Locker,legacyHair,baseCatalog,form,el,button,read,write,tell,open,dialog,download,copy,allowed,lookWith,words,typed,replace,choose,current,locked,look,img,saved,thumb,panel,sections,route,known,discovered,styleKey,frame,inspect,confirmed});
-  function route(hash){
+  function route(hash,initial=false){
     clearTimeout(searchTimer);
     const name=Object.hasOwn(sections,hash.slice(1))?hash.slice(1):'picker';
-    if(!hash.startsWith('#try=')&&location.hash!=='#'+name)history.replaceState(null,'','#'+name);
+    if(!hash.startsWith('#try=')&&location.hash!=='#'+name)history[initial?'replaceState':'pushState'](null,'','#'+name);
     for(const [key,node] of Object.entries(sections))if(node)node.hidden=key!==name;
     studio.render(name);
     Locker.motion.play(sections[name],[{opacity:.35,translate:'0 10px'},{opacity:1,translate:'0 0'}],260);
@@ -682,7 +682,7 @@
     if(name==='studio')builder();
     if(name==='stars')library('stars');
     if(name==='picker'){show();field.placeholder='Search name, ID, brand, colour or tag';}
-    window.scrollTo(0,0);
+    panel.scrollTop=0;window.scrollTo(0,0);
   }
   Locker.route=route;
   const grip=button('Resize wardrobe',()=>{
@@ -781,7 +781,11 @@
   }
   onEdit=()=>{remember();if(!outfits.box.hidden)outfits.refresh();studio.edited();if(!equipped.hidden)builder();};
   remember();
-  route(location.hash || '#'+(prefs.start||'home'));
+  route(location.hash || '#'+(prefs.start||'home'),true);
+  window.addEventListener('popstate',()=>{
+    if(dialog.open)dialog.close();
+    route(location.hash||'#home',true);
+  });
 
   const match = /^#try=([a-z][a-z0-9_]*):(\d+)$/.exec(location.hash);
   if (match && Object.hasOwn(discovered,match[1]) && discovered[match[1]].includes(Number(match[2]))) {

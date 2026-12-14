@@ -45,7 +45,10 @@ test('Guest remix uses the public page without an owner workspace',async()=>{
   const select=nodes.find(n=>n.tag==='select');
   select.value='3';select.onchange();
   nodes.find(n=>n.tag==='input').value='Guest';
-  await nodes.find(n=>n.tag==='button').onclick();
+  const turn=nodes.find(n=>n.textContent==='↷');
+  turn.onclick();
+  assert.equal(new URL(nodes.find(n=>n.tag==='img').src).searchParams.get('rotation'),'1');
+  await nodes.find(n=>n.textContent==='Copy entry link').onclick();
   const result=exhibitRead(link);
   assert.equal(result.day,today.day);assert.equal(result.looks[0].values.hat,3);assert.equal(result.looks[0].name,'Guest');
 });

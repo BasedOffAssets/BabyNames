@@ -77,7 +77,20 @@ function installCollection({history,Locker, saved, lookWith, typed, replace, cur
     empty.hidden=cards.some(card=>!card.closest('li').hidden);
   }
   query.oninput=folders.onchange=filter;
-  filters.append(query,folders,compareFits);
+  const order=el('select');order.setAttribute('aria-label','Sort saved looks');
+  for(const [key,title] of [['default','Original order'],['reverse','Reverse order'],['name','Name A–Z'],['folder','Folder A–Z']]){
+    const option=el('option','',title);option.value=key;order.append(option);
+  }
+  order.onchange=()=>{
+    const rows=[...cards];
+    if(order.value==='reverse')rows.reverse();
+    if(['name','folder'].includes(order.value)){
+      const label=c=>order.value==='folder'?c.dataset.folder:c.querySelector('span').textContent;
+      rows.sort((a,b)=>label(a).localeCompare(label(b),undefined,{numeric:true,sensitivity:'base'}));
+    }
+    for(const card of rows)list.append(card.closest('li'));
+  };
+  filters.append(query,folders,compareFits,order,button('Clear filters',()=>{folders.value='';query.value='';filter();}));
   list.before(filters,empty);
   for(const card of cards){
     const li=card.closest('li'), data=card.dataset;

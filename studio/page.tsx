@@ -82,6 +82,7 @@ import {
   hex,
   tag,
   clean,
+  resolveLook,
   importData,
   refs,
 } from "./model";
@@ -158,7 +159,10 @@ function Dialog({
   return (
     <dialog
       ref={ref}
-      onCancel={close}
+      onCancel={(event) => {
+        event.preventDefault();
+        close();
+      }}
       onClick={(e) => {
         if (e.target === ref.current) close();
       }}
@@ -237,6 +241,14 @@ export default function Locker() {
     [s.extra],
   );
   const fits = s.saved.length ? s.saved : presets;
+  useEffect(() => {
+    if (!wide) return;
+    const exit = (e: KeyboardEvent) => {
+      if (e.key === "Escape") W(false);
+    };
+    window.addEventListener("keydown", exit);
+    return () => window.removeEventListener("keydown", exit);
+  }, [wide]);
   const next = (p: Partial<Store>) => set((o) => ({ ...o, ...p }));
   function toast(t: string) {
     T(t);
@@ -254,9 +266,17 @@ export default function Locker() {
   }
   useEffect(() => {
     try {
-      const local = JSON.parse(localStorage.getItem(key) || "{}");
-      const get = (name: string) =>
-        JSON.parse(localStorage.getItem("locker2." + name) || "[]");
+      const readLocal = (name: string, fallback: any) => {
+        const raw = localStorage.getItem(name);
+        if (!raw) return fallback;
+        try {
+          return JSON.parse(raw) ?? fallback;
+        } catch {
+          return fallback;
+        }
+      };
+      const local = readLocal(key, {});
+      const get = (name: string) => readLocal("locker2." + name, []);
       const stars = get("favourites"),
         folders = get("folders"),
         recent = get("recent");
@@ -264,26 +284,39 @@ export default function Locker() {
       const loaded = {
         ...initial,
         sound: !!local.sound,
-        locks: local.locks || [],
-        events: local.events || [],
-        stars: Array.isArray(stars) ? stars : [],
-        recent: Array.isArray(recent) ? recent : [],
+        locks: Array.isArray(local.locks)
+          ? local.locks.filter((k: unknown) => typeof k === "string")
+          : [],
+        events: Array.isArray(local.events)
+          ? local.events.filter(Number.isFinite)
+          : [],
+        stars: Array.isArray(stars)
+          ? stars.filter((t) => typeof t === "string")
+          : [],
+        recent: Array.isArray(recent)
+          ? recent.filter((t) => typeof t === "string")
+          : [],
         folders: Object.fromEntries(
           Array.isArray(folders)
             ? folders
-                .filter((f) => f.name && Array.isArray(f.ids))
-                .map((f) => [f.name, f.ids])
+                .filter(
+                  (f) => typeof f?.name === "string" && Array.isArray(f.ids),
+                )
+                .map((f) => [
+                  f.name,
+                  f.ids.filter((t: unknown) => typeof t === "string"),
+                ])
             : [],
         ),
-        cards:
-          local.cards ||
-          previous
-            .filter((l: any) => l.style === live.style && l.values)
-            .map((l: any) => ({
-              name: l.name || "My card",
-              color: "#ffea22",
-              v: clean(l.values),
-            })),
+        cards: Array.isArray(local.cards)
+          ? local.cards.filter((c: any) => c?.v && typeof c.name === "string")
+          : (Array.isArray(previous) ? previous : [])
+              .filter((l: any) => l?.style === live.style && l.values)
+              .map((l: any) => ({
+                name: l.name || "My card",
+                color: "#ffea22",
+                v: clean(l.values),
+              })),
       };
       try {
         const draft = JSON.parse(
@@ -363,9 +396,13 @@ export default function Locker() {
         if (prev?.recent !== s.recent)
           localStorage.setItem("locker2.recent", JSON.stringify(s.recent));
         if (prev?.folders !== s.folders) {
-          const old = JSON.parse(
-            localStorage.getItem("locker2.folders") || "[]",
-          );
+          let old: any[] = [];
+          try {
+            const parsed = JSON.parse(
+              localStorage.getItem("locker2.folders") || "[]",
+            );
+            if (Array.isArray(parsed)) old = parsed.filter(Boolean);
+          } catch {}
           localStorage.setItem(
             "locker2.folders",
             JSON.stringify(
@@ -415,25 +452,18 @@ export default function Locker() {
     beep();
   }
   function restore(l: Look) {
+    const resolved = resolveLook(live.current, l.v);
     if (
       locks.some((k) =>
-        Object.keys({ ...l.v, ...v }).some(
+        Object.keys({ ...v, ...resolved }).some(
           (field) =>
             (field === k || field.startsWith(k + "_tone")) &&
-            v[field] !== l.v[field],
+            (v[field] ?? -1) !== (resolved[field] ?? -1),
         ),
       )
     )
       return toast("Unlock protected features before loading this look.");
-    apply({
-      ...live.current,
-      ...l.v,
-      ...(l.v.outfit === undefined &&
-      l.v.clothing_type === 1 &&
-      live.current.outfit >= 0
-        ? { outfit: -1 }
-        : {}),
-    });
+    apply(resolved);
     H(l.color);
     R(0);
     go("Wardrobe");
@@ -480,14 +510,16 @@ export default function Locker() {
     });
   const edits = delta(v);
   const review = () => {
-    render(false);
+    render("");
+    showOriginal(false);
     T("");
     M("apply");
   };
   const [sending, send] = useState(false);
-  const [rendered, render] = useState(false);
+  const [rendered, render] = useState("");
+  const [originalReady, showOriginal] = useState(false);
   async function submit() {
-    if (sending || !rendered) return;
+    if (sending || !originalReady || rendered !== canon(v)) return;
     send(true);
     try {
       await request("apply", v, { reviewed: "yes" });
@@ -623,7 +655,7 @@ export default function Locker() {
     pinch = useRef(1);
   const dist = () => {
     const [a, b] = [...touches.current.values()];
-    return b ? Math.hypot(a.x - b.x, a.y - b.y) : 1;
+    return b ? Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) : 1;
   };
   const turn = (step: number) => R((o) => (o + step + 8) % 8);
   const [light, setLight] = useState(0);
@@ -672,7 +704,7 @@ export default function Locker() {
           </button>
           <button
             className="circle"
-            aria-label="Full screen"
+            aria-label={wide ? "Exit full screen" : "Full screen"}
             onClick={() => W(!wide)}
           >
             {wide ? <Minimize2 /> : <Maximize2 />}
@@ -688,6 +720,7 @@ export default function Locker() {
         <div
           className="model"
           onPointerDown={(e) => {
+            if (touches.current.size >= 2) return;
             e.currentTarget.setPointerCapture(e.pointerId);
             touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
             startX.current = e.clientX;
@@ -703,7 +736,11 @@ export default function Locker() {
               startX.current = e.clientX;
             }
           }}
-          onLostPointerCapture={(e) => touches.current.delete(e.pointerId)}
+          onLostPointerCapture={(e) => {
+            touches.current.delete(e.pointerId);
+            const remaining = touches.current.values().next().value;
+            if (remaining) startX.current = remaining.x;
+          }}
         >
           <div className="figure" style={{ transform: "scale(" + zoom + ")" }}>
             {ghost && s.history[0] && (
@@ -1820,13 +1857,15 @@ export default function Locker() {
                     src={src(look)}
                     alt={i ? "New appearance" : "Current avatar"}
                     onLoad={() => {
-                      if (i) render(true);
+                      if (i) render(canon(look));
+                      else showOriginal(true);
                     }}
                     onError={() => {
-                      if (i) {
-                        render(false);
-                        toast("Preview unavailable. Try another combination.");
-                      }
+                      if (i) render("");
+                      else showOriginal(false);
+                      toast(
+                        "Preview unavailable. Close and retry when both images can load.",
+                      );
                     }}
                   />
                   <strong>{i ? "New look" : "Current"}</strong>
@@ -1847,7 +1886,7 @@ export default function Locker() {
               </button>
               <button
                 className="cta"
-                disabled={sending || !rendered}
+                disabled={sending || !originalReady || rendered !== canon(v)}
                 onClick={submit}
               >
                 {sending ? "Saving…" : "Confirm changes"}

@@ -4,7 +4,13 @@ import { live } from "./account";
 import pieces from "./refs.json";
 import looks from "./looks.json";
 export type Fit = Record<string, number>;
-export type Look = { time?: number; id?: string; name: string; color: string; v: Fit };
+export type Look = {
+  time?: number;
+  id?: string;
+  name: string;
+  color: string;
+  v: Fit;
+};
 export const presets: Look[] = looks.map((l) => ({
   ...l,
   v: {
@@ -135,6 +141,21 @@ export function src(v: Fit, r = 0) {
     "&" +
     canon(ids)
   );
+}
+// Complete looks may omit layers that were taken off. Partial codes only replace supplied fields.
+export function resolveLook(current: Fit, look: Fit): Fit {
+  const next = { ...current, ...look };
+  if (look.clothing_type === 1 && look.top >= 0 && look.bottom >= 0) {
+    for (const k of ["outfit", "outerwear", "sock"]) {
+      if (look[k] === undefined && current[k] >= 0) next[k] = -1;
+    }
+  }
+  if (look.outfit >= 0) {
+    for (const k of Object.keys(next))
+      if (parts.includes(k.split("_tone")[0])) delete next[k];
+    next.clothing_type = 3;
+  }
+  return next;
 }
 export function change(v: Fit, k: string, n: number, locks: string[] = []) {
   const root = k.split("_tone")[0],

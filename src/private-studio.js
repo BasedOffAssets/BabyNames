@@ -44,16 +44,14 @@ function changes(form) {
   return clean;
 }
 const assets = {};
+const {prepare}=require("./static-assets");
 for (const [file, name, type] of [
   ["dist/app.js", "app.js", "text/javascript"],
   ["dist/app.css", "app.css", "text/css"],
   ["mark.svg", "mark.svg", "image/svg+xml"],
 ]) {
   try {
-    assets["/studio/" + name] = {
-      type,
-      body: fs.readFileSync(path.join(__dirname, "../studio", file)),
-    };
+    assets["/studio/" + name] = prepare(fs.readFileSync(path.join(__dirname, "../studio", file)),type);
   } catch (e) {
     if (e.code !== "ENOENT") throw e;
   }

@@ -37,17 +37,31 @@ export function useCovers() {
       month: "2-digit",
       day: "2-digit",
     });
+    let nextAttempt = 0,
+      backoff = 30000;
     async function check() {
       if (
         busy ||
+        Date.now() < nextAttempt ||
         document.hidden ||
         calendar.format(new Date()).split("/").reverse().join("-") ===
           prints[0]?.date
       )
         return;
       busy = true;
+      nextAttempt = Date.now() + backoff;
+      backoff = Math.min(900000, backoff * 2);
       try {
-        const response = await fetch("/studio/prints/index");
+        const response = await fetch("/studio/prints/index", {
+          signal:
+            typeof AbortSignal.timeout === "function"
+              ? AbortSignal.timeout(15000)
+              : undefined,
+        });
+        if (response.status === 401) {
+          nextAttempt = Infinity;
+          return;
+        }
         if (!response.ok) return;
         const data: Print[] = await response.json();
         if (!dead && data.length && data[0].date !== prints[0]?.date) {

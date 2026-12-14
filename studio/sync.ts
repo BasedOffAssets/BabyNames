@@ -61,7 +61,22 @@ export function merge(base: Shelf, mine: Shelf, remote: Shelf): Shelf {
   };
 }
 export function hydrate(local: Store) {
-  const data = JSON.parse(localStorage.getItem(localKey) || "null");
+  let data;
+  try {
+    data = JSON.parse(localStorage.getItem(localKey) || "null");
+  } catch {}
+  const usable = (x: Shelf) =>
+    x &&
+    Array.isArray(x.stars) &&
+    x.stars.every((t) => typeof t === "string") &&
+    Array.isArray(x.cards) &&
+    x.cards.every((c) => c?.v && typeof c.name === "string") &&
+    x.folders &&
+    typeof x.folders === "object" &&
+    Object.values(x.folders).every(
+      (a) => Array.isArray(a) && a.every((t) => typeof t === "string"),
+    );
+  if (!usable(data?.mine) || (data.base && !usable(data.base))) data = null;
   const remote = live.collection;
   if (!remote) return { ...local, ...data?.mine };
   const mine = data?.mine || local;
@@ -100,6 +115,10 @@ export function useSync(
       report("Sync unavailable · reload to reconnect");
       return;
     }
+    if (busy.current) {
+      report("Saving collection…");
+      return;
+    }
     if (same(remote, mine)) {
       report(
         remote.updated
@@ -108,13 +127,17 @@ export function useSync(
       );
       return;
     }
-    if (busy.current) return;
+
     report("Saving collection…");
     const timer = setTimeout(async () => {
       busy.current = true;
       try {
         const res = await fetch("/studio/collection", {
           method: "POST",
+          signal:
+            typeof AbortSignal.timeout === "function"
+              ? AbortSignal.timeout(20000)
+              : undefined,
           body: new URLSearchParams({
             _csrf: csrf,
             style: live.style,
@@ -122,6 +145,14 @@ export function useSync(
             data: JSON.stringify(mine),
           }),
         });
+        if (res.status === 401 || res.status === 403) {
+          report(
+            cached
+              ? "Pending sync · sign in again"
+              : "Unsaved · export a backup",
+          );
+          return;
+        }
         if (res.status !== 200 && res.status !== 409) throw Error();
         const latest: RecordState = await res.json();
         if (!Number.isInteger(latest.revision)) throw Error();

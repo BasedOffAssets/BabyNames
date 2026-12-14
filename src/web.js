@@ -833,7 +833,7 @@ function startWeb({ password, port, state, persist, store }) {
     if (req.method === "GET" && Object.hasOwn(studio.assets, path)) {
       if (!signedIn(req)) return send(res, 401, "");
       const asset = studio.assets[path];
-      return send(res, 200, asset.body, { "Content-Type": asset.type });
+      return require("./static-assets").respond(req,res,asset,send);
     }
     if (req.method === "GET" && ["/", "/studio"].includes(path)) {
       if (!signedIn(req)) return send(res, 200, loginForm());

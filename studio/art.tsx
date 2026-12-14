@@ -15,9 +15,13 @@ function pump() {
     if (!url) return;
     active.add(url);
     const img = new Image();
+    const deadline = setTimeout(() => finish(false), 15000);
     const finish = (ok: boolean) => {
+      clearTimeout(deadline);
+      img.onload = img.onerror = null;
+      if (!ok) img.removeAttribute("src");
       if (ok) {
-        if (cache.size >= 48) cache.delete(cache.keys().next().value!);
+        if (cache.size >= 20) cache.delete(cache.keys().next().value!);
         cache.set(url, img);
       }
       const listeners = pending.get(url);
@@ -29,6 +33,7 @@ function pump() {
     };
     img.onload = () => finish(true);
     img.onerror = () => finish(false);
+    img.fetchPriority = priority.has(url) ? "high" : "auto";
     img.src = url;
   }
 }
@@ -78,26 +83,31 @@ export function Art({
     return () => observer.disconnect();
   }, [eager]);
   useEffect(() => {
-    if (!visible || loaded === url) return;
+    if (!visible || loaded === url || error === url) return;
     let cancel: (() => void) | undefined;
     const timer = setTimeout(
       () => {
-        cancel = enqueue(url, eager, (ok) => (ok ? finish(url) : fail(url)));
+        cancel = enqueue(url, eager, (ok) => {
+          if (ok) {
+            fail("");
+            finish(url);
+          } else fail(url);
+        });
       },
-      eager ? 95 : 160,
+      cache.has(url) ? 0 : eager ? (loaded ? 75 : 0) : 120,
     );
     return () => {
       clearTimeout(timer);
       cancel?.();
     };
-  }, [visible, url, eager, retry, loaded]);
+  }, [visible, url, eager, retry, loaded, error]);
   return (
     <>
       <img
         ref={ref}
         draggable={false}
         alt=""
-        className="art"
+        className={visible && !error && loaded !== url ? "art loading" : "art"}
         decoding="async"
         aria-busy={loaded !== url}
         style={{
@@ -106,7 +116,11 @@ export function Art({
         src={loaded || undefined}
       />
       {error === url && (
-        <span className="noart" role="status">
+        <span
+          className="noart"
+          role="status"
+          onPointerDown={(e) => e.stopPropagation()}
+        >
           <span
             role="button"
             tabIndex={0}

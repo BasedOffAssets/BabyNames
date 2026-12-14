@@ -692,7 +692,7 @@ function installStudio(ctx){
   const rooms={showroom:'Character Studio',creators:'Creator collections',challenge:'Daily challenge',compatibility:'Compatibility inspector'};
   const names={...archiveNames,...rooms,...specials,...discovery,colours:'Colour Lab',features:'Feature Explorer',experiments:'Experiments',mutation:'Mutation Lab',home:'Dashboard',wishlist:'Wishlist',journal:'Journal',lab:'The Lab',database:'Item database',photo:'Photo studio',backups:'Backups',activity:'Activity'};
   for(const name of Object.keys(names)){const n=el('section','workpage');n.hidden=true;sections[name]=n;panel.append(n);}
-  const paper=el('div','poster','LOCKER');paper.setAttribute('aria-hidden','true');look.prepend(paper);
+  const paper=el('div','poster','Locker');paper.setAttribute('aria-hidden','true');look.prepend(paper);
   const scenes={...sky,Carbon:'#18191c',Chalk:'#787978',Merlot:'#4d202f',Harbour:'#24354b',Pine:'#20362f',Dusk:'#4c394b'};
   const backdrop=name=>{
     if(Object.hasOwn(scenes,name))look.style.setProperty('--studio',scenes[name]);
@@ -1132,10 +1132,21 @@ function installStudio(ctx){
   function render(name){
     refresh=null;
     subnav(name);
+    paper.textContent=section==='Wardrobe'?'Locker':section==='Collection'?'Vault':section;
     const seq=++revision;tab=name;cleanup?.();cleanup=null;
     for(const [key] of entries(names))if(key!==name)sections[key].replaceChildren();
     if(!Object.hasOwn(names,name))return;
-    const box=sections[name];box.replaceChildren(el('p','tag',section),el('h2','',names[name]));
+    const box=sections[name],tag=el('p','tag',section),title=el('h2','',names[name]);
+    const art={
+      Wardrobe:'M14 24 30 15q10 14 20 0l16 9-7 14-8-4v26H29V34l-8 4z',
+      Studio:'M40 10Q44 36 69 40Q44 44 40 70Q36 44 11 40Q36 36 40 10Z',
+      Discover:'M40 11a29 29 0 1 0 .1 0M53 27 45 45 27 53 35 35Z',
+      Collection:'M18 15h31v43H18zM32 22h30v43H32zM47 32v22M36 43h22'
+    };
+    const sticker=el('span','clubSticker');sticker.setAttribute('aria-hidden','true');
+    sticker.insertAdjacentHTML('afterbegin','<svg viewBox="0 0 80 80"><path fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" d="'+art[section]+'"/></svg>');
+    title.append(sticker);box.replaceChildren(tag,title);
+    paper.textContent=({Wardrobe:'Locker',Studio:'Studio',Collection:'Vault',Discover:'Explore'})[section]||'Locker';
     const chunk=Object.hasOwn(rooms,name)&&typeof installShowroom==='undefined'?'showroom.js':
       Object.hasOwn(discovery,name)&&typeof renderDiscovery==='undefined'?'discover.js':null;
     if(chunk){

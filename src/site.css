@@ -847,3 +847,276 @@ html:is([data-winter=classic],[data-winter=warm]) .inside .bench .look:not([data
  html:is([data-winter=classic],[data-winter=warm]) .entryArt{padding-top:54px}
 }
 @media print{.winterStrand{display:none}}
+
+/* Locker / Studio */
+body.club{--sun:#ffed24;--soft:color-mix(in srgb,var(--paper) 5%,var(--ink));--card:color-mix(in srgb,var(--ink),var(--paper) 8%);--rule:color-mix(in srgb,var(--paper) 13%,transparent);--type:Arial,Helvetica,sans-serif;background:var(--ink);font:15px/1.45 system-ui,sans-serif;letter-spacing:-.015em}
+body.club .top{background:var(--ink);border:0}
+.club .top-in h1,.club .wordLock{display:flex;align-items:center;gap:9px;font:1000 32px/1 var(--type);letter-spacing:-2.3px;text-transform:none;color:var(--paper)}
+.club .top-in h1 svg,.club .wordLock svg{flex:none;color:var(--accent)}
+.club .brand{display:none}
+.club .top .top-in{gap:12px;padding:0 clamp(16px,2.3vw,50px);height:78px}
+.club .top-in .secureLink{width:44px;color:var(--paper)}
+.club .secureLink svg{color:currentColor}
+.club.inside .top-in button{border:1px solid var(--rule);font:700 13px system-ui;background:var(--soft);border-radius:24px;padding:0 16px;min-height:42px;min-width:0;letter-spacing:-.02em}
+.club.inside .top-in .jump{margin-left:auto}
+.club.inside .rail{display:flex;flex-direction:row;align-items:center;inset:12px auto auto 50%;width:max-content;max-width:56vw;transform:translateX(-50%);border:1px solid var(--rule);padding:4px;gap:2px;border-radius:40px;background:var(--soft);box-shadow:none;max-height:none;z-index:18;scrollbar-width:none}
+.club.inside .rail:after{content:none}
+.club.inside .rail button[data-name]{display:flex;gap:7px;align-items:center;justify-content:center;padding:0 clamp(10px,1.15vw,22px);min-height:44px;font:680 13px/1 system-ui;letter-spacing:-.025em;border-radius:50px;color:var(--muted);margin:0;box-shadow:none;white-space:nowrap}
+.club.inside .rail button[aria-current=true]{color:var(--contrast);background:var(--accent)}
+.club .rail button svg{width:18px;color:currentColor}
+.club .rail button:not([aria-current=true]):hover{background:var(--card);color:var(--paper)}
+.club main,.club.inside main:not(:has(.bench)){padding:0 clamp(16px,2.3vw,50px) 52px;margin:auto;max-width:1880px}
+.club :is(input:not([type=checkbox],[type=radio],[type=range],[type=color]),textarea,select){background-color:var(--soft)!important;color:var(--paper)!important;border:1px solid var(--rule);border-radius:15px;min-height:46px;padding:10px 14px;font:550 15px/1.35 system-ui;letter-spacing:-.015em}
+.club select option{background:var(--panel);color:var(--paper)}
+.club input::placeholder{color:var(--muted);opacity:.8}
+.club :is(input,textarea,select):focus{outline:2px solid var(--accent);outline-offset:2px}
+.club :is(input[type=range],input[type=checkbox]){accent-color:var(--accent)}
+.club.inside :is(.bench,.sheet,main) :is(button,.filter):not(.tile,.star,.info,.podium,.wear,.grip,.swatch,.tone,.tenant,.arcVault button,.bay,.findCard,.leaveStage,.sixDaily,.plate,.cinema-toggle,.sheet .theme,.piece,[data-piece]){border:1px solid var(--rule);background-color:var(--card);border-radius:15px;color:var(--paper);box-shadow:none;font-weight:670;letter-spacing:-.02em;text-transform:none}
+.club.inside :is(.bench,.sheet,main) :is(button,.filter):is(.primary,[aria-current=true],[aria-pressed=true],.active):not(.star,.info,.podium){color:var(--contrast)!important;background:var(--accent)!important;border-color:transparent!important;box-shadow:none}
+.club.inside .bench .tools{gap:8px;align-items:center;margin-block:14px}
+.club :is(.workpage,.sheet,.panel,main) :is(label,.sub,.intro){font:500 13px/1.55 system-ui;letter-spacing:0;text-transform:none;color:var(--muted)}
+.club :is(.workpage,.sheet,.panel,main) label{font-weight:650}
+.club :is(.panel,.sheet,main) details{border:1px solid var(--rule);border-radius:18px;padding:0 16px;margin:12px 0;background:var(--soft)}
+.club :is(.panel,.sheet,main) details[open]{padding-bottom:16px}
+.club :is(.panel,.sheet,main) summary{padding:14px 0;font:720 15px/1.4 system-ui;letter-spacing:-.02em}
+.club summary::marker{color:var(--accent)}
+.club :is(.panel,.sheet,.workpage) :is(h3,.subhead){font:800 20px/1.15 var(--type);letter-spacing:-.04em;text-transform:none;color:var(--paper);margin:24px 0 12px}
+.club .sheet{background:var(--ink);padding:26px;border:1px solid var(--rule);border-radius:32px;box-shadow:0 28px 100px #0009;width:min(94vw,600px)}
+.club .sheet::backdrop{background:#08080aaf;backdrop-filter:blur(15px)}
+.club .sheet .heading{position:sticky;top:-26px;z-index:4;background:var(--ink);padding:18px 0}
+.club .sheet .heading h2{font:950 34px/1 var(--type);letter-spacing:-.065em}
+.club .sheet .setting{border-bottom:1px solid var(--rule);padding:12px 0;margin:0}
+.club .sheet .themes button{border-radius:30px!important}
+.club .sheet .toolDirectory{gap:9px}
+.club .toolDirectory button{text-align:left;font-size:14px}
+.club .notice{border-radius:28px;background:var(--paper);color:var(--ink);box-shadow:0 8px 38px #0006}
+.club .msg{background:var(--card);border-radius:16px;padding:15px;margin-bottom:12px;border-left:4px solid #ff7960}
+.club .msg.good{border-color:var(--accent)}
+/* Fitting stage */
+.club.inside .bench{grid-template-columns:minmax(340px,41%) minmax(0,1fr);gap:clamp(18px,2.6vw,58px)}
+.club .bench .panel{background:none;padding:0 0 36px;min-width:0}
+.club .bench .look:not(.expanded,.cinema){top:86px;height:calc(100dvh - 108px);min-height:590px;padding:clamp(16px,1.8vw,32px);border:0;border-radius:36px;overflow:hidden}
+.club .bench .look{background:radial-gradient(ellipse at 50% 34%,color-mix(in srgb,var(--accent) 18%,var(--studio)),var(--studio) 73%);color:#fff}
+.club .bench .look:before{content:'';position:absolute;inset:-20%;opacity:.42;background:repeating-radial-gradient(ellipse at 45% 46%,transparent 0 23px,#fff2 24px,transparent 25px 34px);mask-image:linear-gradient(145deg,#000,transparent 54%,#000);transform:rotate(-36deg);z-index:-1;pointer-events:none}
+.club .bench .look:after{display:none}
+.club .look .poster{color:var(--accent);font:1000 21cqw/.85 var(--type);letter-spacing:-.095em;top:32%;opacity:.96;transform:rotate(-8deg) scaleY(1.24);text-shadow:none;-webkit-text-stroke:0;z-index:-1}
+.club .look .look-head{border:none;padding:0}
+.club .look .look-head .tag,.club .compat{display:none}
+.club .look .look-head h2{font:800 clamp(20px,2vw,32px)/1.2 var(--type);letter-spacing:-.05em}
+.club.inside .look .look-head .scene{background:#08080bb3!important;color:#fff!important;font-size:12px;min-height:36px;padding:5px 10px;max-width:35%;border-radius:36px}
+.club .look #look-hint{color:white;font-size:13px}
+.club .stage:after{height:10%;inset:auto 15% 0;border-radius:50%;border:1px solid #ffffff65;box-shadow:0 7px 0 #0003;background:radial-gradient(ellipse,#0007,#ffffff1a 60%);filter:none;z-index:-1}
+.club .look #avatar{filter:drop-shadow(3px 14px 8px #0006)}
+.club.inside .bench .look :is(.turn,.camera) button:not(.primary){border:1px solid #ffffff20;border-radius:36px;background:#101015ab;color:#fff;font-size:12px}
+.club .bench .look .turn{justify-content:center;gap:9px;margin:12px 0}
+.club .turn button{min-width:44px}
+.club .turn span{font:500 12px system-ui;text-transform:none;letter-spacing:0}
+.club .look .actions{gap:8px}
+.club.inside .bench .look .actions button:not(.tile){border-radius:32px;min-height:50px;font:750 14px system-ui;padding-inline:13px}
+.club .look .actions .primary{flex:2}
+.club .bench .look .cinema-toggle{border-radius:30px;background:#111b;color:white}
+.club.inside .bench .refBar{border:0;border-radius:0;background:none;margin:0;padding:0;gap:6px}
+.club.inside .bench .refBar button:not(.tile){background:none;padding:4px 9px;font-size:12px;min-height:38px;border-color:transparent;color:var(--muted)}
+.club.inside .bench .refBar .refRetry:not(.tile){color:var(--accent)}
+.club .bench .nightnav{margin:4px 0 19px;padding:8px 0 15px;border-bottom:1px solid var(--rule);gap:6px;border-radius:0}
+.club.inside .bench .nightnav button:not(.tile),.club.inside .bench .nightnav select{border-radius:40px;font-size:14px;min-height:42px;padding:9px 16px}
+.club.inside .bench .nightnav select{margin-left:auto;width:auto;max-width:42%}
+.club .bench .workpage>h2,.club .bench .panel>section:not(#picker)>h2,.club .bench .heading h2,.club main>h2,.club #exhibit h2{font:1000 clamp(38px,4.4vw,78px)/.99 var(--type);letter-spacing:-.075em;text-transform:none;margin:0 0 18px;color:var(--paper);overflow-wrap:anywhere;text-wrap:balance}
+.club .bench .heading h2{margin:0}
+.club .bench .heading select{max-width:42%;border-radius:26px}
+.club .workpage>.tag,.club .serviceMark{display:inline-flex;align-items:center;gap:9px;color:var(--accent);background:transparent;border:0;padding:0;margin:0 0 12px;font:800 11px/1.4 system-ui;text-transform:uppercase;letter-spacing:.12em}
+.club .workpage>.tag:before,.club .serviceMark:before{content:'';width:10px;height:10px;border-radius:50%;background:currentColor;box-shadow:5px 0 0 -2px var(--ink),8px 0 0 currentColor;margin-right:6px}
+.club #picker input[type=search],.club .rack input[type=search]{border-radius:30px;padding:14px 22px;min-height:54px;background:var(--card)!important;border:1px solid transparent;font-size:16px}
+.club .bench #picker .name-row{margin:10px 0!important}
+.club #picker .name-row a{font-weight:600;color:var(--muted)}
+.club #picker-info{margin:10px 0 16px;font-size:12px}
+.club.inside .bench .chips{display:flex;flex-wrap:nowrap;overflow:auto;gap:7px;scrollbar-width:none}
+.club.inside .bench .chips button:not(.tile){flex:none;border-radius:50px;min-height:44px;font-size:14px;background:transparent;padding:9px 17px}
+.club .bench .tiles:not(.refViewport){gap:12px}
+.club.inside .bench .cell .tile,.club .tiles>.tile,.club .looks .wear,.club .tiles>li{border:1px solid var(--rule);background:radial-gradient(ellipse at 50% 35%,color-mix(in srgb,var(--paper) 13%,var(--ink)),var(--soft) 83%);border-radius:24px;padding:25px 9px 11px;text-align:center;font:650 12px/1.35 var(--mono);color:var(--paper);overflow:hidden}
+.club .bench .cell .tile img,.club .wear img{filter:drop-shadow(0 7px 5px #0003);margin-bottom:8px}
+.club.inside .bench .cell button:is(.star,.info){background:transparent;border:0;min-height:36px;min-width:36px;box-shadow:none;color:var(--muted)}
+.club.inside .bench .cell .star[aria-pressed=true]{color:#ff6b99}
+.club.inside .bench .cell .tile.on{border-color:var(--accent);background:linear-gradient(150deg,color-mix(in srgb,var(--accent) 26%,var(--ink)),var(--card));box-shadow:inset 0 0 0 2px var(--accent)}
+.club .bench .pager{justify-content:center;gap:14px;padding:18px 0}
+.club .bench .pager button{border-radius:30px!important;flex:1;max-width:220px}
+/* Gallery, studio and account surfaces */
+.club[data-view] .bench .panel .workpage{padding:0 0 36px}
+.club .bench :is(.findCard,.arcMetric,.sixDaily,.sixStats button,.plusGrid>*,.backupCard,.arcDuel>*,.spec,.part,.testRow,.looks>li,.sixTiles>*,.bay),.club #exhibit .findCard{background:var(--soft);border:1px solid var(--rule);border-radius:22px;padding:16px;min-width:0}
+.club .bench :is(.findGrid,.plusGrid,.sixTiles,.arcMetrics,.arcVault,.looks,.galleryRoom),.club #exhibit .findGrid{gap:12px}
+.club .bench .findCard>img,.club .bench .findCard img.preview,.club #exhibit .findCard img{border-radius:16px;background:radial-gradient(ellipse at 50% 60%,color-mix(in srgb,var(--accent) 12%,var(--card)),var(--card));filter:none;object-fit:contain}
+.club .findCard strong{font:750 16px/1.2 system-ui;letter-spacing:-.03em}
+.club .findCard .proof{border:none;padding:5px 9px;font:700 11px/1.2 system-ui;border-radius:32px}
+.club .bench :is(.arcMetric,.sixStats button) strong{font:900 clamp(28px,3.4vw,54px)/1.1 var(--type);letter-spacing:-.06em;color:var(--accent)}
+.club .bench .spec{margin-bottom:8px;padding:12px}
+.club .bench .layerMap{background:radial-gradient(ellipse at 22% 50%,#ffffff30,transparent 45%),repeating-linear-gradient(120deg,#ffffff08 0 1px,transparent 1px 20px),var(--soft);border-radius:28px;padding:20px;gap:8px}
+.club .bench .layerMap img.preview{background:none;filter:drop-shadow(0 10px 8px #0004)}
+.club .bench .showFloor{border-radius:32px;border:1px solid var(--rule);height:clamp(320px,57dvh,720px)}
+.club .bench .showFloor.stageFull{height:100dvh;border:0;border-radius:0}
+.club .bench .showLabel{font:800 23px/1.15 var(--type);letter-spacing:-.04em}
+.club .bench :is(.arcFilm,.arcDuel,.arcHero,.galleryRoom,.sixDaily,.reveal,.testRow,.sixTiles){border-radius:26px;overflow:hidden}
+.club .bench .galleryRoom{overflow-x:auto}
+.club .bench .arcFilm,.club .bench .sixDaily{background:linear-gradient(128deg,color-mix(in srgb,var(--accent) 16%,var(--ink)),var(--panel) 74%)}
+.club .bench .arcDuel>*:first-child{border-color:#93affc}
+.club .bench .arcDuel>*:last-child{border-color:#ff82b1}
+.club .bench .printEdition,.club .bench #book .vaultSlab{background:radial-gradient(ellipse at 50% 30%,#79747b45,transparent 69%),var(--soft);border-radius:28px;padding:18px}
+.club .bench #book .vaultSlab{padding:0}
+.club .bench .printEdition .vaultSlab{margin:0 auto}
+.club.inside.plusFull .bench,.club[data-view=showroom] .bench,.club[data-view=binder] .bench{display:block;max-width:1250px;margin:auto}
+.club[data-view=showroom] .bench :is(.look,.refBar,.grip){display:none!important}
+.club .bench .bound{background:linear-gradient(140deg,#fff1,transparent),var(--soft);padding:12px;border-radius:24px}
+.club .bench .bound img{filter:drop-shadow(0 15px 8px #0005)}
+.club .bench .arcMetric,.club .bench .sixStats button{display:flex;flex-direction:column;justify-content:center}
+.club .bench .arcMetric{padding:18px}
+.club .bench .looks li{padding:8px;overflow:hidden}
+.club .bench .looks .wear{padding:8px;width:100%}
+.club .bench .looks .remove{color:#ff919b}
+.club .bench #manual{margin:0}
+.club .bench #manual summary{font-size:24px;letter-spacing:-.05em}
+.club main:not(:has(.bench,.frontDoor)),.club.inside main:not(:has(.bench,.frontDoor)){width:min(100%,1140px);margin:0 auto;border:0;border-radius:0;background:var(--ink)!important;padding:clamp(22px,4vw,74px) clamp(16px,4vw,72px) 110px;overflow-wrap:anywhere}
+.club main.narrow:before{content:none}
+.club main:not(:has(.bench)):has(form[action^="/security"]){max-width:820px}
+.club main:not(:has(.bench))>form:not(.name-row),.club main:not(:has(.bench))>.history li,.club #exhibit .testRow{background:var(--soft);border:1px solid var(--rule);border-radius:26px;padding:clamp(16px,3vw,34px);margin:18px 0}
+.club main:not(:has(.bench))>form .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.club main:not(:has(.bench))>form :is(input,select,textarea){background:var(--ink)!important}
+.club main:not(:has(.bench))>form .primary{border-radius:30px;min-height:54px}
+.club .serviceMark{margin-top:22px;display:flex}
+.club main:not(:has(.bench)) h2{font-size:clamp(44px,6vw,86px)}
+.club .serviceView main>nav{display:flex!important;gap:18px;flex-wrap:wrap;border:0;margin:0 0 12px;font:700 14px system-ui}
+.club .serviceView #metrics{border:0;background:transparent}
+.club main:not(:has(.bench)) .chips{overflow:auto;flex-wrap:nowrap;display:flex}
+.club main .chips a{white-space:nowrap;border-radius:30px}
+.club #exhibit .findGrid{grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr))}
+.club #exhibit .findCard img{height:clamp(220px,40vh,500px)}
+.club #exhibit .entryPreview{background:var(--card);border-radius:26px}
+@media(min-width:1100px){
+ .club[data-view=cards] .bench,.club[data-view=book] .bench{grid-template-columns:minmax(325px,36%) minmax(0,1fr)}
+ .club[data-view=archive] .bench,.club[data-view=database] .bench,.club[data-view=roulette] .bench,.club[data-view=evolution] .bench,.club[data-view=vault] .bench{grid-template-columns:minmax(325px,32%) minmax(0,1fr)}
+ .club .bench .workpage:is(#archive,#roulette,#database,#evolution) .findGrid{grid-template-columns:repeat(auto-fill,minmax(min(190px,100%),1fr))}
+ .club .bench .workpage:is(#home,#vault,#evolution,#archive,#showroom)>h2{padding-bottom:22px;border-bottom:1px solid var(--rule)}
+ .club .bench #cards{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);column-gap:20px;align-items:start}
+ .club .bench #cards>*{grid-column:1}
+ .club .bench #cards .printEdition{grid-column:2;grid-row:3/16;position:sticky;top:88px}
+ .club .bench #cards :is(h2,.arcPano){grid-column:1/-1}
+ .club .bench #cards>.tools{margin:6px 0}
+}
+@media(max-width:1150px) and (min-width:761px){
+ .club.inside .rail{top:13px;left:46%;max-width:42vw}
+ .club.inside .rail button[data-name]{font-size:0;gap:0;min-width:48px;padding:0 12px}
+ .club.inside .rail svg{width:21px}
+ .club .top-in h1{font-size:26px}
+ .club.inside .top-in button{padding:0 10px}
+ .club .bench .nightnav button:not(.tile){padding:7px 11px}
+}
+@media(max-width:760px){
+ .club .top .top-in{height:62px;padding:0 14px;gap:7px}
+ .club .top-in h1{font-size:25px;gap:6px;letter-spacing:-1.7px}
+ .club .top-in h1 svg{height:31px;width:31px}
+ .club.inside .top-in button{font-size:12px;padding-inline:11px;min-height:40px}
+ .club.inside .top-in .jump{font-size:0}
+ .club.inside .top-in .jump:before{content:'Find';font:700 12px system-ui}
+ .club .top-in .secureLink{width:34px;min-width:30px}
+ .club.inside .rail{position:fixed;top:auto;bottom:0;left:0;right:0;width:100%;max-width:none;border-radius:24px 24px 0 0;padding:6px 5px calc(6px + env(safe-area-inset-bottom));transform:none;gap:2px;box-shadow:0 -5px 28px #0003;z-index:18}
+ .club.inside .rail button[data-name]{flex:1 1 0;min-width:0;flex-direction:column;gap:4px;border-radius:18px;font:650 clamp(9px,2.6vw,12px)/1.2 system-ui;min-height:54px;padding:4px 0}
+ .club .rail button svg{width:21px;height:21px}
+ .club.inside main:has(.bench){padding:0 0 calc(95px + env(safe-area-inset-bottom))}
+ .club.inside .bench{display:block}
+ .club.inside .bench .look:not(.expanded):not(.cinema){width:calc(100% - 16px);margin:0 auto;top:0;min-height:0;height:clamp(250px,var(--height,38dvh),min(51dvh,420px));padding:8px;grid-template-columns:56px minmax(0,1fr) 66px;gap:4px;border-radius:26px}
+ .club .bench .look:not(.expanded,.cinema) .turn{margin:0;gap:5px}
+ .club.inside .bench .look:not(.expanded,.cinema) :is(.camera,.turn) button:not(.tile){min-height:40px;padding:0;font-size:11px;white-space:nowrap;border-radius:15px;flex:1}
+ .club.inside .bench .look .actions button:not(.tile){min-height:44px;font-size:12px;padding:4px 8px}
+ .club .bench .look .poster{top:34%;font-size:21cqw}
+ .club.inside .bench .panel{padding:0 13px 20px}
+ .club .bench .grip{height:20px;min-height:20px}
+ .club .bench .refBar{justify-content:center}
+ .club.inside .bench .refBar button:not(.tile){min-height:40px;font-size:12px}
+ .club.inside .bench .nightnav{gap:5px;margin:0 0 14px;padding:6px 0 10px}
+ .club.inside .bench .nightnav button:not(.tile),.club.inside .bench .nightnav select{font-size:13px;padding:8px 12px;min-height:44px}
+ .club .bench .heading h2,.club .bench .panel>section:not(#picker)>h2{font-size:clamp(32px,9vw,52px)}
+ .club #picker input[type=search]{margin-top:12px;min-height:46px;padding:10px 16px}
+ .club .bench .tiles:not(.refViewport){gap:7px}
+ .club.inside .bench .cell .tile{border-radius:18px;padding:26px 4px 9px}
+ .club .bench :is(.findCard,.arcMetric,.sixDaily,.plusGrid>*,.spec,.part,.testRow,.looks>li,.sixTiles>*,.bay){padding:10px;border-radius:17px}
+ .club .sheet{padding:18px;width:calc(100% - 14px);margin:auto auto 0;border-radius:28px 28px 0 0;max-height:89dvh;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+ .club .sheet .heading{top:-18px}
+ .club .sheet .heading h2{font-size:27px}
+ .club.inside .bench :is(input:not([type=checkbox]),textarea),.club .sheet input{font-size:16px}
+}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ .club :is(.findCard,.tiles .tile,.wear,.arcMetric,.bay){transition:translate .23s ease,border-color .18s ease,box-shadow .23s ease}
+ .club :is(.findCard,.tiles .tile,.wear,.bay):hover{translate:0 -3px;border-color:var(--accent);box-shadow:0 12px 22px #0003}
+ .club .bench .primary:hover{filter:brightness(1.1);translate:0 -2px}
+}
+@media(max-height:600px){.club .bench .look:not(.expanded,.cinema){position:relative;top:0}}
+/* Access */
+.club:has(.frontDoor){--paper:#fafafa;--ink:#101012;--accent:#ffed24;--muted:#b7b7bd;--line:#353539;background:var(--ink)}
+.club:has(.frontDoor) .top{display:none}
+body.club main.narrow:has(.frontDoor){margin:0;border:0;max-width:none;padding:0;width:100%;background:#101012!important;box-shadow:none;border-radius:0;animation:none}
+.club .frontDoor{display:grid;grid-template-columns:minmax(0,1.14fr) minmax(400px,1fr);min-height:100svh;background:#101012}
+.doorArt{isolation:isolate;overflow:hidden;background:#ffed24;color:#111;position:relative;display:grid;place-items:center;min-height:100%}
+.doorArt:before{content:'';position:absolute;inset:0;background:radial-gradient(#0003 .8px, transparent 1px) 0 0/5px 5px;mask-image:linear-gradient(125deg,black,transparent 60%,#1118)}
+.loopType{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-8deg) scaleY(1.35);font:1000 15vw/.87 Arial,sans-serif;letter-spacing:-.095em;color:transparent;-webkit-text-stroke:1.6px #09090432;user-select:none}
+.artSeal{position:absolute;bottom:6%;border:2px solid #121212;padding:9px 16px;border-radius:44px;font:800 12px/1.2 system-ui;text-transform:uppercase;letter-spacing:.13em;background:#ffed24;transform:rotate(-3deg)}
+.club .doorArt .cabinet{position:absolute;width:min(96%,74vh);height:80%;top:7%;color:#111;overflow:visible}
+.accessSide{display:flex;flex-direction:column;align-items:stretch;justify-content:space-between;gap:42px;margin:auto;width:min(76%,420px);min-height:min(100svh,1100px);padding:clamp(40px,7vh,88px) 0}
+.club .accessSide h1{display:block;font:1000 clamp(62px,6.85vw,112px)/.89 Arial,sans-serif;letter-spacing:-.082em;color:#fff;text-transform:none;margin:22px 0 34px}
+.accessSide h1 span,.accessBadge{color:#ffed24}
+.accessBadge{font:750 11px/1.4 system-ui;letter-spacing:.19em;text-transform:uppercase;display:flex;align-items:center;gap:10px}
+.accessBadge:before{content:'';background:currentColor;width:9px;height:9px;border-radius:50%;box-shadow:0 0 0 5px #ffed2417;margin-left:4px}
+.club .accessSide form label{font-size:14px;color:#eee;margin:16px 0 9px}
+.club .accessSide form input:not([type=checkbox]){border:1px solid #414147;background:#1c1c20!important;min-height:58px;border-radius:16px;padding-inline:18px;font-size:16px;color:white!important}
+.club .accessSide .primary{display:flex;align-items:center;justify-content:space-between;color:#111;background:#ffed24;font:780 17px/1 system-ui;letter-spacing:-.035em;min-height:60px;border-radius:44px;padding:9px 12px 9px 24px;margin-top:22px}
+.club .accessSide .primary span{display:grid;place-items:center;border-radius:50%;background:#101012;color:white;font-size:23px;width:40px;height:40px;transition:rotate .25s}
+.club .accessSide .primary:hover span{rotate:45deg}
+.accessSide small{font-size:13px;color:#99999f}
+@keyframes doorBob{50%{transform:translateY(-10px) rotate(1.8deg)}}
+@keyframes gaze{0%,36%,100%{transform:none}42%,80%{transform:translateX(-17px)}}
+@media(prefers-reduced-motion:no-preference){
+ .floatDoor{transform-origin:center;animation:doorBob 5s ease-in-out infinite}
+ .pupils{animation:gaze 7s ease-in-out infinite}
+ .frontDoor:focus-within .pupils{animation:none}
+}
+@media(max-width:760px){
+ .club .frontDoor{grid-template-columns:1fr;grid-template-rows:clamp(176px,34svh,330px) auto;align-content:start}
+ .doorArt{border-radius:0 0 36px 36px}
+ .club .doorArt .cabinet{height:98%;width:100%;top:1%}
+ .loopType{font-size:28vw}
+ .artSeal{display:none}
+ .accessSide{min-height:0;padding:24px 0 calc(22px + env(safe-area-inset-bottom));width:min(87%,420px);gap:24px}
+ .club .accessSide h1{font-size:clamp(37px,10.7vw,60px);margin:0 0 22px;line-height:1}
+ .accessSide h1 br,.accessSide .accessBadge{display:none}
+ .club .accessSide h1{word-spacing:0}
+ .club .accessSide input:not([type=checkbox]),.club .accessSide .primary{min-height:54px}
+ .club .wordLock{font-size:26px}
+ .club .wordLock svg{width:31px;height:31px}
+}
+@media print{.club .top,.club .rail{display:none!important}.club .bench #cards .printEdition{position:fixed;background:none;padding:0;top:10mm;width:80mm}}
+.club .workpage>h2{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.club .clubSticker{display:grid;place-items:center;flex:none;transform:rotate(10deg);border-radius:32%;background:var(--accent);border:3px solid var(--paper);width:clamp(46px,5.5vw,80px);aspect-ratio:1;box-shadow:0 4px 0 #0004}
+.club .clubSticker svg{width:100%;color:var(--contrast)}
+.club :is(#cards,#book,#god,#photo,#inspector,#showroom) .clubSticker{border-radius:50%;background:#c7a5ff}
+.club :is(#archive,#match,#signals,#history,#database,#research) .clubSticker{border-radius:50%;background:#84edff}
+.club :is(#vault,#battle,#secrets,#evolution,#binder,#museum) .clubSticker{background:#ff94be;transform:rotate(-12deg)}
+.club .clubSticker svg{color:#131314}
+.club .workpage:is(#home,#vault,#showroom,#archive)>h2{position:relative;padding:clamp(17px,2vw,34px)!important;border:0!important;border-radius:28px;letter-spacing:-.063em!important;background:repeating-linear-gradient(110deg,transparent 0 16px,#fff1 17px,transparent 18px 27px),linear-gradient(105deg,var(--soft) 23%,color-mix(in srgb,var(--accent) 17%,var(--ink)))}
+.club #home .sixStats,.club #vault .arcMetrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.club .bench .workpage .control :is(select,input){max-width:100%}
+.club .bench .workpage>.tools{flex-wrap:wrap}
+.club .workpage>.tools :is(button,select){min-height:44px}
+.club .bench .workpage .findGrid button{max-width:100%}
+.club .look .poster{font-size:23cqw}
+.club[data-view=archive] .poster,.club[data-view=database] .poster{font-size:19cqw}
+.club .bench .panel #picker>.heading{padding-bottom:0;border:none}
+.club .bench .panel #picker>.heading h2:after{content:'.';color:var(--accent)}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ .club .clubSticker{transition:transform .32s cubic-bezier(.21,1.6,.43,1)}
+ .club .workpage h2:hover .clubSticker{transform:rotate(-15deg) scale(1.07)}
+}
+@media(max-width:480px){
+ .club .workpage>h2{gap:9px}
+ .club .bench .workpage:is(#home,#vault,#showroom,#archive)>h2{font-size:clamp(28px,8vw,38px)}
+ .club .clubSticker{width:40px}
+ .club .bench .layerMap{padding:12px}
+ .club .bench .layerMap button{font-size:13px}
+}
+@media(max-width:350px){.club .clubSticker{display:none}.club .top-in .secureLink{min-width:24px;width:24px}}

@@ -32,7 +32,7 @@ const Locker = (() => {
     try{localStorage.setItem('locker2.'+key,JSON.stringify(value));}catch{tell('Local storage unavailable. Changes last for this page only.');}
   }
   const palettes={
-    Obsidian:['#0b0b0d','#1b1b1e','#f9f9fa'],
+    Obsidian:['#0d0d0f','#1c1c20','#ffed24'],
     Frost:['#f3f4f7','#e2e5eb','#17223c'],
     Midnight:['#090e19','#152036','#99baff'],
     Crimson:['#140c10','#28181f','#ff8291'],
@@ -257,16 +257,7 @@ const Locker = (() => {
   api.active($('avatar')?'Wardrobe':location.pathname==='/scanner'?'Scanner':'Vault');
   head.querySelector('a').remove();
   document.body.append(rail);document.body.classList.add('inside');
-  const collapse=button('☰',()=>setSlim(!document.body.classList.contains('slim')),'collapse');
-  function setSlim(value){
-    document.body.classList.toggle('slim',value);
-    collapse.setAttribute('aria-expanded',String(!value));
-    collapse.title=value?'Expand sidebar':'Collapse sidebar';
-    collapse.setAttribute('aria-label',collapse.title);
-    write('slim',value);
-  }
-  head.prepend(collapse);
-  setSlim(read('slim',false));
+
   function commands(){
     const box=open('Jump to'), search=el('input');
     search.placeholder='Find tools, items or IDs';search.type='search';search.setAttribute('aria-label',search.placeholder);box.append(search);
@@ -299,7 +290,7 @@ const Locker = (() => {
     search.oninput();search.focus();
   }
   api.commands=commands;
-  const jump=button('Search   ⌘ / Ctrl K',commands,'jump');head.querySelector('.brand').after(jump);
+  const jump=button('Find  ⌕',commands,'jump');head.querySelector('.brand').after(jump);
   document.addEventListener('keydown',e=>{
     if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();commands();}
   });

@@ -13,7 +13,7 @@ function icon(n){
   const image=Buffer.alloc((n*3+1)*n);
   for(let y=0;y<n;y++)for(let x=0;x<n;x++){
     const a=x/n+.26*y/n,b=y/n,mark=b>.22&&b<.78&&((a>.39&&a<.55)||(b>.64&&a>.4&&a<.86)||(b<.55&&a>.63&&a<.8));
-    image.writeUIntBE(mark?0xd6ff89:0x101114,y*(n*3+1)+1+x*3,3);
+    image.writeUIntBE(mark?0x101012:0xffed24,y*(n*3+1)+1+x*3,3);
   }
   return Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),chunk('IHDR',Buffer.concat([bytes(n),bytes(n),Buffer.from([8,2,0,0,0])])),chunk('IDAT',z.deflateSync(image)),chunk('IEND',Buffer.alloc(0))]);
 }
@@ -23,9 +23,9 @@ const offlineScript=`const list=document.querySelector('main');try{
     const label=document.createElement('h3'),area=document.createElement('textarea');
     label.textContent=r.name;area.readOnly=true;area.value=r.code;area.onclick=()=>area.select();list.append(label,area);
   }
-  if(!list.querySelector('textarea'))list.append('No fits pinned. Choose Plus → App when online.');
+  if(!list.querySelector('textarea'))list.append('No fits pinned. Choose Settings → Advanced tools → Install & offline when online.');
 }catch{}`;
-const offline='<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>Locker offline</title><style>body{background:#101114;color:white;font:16px system-ui;margin:8vw}textarea{width:100%;background:#272830;color:white}a{color:#d6ff89}</style><h1>Offline fits</h1><p>Copy a fit code to import when online.</p><main></main><p><a href="/">Reconnect</a></p><script>'+offlineScript+'</script>';
+const offline='<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>Locker offline</title><style>body{background:#101012;color:white;font:16px system-ui;margin:8vw auto;padding:0 6vw;max-width:700px}h1{font:900 58px/.96 Arial;letter-spacing:-.07em;color:#ffed24}textarea{width:100%;background:#212124;padding:15px;border:0;border-radius:18px;box-sizing:border-box;color:white}a{background:#ffed24;color:#111;padding:12px 24px;border-radius:30px;text-decoration:none;font-weight:bold;display:inline-block}</style><h1>Offline fits</h1><p>Copy a fit code to import when online.</p><main></main><p><a href="/">Reconnect</a></p><script>'+offlineScript+'</script>';
 const worker=`self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()));
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch',e=>{
@@ -44,7 +44,7 @@ function serve(url,res,send,esc,preview){
   const png=/^\/locker-(192|512)\.png$/.exec(url);if(png)return reply(icons[png[1]],'image/png');
   if(!/^\/showcase\/[a-f0-9]{48}$/.test(url))return false;
   const row=read().find(r=>r.id===url.slice(10));
-  const html=row?'<title>Locker showcase</title><style>body{font:18px system-ui;color:white;background:#101114;text-align:center;margin:6vw}h1{border-top:5px solid '+row.tint+';padding:1em;overflow-wrap:anywhere}img{max-width:94%;width:280px;object-fit:contain;height:56vh;background:radial-gradient('+row.tint+'55,transparent 68%)}</style><h1>'+esc(row.name)+'</h1>'+row.fits.map(v=>'<img alt="Shared look" referrerpolicy="no-referrer" src="'+esc(preview({gender:row.gender,style:row.style,option_ids:v}))+'">').join(''):'This link is unavailable.';
+  const html=row?'<title>Locker showcase</title><style>body{font:18px system-ui;color:white;background:#101012;text-align:center;margin:6vw}body:before{content:"Locker";font:1000 32px Arial;letter-spacing:-2px;color:#ffed24}h1{font:950 clamp(42px,7vw,110px)/1 Arial;letter-spacing:-.08em;border-bottom:2px solid '+row.tint+';padding:.45em;overflow-wrap:anywhere}img{border:1px solid #fff3;border-radius:32px;margin:7px;max-width:94%;width:320px;object-fit:contain;height:56vh;background:radial-gradient('+row.tint+'55,transparent 68%)}</style><h1>'+esc(row.name)+'</h1>'+row.fits.map(v=>'<img alt="Shared look" referrerpolicy="no-referrer" src="'+esc(preview({gender:row.gender,style:row.style,option_ids:v}))+'">').join(''):'This link is unavailable.';
   send(res,row?200:404,'<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">'+html,{'X-Robots-Tag':'noindex, nofollow, noarchive','Referrer-Policy':'no-referrer'});return true;
 }
 function share(form,res,send){

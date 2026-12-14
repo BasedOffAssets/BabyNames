@@ -92,9 +92,9 @@ function scanFinds(avatar) {
 const note = message => message ? `<p class="msg${/^(Bitmoji confirms|Token saved|Look saved|Look deleted)/.test(message) ? ' good' : ''}" role="status">${esc(message)}</p>` : '';
 
 const page = (body, { narrow = false, editor = false, gallery = false, action = '' } = {}) => `<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 40 40%27%3E%3Crect width=%2740%27 height=%2740%27 rx=%278%27/%3E%3Cpath fill=%27white%27 d=%27M13 6h8l-7 21h15l-3 7H4zM25 6h8l-5 16h-8z%27/%3E%3C/svg%3E"><title>Locker · Bitmoji studio</title><meta name="description" content="A private panel for changing the item IDs on your own Bitmoji.">
-<link rel="manifest" href="/app.webmanifest"><link rel="apple-touch-icon" href="/locker-192.png"><meta name="theme-color" content="#0b0b0d"><style>${CSS}\n.panel:has(#finds:target) nav a[href="#finds"]{color:var(--accent);border-color:currentColor}</style></head><body>
-<header class="top"><div class="top-in"><h1><svg viewBox="0 0 36 32" width="36" height="32" fill="currentColor" aria-hidden="true"><path d="M10 2h9l-8 21h10l-3 7H0zm13 0h9l-6 17h-9zm3 21h9l-3 7h-9z"/></svg>LOCKER</h1><span class="brand">Refinement / 13</span>${action}</div></header>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect%20width%3D%2240%22%20height%3D%2240%22%20rx%3D%2213%22%20fill%3D%22%23ffed24%22/%3E%3Cpath%20d%3D%22M12%2018v-4a8%208%200%200116%200v4%22%20stroke%3D%22%23101010%22%20fill%3D%22none%22%20stroke-width%3D%223.5%22/%3E%3Crect%20x%3D%227%22%20y%3D%2216%22%20width%3D%2226%22%20height%3D%2218%22%20rx%3D%227%22%20fill%3D%22%23101010%22/%3E%3Cpath%20d%3D%22M15%2022v5m10-5v5%22%20stroke%3D%22%23ffed24%22%20stroke-width%3D%224%22%20stroke-linecap%3D%22round%22/%3E%3C/svg%3E"><title>Locker · Bitmoji studio</title><meta name="description" content="A private panel for changing the item IDs on your own Bitmoji.">
+<link rel="manifest" href="/app.webmanifest"><link rel="apple-touch-icon" href="/locker-192.png"><meta name="theme-color" content="#0b0b0d"><style>${CSS}\n.panel:has(#finds:target) nav a[href="#finds"]{color:var(--accent);border-color:currentColor}</style></head><body class="club ${editor?'editorView':gallery?'galleryView':narrow?'compactView':'serviceView'}">
+<header class="top"><div class="top-in"><h1><svg width="37" height="37" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="13" fill="currentColor"/><path d="M12 18v-4a8 8 0 0116 0v4" stroke="#101010" fill="none" stroke-width="3.5"/><rect x="7" y="16" width="26" height="18" rx="7" fill="#101010"/><path d="M15 22v5m10-5v5" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>Locker</h1><span class="brand">Avatar studio</span>${action}</div></header>
 <main${narrow ? ' class="narrow"' : ''}>
 ${body}</main><script>${gallery ? GALLERY : editor ? EDITOR : SHARED}</script></body></html>`;
 
@@ -113,7 +113,7 @@ function scanPage(store, results, query, message = '', avatar) {
   const log = '<details><summary>Debug log</summary>' +
     [...scanErrors,...state.logs].sort().reverse().slice(0,20).map(l=>'<p style="padding:10px 0;overflow-wrap:anywhere">'+esc(l)+'</p>').join('')+'</details>';
   if (!results) return page(menu + note(message) + `
-    <h2>Scanner</h2><div id="metrics"></div>
+    <div class="serviceMark">Discovery</div><h2>Catalogue scan</h2><div id="metrics"></div>
     <p class="sub intro">Search the public Bitmoji catalogue or paste a list below. Only listed IDs are checked. Matches are unverified.</p>
     <form method="post" action="/scanner">
     <div class="grid"><div><label for="from">Start ID</label><input name="from" id="from" type="number" required min="0" value="1"></div>
@@ -152,7 +152,7 @@ function scanPage(store, results, query, message = '', avatar) {
       (h?'<p class="sub">First seen '+esc(h.first)+'<br>Last seen '+esc(h.last)+'</p>':r.added?'<p>Added '+esc(r.added)+'</p>':'')+
       '<a style="display:block;padding:12px 0;text-decoration:underline" href="/#try='+r.key+':'+r.id+'">Try on ↗</a></li>';
   }).join('');
-  return page(menu+'<h2>The Vault</h2><p class="sub intro">Dates reflect observed listings. Missing means absent from a later catalogue check. Rarity and wearability are unverified.</p>'+
+  return page(menu+'<div class="serviceMark">Collection</div><h2>Saved IDs</h2><p class="sub intro">Dates reflect observed listings. Missing means absent from a later catalogue check. Rarity and wearability are unverified.</p>'+
     '<div class="chips">'+Object.entries({all:'All',recent:'Last 30 days',archive:'Archived',missing:'Missing',import:'Community'}).map(([value,title])=>'<a class="filter" aria-current="'+((mode||'all')===value)+'" href="/results?view='+value+'&amp;category='+encodeURIComponent(selected)+'">'+title+'</a>').join('')+'</div>'+
     '<form class="name-row" method="get" action="/results"><input type="hidden" name="view" value="'+esc(mode)+'"><select aria-label="Category" name="category">'+options+'</select><button>Filter</button></form>'+
     '<p class="intro">'+list.length+' results</p><ul class="tiles">'+cards+'</ul>'+
@@ -160,54 +160,54 @@ function scanPage(store, results, query, message = '', avatar) {
     (n<pages?'<a href="'+url+(n+1)+'">Next</a>':'')+'</div>'+log,{action:scanLink});
 }
 
-const loginForm = message => page(`<style>
-body:has(.entry){margin:0;background:#090a0c;color:#f0f2f6}
-body:has(.entry) .top{display:none}
-main.narrow:has(.entry):before{content:none}
-main.narrow:has(.entry){border:0;border-radius:0;box-shadow:none;max-width:1100px;width:100%;margin:auto;padding:clamp(16px,4vw,60px);min-height:100svh;display:grid;align-items:center}
-.entry{display:grid;grid-template-columns:1.08fr 1fr;isolation:isolate;border:1px solid #303236;border-radius:24px;overflow:hidden;background:#111216;box-shadow:0 26px 90px #0006}
-.entryArt{display:flex;flex-direction:column;justify-content:space-between;position:relative;isolation:isolate;min-height:540px;padding:32px;overflow:hidden;background:radial-gradient(ellipse at 65% 30%,#515965,#252932 40%,#131519 80%)}
-.entryArt:before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(112deg,transparent 0 2px,#fff1 2px 3px);opacity:.24;z-index:-1}
-.entryWord{font:900 24px/1 system-ui;letter-spacing:-.06em;display:flex;gap:10px;align-items:center;color:#fff}
-.entryArt small,.accessTag,.entryPass{font:600 11px/1.4 ui-monospace,monospace;letter-spacing:.14em}
-.entryArt small{color:#c4cbd6}
-.entryPass{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-14deg) skewY(3deg);width:74%;aspect-ratio:1.57;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;padding:6%;border:1px solid #fffd;border-radius:18px;background:repeating-radial-gradient(ellipse at 90% 60%,#fff4 0 1px,transparent 1px 3px),linear-gradient(126deg,#616775,#e9f3ff 30%,#aab4c3 58%,#e2d6f8 70%,#8ec9d3 81%,#e9f5ec);color:#17191e;box-shadow:0 36px 40px #0008,0 3px #697487,inset 0 0 0 3px #fff2}
-.entryPass svg{position:absolute;top:24%;left:31%;width:38%;height:52%;filter:drop-shadow(0 1px 0 white)}
-.entryPass:after{content:'';position:absolute;inset:0;background:linear-gradient(110deg,transparent 39%,#fff8 49%,transparent 57%);background-size:260% 100%;animation:entryLight 10s ease-in-out infinite alternate}
-@keyframes entryLight{from{background-position:100% 0}to{background-position:0 0}}
-.entryPass b{align-self:end;font-size:10px}
-.entry form{margin:auto;padding:clamp(24px,4vw,58px);width:100%;min-width:0;display:flex;flex-direction:column;gap:0}
-.entry h1{display:block;margin:12px 0 26px;font:700 clamp(32px,4vw,52px)/1.04 system-ui;letter-spacing:-.065em;text-transform:none;color:#fff}
-.entry label{margin:14px 0 8px;color:#cdd1d9;letter-spacing:0;text-transform:none;font:500 14px system-ui}
-.entry input{margin:0;padding:14px;min-height:52px;width:100%;font-size:16px;background:#090a0d;border:1px solid #424650;border-radius:10px;color:white}
-.entry input:focus{outline:2px solid #b0cefa;outline-offset:2px}
-.entry .accessTag{color:#b8c7da}
-.entry button.primary{display:flex;align-items:center;justify-content:space-between;background:#edf2fa;color:#111216;padding:0 18px;border-radius:11px;min-height:52px;margin:22px 0 0;font-weight:700}
-.entry button.primary:after{content:'→';font-size:21px}
-.entry button.primary:hover{background:#c8dbf5}
-.entry .msg{margin:0;overflow-wrap:anywhere}
-@media(max-width:760px){
-main.narrow:has(.entry){display:block;padding:0}
-.entry{grid-template-columns:minmax(0,1fr);border:0;border-radius:0;min-height:100svh;grid-template-rows:clamp(140px,29svh,260px) 1fr}
-.entryArt{min-height:0;padding:22px}
-.entryArt small{display:none}
-.entryPass{width:min(60%,290px);left:69%;top:67%;font-size:8px;padding:4%}
-.entryWord{font-size:18px}
-.entry form{margin:0 auto;max-width:470px;padding:32px 24px 48px}
-.entry h1{margin:10px 0 18px}
-}
-@media(prefers-reduced-motion:reduce){.entryPass:after{animation:none}}
-</style>
-<section class="entry">
-<div class="entryArt" aria-hidden="true">
-<div class="entryWord"><svg viewBox="0 0 36 32" width="29" height="26" fill="currentColor"><path d="M10 2h9l-8 21h10l-3 7H0zm13 0h9l-6 17h-9zm3 21h9l-3 7h-9z"/></svg>LOCKER</div>
-<div class="entryPass"><span>ACCESS / 01</span><svg viewBox="0 0 36 32" fill="currentColor"><path d="M10 2h9l-8 21h10l-3 7H0zm13 0h9l-6 17h-9zm3 21h9l-3 7h-9z"/></svg><b>LOCKER</b></div>
-<small>PRIVATE WARDROBE</small></div>
-<form method="post" action="/login"><div class="accessTag">LOCKER / SIGN IN</div><h1>Open your locker</h1>
+const loginForm = message => page(`
+<section class="frontDoor">
+<div class="doorArt" aria-hidden="true"><div class="loopType">LOCKER<br>LOCKER<br>LOCKER</div><svg class="cabinet" viewBox="0 0 600 620" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<defs>
+ <linearGradient id="metal" x2=".9" y2=".5"><stop stop-color="#62646b"/><stop offset=".32" stop-color="#2d2e33"/><stop offset=".72" stop-color="#16161a"/><stop offset="1" stop-color="#34353b"/></linearGradient>
+ <linearGradient id="chrome" x2=".3" y2="1"><stop stop-color="#eff3fc"/><stop offset=".22" stop-color="#747b87"/><stop offset=".44" stop-color="#fff"/><stop offset=".57" stop-color="#8f92a5"/><stop offset=".68" stop-color="#30333b"/><stop offset=".87" stop-color="#d8dde2"/><stop offset="1" stop-color="#fff"/></linearGradient>
+ <linearGradient id="edge"><stop stop-color="#060607"/><stop offset=".8" stop-color="#26262a"/><stop offset="1" stop-color="#4a4a50"/></linearGradient>
+ <pattern id="check" width="34" height="34" patternUnits="userSpaceOnUse"><rect width="34" height="34" fill="#fff"/><path d="M0 0h17v17H0zM17 17h17v17H17z"/></pattern>
+ <g id="vent"><rect width="162" height="10" rx="5" fill="#ffffff3d"/><rect y="-3" width="162" height="10" rx="5" fill="#09090b"/><path d="M3 0H159" stroke="#000" stroke-width="3"/></g>
+ <path id="flash" d="M0-72Q5-6 56 0Q4 5 0 72Q-5 5-56 0Q-5-7 0-72"/>
+</defs>
+<ellipse cx="300" cy="570" rx="155" ry="11" fill="#191905" opacity=".22"/>
+<g class="floatDoor">
+<g transform="translate(129 66) rotate(-8 158 241)" stroke-linejoin="round">
+ <path d="M2 18L65 -4 325 8 281 33Z" fill="#74757a" stroke="#121216" stroke-width="5"/>
+ <path d="M281 24 325 8V467L281 494Z" fill="url(#edge)" stroke="#101013" stroke-width="6"/>
+ <rect x="0" y="17" width="284" height="475" rx="15" fill="url(#metal)" stroke="#101013" stroke-width="7"/>
+ <rect x="14" y="32" width="255" height="445" rx="8" fill="none" stroke="#030305" stroke-width="4"/>
+ <rect x="17" y="35" width="249" height="439" rx="6" fill="none" stroke="#ffffff40" stroke-width="2"/>
+ <g transform="translate(58 68)"><use href="#vent"/><use href="#vent" y="20"/><use href="#vent" y="40"/><use href="#vent" y="348"/><use href="#vent" y="368"/><use href="#vent" y="388"/></g>
+ <g fill="url(#chrome)" stroke="#161619" stroke-width="3"><rect x="259" y="80" width="15" height="52" rx="6"/><rect x="259" y="363" width="15" height="52" rx="6"/></g>
+ <g transform="rotate(15 166 187)"><rect x="69" y="139" width="192" height="89" rx="44" fill="#fff"/><rect x="75" y="145" width="180" height="77" rx="40" fill="#121216"/>
+ <g fill="white" transform="skewX(-10)"><ellipse cx="177" cy="183" rx="23" ry="34"/><ellipse cx="227" cy="183" rx="23" ry="34"/><g fill="#111114" class="pupils"><ellipse cx="186" cy="184" rx="13" ry="22"/><ellipse cx="236" cy="184" rx="13" ry="22"/></g></g></g>
+ <path d="M117 286l162-31 4 31-157 34z" fill="url(#check)"/>
+ <g transform="translate(185 335) rotate(12)"><circle r="65" fill="#ffed24" stroke="#fff" stroke-width="7"/><circle r="55" fill="none" stroke="#101012" stroke-width="3"/>
+ <path d="M-32 8Q-7 62 34 9M-27-29l16 21m-15 0 17-21M11-29l16 21m-15 0 17-21" fill="none" stroke="#101012" stroke-linecap="round" stroke-width="8"/></g>
+ <rect x="31" y="192" width="43" height="131" rx="13" fill="#09090b" stroke="#888" stroke-width="2"/>
+ <path d="M50 227v-18q0-30 22-25t20 34v21" fill="none" stroke="#060608" stroke-width="22"/>
+ <path d="M50 227v-18q0-30 22-25t20 34v21" fill="none" stroke="url(#chrome)" stroke-width="15"/>
+ <rect x="20" y="220" width="100" height="88" rx="21" fill="#101012" stroke="#09090b" stroke-width="8"/>
+ <rect x="17" y="216" width="97" height="85" rx="18" fill="url(#chrome)"/>
+ <circle cx="65" cy="251" r="13" fill="#09090b"/><path d="M61 251h8l6 29H55z" fill="#09090b"/>
+ <g transform="rotate(-10 62 370)"><path d="M-11 353h138v41H-11z" fill="white"/><text x="0" y="382" style="font:italic 1000 29px Arial;letter-spacing:-2px;fill:#101012">LOCKER</text></g>
+</g>
+<use href="#flash" x="478" y="107" fill="white" stroke="#111" stroke-width="5"/>
+<use href="#flash" transform="translate(88 394) scale(.67)" fill="white" stroke="#111" stroke-width="6"/>
+<use href="#flash" transform="translate(514 182) scale(.3)" fill="#111"/>
+</g></svg>
+
+<span class="artSeal">Made for your Bitmoji</span></div>
+<div class="accessSide"><div class="wordLock"><svg width="37" height="37" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="13" fill="currentColor"/><path d="M12 18v-4a8 8 0 0116 0v4" stroke="#101010" fill="none" stroke-width="3.5"/><rect x="7" y="16" width="26" height="18" rx="7" fill="#101010"/><path d="M15 22v5m10-5v5" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>Locker</div>
+<form method="post" action="/login"><span class="accessBadge">Private studio</span>
+<h1>Welcome <br>back<span>.</span></h1>
 ${note(message)}<label for="p">Locker password</label>
-<input id="p" name="password" type="password" autocomplete="current-password" required>
+<input id="p" placeholder="Enter your password" name="password" type="password" autocomplete="current-password" required>
 ${security.factor()?'<label for="code">Locker authenticator or recovery code</label><input name="code" id="code" required maxlength="32" autocapitalize="none" autocomplete="one-time-code">':''}
-<button class="primary">Sign in</button></form></section>`, { narrow: true });
+<button class="primary">Unlock studio <span aria-hidden="true">↗</span></button></form>
+<small>Use your private Locker password here.</small></div></section>`, { narrow: true });
 
 function startWeb({ password, port, items, state, persist, store }) {
   const sessions = new Map();
@@ -251,7 +251,7 @@ function startWeb({ password, port, items, state, persist, store }) {
     try{events=archive.report().events.filter(e=>/^(Signed|Sign-in|Session|Two-factor|Account connection)/.test(e.action)).slice(0,12).map(e=>'<p class="sub">'+new Date(e.time).toISOString().slice(0,16).replace('T',' ')+' UTC · '+esc(e.action)+'</p>').join('');}catch{events='<p>History unavailable</p>';}
 
     const active=!!security.factor();
-    return page('<a href="/">← Locker</a><h2>Security</h2>'+note(message)+
+    return page('<a href="/">← Locker</a><div class="serviceMark">Private studio</div><h2>Security</h2>'+note(message)+
       '<p class="intro">Two-factor sign-in is '+(active?'on':'off')+'. Sessions expire after 30 minutes idle or 8 hours total.</p>'+
       '<form method="post" action="/security/'+(active?'disable':'start')+'">'+passwordField+(active?otpField:'')+
       '<button class="primary">'+(active?'Disable two-factor sign-in':'Set up authenticator')+'</button></form>'+
@@ -344,10 +344,10 @@ function startWeb({ password, port, items, state, persist, store }) {
   // draft: what was typed, so the fitting room is not emptied when the page reloads.
   const dashboard = (message, avatar, draft = new URLSearchParams()) => {
     const current = avatar?.option_ids;
-    const look = avatar ? `<section class="look"><div class="look-head"><span class="tag">Fitting room</span><h2 id="look-title">Your Bitmoji now</h2><p class="sub" id="look-hint" role="status"></p></div>
+    const look = avatar ? `<section class="look"><div class="look-head"><span class="tag">Live view</span><h2 id="look-title">My avatar</h2><p class="sub" id="look-hint" role="status"></p></div>
 <div id="stage" class="stage"><div id="figure" class="figure"><div id="hop" class="hop"><img id="avatar" src="${esc(previewUrl(avatar))}" alt="Your current Bitmoji" draggable="false"></div></div></div>
 <div class="turn" hidden><button type="button" id="left" aria-label="Turn left">↶</button><span class="sub">Drag to rotate</span><button type="button" id="right" aria-label="Turn right">↷</button></div>
-<div class="actions"><button class="primary" form="items">Save to Bitmoji</button><button type="button" id="surprise" hidden>Shuffle</button><button type="button" id="undo" hidden>Reset</button></div></section>` : '';
+<div class="actions"><button class="primary" form="items">Save to Bitmoji ↗</button><button type="button" id="surprise" hidden>Shuffle</button><button type="button" id="undo" hidden>Reset</button></div></section>` : '';
     const fields = [...new Set(['outfit', ...items])].map(n => `<div><label for="${n}">${n==='outfit'?'Outfit ID':n[0].toUpperCase()+n.slice(1)}${current?.[n] !== undefined ? ` <span>now ${esc(current[n])}</span>` : ''}</label>
 <input id="${n}" name="${n}" type="number" min="-1" step="1" placeholder="Keep" value="${esc(draft.get(n) ?? '')}"></div>`).join('');
     const history = store.history().reverse().map(e => {
@@ -365,7 +365,7 @@ function startWeb({ password, port, items, state, persist, store }) {
     }
     const data = avatar ? { legacyHair: Object.fromEntries(['1','4'].filter(s=>s!==String(avatar.style)).map(s=>[s,CATALOG[avatar.gender+'-'+s]?.hair||[]]).filter(([,ids])=>ids.length)), styleKey: avatar.gender+'-'+avatar.style, known: CATALOG[`${avatar.gender}-${avatar.style}`] ?? {}, confirmed: store.seen(), discovered, current } : null;
     const picker = data && state.token ? `<nav id="fallback" aria-label="Studio" style="flex-wrap:wrap"><a href="#picker">Wardrobe</a><a href="#finds">Finds</a><a href="#looks">Looks</a><a href="#manual">Item IDs</a><a href="#account">Account</a></nav>
-<section id="picker"><div class="heading"><h2>Wardrobe</h2><select aria-label="All categories" id="category"></select></div><p class="sub intro">Select an item to preview it. Save to apply your changes.</p>
+<section id="picker"><div class="heading"><h2>Closet</h2><select aria-label="All categories" id="category"></select></div><p class="sub intro">Select an item to preview it. Save to apply your changes.</p>
 ${warning}<div class="name-row" style="margin-bottom:16px"><button type="button" id="discoveries" aria-pressed="false">Discoveries</button><a href="/results">History ↗</a></div>
 <div id="chips" class="chips" role="group" aria-label="Quick categories"></div>
 
@@ -378,7 +378,7 @@ ${warning}<div class="name-row" style="margin-bottom:16px"><button type="button"
 ${state.token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) : ''}
 <details id="manual" class="exact"${avatar ? '' : ' open'}><summary>Exact item IDs</summary><p class="sub intro">Fill in only what you want to change. Blank boxes stay as they are.</p>
 <form id="items" method="post" action="/save">${avatar ? '<input type="hidden" name="_base" value="'+revision(avatar)+'">' : ''}<div class="grid">${fields}</div>
-<label for="other">Other settings</label><input id="other" name="other" placeholder="hat_tone1=123 hair_tone=456" value="${esc(draft.get('other') ?? '')}">${avatar ? '' : '<button class="primary">Save to Bitmoji</button>'}</form></details>
+<label for="other">Other settings</label><input id="other" name="other" placeholder="hat_tone1=123 hair_tone=456" value="${esc(draft.get('other') ?? '')}">${avatar ? '' : '<button class="primary">Save to Bitmoji ↗</button>'}</form></details>
 <details id="account"><summary>Replace token</summary>${tokenForm}</details>`
       : `<section><h2>Add your token</h2><p class="sub intro">You need this before you can change anything.</p>${tokenForm}</section>`}
 <section><h2>Token history</h2><ul class="history">${history || '<li class="sub">No tokens yet.</li>'}</ul></section></div>`;

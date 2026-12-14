@@ -57,7 +57,7 @@
     const target = lookWith(changes);
     target.searchParams.set('rotation', rotation);
     const url = target.href;
-    title.textContent = changed ? 'Preview' : 'Your Bitmoji now';
+    title.textContent = changed ? 'Preview' : 'My avatar';
     hint.textContent = changed ? 'Not saved yet.' : '';
     document.getElementById('undo').hidden = !changed;
     if (img.src !== url) {retry.hidden=true;stopSpin();img.classList.add('pending');img.src = url;
@@ -671,6 +671,7 @@
     const name=aliases.get(requested)||(Object.hasOwn(sections,requested)?requested:'picker');
     if(!hash.startsWith('#try=')&&location.hash!=='#'+name)history.replaceState(null,'','#'+name);
     for(const [key,node] of Object.entries(sections))if(node)node.hidden=key!==name;
+    document.body.dataset.view=name;
     studio.render(name);
     Locker.motion.play(sections[name],[{opacity:.35,translate:'0 10px'},{opacity:1,translate:'0 0'}],260);
     Locker.active(({

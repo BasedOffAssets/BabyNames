@@ -62,8 +62,17 @@ function logToken(token, event, status, now = Date.now()) {
 // Item IDs seen on your own avatar, per category, so they can be offered again.
 const seenFile = path.join(dir, 'seen-ids.json');
 
+function privateData(file,purpose,empty){
+  let data;
+  try{data=JSON.parse(fs.readFileSync(file,'utf8'));}
+  catch(e){if(e.code==='ENOENT')return empty;throw e;}
+  if(data?.box)return sec.unseal(data,purpose);
+  if(!data||typeof data!=='object'||Array.isArray(data)!==Array.isArray(empty))throw Error('Unexpected wardrobe file');
+  sec.atomic(file,sec.seal(data,purpose));
+  return data;
+}
 function seen() {
-  try { return JSON.parse(fs.readFileSync(seenFile, 'utf8')); } catch { return {}; }
+  return privateData(seenFile,'seen-ids',{});
 }
 
 function addSeen(optionIds) {
@@ -77,7 +86,7 @@ function addSeen(optionIds) {
   if (!changed) return;
   try {
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(seenFile, JSON.stringify(all), { mode: 0o600 });
+    sec.atomic(seenFile,sec.seal(all,'seen-ids'));
   } catch (e) {
     console.error(`Could not save seen IDs (${e.code || e.message}).`);
   }
@@ -88,13 +97,13 @@ const looksFile = path.join(dir, 'looks.json');
 const MAX_LOOKS = 24;
 
 function looks() {
-  try { return JSON.parse(fs.readFileSync(looksFile, 'utf8')); } catch { return []; }
+  return privateData(looksFile,'saved-looks',[]);
 }
 
 function saveLooks(list) {
   try {
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(looksFile, JSON.stringify(list), { mode: 0o600 });
+    sec.atomic(looksFile,sec.seal(list,'saved-looks'));
     return true;
   } catch (e) {
     console.error(`Could not save looks (${e.code || e.message}).`);

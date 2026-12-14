@@ -821,3 +821,19 @@ html body.inside .bench .look.cinema{top:0}
 @media(max-width:370px){.editionNav .folio{display:none}html body .top-in h1{font-size:21px}}
 html[data-motion=off] .orbitPrint,html[data-motion=minimal] .orbitPrint{animation:none}
 @media(prefers-reduced-motion:reduce){.orbitPrint{animation:none}html body *{transition:none!important}}
+
+/* Keep the press mark and diagonal arrows independent of platform emoji fonts. */
+.cover .posterArt .colophon b,html body .top-in h1{letter-spacing:-.063em}
+.cover .posterArt .colophon b span,.cover .rosette,.top-in .aster{
+ display:inline-block;width:.83em;height:.83em;overflow:hidden;text-indent:-9999px;
+ background:repeating-conic-gradient(currentColor 0deg 14deg,transparent 14deg 30deg);
+ border-radius:50%;vertical-align:top;margin-left:.14em
+}
+.cover .posterArt .colophon b span{margin-top:.04em}
+.cover .rosette{display:block;margin-left:0}
+.top-in .aster{margin-left:.06em}
+.cover .enter span,.printPick>span{
+ display:block;overflow:hidden;text-indent:-9999px;flex-shrink:0;width:.75em;height:.75em;
+ background:linear-gradient(135deg,transparent 45%,currentColor 46% 54%,transparent 55%),linear-gradient(currentColor 0 0) right top/88% 12% no-repeat,linear-gradient(currentColor 0 0) right top/12% 88% no-repeat
+}
+@media(max-width:780px){.cover .rosette{display:none}.cover .posterArt .colophon>span{font-size:9px}}

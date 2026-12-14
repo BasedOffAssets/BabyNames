@@ -140,9 +140,53 @@ function installStudio(ctx){
       .workpage .spec{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
     }
 `;
+  css.textContent+=`    .inside .nightnav select{margin-left:auto;text-overflow:ellipsis}
+    .inside .rail button[hidden]{display:none!important}
+    .inside .nightnav{display:flex;flex-wrap:nowrap;align-items:center;overflow-x:auto;min-width:0;scrollbar-width:thin}
+    .inside .nightnav select{width:auto;min-width:85px;max-width:55%;flex:0 1 auto;border-radius:24px}
+    .bench .panel :is(.tools,.part,.control,.pair,.workpage,.heading,.sixDaily)>*{min-width:0;max-width:100%;overflow-wrap:anywhere}
+    .bench .panel .workpage{min-width:0;overflow-wrap:anywhere}
+    @media(max-width:760px){
+      .inside .bench{display:block}
+      .inside .bench .look:not(.expanded):not(.cinema){
+        display:grid;grid-template-columns:62px minmax(0,1fr) 70px;
+        grid-template-rows: minmax(0,1fr) 42px 44px;gap:3px 4px;
+        height:clamp(242px,var(--height),min(51dvh,420px));padding:6px;min-height:0;top:0
+      }
+      .inside .bench .look:not(.expanded):not(.cinema)>*{min-width:0}
+      .bench .look:not(.expanded):not(.cinema) .stage{grid-area:1/2/3/3;width:100%;height:100%;margin:0}
+      .bench .look:not(.expanded):not(.cinema) .camera,.bench .look:not(.expanded):not(.cinema) .turn{
+        position:static;display:flex;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:2px;margin:0;padding:0;justify-content:center}
+      .bench .look:not(.expanded) .camera{grid-area:1/3/3/4}
+      .bench .look:not(.expanded) .turn{grid-area:1/1/2/2}
+      .bench .look:not(.expanded) :is(.turn,.camera) button{width:100%;flex:1;max-height:46px;min-height:40px;padding:0;letter-spacing:0;border-radius:10px}
+      .bench .look:not(.expanded) .turn span{display:none}
+      .bench .look:not(.expanded):not(.cinema) .cinema-toggle{position:static;grid-area:2/1/3/2;letter-spacing:0;font-size:10px;padding:0;min-height:40px}
+      .bench .look:not(.expanded):not(.cinema) .look-head{position:absolute;inset:auto 78px 54px 72px;width:auto;pointer-events:none;text-align:center}
+      .bench .look:not(.expanded) .look-head>:not(#look-hint){display:none}
+      .bench .look:not(.expanded) #look-hint{margin:0;background:#0009;border-radius:6px;font-size:11px}
+      .bench .look:not(.expanded) #look-hint:empty{display:none}
+      .bench .look .actions{grid-area:3/1/4/-1;flex-wrap:nowrap;gap:4px;margin:0}
+      .bench .look.expanded .actions{grid-row:5}
+      .bench .look .actions button{min-height:44px;min-width:0;padding:6px;flex:1 1 auto;font-size:13px}
+      .inside .bench :is(input,select,textarea),.inside .sheet :is(input,select,textarea){font-size:16px;max-width:100%}
+      .inside .bench .panel{padding:0 12px 32px}
+      .bench .workpage .tools{gap:6px;margin:10px 0}
+      .bench .workpage .control{min-width:0;flex-wrap:wrap}
+      .bench .workpage .control :is(input:not([type=checkbox]),select){min-width:0;width:100%}
+      .inside .nightnav{margin:0;padding:6px 0 10px;gap:5px}
+      .inside .nightnav button{padding:8px 12px;min-height:44px}
+      .inside .top-in .jump{font-size:0}.inside .top-in .jump:before{content:'Search';font-size:12px}
+      .inside .bench .look.expanded{min-height:0;overflow:auto;z-index:60}
+      .inside .bench .look.cinema{z-index:60}
+      .inside .rail{z-index:15}
+      .inside .rail button[data-name]{overflow:hidden;letter-spacing:-.04em}
+      .inside .bench .panel .spec input{width:100%}
+    }
+    @media(max-width:760px) and (max-height:530px){.inside .bench .look:not(.expanded):not(.cinema){position:relative}}
+`;
   document.body.append(css);
   const nav=el('nav','nightnav');nav.setAttribute('aria-label','Avatar tools');
-  for(const [id,title] of entries(specials))nav.append(button(title,()=>route('#'+id)));
   const hubs={
     Home:{home:'Overview',museum:'Museum',cards:'Trading cards',room:'Showroom',dna:'Avatar DNA',mix:'Stylist',book:'Lookbook'},
     Wardrobe:{picker:'Items',outfits:'Outfits',studio:'Equipped',manual:'Exact IDs',finds:'Worn finds',stars:'Favourites',wishlist:'Wishlist',mix:'Stylist'},
@@ -158,18 +202,26 @@ function installStudio(ctx){
     if(Object.hasOwn(hubs,k))b.onclick=()=>{section=k;route('#'+Object.keys(hubs[k])[0]);};
   }
   const previousActive=Locker.active;
+  const narrowScreen=typeof matchMedia==='function'&&matchMedia('(max-width:380px)');
+  narrowScreen?.addEventListener?.('change',()=>{if(tab)subnav(tab);});
   Locker.active=name=>previousActive(section||name);
   function subnav(name){
     if(!Object.hasOwn(hubs[section],name))section=Object.keys(hubs).find(k=>Object.hasOwn(hubs[k],name))||'Home';
     document.body.classList.toggle('printMode',['cards','book'].includes(name));
     nav.replaceChildren();
-    for(const [key,label] of entries(hubs[section])){
-      const b=button(label,()=>{if(key==='scan'||key==='results')location.assign(key==='scan'?'/scanner':'/results');else route('#'+key);});
+    const links=entries(hubs[section]);
+    const visit=key=>{if(key==='scan'||key==='results')location.assign(key==='scan'?'/scanner':'/results');else route('#'+key);};
+    const count=typeof matchMedia==='function'&&matchMedia('(max-width:380px)').matches?1:2;
+    for(const [key,label] of links.slice(0,count)){
+      const b=button(label,()=>visit(key));
       b.setAttribute('aria-pressed',String(key===name));nav.append(b);
-      if(key===name)nav.prepend(b);
+    }
+    if(links.length>count){
+      const more=select({'':'More…',...Object.fromEntries(links.slice(count))},section+' tools');
+      more.value=links.slice(count).some(([key])=>key===name)?name:'';
+      more.onchange=()=>{if(more.value)visit(more.value);};nav.append(more);
     }
     nav.scrollLeft=0;
-    const old=panel.querySelector('.tools.tabs');if(old)old.hidden=true;
   }
   function serial(v){
     let h=2166136261;
@@ -451,9 +503,7 @@ function installStudio(ctx){
   if(read('scene',''))backdrop(read('scene',''));
   const cinema=button('Cinema',()=>look.classList.toggle('cinema'),'cinema-toggle');
   look.append(cinema);
-  const hero=el('div','introline');
-  hero.append(el('span','','01 / Collection'),el('span','',styleKey+' · '+Object.values(known).reduce((sum,a)=>sum+a.length,0).toLocaleString()+' options'));
-  $('picker').prepend(hero);
+
   const annotated=read('annotations',{}),results=read('previews',{});
   let saveTimer,hoverTimer,hover,revision=0,tab='',databasePromise;
   let index=mergeWardrobe([],known,confirmed,current,styleKey);
@@ -895,12 +945,7 @@ function installStudio(ctx){
     }
     if(['mutation','colours','features','experiments'].includes(name)){
       mutation ||= installMutation(ctx);
-      const links=el('div','tools appearanceNav');
-      for(const [id,title] of Object.entries({mutation:'Mutate',colours:'Colours',features:'Features',experiments:'Tests'})){
-        const b=button(title,()=>route('#'+id));
-        b.setAttribute('aria-pressed',String(id===name));links.append(b);
-      }
-      box.append(links);
+
       if(name==='mutation')cleanup=mutation.render(box);
       else {appearance ||= installAppearance(ctx,mutation);cleanup=appearance.render(name,box);}
       return;

@@ -64,11 +64,7 @@ function renderDiscovery(name,box,ctx,ui){
   const {el,button,typed,current,styleKey,route,inspect,words,allowed,locked,choose}=ctx;
   const {group,head,desc,input,select,preview,stage,day,request,allRows,mutation}=ui;
   const {engine,change}=mutation;
-  const nav=group();nav.classList.add('appearanceNav');
-  for(const [key,title] of Object.entries({discover:'Rarity',history:'Time machine',tracker:'New & back',combos:'Combinations',timeline:'Timeline',compare:'Compare',smart:'Smart search'})){
-    const b=button(title,()=>route('#'+key));b.setAttribute('aria-pressed',String(name===key));nav.append(b);
-  }
-  box.append(nav);
+
   let active=true;
   const area=el('div'),search=input('search','','Search by name, category or ID');
   if(['discover','history','tracker'].includes(name)){

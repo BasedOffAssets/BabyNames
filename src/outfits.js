@@ -19,7 +19,7 @@ function outfitChanges(values, id) {
   return next;
 }
 
-function installOutfits({Locker,typed,replace,current,confirmed,lookWith,route,styleKey}){
+function installOutfits({eligible,known,Locker,typed,replace,current,confirmed,lookWith,route,styleKey}){
   const {el,button}=Locker;
   const box=el('section','outfitGallery');
   const choices=el('div','tools'), gallery=el('div','tiles');
@@ -74,17 +74,19 @@ function installOutfits({Locker,typed,replace,current,confirmed,lookWith,route,s
     if(active>=0 && document.activeElement!==input)input.value=active;
     const label=active<0?'Individual pieces':'Outfit #'+active;
     status.textContent=(values.outfit===undefined?'Current · ':'Preview · ')+label+'. '+
-      (gallery.hidden?'Choose a piece below.':'Choosing a full look replaces pending clothing edits. These are style 5 references. A picture does not guarantee a save.');
+      (gallery.hidden?'Choose a piece below.':'Choosing a full look replaces pending clothing edits. Showing up to 24 matching outfits. Browse all under Items. A picture does not guarantee a save.');
     if(gallery.hidden)return;
     if(!cards.length){
-      for(const [id,name] of outfitGallery){
+      const labels=new Map(outfitGallery);
+      for(const id of [...new Set([...worn,...known.outfit])].filter(n=>n>0&&eligible('outfit',n)).slice(0,24)){
+        const name=labels.get(id)||'Outfit';
         const tile=button('',()=>{input.value=id;replace(outfitChanges(typed(),id));},'tile');
         const pic=el('img'), note=el('span','sub');
         pic.alt='';pic.loading='lazy';pic.decoding='async';
         pic.onload=()=>{note.textContent='Preview loaded';};
-        pic.onerror=()=>{note.textContent='Preview unavailable';pic.hidden=true;};
+        pic.onerror=()=>{tile.hidden=true;};
         const source=current.outfit===id?'Equipped':worn.has(id)?'Worn before':
-          styleKey.endsWith('-5')?'Unverified':'Different style';
+          'Catalogue';
         tile.append(pic,el('strong','',name),el('span','','#'+id),el('span','sub',source),note);
         cards.push({id,tile,pic,note});gallery.append(tile);
       }
@@ -92,7 +94,7 @@ function installOutfits({Locker,typed,replace,current,confirmed,lookWith,route,s
     for(const {id,tile,pic,note} of cards){
       const url=lookWith(outfitChanges(values,id));url.searchParams.set('scale',1);
       if(pic.src!==url.href){
-        pic.hidden=false;note.textContent='Awaiting preview';pic.src=url.href;
+        tile.hidden=false;pic.hidden=false;note.textContent='Awaiting preview';pic.src=url.href;
       }
       tile.classList.toggle('on',active===id);
       tile.setAttribute('aria-pressed',String(active===id));

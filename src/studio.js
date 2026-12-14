@@ -185,6 +185,24 @@ function installStudio(ctx){
     }
     @media(max-width:760px) and (max-height:530px){.inside .bench .look:not(.expanded):not(.cinema){position:relative}}
 `;
+  css.textContent+=`
+    .slab .gem{isolation:isolate;box-shadow:0 0 0 1px #10131b,0 2px 4px #0009,inset 0 0 0 1px #fff9}
+    .slab .gemBody{background:linear-gradient(115deg,#0e1221,#212235 53%,#0b0d17);box-shadow:inset 0 0 0 1px #ffffff60}
+    .slab .gem:before,.slab .facet:after{content:'';position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen}
+    .slab .gem:before{z-index:2;background:repeating-linear-gradient(123deg,#ff398a66 0%,#ffca5677 6%,#92ffbb77 12%,#38bbff77 18%,#ad66ff77 24%,#ff398a66 30%),repeating-linear-gradient(42deg,#ffffff22 0 1px,transparent 1px 4px);background-size:240% 200%,8px 8px;background-position:var(--glint,50%) var(--gy,50%);mask-image:radial-gradient(ellipse at var(--gx,65%) var(--gy,30%),#000,transparent 82%);animation:foilFlow 11s ease-in-out infinite alternate}
+    .slab .facet:after{background:radial-gradient(circle,#fff 0 .7px,transparent 1.4px) 0 0/13px 17px,radial-gradient(circle,#ffe9ac 0 1px,transparent 1.8px) 4px 6px/31px 23px;mask-image:linear-gradient(119deg,transparent 22%,black 50%,transparent 77%);mask-size:240% 100%;mask-position:var(--glint,50%) 0;animation:dustSweep 6s ease infinite alternate}
+    .slab .spark{position:absolute;color:#fff;filter:drop-shadow(0 0 4px white);animation:twinkle 3.8s ease-in-out infinite alternate;pointer-events:none}
+    .slab .gemName b{background:linear-gradient(120deg,#f4ffff,#9ceaff,#ffccfc,#fff6bb);background-clip:text;color:transparent}
+    .slab .cert{background:linear-gradient(106deg,#fff,#e3e8e9 60%,#fff);color:#11142a}
+    .slab .gem:after{z-index:3}
+    @keyframes foilFlow{from{background-position:0% 0%}to{background-position:100% 100%}}
+    @keyframes dustSweep{from{mask-position:0% 0}to{mask-position:100% 0}}
+    @keyframes twinkle{from{opacity:.15;transform:scale(.45)}to{opacity:.96;transform:scale(1.08)}}
+    .slab.tracking .gem:before,.slab.tracking .facet:after,.slab.tracking .gem:after{animation:none}
+    html:is([data-motion=off],[data-motion=minimal]) .slab *{animation:none!important}
+    html:is([data-motion=off],[data-motion=minimal]) .slab *:before,html:is([data-motion=off],[data-motion=minimal]) .slab *:after{animation:none!important}
+    @media(prefers-reduced-motion:reduce){.slab *,.slab *:before,.slab *:after{animation:none!important}}
+  `;
   document.body.append(css);
   const nav=el('nav','nightnav');nav.setAttribute('aria-label','Avatar tools');
   const hubs={
@@ -413,6 +431,11 @@ function installStudio(ctx){
       const gem=el('div','gem'),body=el('div','gemBody'),name=el('div','gemName'),scene=el('div','facet'),stats=el('div','gemStats');
       name.append(el('b','',title.value||'Untitled'),el('span','','✦  '+styleKey));
       scene.append(pic);
+      for(const [i,[x,y]] of [[8,22],[73,8],[85,48],[14,76],[79,84],[24,12],[6,55],[91,20]].entries()){
+        const star=el('span','spark','✦');star.setAttribute('aria-hidden','true');
+        star.style.cssText='left:'+x+'%;top:'+y+'%;font-size:'+(10+i%3*7)+'px;animation-delay:-'+(i*.63)+'s';
+        scene.append(star);
+      }
       for(const [k,v] of [['FEATURES',parts.length],['TONES',colors.length],['OUTFIT',p.values.outfit??'–']]){
         const cell=el('div','',k);cell.append(el('b','',String(v)));stats.append(cell);
       }
@@ -421,9 +444,10 @@ function installStudio(ctx){
         if(!Locker.motion.full())return;
         const r=node.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
         node.style.transform='perspective(900px) rotateY('+(x-.5)*14+'deg) rotateX('+(0.5-y)*12+'deg)';
+        node.classList.add('tracking');node.style.setProperty('--gx',x*100+'%');node.style.setProperty('--gy',y*100+'%');
         node.style.setProperty('--glint',(1-x)*100+'%');
       };
-      node.onpointerleave=node.onpointerup=node.onpointercancel=()=>{node.style.transform='';};
+      node.onpointerleave=node.onpointerup=node.onpointercancel=()=>{node.classList.remove('tracking');node.style.transform='';};
       return node;
     }
     const draw=()=>{const all=[...chosen];cursor%=Math.max(1,all.length);frame.replaceChildren(all.length?card(all[cursor]):desc('Select a look.'));};

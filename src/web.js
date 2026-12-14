@@ -160,6 +160,7 @@ const loginForm = message => page(`${note(message)}<div class="panel"><form meth
 function startWeb({ password, port, items, state, persist, store }) {
   const sessions = new Map();
   let fails = [];
+  let lastFailureEvent=0;
   let busy = false;
   const sessionId = req => /(?:^|;\s*)__Host-locker=([a-f0-9]{64})(?:;|$)/.exec(req.headers.cookie || '')?.[1];
   function session(req) {
@@ -177,7 +178,9 @@ function startWeb({ password, port, items, state, persist, store }) {
     sessions.delete(sessionId(req));
     for(const [key,v] of sessions)if(now>=v.expiry||now-v.active>=30*60000)sessions.delete(key);
     while(sessions.size>=4)sessions.delete(sessions.keys().next().value);
-    sessions.set(id,{expiry:now+SESSION_MS,active:now,csrf:security.random(),attempts:[]});
+    const agent=req.headers['user-agent']||'';
+    const device=/iPhone|iPad/.test(agent)?'iOS':/Android/.test(agent)?'Android':/Windows/.test(agent)?'Windows':/Macintosh/.test(agent)?'Mac':/Linux/.test(agent)?'Linux':'Browser';
+    sessions.set(id,{device,ref:security.random(),created:now,expiry:now+SESSION_MS,active:now,csrf:security.random(),attempts:[]});
     return send(res,303,'',{Location:'/', 'Set-Cookie':cookie(id,SESSION_MS/1000)});
   }
   function guard(req,form){
@@ -187,17 +190,32 @@ function startWeb({ password, port, items, state, persist, store }) {
   }
   const passwordField='<label for="confirm-password">Current site password</label><input id="confirm-password" type="password" name="password" autocomplete="current-password" required>';
   const otpField='<label for="otp">Authenticator or recovery code</label><input id="otp" name="code" autocomplete="one-time-code" autocapitalize="none" maxlength="32" required>';
-  function securityPage(message=''){
+  function securityPage(message='',req){
+    const now=Date.now();
+    const devices=[...sessions].filter(([,v])=>now<v.expiry&&now-v.active<1800000).map(([id,v])=>
+      '<div class="part"><span>'+v.device+' · Last active '+new Date(v.active).toISOString().slice(0,16).replace('T',' ')+' UTC</span>'+
+      (req&&sessionId(req)===id?'This session':'<form method="post" action="/security/revoke"><input type="hidden" name="ref" value="'+v.ref+'"><button>Sign out</button></form>')+'</div>').join('');
+    let events='';
+    try{events=archive.report().events.filter(e=>/^(Signed|Sign-in|Session|Two-factor|Account connection)/.test(e.action)).slice(0,12).map(e=>'<p class="sub">'+new Date(e.time).toISOString().slice(0,16).replace('T',' ')+' UTC · '+esc(e.action)+'</p>').join('');}catch{events='<p>History unavailable</p>';}
+
     const active=!!security.factor();
     return page('<a href="/">← Locker</a><h2>Security</h2>'+note(message)+
       '<p class="intro">Two-factor sign-in is '+(active?'on':'off')+'. Sessions expire after 30 minutes idle or 8 hours total.</p>'+
       '<form method="post" action="/security/'+(active?'disable':'start')+'">'+passwordField+(active?otpField:'')+
       '<button class="primary">'+(active?'Disable two-factor sign-in':'Set up authenticator')+'</button></form>'+
-      '<form method="post" action="/security/end"><button class="quiet">Sign out on all devices</button></form>');
+      '<h3>Active sessions</h3>'+devices+'<label><input type="checkbox" id="erase-local"> Clear local drafts, favourites and preferences on explicit sign-out here</label>'+
+      '<form method="post" action="/security/end"><button class="quiet">Sign out on all devices</button></form><h3>Recent security events</h3>'+events);
   }
   function changeAccess(req,res,path,form){
     const auth=session(req);
+    if(path==='/security/revoke'){
+      for(const [id,v] of sessions)if(v.ref===form.get('ref')&&id!==sessionId(req)){
+        sessions.delete(id);archive.audit('Session revoked');
+      }
+      return send(res,303,'',{Location:'/security'});
+    }
     if(path==='/security/end'){
+      archive.audit('Signed out on all devices');
       sessions.clear();
       return send(res,303,'',{Location:'/', 'Set-Cookie':cookie('',0)});
     }
@@ -209,7 +227,7 @@ function startWeb({ password, port, items, state, persist, store }) {
       const codes=pending && pending.until>Date.now() && security.enable(pending.secret,form.get('code')||'');
       if(!codes)return send(res,400,securityPage('Code invalid or setup expired. Start again.'));
       for(const id of sessions.keys())if(id!==sessionId(req))sessions.delete(id);
-      delete auth.setup;
+      archive.audit('Two-factor enabled');delete auth.setup;
       auth.attempts=[];
       return send(res,200,page('<h2>Two-factor sign-in enabled</h2><p class="intro">Save these single-use recovery codes in your password manager. They will only appear once. Other sessions have been signed out.</p><pre>'+codes.join('\n')+'</pre><a href="/">Return to Locker</a>'));
     }
@@ -221,7 +239,7 @@ function startWeb({ password, port, items, state, persist, store }) {
         '<form method="post" action="/security/confirm"><label for="code">Six-digit code</label><input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" required><button class="primary">Confirm and enable</button></form><a href="/security">Cancel</a>'));
     }
     if(path==='/security/disable' && security.factor() && security.verify(form.get('code')||'')){
-      security.disable();sessions.clear();return issue(req,res);
+      security.disable();archive.audit('Two-factor disabled');sessions.clear();return issue(req,res);
     }
     return send(res,400,securityPage('Could not confirm that change.'));
   }
@@ -269,7 +287,7 @@ function startWeb({ password, port, items, state, persist, store }) {
       return `<li><div><code>Fingerprint ${esc(String(e.fp).slice(-8))}</code><p class="sub">${detail.map(d => `<span>${d}</span>`).join('')}</p></div><span class="chip ${kind}">${label}</span></li>`;
     }).join('');
     const tokenForm = `<form method="post" action="/token"><label for="t">bitmoji_bsauth_token cookie value</label>
-<input id="t" name="token" type="password" autocomplete="off" required>${passwordField}<button class="${state.token ? 'quiet' : 'primary'}">Save token</button></form>`;
+<input id="t" name="token" type="password" autocomplete="off" required>${passwordField}${security.factor()?otpField:'<p>Set up Locker two-factor sign-in in Security before changing the connection.</p>'}<button class="${state.token ? 'quiet' : 'primary'}">Save token</button></form>`;
     let discovered = {};
     let warning = '';
     if (avatar) {
@@ -374,7 +392,7 @@ ${state.token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) : ''
       }
       if(!/^application\/x-www-form-urlencoded(?:;|$)/i.test(req.headers['content-type']||''))return send(res,415,'Unsupported form');
     }
-    if(req.method==='GET' && path==='/security')return signedIn(req)?send(res,200,securityPage()):send(res,401,loginForm('Sign in, then open the shield icon for Security.'));
+    if(req.method==='GET' && path==='/security')return signedIn(req)?send(res,200,securityPage('',req)):send(res,401,loginForm('Sign in, then open the shield icon for Security.'));
     if (req.method === 'GET' && path === '/') {
       return send(res, 200, signedIn(req) ? dashboard('', await currentAvatar()) : loginForm());
     }
@@ -419,8 +437,10 @@ ${state.token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) : ''
       if (fails.length >= MAX_FAILS) return send(res, 429, loginForm('Too many tries. Wait 15 minutes.'));
       if (!same(form.get('password') ?? '', password) || !security.verify((form.get('code')||'').trim())) {
         fails.push(Date.now());
+        if(Date.now()-lastFailureEvent>=30000){archive.audit('Sign-in failed');lastFailureEvent=Date.now();}
         return send(res, 401, loginForm('Sign-in failed. Check your details and try again.'));
       }
+      fails=[];
       archive.audit('Signed in');
       return issue(req,res);
     }
@@ -458,6 +478,10 @@ ${state.token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) : ''
       if(!same(form.get('password')||'',password)){
         auth.attempts.push(Date.now());
         return send(res,403,securityPage('Password confirmation failed. Return to Locker and try again.'));
+      }
+      if(!security.factor()||!security.verify((form.get('code')||'').trim())){
+        auth.attempts.push(Date.now());
+        return send(res,403,securityPage('Set up Locker two-factor sign-in and confirm the change with a fresh Locker code.',req));
       }
       const token = (form.get('token') ?? '').trim();
       // Header values must be printable ASCII.
@@ -524,6 +548,7 @@ ${state.token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) : ''
       if (!res.headersSent) send(res, 500, page('<p>Something went wrong.</p>'));
     });
   });
+  server.maxHeadersCount=64;
   server.headersTimeout=10000;
   server.requestTimeout=30000;
   server.keepAliveTimeout=5000;

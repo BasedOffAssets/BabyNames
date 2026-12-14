@@ -160,9 +160,15 @@ const Locker = (() => {
   if(!document.querySelector('.top-in'))return {};
   const api={$,el,button,read,write,tell,prefs,dialog,open,settings,copy,download};
   api.motion=motion=installMotion(api,toast);
-  if(!document.querySelector('.top-in a'))return api;
   window.addEventListener('pageshow',event=>{if(event.persisted)location.reload();});
   const head=document.querySelector('.top-in');
+  const erase=$('erase-local');
+  if(erase){erase.checked=read('eraseOnExit',false);erase.onchange=()=>write('eraseOnExit',erase.checked);}
+  document.addEventListener('submit',event=>{
+    if(!['/logout','/security/end'].includes(event.target.getAttribute('action'))||!read('eraseOnExit',false))return;
+    try{for(const key of Object.keys(localStorage))if(key.startsWith('locker2.')&&key!=='locker2.eraseOnExit')localStorage.removeItem(key);}catch{tell('Browser storage unavailable');}
+  });
+  if(!document.querySelector('.top-in a'))return api;
   const account=$('account');
   const accountNode=account, accountHistory=document.querySelector('.history')?.closest('section');
   if(account && $('avatar')){

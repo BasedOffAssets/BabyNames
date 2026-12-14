@@ -117,6 +117,7 @@ import {
 } from "./tools";
 import { hydrate, useSync } from "./sync";
 import { palette } from "./palette";
+import { Wings, Switcher, useCovers } from "./covers";
 import { Art } from "./art";
 function Sticker() {
   return (
@@ -198,6 +199,7 @@ export default function Locker() {
     [redo, E] = useState<Look[]>([]),
     [missing, hide] = useState<string[]>([]),
     [pending, I] = useState(false);
+  const deck = useCovers();
   const [prefs, preferences] = usePreferences();
   const [dense, compact] = useState(!!prefs.dense),
     [order, sort] = useState(prefs.order || "Default"),
@@ -1334,10 +1336,14 @@ export default function Locker() {
           </button>
         </div>
         <div className="billboards">
-          <section className="hero">
+          <section
+            className={"hero print p" + deck.id}
+            style={deck.style}
+            aria-label="Your avatar posters"
+          >
             <div className="dots" />
             <div className="stamp">
-              LKR® <span /> 02
+              LKR® <span /> 0{deck.id + 1}
             </div>
             <div className="heroText">
               <div className="micro">
@@ -1345,16 +1351,17 @@ export default function Locker() {
                 Your avatar
               </div>
               <h1>
-                FIT
+                {deck.first}
                 <br />
-                CHECK<span>.</span>
+                {deck.last}
+                <span>.</span>
               </h1>
               <button className="cta black" onClick={() => go("Wardrobe")}>
                 Edit my fit <ArrowUpRight />
               </button>
             </div>
             <div className="portrait">
-              <Art v={v} eager />
+              <Art v={v} r={deck.angle} eager />
             </div>
             <Sticker />
             <svg className="rays" viewBox="0 0 110 100">
@@ -1365,6 +1372,7 @@ export default function Locker() {
                 strokeLinecap="round"
               />
             </svg>
+            <Switcher deck={deck} />
             <button
               className="heroShuffle circle"
               aria-label="Shuffle outfit"
@@ -2210,6 +2218,20 @@ export default function Locker() {
           </div>
         </div>
       </header>
+      {!wide && !modal && (
+        <Wings
+          deck={deck}
+          v={v}
+          rotate={R}
+          random={random}
+          tone={(n) => {
+            const fit = match(v, n, locks);
+            if (canon(fit) === canon(v))
+              toast("No closer colour on the unlocked pieces.");
+            else apply(fit);
+          }}
+        />
+      )}
       <main className="wrap">
         {live.notices.length > 0 && (
           <p role="alert">{live.notices.join(" · ")}</p>

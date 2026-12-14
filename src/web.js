@@ -401,20 +401,17 @@ const loginForm = (
   message,
 ) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101011"><title>Unlock Locker · Private studio</title><style>${entryCSS}</style></head>
 <body><main>
-<aside aria-hidden="true"><div class="wall"><div class="door">
-<div class="vents"></div><div class="plate">LKR – 02</div>
-<div class="dial"><div class="wheel">${Array.from({ length: 10 }, (_, i) => '<i style="--r:' + 36 * i + 'deg">' + i * 5 + "</i>").join("")}<b>LKR</b></div></div>
-<div class="sticker">LOCKER</div><div class="seal">✦</div><div class="vents end"></div>
-</div></div></aside>
+<div class="spine" aria-hidden="true">LKR® / 03 <i></i> WARDROBE &nbsp; ✳ &nbsp; STUDIO &nbsp; ✳ &nbsp; COLLECTION</div>
+<aside aria-label="Locker artwork" role="radiogroup">${require("./editions")()}</aside>
 <form method="post" action="/login">
-<div class="brand">${entryArt}Locker</div>
+<div class="brand">${entryArt}Locker <small>MEMBER ACCESS</small></div>
 <h1>Welcome <br>back<span>.</span></h1>
 ${message ? '<p role="alert" class="notice">' + esc(message) + "</p>" : "<p>Sign in to open your wardrobe.</p>"}
 <label for="p">Locker password</label>
 <input id="p" placeholder="Enter your password" name="password" type="password" autocomplete="current-password" required>
 ${security.factor() ? '<label for="code">Locker authenticator or recovery code</label><input name="code" id="code" required maxlength="32" autocapitalize="none" autocomplete="one-time-code">' : ""}
 <button>Unlock studio <span aria-hidden="true">→</span></button>
-<footer>Private studio / 02</footer></form></main></body></html>`;
+<footer>Private studio / 03 <i></i></footer></form></main></body></html>`;
 
 function startWeb({ password, port, state, persist, store }) {
   const sessions = new Map();

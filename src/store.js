@@ -3,22 +3,22 @@
 const fs = require('fs');
 const path = require('path');
 
-const {dir}=require('./accounts');
-const file = ()=>path.join(dir(), 'state.json');
-const historyFile = ()=>path.join(dir(), 'token-history.json');
+const dir = process.env.DATA_DIR || '/data';
+const file = path.join(dir, 'state.json');
+const historyFile = path.join(dir, 'token-history.json');
 
 const sec=require('./security');
 function load() {
   let saved;
-  try { saved=JSON.parse(fs.readFileSync(file(),'utf8')); }
+  try { saved=JSON.parse(fs.readFileSync(file,'utf8')); }
   catch(e){if(e.code==='ENOENT')return {};throw e;}
   if(saved.box)return sec.unseal(saved,'settings');
   // Upgrade legacy data only after successful authenticated encryption.
-  sec.atomic(file(),sec.seal(saved,'settings'));
+  sec.atomic(file,sec.seal(saved,'settings'));
   return saved;
 }
 function save(state) {
-  try { sec.atomic(file(),sec.seal(state,'settings'));return true; }
+  try { sec.atomic(file,sec.seal(state,'settings'));return true; }
   catch {console.error('Could not persist encrypted settings.');return false;}
 }
 
@@ -28,11 +28,11 @@ const MAX_TOKENS = 30;
 
 function history() {
   let rows;
-  try {rows=JSON.parse(fs.readFileSync(historyFile(),'utf8'));}
+  try {rows=JSON.parse(fs.readFileSync(historyFile,'utf8'));}
   catch(e){if(e.code==='ENOENT')return [];throw e;}
   if(rows.some(r=>Object.hasOwn(r,'token'))){
     rows=rows.map(({token,fp,addedAt,lastOkAt,rejectedAt,status})=>({fp:token?fingerprint(token):fp,addedAt,lastOkAt,rejectedAt,status}));
-    sec.atomic(historyFile(),rows);
+    sec.atomic(historyFile,rows);
   }
   return rows;
 }
@@ -51,8 +51,8 @@ function logToken(token, event, status, now = Date.now()) {
   if (event === 'ok') entry.lastOkAt = now;
   if (event === 'rejected') { entry.rejectedAt = now; entry.status = status; }
   try {
-    fs.mkdirSync(dir(), { recursive: true });
-    sec.atomic(historyFile(),list.slice(-MAX_TOKENS));
+    fs.mkdirSync(dir, { recursive: true });
+    sec.atomic(historyFile,list.slice(-MAX_TOKENS));
   } catch (e) {
     console.error(`Could not save token history (${e.code || e.message}).`);
   }
@@ -60,7 +60,7 @@ function logToken(token, event, status, now = Date.now()) {
 }
 
 // Item IDs seen on your own avatar, per category, so they can be offered again.
-const seenFile = ()=>path.join(dir(), 'seen-ids.json');
+const seenFile = path.join(dir, 'seen-ids.json');
 
 function privateData(file,purpose,empty){
   let data;
@@ -72,7 +72,7 @@ function privateData(file,purpose,empty){
   return data;
 }
 function seen() {
-  return privateData(seenFile(),'seen-ids',{});
+  return privateData(seenFile,'seen-ids',{});
 }
 
 function addSeen(optionIds) {
@@ -85,25 +85,25 @@ function addSeen(optionIds) {
   }
   if (!changed) return;
   try {
-    fs.mkdirSync(dir(), { recursive: true });
-    sec.atomic(seenFile(),sec.seal(all,'seen-ids'));
+    fs.mkdirSync(dir, { recursive: true });
+    sec.atomic(seenFile,sec.seal(all,'seen-ids'));
   } catch (e) {
     console.error(`Could not save seen IDs (${e.code || e.message}).`);
   }
 }
 
 // Saved looks: a name plus the item IDs that make up the outfit.
-const looksFile = ()=>path.join(dir(), 'looks.json');
+const looksFile = path.join(dir, 'looks.json');
 const MAX_LOOKS = 24;
 
 function looks() {
-  return privateData(looksFile(),'saved-looks',[]);
+  return privateData(looksFile,'saved-looks',[]);
 }
 
 function saveLooks(list) {
   try {
-    fs.mkdirSync(dir(), { recursive: true });
-    sec.atomic(looksFile(),sec.seal(list,'saved-looks'));
+    fs.mkdirSync(dir, { recursive: true });
+    sec.atomic(looksFile,sec.seal(list,'saved-looks'));
     return true;
   } catch (e) {
     console.error(`Could not save looks (${e.code || e.message}).`);

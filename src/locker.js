@@ -25,13 +25,11 @@ const Locker = (() => {
     motion?.notify(false);
     timer=setTimeout(()=>{if(motion)motion.notify(true);else toast.hidden=true;},3800);
   }
-  const profile=document.querySelector('meta[name="locker-account"]')?.content;
-  const prefix=profile&&/^[A-Z][A-Z0-9_]{0,23}$/.test(profile)?'locker2.profile.'+profile+'.':'locker2.';
   function read(key,alt){
-    try{return JSON.parse(localStorage.getItem(prefix+key))??alt;}catch{return alt;}
+    try{return JSON.parse(localStorage.getItem('locker2.'+key))??alt;}catch{return alt;}
   }
   function write(key,value){
-    try{localStorage.setItem(prefix+key,JSON.stringify(value));}catch{tell('Local storage unavailable. Changes last for this page only.');}
+    try{localStorage.setItem('locker2.'+key,JSON.stringify(value));}catch{tell('Local storage unavailable. Changes last for this page only.');}
   }
   const palettes={
     Obsidian:['#0b0b0d','#1b1b1e','#f9f9fa'],
@@ -146,7 +144,7 @@ const Locker = (() => {
     const actions=el('div','tools');
     actions.append(file,button('Back up',()=>download('locker.json',JSON.stringify({version:2,...Object.fromEntries(keys.map(k=>[k,read(k,['collections','annotations'].includes(k)?{}:[])]))}))),button('Restore',()=>file.click()),button('Clear local data',()=>{
       if(confirm('Clear this browser’s Locker preferences, collections and draft?')){
-        for(const key of [...keys,'draft','count','previews','scene','wardrobeCache','mutations','colourSets','pins','recentColours','slim'])localStorage.removeItem(prefix+key);
+        for(const key of [...keys,'draft','count','previews','scene','wardrobeCache','mutations','colourSets','pins','recentColours','slim'])localStorage.removeItem('locker2.'+key);
         location.reload();
       }
     }));
@@ -168,7 +166,7 @@ const Locker = (() => {
   if(erase){erase.checked=read('eraseOnExit',false);erase.onchange=()=>write('eraseOnExit',erase.checked);}
   document.addEventListener('submit',event=>{
     if(!['/logout','/security/end'].includes(event.target.getAttribute('action'))||!read('eraseOnExit',false))return;
-    try{for(const key of Object.keys(localStorage))if(key.startsWith(prefix)&&!key.endsWith('.eraseOnExit'))localStorage.removeItem(key);}catch{tell('Browser storage unavailable');}
+    try{for(const key of Object.keys(localStorage))if(key.startsWith('locker2.')&&key!=='locker2.eraseOnExit')localStorage.removeItem(key);}catch{tell('Browser storage unavailable');}
   });
   if(!document.querySelector('.top-in a'))return api;
   const account=$('account');

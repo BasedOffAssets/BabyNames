@@ -2,8 +2,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const catalog = require('./catalog.json');
-const {dir}=require('./accounts');
-const file=()=>path.join(dir(), 'scan-results.json');
+const dir = process.env.DATA_DIR || '/data';
+const file = path.join(dir, 'scan-results.json');
 const categories = new Set(['hat','hair','glasses','top','bottom','footwear','outerwear','sock','outfit','earring','necklace','bag','watch','bracelet','belt','ring','headwear','accessory']);
 for (const fields of Object.values(catalog)) for (const key of Object.keys(fields)) categories.add(key);
 const item = k => typeof k === 'string' && /^[a-z][a-z0-9_]{0,39}$/.test(k) &&
@@ -21,10 +21,10 @@ function known(store) {
   const index = new Set(baseline);
   add(index, store.seen());
   for (const look of store.looks()) add(index, look.option_ids);
-  if (fs.existsSync(dir())) {
-    for (const name of fs.readdirSync(dir())) {
+  if (fs.existsSync(dir)) {
+    for (const name of fs.readdirSync(dir)) {
       if (/^finds-\d+-\d+\.json$/.test(name)) {
-        const data = JSON.parse(fs.readFileSync(path.join(dir(),name),'utf8'));
+        const data = JSON.parse(fs.readFileSync(path.join(dir,name),'utf8'));
         add(index,data);
       }
     }
@@ -33,16 +33,16 @@ function known(store) {
 }
 class Notice extends Error {}
 function load() {
-  if (!fs.existsSync(file())) return {rows:[],logs:[]};
-  const state = JSON.parse(fs.readFileSync(file(),'utf8'));
+  if (!fs.existsSync(file)) return {rows:[],logs:[]};
+  const state = JSON.parse(fs.readFileSync(file,'utf8'));
   if (!Array.isArray(state.logs) || !Array.isArray(state.rows) ||
       !state.rows.every(r => item(r.key) && valid(r.id) && ['Public','Import','Archive'].includes(r.source))) throw Error('bad data');
   return state;
 }
 function save(state) {
-  fs.mkdirSync(dir(),{recursive:true});
-  fs.writeFileSync(file()+'.tmp',JSON.stringify(state),{mode:0o600});
-  fs.renameSync(file()+'.tmp',file());
+  fs.mkdirSync(dir,{recursive:true});
+  fs.writeFileSync(file+'.tmp',JSON.stringify(state),{mode:0o600});
+  fs.renameSync(file+'.tmp',file);
 }
 
 // Only inspect documented item containers. Never treat arbitrary metadata IDs as items.

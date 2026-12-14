@@ -17,7 +17,6 @@ const sha = s => crypto.createHash('sha256').update(s).digest();
 const same = (a, b) => crypto.timingSafeEqual(sha(a), sha(b));
 const date = ms => new Date(ms).toLocaleString('en-GB', { timeZone: 'Europe/London', dateStyle: 'medium', timeStyle: 'short' });
 
-const accounts=require('./accounts');
 const archive = require('./archive');
 const CSS = fs.readFileSync(path.join(__dirname, 'site.css'), 'utf8');
 
@@ -44,7 +43,7 @@ function scanFinds(avatar) {
   const style = String(avatar.gender) + '-' + String(avatar.style);
   const index = catalogIndex.get(style);
   if (!index) return '<section id="finds"><h2>Finds</h2><p>No matching catalogue for this avatar style.</p></section>';
-  const dir = accounts.dir();
+  const dir = process.env.DATA_DIR || '/data';
   const file = path.join(dir, 'finds-' + style + '.json');
   const groups = new Map();
   const collect = (key, id) => {
@@ -89,8 +88,7 @@ const note = message => message ? `<p class="msg${/^(Bitmoji confirms|Token save
 
 const page = (body, { narrow = false, editor = false, action = '' } = {}) => `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 40 40%27%3E%3Crect width=%2740%27 height=%2740%27 rx=%278%27/%3E%3Cpath fill=%27white%27 d=%27M13 6h8l-7 21h15l-3 7H4zM25 6h8l-5 16h-8z%27/%3E%3C/svg%3E"><title>Locker · Bitmoji studio</title><meta name="description" content="A private panel for changing the item IDs on your own Bitmoji.">
-<link rel="manifest" href="/app.webmanifest"><link rel="apple-touch-icon" href="/locker-192.png"><meta name="theme-color" content="#0b0b0d"><style>${CSS}
-@media(max-width:520px){body.inside .top-in:has(.accountPick) .jump{display:none}body.inside .top-in:has(.accountPick){gap:6px;padding-inline:9px}body.inside .top-in .accountPick{margin-left:auto;color:var(--paper)}}\n.panel:has(#finds:target) nav a[href="#finds"]{color:var(--accent);border-color:currentColor}</style></head><body>
+<link rel="manifest" href="/app.webmanifest"><link rel="apple-touch-icon" href="/locker-192.png"><meta name="theme-color" content="#0b0b0d"><style>${CSS}\n.panel:has(#finds:target) nav a[href="#finds"]{color:var(--accent);border-color:currentColor}</style></head><body>
 <header class="top"><div class="top-in"><h1><svg viewBox="0 0 36 32" width="36" height="32" fill="currentColor" aria-hidden="true"><path d="M10 2h9l-8 21h10l-3 7H0zm13 0h9l-6 17h-9zm3 21h9l-3 7h-9z"/></svg>LOCKER</h1><span class="brand">Studio / 10</span>${action}</div></header>
 <main${narrow ? ' class="narrow"' : ''}>
 ${body}</main><script>${editor ? EDITOR : SHARED}</script></body></html>`;
@@ -208,71 +206,6 @@ ${security.factor()?'<label for="code">Locker authenticator or recovery code</la
 
 function startWeb({ password, port, items, state, persist, store }) {
   const sessions = new Map();
-  const profiles=new Map([['main',state]]);
-  for(const [key,value] of Object.entries(process.env)){
-    const m=/^LOCKER_ACCOUNT_([A-Z][A-Z0-9_]{0,23})$/.exec(key);
-    if(m&&m[1]!=='MAIN'&&value&&/^[!-~]+$/.test(value)&&![...profiles.values()].some(p=>p.token===value))
-      profiles.set(m[1],{token:value});
-  }
-  const active=()=>profiles.get(accounts.id());
-  const registryFile=path.join(process.env.DATA_DIR||'/data','profiles.json');
-  let registry={};
-  try{registry=security.unseal(JSON.parse(fs.readFileSync(registryFile,'utf8')),'owner-profiles-v1');}
-  catch(e){if(e.code!=='ENOENT')throw e;}
-  const titleOf=id=>registry[id]?.name||(id==='main'?'Main':id.replaceAll('_',' '));
-  const label=id=>esc(titleOf(id));
-  const ids=()=>[...new Set([...profiles.keys(),...Object.keys(registry)])];
-  function manage(message=''){
-    const mfa=!!security.factor();
-    const cards=ids().filter(k=>!registry[k]?.removed);
-    const archived=ids().filter(k=>registry[k]?.removed);
-    const fields='<label>Locker password<input name="password" type="password" autocomplete="current-password" required></label>'+
-      (mfa?'<label>Locker authenticator or recovery code<input name="code" autocomplete="one-time-code" required maxlength="32"></label>':'<p class="sub"><a href="/security">Enable Locker two-factor sign-in</a> to manage profiles.</p>');
-    const form=(mode,id,body,submit)=>'<form method="post" action="/accounts"><input type="hidden" name="action" value="'+mode+'"><input type="hidden" name="profile" value="'+id+'">'+body+(mode==='switch'?'':fields)+'<button '+(mode!=='switch'&&!mfa?'disabled':'')+' class="primary">'+submit+'</button></form>';
-    const nick=v=>'<label>Profile name<input name="nickname" required maxlength="32" autocomplete="off" value="'+esc(v)+'"></label>';
-    function row(id){
-      const selected=id===accounts.id(),ready=!!profiles.get(id)?.token;
-      return '<section><h3>'+label(id)+'</h3><p class="sub">'+(selected?'Active · ':'')+(ready?'Connection configured':'Waiting for a server connection')+'</p>'+
-        (!ready&&id!=='main'?'<p class="sub">Server setting · <code>LOCKER_ACCOUNT_'+id+'</code></p>':'')+
-        (!selected&&(ready||id==='main')?form('switch',id,'','Switch to '+label(id)):'')+
-        '<details><summary>Rename</summary>'+form('rename',id,nick(titleOf(id)),'Save name')+'</details>'+
-        (id!=='main'?'<details><summary>Remove from switcher</summary>'+form('remove',id,'<p>Preserves saved looks and the server connection. You can restore this profile later.</p>','Remove profile')+'</details>':'')+'</section>';
-    }
-    return page('<style>.manager{max-width:620px;margin:28px auto;padding:0 16px;overflow-wrap:anywhere}.manager section{border:1px solid var(--line);padding:18px;margin:15px 0;border-radius:16px;background:var(--panel)}.manager h3{margin:0 0 8px;font-size:22px}.manager input,.manager form button{width:100%;min-height:46px;font-size:16px;margin:7px 0 12px}.manager label{display:block;margin-top:12px}.manager summary{font-size:16px;padding:10px 0}.manager code{user-select:all}</style>'+
-      '<div class="manager"><a href="/">← Locker</a><h2>My accounts</h2>'+note(message)+
-      '<p class="sub">Switching changes this browser session. Reload other tabs before saving. Discord stays on Main.</p>'+
-      '<details><summary>＋ Add account</summary>'+form('add','',nick('')+'<p class="sub">Create a private profile. A new Snapchat connection still requires separate server setup. Never enter Snapchat credentials here.</p>','Create profile')+'</details>'+
-      cards.map(row).join('')+(archived.length?'<details><summary>Removed profiles</summary>'+archived.map(id=>form('restore',id,'','Restore '+label(id))).join('')+'</details>':'')+'</div>');
-  }
-  function editProfiles(req,res,form){
-    const auth=session(req),mode=form.get('action')||'switch',id=form.get('profile');
-    const fail=(msg,status=400)=>send(res,status,manage(msg));
-    if(busy)return fail('Wait for the current save to finish.',409);
-    if(mode==='switch'){
-      if(!profiles.has(id)||registry[id]?.removed||(id!=='main'&&!profiles.get(id).token))return fail('Account unavailable.');
-      auth.profile=id;auth.csrf=security.random();delete auth.setup;
-      return send(res,303,'',{Location:'/'});
-    }
-    if(!['add','rename','remove','restore'].includes(mode)||(mode!=='add'&&!ids().includes(id)))return fail('Unknown profile.');
-    const name=(form.get('nickname')||'').trim();
-    if(['add','rename'].includes(mode)){
-      if(!name||name.length>32||/[<>\x00-\x1f]/.test(name))return fail('Use a short profile name.');
-      if(ids().some(k=>(mode==='add'||k!==id)&&titleOf(k).toLowerCase()===name.toLowerCase()))return fail('That name is in use.');
-    }
-    if(mode==='add'&&ids().length>=32)return fail('Restore an existing profile instead. The limit is 32.');
-    if(id==='main'&&mode==='remove')return fail('Main cannot be removed.');
-    auth.attempts=auth.attempts.filter(t=>Date.now()-t<FAIL_WINDOW_MS);
-    if(auth.attempts.length>=5)return fail('Please wait 15 minutes.',429);
-    if(!security.factor()||!same(form.get('password')||'',password)||!security.verify((form.get('code')||'').trim())){
-      auth.attempts.push(Date.now());return fail('Confirm your Locker password and a fresh Locker code.',403);
-    }
-    const key=mode==='add'?'P'+crypto.randomBytes(5).toString('hex').toUpperCase():id;
-    const next={...registry,[key]:{name:['add','rename'].includes(mode)?name:titleOf(key),removed:mode==='remove'||(mode==='rename'&&!!registry[key]?.removed)}};
-    security.atomic(registryFile,security.seal(next,'owner-profiles-v1'));registry=next;
-    if(mode==='remove')for(const s of sessions.values())if(s.profile===key){s.profile='main';s.csrf=security.random();delete s.setup;}
-    auth.csrf=security.random();auth.attempts=[];archive.audit('Account profile '+mode);
-    return send(res,303,'',{Location:'/accounts'});
-  }
   let fails = [];
   let lastFailureEvent=0;
   let busy = false;
@@ -294,12 +227,12 @@ function startWeb({ password, port, items, state, persist, store }) {
     while(sessions.size>=4)sessions.delete(sessions.keys().next().value);
     const agent=req.headers['user-agent']||'';
     const device=/iPhone|iPad/.test(agent)?'iOS':/Android/.test(agent)?'Android':/Windows/.test(agent)?'Windows':/Macintosh/.test(agent)?'Mac':/Linux/.test(agent)?'Linux':'Browser';
-    sessions.set(id,{profile:"main",device,ref:security.random(),created:now,expiry:now+SESSION_MS,active:now,csrf:security.random(),attempts:[]});
+    sessions.set(id,{device,ref:security.random(),created:now,expiry:now+SESSION_MS,active:now,csrf:security.random(),attempts:[]});
     return send(res,303,'',{Location:'/', 'Set-Cookie':cookie(id,SESSION_MS/1000)});
   }
   function guard(req,form){
     const auth=session(req);
-    if(!auth || auth.profile!==accounts.id() || !same(form.get('_csrf')||'',auth.csrf))return false;
+    if(!auth || !same(form.get('_csrf')||'',auth.csrf))return false;
     return true;
   }
   const passwordField='<label for="confirm-password">Current site password</label><input id="confirm-password" type="password" name="password" autocomplete="current-password" required>';
@@ -400,8 +333,8 @@ function startWeb({ password, port, items, state, persist, store }) {
       const detail = [`Added ${date(e.addedAt)}`, e.lastOkAt && `last worked ${date(e.lastOkAt)}`, e.rejectedAt && `rejected ${date(e.rejectedAt)} (HTTP ${esc(e.status ?? '?')})`].filter(Boolean);
       return `<li><div><code>Fingerprint ${esc(String(e.fp).slice(-8))}</code><p class="sub">${detail.map(d => `<span>${d}</span>`).join('')}</p></div><span class="chip ${kind}">${label}</span></li>`;
     }).join('');
-    const tokenForm = accounts.id()!=='main'?'<a href="/accounts">Manage accounts</a>':`<form method="post" action="/token"><label for="t">bitmoji_bsauth_token cookie value</label>
-<input id="t" name="token" type="password" autocomplete="off" required>${passwordField}${security.factor()?otpField:'<p>Set up Locker two-factor sign-in in Security before changing the connection.</p>'}<button class="${active().token ? 'quiet' : 'primary'}">Save token</button></form>`;
+    const tokenForm = `<form method="post" action="/token"><label for="t">bitmoji_bsauth_token cookie value</label>
+<input id="t" name="token" type="password" autocomplete="off" required>${passwordField}${security.factor()?otpField:'<p>Set up Locker two-factor sign-in in Security before changing the connection.</p>'}<button class="${state.token ? 'quiet' : 'primary'}">Save token</button></form>`;
     let discovered = {};
     let warning = '';
     if (avatar) {
@@ -409,7 +342,7 @@ function startWeb({ password, port, items, state, persist, store }) {
       catch { warning = note('Could not read discoveries. Your regular wardrobe is still available.'); }
     }
     const data = avatar ? { legacyHair: Object.fromEntries(['1','4'].filter(s=>s!==String(avatar.style)).map(s=>[s,CATALOG[avatar.gender+'-'+s]?.hair||[]]).filter(([,ids])=>ids.length)), styleKey: avatar.gender+'-'+avatar.style, known: CATALOG[`${avatar.gender}-${avatar.style}`] ?? {}, confirmed: store.seen(), discovered, current } : null;
-    const picker = data && active().token ? `<nav id="fallback" aria-label="Studio" style="flex-wrap:wrap"><a href="#picker">Wardrobe</a><a href="#finds">Finds</a><a href="#looks">Looks</a><a href="#manual">Item IDs</a><a href="#account">Account</a></nav>
+    const picker = data && state.token ? `<nav id="fallback" aria-label="Studio" style="flex-wrap:wrap"><a href="#picker">Wardrobe</a><a href="#finds">Finds</a><a href="#looks">Looks</a><a href="#manual">Item IDs</a><a href="#account">Account</a></nav>
 <section id="picker"><div class="heading"><h2>Wardrobe</h2><select aria-label="All categories" id="category"></select></div><p class="sub intro">Select an item to preview it. Save to apply your changes.</p>
 ${warning}<div class="name-row" style="margin-bottom:16px"><button type="button" id="discoveries" aria-pressed="false">Discoveries</button><a href="/results">History ↗</a></div>
 <div id="chips" class="chips" role="group" aria-label="Quick categories"></div>
@@ -420,7 +353,7 @@ ${warning}<div class="name-row" style="margin-bottom:16px"><button type="button"
 <div class="pager"><button type="button" id="prev">Previous</button><button type="button" id="next">Next</button></div></section>
 <script type="application/json" id="catalog">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>` : '';
     const work = `<div class="panel">
-${active().token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) : ''}
+${state.token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) : ''}
 <details id="manual" class="exact"${avatar ? '' : ' open'}><summary>Exact item IDs</summary><p class="sub intro">Fill in only what you want to change. Blank boxes stay as they are.</p>
 <form id="items" method="post" action="/save"><div class="grid">${fields}</div>
 <label for="other">Other settings</label><input id="other" name="other" placeholder="hat_tone1=123 hair_tone=456" value="${esc(draft.get('other') ?? '')}">${avatar ? '' : '<button class="primary">Save to Bitmoji</button>'}</form></details>
@@ -428,25 +361,25 @@ ${active().token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) :
       : `<section><h2>Add your token</h2><p class="sub intro">You need this before you can change anything.</p>${tokenForm}</section>`}
 <section><h2>Token history</h2><ul class="history">${history || '<li class="sub">No tokens yet.</li>'}</ul></section></div>`;
     return page(`${note(message)}${look ? `<div class="bench">${look}${work}</div>` : work}`,
-    { editor: Boolean(look), action: scanLink + '<a href="/accounts" style="font-size:12px;max-width:74px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" class="accountPick" aria-label="My accounts">'+label(accounts.id())+' ▾</a><a class="secureLink" href="/security" aria-label="Security" title="Security"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6zM8 12l3 3 5-6"/></svg></a>' + '<form method="post" action="/logout"><button>Sign out</button></form>' });
+    { editor: Boolean(look), action: scanLink + '<a class="secureLink" href="/security" aria-label="Security" title="Security"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6zM8 12l3 3 5-6"/></svg></a>' + '<form method="post" action="/logout"><button>Sign out</button></form>' });
   };
 
   const currentAvatar = async () => {
-    if (!active().token) return undefined;
+    if (!state.token) return undefined;
     try {
-      const avatar = await fetchAvatar(active().token);
+      const avatar = await fetchAvatar(state.token);
       store.addSeen(avatar.option_ids); // whatever you are wearing is known to work
       return avatar;
     } catch { return undefined; }
   };
 
   async function applyChanges(form) {
-    if (!active().token) return 'Add your token first.';
-    const token = active().token;
+    if (!state.token) return 'Add your token first.';
+    const token = state.token;
     try {
       const changes = readChanges(form);
       if (!Object.keys(changes).length) throw new Error('Pick at least one thing to change.');
-      const {after}=await archive.change(token,changes,'Studio',()=>active().token===token,{fetchAvatar,saveAvatar});
+      const {after}=await archive.change(token,changes,'Studio',()=>state.token===token,{fetchAvatar,saveAvatar});
       store.logToken(token, 'ok');
       const missed = Object.entries(changes).filter(([k, v]) => after[k] !== v).map(([k, v]) => `${k} (wanted ${v}, now ${after[k]})`);
       return missed.length ? `Bitmoji accepted the save but did NOT apply: ${missed.join(', ')}.` : `Bitmoji confirms: ${Object.keys(changes).join(', ')} changed.`;
@@ -454,7 +387,7 @@ ${active().token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) :
       if(e.backup)return 'No changes made. Check storage before saving again.';
       if (!e.auth) return 'Could not save. Check the item values and try again.';
       store.logToken(token, 'rejected', e.status);
-      if (active().token === token) { active().token = null; if(accounts.id()==='main')persist(); }
+      if (state.token === token) { state.token = null; persist(); }
       return `Bitmoji rejected your token (HTTP ${e.status}). Add a fresh one.`;
     }
   }
@@ -463,7 +396,7 @@ ${active().token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) :
     const auth=sessions.get(sessionId(res.req));
     if(auth && typeof html==='string' && html.startsWith('<!doctype html>')){
       const hidden='<input type="hidden" name="_csrf" value="'+auth.csrf+'">';
-      html=html.replace('<head>','<head><meta name="locker-account" content="'+accounts.id()+'"><meta name="csrf" content="'+auth.csrf+'">')
+      html=html.replace('<head>','<head><meta name="csrf" content="'+auth.csrf+'">')
         .replace(/<form\b[^>]*method="post"[^>]*>/g,tag=>tag+hidden);
     }
     res.writeHead(status, {
@@ -507,7 +440,6 @@ ${active().token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) :
       }
       if(!/^application\/x-www-form-urlencoded(?:;|$)/i.test(req.headers['content-type']||''))return send(res,415,'Unsupported form');
     }
-    if(req.method==='GET'&&path==='/accounts')return signedIn(req)?send(res,200,manage()):send(res,401,loginForm());
     if(req.method==='GET' && path==='/security')return signedIn(req)?send(res,200,securityPage('',req)):send(res,401,loginForm('Sign in, then open the shield icon for Security.'));
     if (req.method === 'GET' && path === '/') {
       return send(res, 200, signedIn(req) ? dashboard('', await currentAvatar()) : loginForm());
@@ -529,7 +461,7 @@ ${active().token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) :
       if (!signedIn(req)) return send(res,401,loginForm('Please sign in.'));
       const query = new URLSearchParams(req.url.split('?')[1]);
       try {
-        if (req.method === 'GET') return send(res,200,scanPage(store,path === '/results',query,'',path === '/results' && active().token ? await currentAvatar() : null));
+        if (req.method === 'GET') return send(res,200,scanPage(store,path === '/results',query,'',path === '/results' && state.token ? await currentAvatar() : null));
         if (req.method !== 'POST' || path !== '/scanner') return send(res,405,page('<p>Method not allowed.</p>'));
         const params = await readForm(req,1000000);
         if(!guard(req,params))return send(res,403,page('<a href="/">Session changed. Reload Locker.</a>'));
@@ -565,8 +497,6 @@ ${active().token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) :
     const form = await readForm(req,path==='/editions'?48000:10000);
 
     if(!guard(req,form))return send(res,403,page('<a href="/">Session changed. Reload Locker.</a>'));
-    if(path==='/accounts')return editProfiles(req,res,form);
-    if(path==='/editions'&&accounts.id()!=='main')return send(res,403,'Sharing is only available on Main.');
     if(path==='/editions'&&req.method==='POST')return extras.share(form,res,send);
     if(path.startsWith('/security/'))return changeAccess(req,res,path,form);
     if(path==='/backups'){
@@ -591,7 +521,6 @@ ${active().token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) :
       return send(res, 303, '', { Location: '/', 'Set-Cookie': cookie('', 0) });
     }
     if (path === '/token') {
-      if(accounts.id()!=='main'||busy)return send(res,403,'Connection managed on the server');
       const auth=session(req);
       auth.attempts=auth.attempts.filter(t=>Date.now()-t<FAIL_WINDOW_MS);
       if(auth.attempts.length>=5)return send(res,429,securityPage('Wait 15 minutes before trying again.'));
@@ -608,7 +537,7 @@ ${active().token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) :
       if (!/^[\x21-\x7e]+$/.test(token)) return send(res, 400, dashboard('That does not look like a token.'));
       for(const id of sessions.keys())if(id!==sessionId(req))sessions.delete(id);
       archive.audit('Account connection changed');
-      active().token = token;
+      state.token = token;
       store.logToken(token, 'added');
       const stored = persist();
       return send(res, 200, dashboard(`Token saved${stored ? '' : ' (until restart only: no storage volume)'}.`, await currentAvatar()));
@@ -662,7 +591,7 @@ ${active().token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) :
   }
 
   const server = http.createServer((req, res) => {
-    accounts.run(sessions.get(sessionId(req))?.profile||"main",()=>handle(req,res)).catch(e => {
+    handle(req, res).catch(e => {
       if(e instanceof scanner.Notice && !res.headersSent)return send(res,413,'Request too large.');
       console.error('Web request failed',e.name);
       if (!res.headersSent) send(res, 500, page('<p>Something went wrong.</p>'));

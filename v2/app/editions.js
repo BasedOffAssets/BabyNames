@@ -100,14 +100,14 @@ export function openEditions({label,style,catalog,locks,wear,sound,album=false})
     ui.innerHTML='<style>'+css+'</style><section style="'+theme(set)+'">'+
       '<header><button data-action="back">'+(shelf?'← Locker':'← Packs')+'</button><b>LKR® &nbsp; / &nbsp; EDITIONS</b><button data-action="album">Album '+opened.size+'/3</button></header>'+
       (page==="album"?'<main class="album"><h1>My album</h1><p>'+(persistent?'Opened packs on this device':'Session only · Device storage unavailable')+'</p>'+sets.map(([title,,,,items],i)=>
-      '<article style="'+theme(i)+'"><h2>'+title+'</h2>'+(opened.has(i)?items.map((n,j)=>'<button data-item="'+i+j+'">'+item(n)+' ↗</button>').join(""):'<button data-set="'+i+'">View pack →</button>')+'</article>').join("")+'</main>':
+      '<article style="'+theme(i)+'"><h2>'+title+'</h2>'+(opened.has(i)?items.map((n,j)=>'<button data-item="'+i+j+'"><span>'+illustration(n)+'</span>'+item(n)+'</button>').join(""):'<button data-set="'+i+'">View pack →</button>')+'</article>').join("")+'</main>':
       '<main><div class="overline" aria-live="polite">'+(card?name+' &nbsp; / &nbsp; Card '+num(index)+' of 03':'Accessory packs &nbsp; / &nbsp; Vol. 01')+'</div>'+
       '<div class="stage '+page+'">'+
       (shelf?[-1,1].map(d=>{const i=(set+d+3)%3;return '<button class="side s'+d+'" data-set="'+i+'" aria-label="View '+sets[i][0]+'">'+panel(i,true)+'</button>'}).join(""):'')+
       '<div class="object">'+(shelf?'<div class="strip"></div><div class="seal"></div>':'')+panel(set)+
       (shelf?'<button class="tear" data-action="open" aria-label="Tear foil">✂ ┄ ┄ ┄ ┄ ┄ ┄ ┄ ┄ ┄ ┄ →</button>':'')+'</div></div>'+
-      (shelf?'<h1>'+name+'</h1><p>'+ids.map(item).join(' &nbsp;·&nbsp; ')+'</p><div class="actions"><button data-set="'+((set+2)%3)+'" aria-label="Previous pack">←</button><button class="primary" data-action="open">'+(opened.has(set)?'Replay':'Open')+' pack ↗</button><button data-set="'+((set+1)%3)+'" aria-label="Next pack">→</button></div><small>Drag across the seam or tap to open</small>':
-      '<h1>'+item(id)+'</h1><p>'+(preview?'Preview in Wardrobe before applying':locks.includes(k)?'Unlock this layer in Wardrobe to try it':'Illustration only · Unavailable for this style')+'</p><div class="actions"><button data-action="wear" '+(preview?'':'disabled')+'>Try on ↗</button><button class="primary" data-action="next">'+(index===2?'View album':'Next card →')+'</button></div><small>Locker artwork · Catalogue preview only</small>')+'</main>')+'</section>';
+      (shelf?'<h1>'+name+'</h1><p>'+ids.map(item).join(' &nbsp;·&nbsp; ')+'</p><div class="actions"><button data-set="'+((set+2)%3)+'" aria-label="Previous pack">←</button><button class="primary" data-action="open">'+(opened.has(set)?'Replay':'Open')+' pack</button><button data-set="'+((set+1)%3)+'" aria-label="Next pack">→</button></div><small>Drag across the seam or tap to open</small>':
+      '<h1>'+item(id)+'</h1><p>'+(preview?'Preview in Wardrobe before applying':locks.includes(k)?'Unlock this layer in Wardrobe to try it':'Illustration only · Unavailable for this style')+'</p><div class="actions"><button data-action="wear" '+(preview?'':'disabled')+'>Try on</button><button class="primary" data-action="next">'+(index===2?'View album':'Next card →')+'</button></div><small>Locker artwork · Catalogue preview only</small>')+'</main>')+'</section>';
     dialog.scrollTop=0;
     const obj=ui.querySelector(".object");
     if(obj){
@@ -204,6 +204,15 @@ button.primary:hover:not(:disabled){background:white}
 main>small{font-size:10px;color:#b4b4bf;letter-spacing:.06em}
 article{margin-top:12px;padding:20px;width:min(770px,100%);flex-wrap:wrap;border:1px solid #ffffff24;border-radius:16px;background:linear-gradient(105deg,color-mix(in srgb,var(--deep) 46%,#111),#141418 60%)}
 h2{color:var(--acid);font-size:32px;margin-right:auto}
+.album{width:min(1024px,100%);margin:auto}
+.album article{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:stretch;padding:16px;width:min(860px,100%)}
+.album h2{grid-column:1/-1;font-size:25px;letter-spacing:.02em}
+.album button[data-set]{grid-column:1/-1;justify-self:start}
+.album button[data-item]{display:flex;align-items:center;justify-content:center;gap:8px;padding:8px;border-radius:12px;font-size:14px;background:linear-gradient(125deg,#ffffff09,#ffffff20 45%,#ffffff0d 51%);border-color:#ffffff30}
+.album button[data-item]:hover{border-color:var(--acid);transform:translateY(-2px)}
+.album button span{width:42%;max-width:88px;color:var(--acid);transform:rotate(-9deg);filter:drop-shadow(0 3px 4px #0006)}
+.album svg{display:block;width:100%}
+@media(max-width:670px){.album article{padding:10px;gap:6px}.album button[data-item]{flex-direction:column;font-size:12px;padding:6px 2px;gap:2px}.album button span{width:80%}}
 @keyframes arrive{from{transform:translateY(6%) rotate(4deg);opacity:0}}
 @keyframes peel{to{transform:translate(90%,-430%) rotate(37deg);opacity:0}}
 @keyframes fall{to{transform:translateY(110%) rotate(-15deg);opacity:0}}

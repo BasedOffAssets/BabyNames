@@ -136,7 +136,6 @@
   function draw() {
     for (const w of wheels) {
       w.parentElement.setAttribute("aria-valuenow", String(number()));
-      w.querySelector("b").textContent = active ? pair(number()) : "LKR";
     }
     $("#value").textContent = pair(number());
     $("#dots").textContent =
@@ -299,26 +298,31 @@
     );
     el.setAttribute("aria-valuemin", "0");
     el.setAttribute("aria-valuemax", "49");
-    const point = (e) => {
-      const box = el.getBoundingClientRect(),
+    const point = (e, box = el.getBoundingClientRect()) => {
+      const radius = box.width / 2,
         x = e.clientX - box.left - box.width / 2,
         y = e.clientY - box.top - box.height / 2;
       return {
         bearing: (Math.atan2(y, x) * 180) / Math.PI,
-        center: Math.hypot(x, y) < box.width * 0.206,
+        center: Math.hypot(x, y) < radius * 0.4,
+        pivot: Math.hypot(x, y) < Math.max(4, radius * 0.075),
       };
     };
     el.onpointerdown = (e) => {
       if (!e.isPrimary || e.button !== 0 || drag || ready()) return;
-      const initial = point(e),
+      const box = el.getBoundingClientRect(),
+        initial = point(e, box),
         wasActive = active;
       if (!active) mode(true);
       stop();
       el.setPointerCapture(e.pointerId);
-      const p = point(e);
       drag = {
         id: e.pointerId,
-        bearing: p.bearing,
+        box,
+        startX: e.clientX,
+        startY: e.clientY,
+        moved: false,
+        bearing: initial.pivot ? null : initial.bearing,
         center: initial.center,
         wasActive,
         speed: 0,
@@ -326,8 +330,18 @@
       };
     };
     function follow(e) {
-      const p = point(e);
-      if (p.center) {
+      // The grip turns with the scale. Ignore the singularity at the exact axle.
+      if (!drag.moved) {
+        const distance = Math.hypot(
+          e.clientX - drag.startX,
+          e.clientY - drag.startY,
+        );
+        if (drag.center && distance < (e.pointerType === "touch" ? 4 : 1.5))
+          return;
+        drag.moved = true;
+      }
+      const p = point(e, drag.box);
+      if (p.pivot) {
         drag.bearing = null;
         drag.speed = 0;
         return;
@@ -345,7 +359,7 @@
       drag.time = e.timeStamp;
     }
     el.onpointermove = (e) => {
-      if (!drag || drag.id !== e.pointerId || drag.center) return;
+      if (!drag || drag.id !== e.pointerId) return;
       const samples = e.getCoalescedEvents?.();
       if (samples?.length) for (const sample of samples) follow(sample);
       else follow(e);
@@ -354,8 +368,8 @@
       if (!drag || drag.id !== e.pointerId) return;
       const held = drag;
       drag = null;
-      if (held.center) {
-        if (held.wasActive && point(e).center) record();
+      if (held.center && !held.moved) {
+        if (held.wasActive && point(e, held.box).center) record();
         else settle(0);
       } else
         settle(

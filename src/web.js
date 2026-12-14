@@ -215,11 +215,63 @@ function startWeb({ password, port, items, state, persist, store }) {
       profiles.set(m[1],{token:value});
   }
   const active=()=>profiles.get(accounts.id());
-  const label=id=>id==='main'?'Main':id.replaceAll('_',' ');
-  function manage(){
-    return page('<a href="/">← Locker</a><h2>My accounts</h2><p>Active · '+label(accounts.id())+'</p>'+
-      [...profiles.keys()].map(id=>'<form action="/accounts" method="post" style="margin:16px 0"><input type="hidden" name="profile" value="'+id+'"><button '+(id===accounts.id()?'disabled':'')+'>'+label(id)+(id===accounts.id()?' · Active':' · Switch')+'</button></form>').join('')+
-      '<p class="sub">Additional accounts use private server settings named LOCKER_ACCOUNT_ followed by an uppercase nickname. Keep one permanent nickname per account. Changes apply after deployment.</p><p class="sub">Switching changes this browser session. Reload other tabs before saving. Discord stays on Main.</p>');
+  const registryFile=path.join(process.env.DATA_DIR||'/data','profiles.json');
+  let registry={};
+  try{registry=security.unseal(JSON.parse(fs.readFileSync(registryFile,'utf8')),'owner-profiles-v1');}
+  catch(e){if(e.code!=='ENOENT')throw e;}
+  const titleOf=id=>registry[id]?.name||(id==='main'?'Main':id.replaceAll('_',' '));
+  const label=id=>esc(titleOf(id));
+  const ids=()=>[...new Set([...profiles.keys(),...Object.keys(registry)])];
+  function manage(message=''){
+    const mfa=!!security.factor();
+    const cards=ids().filter(k=>!registry[k]?.removed);
+    const archived=ids().filter(k=>registry[k]?.removed);
+    const fields='<label>Locker password<input name="password" type="password" autocomplete="current-password" required></label>'+
+      (mfa?'<label>Locker authenticator or recovery code<input name="code" autocomplete="one-time-code" required maxlength="32"></label>':'<p class="sub"><a href="/security">Enable Locker two-factor sign-in</a> to manage profiles.</p>');
+    const form=(mode,id,body,submit)=>'<form method="post" action="/accounts"><input type="hidden" name="action" value="'+mode+'"><input type="hidden" name="profile" value="'+id+'">'+body+(mode==='switch'?'':fields)+'<button '+(mode!=='switch'&&!mfa?'disabled':'')+' class="primary">'+submit+'</button></form>';
+    const nick=v=>'<label>Profile name<input name="nickname" required maxlength="32" autocomplete="off" value="'+esc(v)+'"></label>';
+    function row(id){
+      const selected=id===accounts.id(),ready=!!profiles.get(id)?.token;
+      return '<section><h3>'+label(id)+'</h3><p class="sub">'+(selected?'Active · ':'')+(ready?'Connection configured':'Waiting for a server connection')+'</p>'+
+        (!ready&&id!=='main'?'<p class="sub">Server setting · <code>LOCKER_ACCOUNT_'+id+'</code></p>':'')+
+        (!selected&&(ready||id==='main')?form('switch',id,'','Switch to '+label(id)):'')+
+        '<details><summary>Rename</summary>'+form('rename',id,nick(titleOf(id)),'Save name')+'</details>'+
+        (id!=='main'?'<details><summary>Remove from switcher</summary>'+form('remove',id,'<p>Preserves saved looks and the server connection. You can restore this profile later.</p>','Remove profile')+'</details>':'')+'</section>';
+    }
+    return page('<style>.manager{max-width:620px;margin:28px auto;padding:0 16px;overflow-wrap:anywhere}.manager section{border:1px solid var(--line);padding:18px;margin:15px 0;border-radius:16px;background:var(--panel)}.manager h3{margin:0 0 8px;font-size:22px}.manager input,.manager form button{width:100%;min-height:46px;font-size:16px;margin:7px 0 12px}.manager label{display:block;margin-top:12px}.manager summary{font-size:16px;padding:10px 0}.manager code{user-select:all}</style>'+
+      '<div class="manager"><a href="/">← Locker</a><h2>My accounts</h2>'+note(message)+
+      '<p class="sub">Switching changes this browser session. Reload other tabs before saving. Discord stays on Main.</p>'+
+      '<details><summary>＋ Add account</summary>'+form('add','',nick('')+'<p class="sub">Create a private profile. A new Snapchat connection still requires separate server setup. Never enter Snapchat credentials here.</p>','Create profile')+'</details>'+
+      cards.map(row).join('')+(archived.length?'<details><summary>Removed profiles</summary>'+archived.map(id=>form('restore',id,'','Restore '+label(id))).join('')+'</details>':'')+'</div>');
+  }
+  function editProfiles(req,res,form){
+    const auth=session(req),mode=form.get('action')||'switch',id=form.get('profile');
+    const fail=(msg,status=400)=>send(res,status,manage(msg));
+    if(busy)return fail('Wait for the current save to finish.',409);
+    if(mode==='switch'){
+      if(!profiles.has(id)||registry[id]?.removed||(id!=='main'&&!profiles.get(id).token))return fail('Account unavailable.');
+      auth.profile=id;auth.csrf=security.random();delete auth.setup;
+      return send(res,303,'',{Location:'/'});
+    }
+    if(!['add','rename','remove','restore'].includes(mode)||(mode!=='add'&&!ids().includes(id)))return fail('Unknown profile.');
+    const name=(form.get('nickname')||'').trim();
+    if(['add','rename'].includes(mode)){
+      if(!name||name.length>32||/[<>\x00-\x1f]/.test(name))return fail('Use a short profile name.');
+      if(ids().some(k=>(mode==='add'||k!==id)&&titleOf(k).toLowerCase()===name.toLowerCase()))return fail('That name is in use.');
+    }
+    if(mode==='add'&&ids().length>=32)return fail('Restore an existing profile instead. The limit is 32.');
+    if(id==='main'&&mode==='remove')return fail('Main cannot be removed.');
+    auth.attempts=auth.attempts.filter(t=>Date.now()-t<FAIL_WINDOW_MS);
+    if(auth.attempts.length>=5)return fail('Please wait 15 minutes.',429);
+    if(!security.factor()||!same(form.get('password')||'',password)||!security.verify((form.get('code')||'').trim())){
+      auth.attempts.push(Date.now());return fail('Confirm your Locker password and a fresh Locker code.',403);
+    }
+    const key=mode==='add'?'P'+crypto.randomBytes(5).toString('hex').toUpperCase():id;
+    const next={...registry,[key]:{name:['add','rename'].includes(mode)?name:titleOf(key),removed:mode==='remove'||(mode==='rename'&&!!registry[key]?.removed)}};
+    security.atomic(registryFile,security.seal(next,'owner-profiles-v1'));registry=next;
+    if(mode==='remove')for(const s of sessions.values())if(s.profile===key){s.profile='main';s.csrf=security.random();delete s.setup;}
+    auth.csrf=security.random();auth.attempts=[];archive.audit('Account profile '+mode);
+    return send(res,303,'',{Location:'/accounts'});
   }
   let fails = [];
   let lastFailureEvent=0;
@@ -513,13 +565,7 @@ ${active().token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) :
     const form = await readForm(req,path==='/editions'?48000:10000);
 
     if(!guard(req,form))return send(res,403,page('<a href="/">Session changed. Reload Locker.</a>'));
-    if(path==='/accounts'){
-      const next=form.get('profile'),auth=session(req);
-      if(!profiles.has(next))return send(res,400,'Unknown account');
-      if(busy)return send(res,409,'Wait for the current save to finish.');
-      auth.profile=next;auth.csrf=security.random();delete auth.setup;
-      return send(res,303,'',{Location:'/'});
-    }
+    if(path==='/accounts')return editProfiles(req,res,form);
     if(path==='/editions'&&accounts.id()!=='main')return send(res,403,'Sharing is only available on Main.');
     if(path==='/editions'&&req.method==='POST')return extras.share(form,res,send);
     if(path.startsWith('/security/'))return changeAccess(req,res,path,form);

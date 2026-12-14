@@ -52,7 +52,8 @@ function installStudio(ctx){
   }
   const post=body=>request('/backups',{method:'POST',body:new URLSearchParams({...body,_csrf:document.querySelector('meta[name="csrf"]').content})});
   const discovery={discover:'Rarity inspector',history:'Catalogue time machine',tracker:'New item tracker',combos:'Combination finder',timeline:'Avatar timeline',compare:'Before & after',smart:'Smart search'};
-  const specials={museum:'Collection museum',dna:'Avatar DNA',mix:'Stylist',room:'Showroom',god:'God Mode',inspector:'Inspector',cards:'Trading cards',book:'Lookbook',research:'Research'};
+  const extras={plus:'Plus',bedroom:'My room',binder:'Card binder',labPlus:'Remix lab',match:'Photo match',signals:'Rare finds',past:'Time machine',profile:'Profile',debug:'Diagnostics',app:'Install & offline'};
+  const specials={...extras,museum:'Collection museum',dna:'Avatar DNA',mix:'Stylist',room:'Showroom',god:'God Mode',inspector:'Inspector',cards:'Trading cards',book:'Lookbook',research:'Research'};
   const historic=[{"category":"outfit","id":1017862,"title":"bareft04","collection":"Forever 21"},{"category":"outfit","id":1017896,"title":"bareft04 hat","collection":"Forever 21"},{"category":"outfit","id":1017883,"title":"bareft04b","collection":"Forever 21"},{"category":"outfit","id":1017897,"title":"bareft04b hat","collection":"Forever 21"},{"category":"outfit","id":1017885,"title":"bareft04c","collection":"Forever 21"},{"category":"outfit","id":1017898,"title":"bareft04c hat","collection":"Forever 21"},{"category":"outfit","id":1017863,"title":"bareft05","collection":"Forever 21"},{"category":"outfit","id":1017887,"title":"bareft05b","collection":"Forever 21"},{"category":"outfit","id":1017888,"title":"bareft05c","collection":"Forever 21"},{"category":"outfit","id":1017864,"title":"bareft06","collection":"Forever 21"},{"category":"outfit","id":1017899,"title":"bareft06 hat","collection":"Forever 21"},{"category":"outfit","id":1017889,"title":"bareft06b","collection":"Forever 21"},{"category":"outfit","id":1017900,"title":"bareft06b hat","collection":"Forever 21"},{"category":"outfit","id":1017891,"title":"bareft06c","collection":"Forever 21"},{"category":"outfit","id":1017901,"title":"bareft06c hat","collection":"Forever 21"},{"category":"outfit","id":923271,"title":"baresm4","collection":"Steve Madden"},{"category":"outfit","id":944134,"title":"baresm4b","collection":"Steve Madden"},{"category":"outfit","id":923273,"title":"baresm5","collection":"Steve Madden"},{"category":"outfit","id":944135,"title":"baresm5b","collection":"Steve Madden"},{"category":"outfit","id":923275,"title":"baresm6","collection":"Steve Madden"},{"category":"outfit","id":944136,"title":"baresm6b","collection":"Steve Madden"},{"category":"outfit","id":971782,"title":"Batman","collection":"Batman v Superman"},{"category":"outfit","id":971785,"title":"Superman","collection":"Batman v Superman"},{"category":"outfit","id":971786,"title":"Wonder Woman","collection":"Batman v Superman"},{"category":"outfit","id":1017859,"title":"bareft01","collection":"Forever 21"},{"category":"outfit","id":1017874,"title":"bareft01b","collection":"Forever 21"},{"category":"outfit","id":1017875,"title":"bareft01c","collection":"Forever 21"},{"category":"outfit","id":1017860,"title":"bareft02","collection":"Forever 21"},{"category":"outfit","id":1017893,"title":"bareft02 hat","collection":"Forever 21"},{"category":"outfit","id":1017876,"title":"bareft02b","collection":"Forever 21"},{"category":"outfit","id":1017894,"title":"bareft02b hat","collection":"Forever 21"},{"category":"outfit","id":1017878,"title":"bareft02c","collection":"Forever 21"},{"category":"outfit","id":1017895,"title":"bareft02c hat","collection":"Forever 21"},{"category":"outfit","id":1017861,"title":"bareft03","collection":"Forever 21"},{"category":"outfit","id":1017881,"title":"bareft03b","collection":"Forever 21"},{"category":"outfit","id":1017882,"title":"bareft03c","collection":"Forever 21"},{"category":"outfit","id":975592,"title":"barebm18c","collection":"Fall Fashion"},{"category":"outfit","id":923267,"title":"baresm1","collection":"Steve Madden"},{"category":"outfit","id":944142,"title":"baresm1b","collection":"Steve Madden"},{"category":"outfit","id":923268,"title":"baresm2","collection":"Steve Madden"},{"category":"outfit","id":944143,"title":"baresm2b","collection":"Steve Madden"},{"category":"outfit","id":923270,"title":"baresm3","collection":"Steve Madden"},{"category":"outfit","id":944144,"title":"baresm3b","collection":"Steve Madden"},{"category":"outfit","id":944145,"title":"baresm3c","collection":"Steve Madden"},{"category":"outfit","id":957105,"title":"barejo4","collection":"Joie"},{"category":"outfit","id":957109,"title":"barejo4b","collection":"Joie"},{"category":"outfit","id":957110,"title":"barejo4c","collection":"Joie"},{"category":"outfit","id":957106,"title":"barejo5","collection":"Joie"},{"category":"outfit","id":957113,"title":"barejo5c","collection":"Joie"},{"category":"outfit","id":957107,"title":"barejo6","collection":"Joie"},{"category":"outfit","id":957114,"title":"barejo6b","collection":"Joie"},{"category":"outfit","id":944137,"title":"barejo1b","collection":"Joie"},{"category":"outfit","id":944138,"title":"barejo1c","collection":"Joie"},{"category":"outfit","id":944139,"title":"barejo1d","collection":"Joie"},{"category":"outfit","id":901027,"title":"barejo2","collection":"Joie"},{"category":"outfit","id":944140,"title":"barejo2b","collection":"Joie"},{"category":"outfit","id":944141,"title":"barejo2c","collection":"Joie"},{"category":"outfit","id":901028,"title":"barejo3","collection":"Joie"},{"category":"outfit","id":901029,"title":"barett1","collection":"Tanya Taylor"},{"category":"outfit","id":901030,"title":"barett2","collection":"Tanya Taylor"},{"category":"outfit","id":901031,"title":"barett3","collection":"Tanya Taylor"},{"category":"outfit","id":901032,"title":"barewm1","collection":"W Magazine"},{"category":"outfit","id":901033,"title":"barewm2","collection":"W Magazine"},{"category":"outfit","id":901034,"title":"barewm3","collection":"W Magazine"},{"category":"outfit","id":901021,"title":"barebg1","collection":"Bergdorf Goodman"},{"category":"outfit","id":901022,"title":"barebg2","collection":"Bergdorf Goodman"},{"category":"outfit","id":901023,"title":"barebg3","collection":"Bergdorf Goodman"},{"category":"outfit","id":901024,"title":"barebg4","collection":"Bergdorf Goodman"}];
   const sky={Aurora:'#166559',Galaxy:'#352454',Lightning:'#304469',Snowfall:'#405567',Neon:'#65204d'};
   let refresh;
@@ -230,10 +231,13 @@ function installStudio(ctx){
   function subnav(name){
     if(!Object.hasOwn(hubs[section],name))section=Object.keys(hubs).find(k=>Object.hasOwn(hubs[k],name))||'Home';
     document.body.classList.toggle('printMode',['cards','book'].includes(name));
+    document.body.classList.toggle('plusFull',['bedroom','binder','app','debug','profile','plus','past','signals'].includes(name));
     nav.replaceChildren();
+    const extra=button('Plus',()=>route('#plus'),'plusEntry');
+    extra.setAttribute('aria-pressed',String(Object.hasOwn(extras,name)));nav.append(extra);
     const links=entries(hubs[section]);
     const visit=key=>{if(key==='scan'||key==='results')location.assign(key==='scan'?'/scanner':'/results');else route('#'+key);};
-    const count=typeof matchMedia==='function'&&matchMedia('(max-width:380px)').matches?1:2;
+    const count=typeof matchMedia==='function'&&matchMedia('(max-width:760px)').matches?1:2;
     for(const [key,label] of links.slice(0,count)){
       const b=button(label,()=>visit(key));
       b.setAttribute('aria-pressed',String(key===name));nav.append(b);
@@ -451,6 +455,11 @@ function installStudio(ctx){
   }
   function collectible(box,book){
     const fits=looksList(),chosen=new Set([fits[0]]),title=input('text',book?'After hours':'Locker Ace','Title');
+    const opened=book?null:read('openCard',null);
+    if(opened&&opened.style===styleKey&&opened.values){write('openCard',null);fits.unshift({name:opened.name,values:opened.values});chosen.clear();chosen.add(fits[0]);title.value=opened.name;}
+    const signature=input('text',opened?.signature||'','Signature'),ability=input('text',opened?.ability||'','Ability'),flavour=input('text',opened?.flavour||'','Card text');
+    signature.maxLength=24;ability.maxLength=18;flavour.maxLength=54;
+    const signField=signature,customAbility=ability;
     title.maxLength=22;
     const frame=el('div'),speed=select({2:'2 seconds',4:'4 seconds',6:'6 seconds'},'Slide time');
     const finishes={
@@ -460,8 +469,12 @@ function installStudio(ctx){
       Glacier:['#075783','linear-gradient(135deg,#a2deff,#286ebf,#ccffff,#55b0e9,#ddeaff)'],
       Avatar:['#32364b','linear-gradient(120deg,var(--foil),#fff,var(--foil),#7994ac)']
     };
+    const editions=['Black Diamond','Liquid Mercury','24K Gold','Crystal Ice','Cosmic Nebula','Blood Moon','First Edition','Secret Rare','Negative Foil','Sumi'];
+    const hues=['#424359','#cbd8dd','#f5bd48','#81faff','#9864ff','#ff424f','#d3ab70','#ff97fc','#66ffb9','#db3145'];
+    editions.forEach((k,i)=>finishes[k]=[hues[i],'linear-gradient('+(113+i*12)+'deg,#10131c,'+hues[i]+',#fff,'+hues[i]+',#1b172d)']);
     const finish=select(Object.fromEntries(Object.keys(finishes).map(k=>[k,k])),'Foil');
     finish.value=Object.hasOwn(finishes,read('foil','Prism'))?read('foil','Prism'):'Prism';
+    if(opened&&Object.hasOwn(finishes,opened.finish))finish.value=opened.finish;
     let cursor=0,timer;
     function card(p){
       const node=el('article','vaultSlab'),colors=palette(p.values);
@@ -476,7 +489,7 @@ function installStudio(ctx){
         Glacier:['#8feeff','Cold Front','Polar Pulse'],
         Void:['#bd88ff','After Dark','Midnight Drift'],
         Avatar:[colors[0]||'#85ebb9','Signature Fit','Colour Burst']
-      })[type];
+      })[type]||[finishes[type][0],type,'Spectrum Rush'];
       node.dataset.finish=type;
       node.style.setProperty('--metal',metal);
       node.style.setProperty('--aura',aura);
@@ -493,15 +506,18 @@ function installStudio(ctx){
       const header=el('div','nameplate'),hp=el('span','hp',String(100+Math.min(22,parts.length)*10));
       header.append(el('span','tier','BASIC'),el('b','moniker',name),el('small','','HP'),hp,el('span','orb','+'));
       const moves=el('div','moves'),ability=el('div','attack'),attack=el('div','attack');
-      ability.append(el('span','skill','Ability'),el('span','',signature));
+      ability.append(el('span','skill','Ability'),el('span','',customAbility.value||signature));
       attack.append(el('span','orb','+'),el('span','orb','+'),el('span','',move),el('b','',String(60+Math.min(12,colors.length)*10)+'+'));
       const marks=el('div','marks'),chips=el('span','','Palette ');
       for(const color of colors.slice(0,6)){const dot=el('i');dot.style.background=color;chips.append(dot);}
       marks.append(el('span','','Outfit '+(p.values.outfit??'—')),chips,el('span','',parts.length+' traits'));
       const line=el('div','imprint');
       line.append(el('span','','LK01  '+num+'/999  ◆◆'),el('span','',p.name),el('span','','Locker • digital'));
-      moves.append(ability,el('div','rule','This look draws power from '+colors.length+' equipped colours.'),attack,marks,line);
+      moves.append(ability,el('div','rule',flavour.value||'This look draws power from '+colors.length+' equipped colours.'),attack,marks,line);
       stock.append(land,pic,header,moves);sleeve.append(stock);shell.append(ticket,sleeve);node.append(shell);
+      const reverse=el('div','shell backPrint');
+      reverse.append(el('small','',type.toUpperCase()+' / '+id),el('b','','LOCKER'),el('em','',signField.value||name),el('small','','DIGITAL COLLECTIBLE'));
+      node.append(reverse);
       node.onpointermove=e=>{
         if(!Locker.motion.full())return;
         const r=node.getBoundingClientRect(),x=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),y=Math.max(0,Math.min(1,(e.clientY-r.top)/r.height));
@@ -517,6 +533,7 @@ function installStudio(ctx){
     const next=()=>{cursor++;draw();if(Locker.motion.full())frame.animate?.([{opacity:.3,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:450});};
     const play=button('Play',()=>{if(timer)return stop();if(chosen.size<2)return tell('Choose at least two looks.');timer=setInterval(next,+speed.value*1000);play.textContent='Pause';});
     speed.onchange=stop;title.oninput=draw;
+    signature.oninput=ability.oninput=flavour.oninput=draw;
     const save=button(book?'Download lookbook':'Download card',async()=>{
       if(!chosen.size)return tell('Select a look first.');
       save.disabled=true;
@@ -543,7 +560,22 @@ function installStudio(ctx){
     const choice=select(Object.fromEntries(fits.map((p,i)=>[i,p.name])),'Card appearance');
     choice.onchange=()=>{chosen.clear();chosen.add(fits[+choice.value]);draw();};
     box.append(group(field('Title',title),field('Finish',finish)));
-    if(!book)box.append(field('Appearance',choice));
+    if(!book){
+      const edits=el('details');edits.append(el('summary','','Card details'),field('Ability',ability),field('Card text',flavour),field('Signature on back',signature));
+      box.append(field('Appearance',choice),edits,group(button('Flip',()=>frame.querySelector('.vaultSlab')?.classList.toggle('reverse')),button('Save to binder',()=>{
+        const p=[...chosen][0];if(!p)return;
+        const row={style:styleKey,name:title.value||'Locker Ace',id:serial(p.values),finish:finish.value,values:p.values,ability:ability.value,flavour:flavour.value,signature:signature.value};
+        const rows=read('plusCards',[]);
+        if(rows.length>=80)return tell('Binder is full. Remove a card first.');
+        write('plusCards',[row,...rows]);tell('Saved to local binder');
+      }),button('Binder',()=>route('#binder'))));
+    }
+    const movie=button('Export motion poster',async()=>{
+      movie.disabled=true;movie.textContent='Recording…';
+      try{await lockerFilm([...chosen].map(p=>lookWith(p.values).href),title.value,finish.value,download,tell);}
+      finally{movie.disabled=false;movie.textContent='Export motion poster';}
+    });
+    box.append(movie,desc('Video uses a simplified animated poster with up to 12 looks. Keep this tab open.'));
     box.append(desc('Locker fan edition · The grade, HP and moves are decorative. No third-party certification.'),frame,book?group(play,button('Next',next),speed,save):group(save),desc('HTML export includes the selected appearances. Images may require an internet connection.'));
     if(book){
       box.append(head('Select in playback order'));
@@ -553,7 +585,7 @@ function installStudio(ctx){
         box.append(field(p.name,check));
       }
     }
-    refresh=()=>{fits[0].values=valueMap();draw();};draw();return stop;
+    refresh=()=>{fits[opened?1:0].values=valueMap();draw();};draw();return stop;
   }
   function research(box){
     const source=el('a','','JoshCheek / bitmoji.json ↗');source.href='https://github.com/JoshCheek/bitmoji/blob/master/bitmoji.json';source.target='_blank';source.rel='noopener noreferrer';
@@ -941,7 +973,8 @@ function installStudio(ctx){
   }
   function photo(box){
     const canvas=el('canvas','artboard'),c=canvas.getContext('2d');
-    const format=select({square:'Profile · 1080 × 1080',story:'Story · 1080 × 1920',banner:'Banner · 1500 × 500',card:'Outfit card',pair:'Before & after',custom:'Custom size'},'Layout');
+    const format=select({magazine:'Magazine',record:'Album cover',instant:'Instant print',passport:'ID portrait',square:'Profile · 1080 × 1080',story:'Story · 1080 × 1920',banner:'Banner · 1500 × 500',card:'Outfit card',pair:'Before & after',custom:'Custom size'},'Layout');
+    const caption=input('text','LOCKER','Cover title');caption.maxLength=30;
     const width=input('number',1080,'Width'),height=input('number',1080,'Height');
     const dimensions=group(field('Width',width),field('Height',height));
     const background=input('color','#24252a','Background'),transparent=input('checkbox','','Transparent');
@@ -960,7 +993,7 @@ function installStudio(ctx){
     upload.onchange=async()=>{try{wall=await local(upload);paint();}catch{tell('Choose an image up to 12 MB.');}};
     fallback.onchange=async()=>{try{avatar=await local(fallback);status.textContent='Using your local image.';paint();}catch{tell('Could not open image.');}};
     function paint(){
-      const sizes={square:[1080,1080],story:[1080,1920],banner:[1500,500],card:[1080,1350],pair:[1600,1000]};
+      const sizes={magazine:[1080,1440],record:[1080,1080],instant:[1080,1310],passport:[700,900],square:[1080,1080],story:[1080,1920],banner:[1500,500],card:[1080,1350],pair:[1600,1000]};
       dimensions.hidden=format.value!=='custom';
       const clamp=v=>Math.max(128,Math.min(3072,Math.floor(Number(v)||1080)));
       const [w,h]=sizes[format.value]||[clamp(width.value),clamp(height.value)];
@@ -997,12 +1030,20 @@ function installStudio(ctx){
           entries(valueMap()).filter(([k,id])=>garment.test(k)&&!k.includes('tone')&&id>=0).slice(0,12).forEach(([k,id],i)=>c.fillText(words(k)+' #'+id,40+i%2*510,h-185+Math.floor(i/2)*32,490));
         }
       }
+      if(avatar&&['magazine','record','instant','passport'].includes(format.value)){
+        c.save();c.textAlign='center';c.fillStyle='#fff';c.strokeStyle='#fff';
+        if(format.value==='instant'){c.lineWidth=78;c.strokeRect(0,0,w,h);c.fillRect(0,h-220,w,220);c.fillStyle='#151515';c.font='italic 64px Georgia';c.fillText(caption.value,w/2,h-85,w*.9);}
+        if(format.value==='magazine'){c.font='900 200px Arial';c.fillText(caption.value,w/2,190,w*.94);c.font='700 32px monospace';c.fillText('THE STYLE ISSUE   /   '+serial(valueMap()),w/2,h-54);}
+        if(format.value==='record'){c.fillStyle='#101012';c.fillRect(0,h-150,w,150);c.fillStyle='#fff';c.font='bold 70px Arial';c.fillText(caption.value,w/2,h-50,w*.9);}
+        if(format.value==='passport'){c.lineWidth=10;c.strokeRect(16,16,w-32,h-32);}
+        c.restore();
+      }
       save.disabled=!avatar||(pair&&!original);
     }
     const save=button('Export PNG',()=>canvas.toBlob(blob=>blob?download('locker-'+format.value+'.png',blob):tell('Export unavailable.')),'primary');
-    for(const n of [format,width,height,lighting,background,gradient,endColour,transparent,zoom,x,y,blur])n.oninput=paint;
+    for(const n of [caption,format,width,height,lighting,background,gradient,endColour,transparent,zoom,x,y,blur])n.oninput=paint;
     const source=el('a','filter','Open source image');source.href=img.src;source.target='_blank';source.rel='noreferrer';
-    box.append(canvas,status,group(format,lighting),dimensions,group(field('Background',background),field('Gradient',gradient),field('End colour',endColour),field('Transparent',transparent)),field('Scale',zoom),field('Horizontal',x),field('Vertical',y),field('Local background',upload),field('Background blur',blur),field('Use local avatar image',fallback),group(save,source));
+    box.append(canvas,status,group(format,lighting),field('Cover title',caption),dimensions,group(field('Background',background),field('Gradient',gradient),field('End colour',endColour),field('Transparent',transparent)),field('Scale',zoom),field('Horizontal',x),field('Vertical',y),field('Local background',upload),field('Background blur',blur),field('Use local avatar image',fallback),group(save,source));
     paint();
     const image=async url=>{const r=await fetch(url,{credentials:'omit',cache:'force-cache'});if(!r.ok)throw Error();return createImageBitmap(await r.blob());};
     const url=img.src;
@@ -1014,6 +1055,7 @@ function installStudio(ctx){
     }).catch(()=>{if(!avatar)status.textContent='The renderer did not provide an editable image. Open the source and load a saved image locally.';});
     return ()=>{active=false;avatar?.close();wall?.close();if(original!==avatar)original?.close();};
   }
+  const plus=plusSuite(ctx,{group,head,desc,field,input,select,preview,stage,valueMap,palette,serial,looksList,allRows,day,request,garment});
   let mutation,appearance,cleanup;
   function render(name){
     refresh=null;
@@ -1022,6 +1064,7 @@ function installStudio(ctx){
     for(const [key] of entries(names))if(key!==name)sections[key].replaceChildren();
     if(!Object.hasOwn(names,name))return;
     const box=sections[name];box.replaceChildren(el('p','tag','Locker / 04'),el('h2','',names[name]));
+    if(Object.hasOwn(extras,name)){cleanup=plus.render(name,box);return;}
     if(Object.hasOwn(pages,name)){cleanup=pages[name](box);return;}
     if(['home','journal','wishlist'].includes(name))return personal[name](box);
     if(Object.hasOwn(discovery,name)){

@@ -7,6 +7,7 @@ const path = require('path');
 const { parseChanges, fetchAvatar, saveAvatar } = require('./bitmoji');
 
 const security = require('./security');
+const extras=require('./extras-server');
 const SESSION_MS = 8 * 60 * 60 * 1000;
 const MAX_FAILS = 10;
 const FAIL_WINDOW_MS = 15 * 60 * 1000;
@@ -29,7 +30,7 @@ const previewUrl = ({ gender, style, option_ids }) => {
 // Only the fitting room uses the editor. Keep preferences on every page.
 const readScript = name => fs.readFileSync(path.join(__dirname, name), 'utf8');
 const SHARED = [readScript('motion.js'),readScript('locker.js')].join('\n;\n');
-const EDITOR = [SHARED, readScript('outfits.js'), readScript('collection.js'), readScript('wardrobe.js'), readScript('mutation.js'), readScript('appearance.js'), readScript('discover.js'), readScript('studio.js'), readScript('client.js')].join('\n;\n');
+const EDITOR = [SHARED, readScript('outfits.js'), readScript('collection.js'), readScript('wardrobe.js'), readScript('mutation.js'), readScript('appearance.js'), readScript('discover.js'), readScript('extras.js'), readScript('studio.js'), readScript('client.js')].join('\n;\n');
 const SCRIPT_HASHES = [SHARED, EDITOR].map(script => "'sha256-" + sha(script).toString('base64') + "'").join(' ');
 // Known item IDs, keyed by "gender-style".
 const CATALOG = require('./catalog.json');
@@ -87,7 +88,7 @@ const note = message => message ? `<p class="msg${/^(Bitmoji confirms|Token save
 
 const page = (body, { narrow = false, editor = false, action = '' } = {}) => `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 40 40%27%3E%3Crect width=%2740%27 height=%2740%27 rx=%278%27/%3E%3Cpath fill=%27white%27 d=%27M13 6h8l-7 21h15l-3 7H4zM25 6h8l-5 16h-8z%27/%3E%3C/svg%3E"><title>Locker · Bitmoji studio</title><meta name="description" content="A private panel for changing the item IDs on your own Bitmoji.">
-<style>${CSS}\n.panel:has(#finds:target) nav a[href="#finds"]{color:var(--accent);border-color:currentColor}</style></head><body>
+<link rel="manifest" href="/app.webmanifest"><link rel="apple-touch-icon" href="/locker-192.png"><meta name="theme-color" content="#0b0b0d"><style>${CSS}\n.panel:has(#finds:target) nav a[href="#finds"]{color:var(--accent);border-color:currentColor}</style></head><body>
 <header class="top"><div class="top-in"><h1><svg viewBox="0 0 36 32" width="36" height="32" fill="currentColor" aria-hidden="true"><path d="M10 2h9l-8 21h10l-3 7H0zm13 0h9l-6 17h-9zm3 21h9l-3 7h-9z"/></svg>LOCKER</h1><span class="brand">Studio / 10</span>${action}</div></header>
 <main${narrow ? ' class="narrow"' : ''}>
 ${body}</main><script>${editor ? EDITOR : SHARED}</script></body></html>`;
@@ -393,7 +394,7 @@ ${state.token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) : ''
 
   const send = (res, status, html, extra = {}) => {
     const auth=sessions.get(sessionId(res.req));
-    if(auth && html.startsWith('<!doctype html>')){
+    if(auth && typeof html==='string' && html.startsWith('<!doctype html>')){
       const hidden='<input type="hidden" name="_csrf" value="'+auth.csrf+'">';
       html=html.replace('<head>','<head><meta name="csrf" content="'+auth.csrf+'">')
         .replace(/<form\b[^>]*method="post"[^>]*>/g,tag=>tag+hidden);
@@ -406,7 +407,7 @@ ${state.token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) : ''
       'X-Frame-Options':'DENY',
       'Content-Type': 'text/html; charset=utf-8',
       'Cache-Control': 'no-store',
-      'Content-Security-Policy': `default-src 'none'; img-src ${PREVIEW} data:; connect-src 'self' ${PREVIEW}; script-src ${SCRIPT_HASHES}; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
+      'Content-Security-Policy': `default-src 'none'; worker-src 'self'; manifest-src 'self'; img-src 'self' ${PREVIEW} data:; connect-src 'self' ${PREVIEW}; script-src ${SCRIPT_HASHES}; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
       'Referrer-Policy': 'same-origin',
       'X-Content-Type-Options': 'nosniff',
       ...extra,
@@ -430,6 +431,7 @@ ${state.token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) : ''
 
   async function handle(req, res) {
     const path = req.url.split('?')[0];
+    if(req.method==='GET'&&extras.serve(path,res,send,esc,previewUrl))return;
     if(req.method==='POST'){
       const host=process.env.RAILWAY_PUBLIC_DOMAIN || req.headers.host;
       const source=req.headers.origin;
@@ -492,9 +494,10 @@ ${state.token ? `${picker}${avatar ? scanFinds(avatar) + savedLooks(avatar) : ''
     }
 
     if (!signedIn(req)) return send(res, 401, loginForm('Please sign in.'));
-    const form = await readForm(req);
+    const form = await readForm(req,path==='/editions'?48000:10000);
 
     if(!guard(req,form))return send(res,403,page('<a href="/">Session changed. Reload Locker.</a>'));
+    if(path==='/editions'&&req.method==='POST')return extras.share(form,res,send);
     if(path.startsWith('/security/'))return changeAccess(req,res,path,form);
     if(path==='/backups'){
       if(form.get('action')==='pin'){

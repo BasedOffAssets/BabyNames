@@ -48,7 +48,7 @@ export function foilStock(set,number,svg){
     c.fillStyle=accent;
     c.font="bold 16px monospace";
     c.fillText("LKR®   /   EDITIONS",25,85);
-    c.fillText("0"+(number+1)+" / 04",304,85);
+    c.fillText(String(number+1).padStart(2,"0")+" / 76",304,85);
     c.save();c.translate(200,196);c.transform(1,0,-.14,1,0,0);c.textAlign="center";
     type(name.toUpperCase(),0,5,105,ink);
     type(name.toUpperCase(),0,0,105,accent);

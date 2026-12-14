@@ -399,8 +399,64 @@
       else if (!e.repeat) record();
     };
   }
-  form.addEventListener("submit", (e) => {
-    if (submit.disabled) e.preventDefault();
+  let waiting = false;
+  form.addEventListener("submit", async (e) => {
+    if (submit.disabled || waiting) {
+      e.preventDefault();
+      return;
+    }
+    if (setup || reduced.matches || !window.fetch) return;
+    e.preventDefault();
+    const body = new URLSearchParams(new FormData(form));
+    waiting = true;
+    submit.disabled = true;
+    const status = document.createElement("p");
+    status.setAttribute("role", "status");
+    status.className = "entryStatus";
+    form.querySelector(".entryStatus")?.remove();
+    submit.after(status);
+    status.textContent = "Signing in…";
+    try {
+      const res = await fetch(form.action, {
+        method: "POST",
+        headers: { Accept: "application/json" },
+        body,
+        signal:
+          typeof AbortSignal.timeout === "function"
+            ? AbortSignal.timeout(25000)
+            : undefined,
+      });
+      if (!res.ok) {
+        status.textContent =
+          res.status === 429
+            ? "Too many attempts. Please wait before trying again."
+            : res.status === 401
+              ? "Sign-in failed. Check your details and try again."
+              : "Something went wrong. Try again.";
+        if (active) mode(true);
+        return;
+      }
+      const { destination } = await res.json();
+      password.value = "";
+      if ($("#code")) $("#code").value = "";
+      status.textContent = "Opening Locker…";
+      document.body.classList.add("opening");
+      document.querySelector("main").inert = true;
+      if (
+        document.querySelector(".artwork aside").getBoundingClientRect().top < 0
+      )
+        window.scrollTo(0, 0);
+      await new Promise((done) => setTimeout(done, 1160));
+      location.replace(destination);
+    } catch {
+      status.textContent =
+        "Could not finish signing in. Reload Locker to check your connection.";
+    } finally {
+      if (!document.body.classList.contains("opening")) {
+        waiting = false;
+        draw();
+      }
+    }
   });
   window.addEventListener("pageshow", (e) => {
     if (e.persisted) mode(enabled || setup);

@@ -1,4 +1,6 @@
 "use client";
+import { usePeek } from "./peek";
+import { dailyPicks } from "./daily";
 import { forStyle, variants } from "./palette";
 import { Closet } from "./closet-view";
 import type { Scan, Piece } from "./closet";
@@ -222,7 +224,6 @@ export default function Locker() {
     file = useRef<HTMLInputElement>(null);
   const v = s.v,
     locks = s.locks,
-    hero = presets[drop],
     current: Look = {
       name:
         s.saved.find((a) => canon(a.v) === canon(v))?.name ||
@@ -240,6 +241,19 @@ export default function Locker() {
       ) as typeof catalog,
     [s.extra],
   );
+  const peek = usePeek(
+    v,
+    locks,
+    JSON.stringify([page, modal, cat, filter, folder, q, order, colour, dense]),
+  );
+  const day = deck.day;
+  const picks = useMemo(
+    () => dailyPicks(day, s, all, v, deck.today?.colors[0], live.discoveries),
+    [day, s.stars, s.saved, s.recent, locks, all, v, deck.today],
+  );
+  useEffect(() => D(1), [day]);
+  const index = (drop - 1) % picks.length,
+    hero = picks[index];
   const fits = s.saved.length ? s.saved : presets;
   useEffect(() => {
     if (!wide) return;
@@ -352,7 +366,7 @@ export default function Locker() {
     };
     hash();
     start(true);
-    D(1 + (Math.floor(Date.now() / 86400000) % 5));
+
     window.addEventListener("hashchange", hash);
     return () => window.removeEventListener("hashchange", hash);
   }, []);
@@ -748,9 +762,10 @@ export default function Locker() {
                 <Art v={s.history[0].v} r={rot} />
               </div>
             )}
-            <Art v={v} r={rot} eager />
+            <Art v={peek.fit || v} r={rot} eager />
           </div>
         </div>
+        {peek.fit && <span className="peekTag">Preview</span>}
         <div className="cameraBar">
           {[RotateCcw, Minus, Plus, RotateCw].map((Icon, i) => (
             <button
@@ -901,6 +916,7 @@ export default function Locker() {
             </button>
           )}
         </div>
+        <p className="peekHint">Hover or hold to preview · Tap to try on</p>
         <div
           className={
             "items " + (dense ? "compact " : "") + (vault ? "vaultGrid" : "")
@@ -936,11 +952,14 @@ export default function Locker() {
               <div className={"tile " + (active ? "on" : "")} key={t}>
                 <button
                   className="pick"
+                  {...peek.bind(k, id)}
                   draggable={!vault}
-                  onDragStart={(e) =>
-                    e.dataTransfer.setData("application/x-locker", t)
-                  }
-                  onClick={() => {
+                  onDragStart={(e) => {
+                    peek.clear();
+                    e.dataTransfer.setData("application/x-locker", t);
+                  }}
+                  onClick={(e) => {
+                    if (peek.consume(e.detail)) return;
                     choose(k, id);
                     if (vault) {
                       if (Object.hasOwn(names, k)) C(k);
@@ -1276,7 +1295,7 @@ export default function Locker() {
       </>
     );
   }
-  function gallery(list: Look[], editable = false) {
+  function gallery(list: (Look & { reason?: string })[], editable = false) {
     return (
       <div className="posters">
         {list.map((l, i) => (
@@ -1322,6 +1341,7 @@ export default function Locker() {
                 </button>
               )}
             </div>
+            {l.reason && <small className="pickReason">{l.reason}</small>}
             {editable && <OutfitNotes key={dna(l.v)} look={l} />}
           </article>
         ))}
@@ -1329,21 +1349,6 @@ export default function Locker() {
     );
   }
   function home() {
-    const liked = s.stars.map((t) => t.split(":")[0]);
-    const score = (look: Look) =>
-      Object.entries(look.v).reduce(
-        (n, [k, id]) =>
-          n +
-          (s.stars.includes(tag(k, id))
-            ? 6
-            : liked.includes(k) && id === v[k]
-              ? 1
-              : 0),
-        0,
-      );
-    const recommended = [...presets]
-      .filter((l) => canon(l.v) !== canon(v))
-      .sort((a, b) => score(b) - score(a))[0];
     return (
       <>
         <div className="row intro">
@@ -1424,9 +1429,11 @@ export default function Locker() {
             <div className="row">
               <b>
                 <Sparkles />
-                Daily rotation
+                Made for you
               </b>
-              <span className="micro">0{drop} / 05</span>
+              <span className="micro">
+                0{index + 1} / 0{picks.length}
+              </span>
             </div>
             <div className="disk">
               <div className="sun" />
@@ -1439,13 +1446,15 @@ export default function Locker() {
                 <Art v={hero.v} eager />
               </motion.div>
             </div>
-            <div className="dailyArrows">
+            <div className="dailyArrows" hidden={picks.length < 2}>
               {[ChevronLeft, ChevronRight].map((Ic, i) => (
                 <button
                   key={i}
                   aria-label={i ? "Next fit" : "Previous fit"}
                   className="circle"
-                  onClick={() => D(((drop + (i ? 5 : 3)) % 5) + 1)}
+                  onClick={() =>
+                    D(((index + (i ? 1 : picks.length - 1)) % picks.length) + 1)
+                  }
                 >
                   <Ic />
                 </button>
@@ -1453,7 +1462,7 @@ export default function Locker() {
             </div>
             <div className="row dailyTitle">
               <div>
-                <span className="micro">Stylist pick</span>
+                <span className="micro">{hero.reason}</span>
                 <h2>{hero.name}</h2>
               </div>
               <button className="round" onClick={() => restore(hero)}>
@@ -1464,7 +1473,7 @@ export default function Locker() {
         </div>
         <div className="row subhead">
           <h2>
-            The lineup<span>.</span>
+            Today’s lineup<span>.</span>
           </h2>
           <button
             onClick={() => {
@@ -1475,14 +1484,22 @@ export default function Locker() {
             Open lookbook <MoveRight />
           </button>
         </div>
-        {gallery([...s.saved, ...presets.slice(1)].slice(0, 5))}
-        {s.stars.length > 0 && (
+        {gallery(picks)}
+        {s.saved.length > 0 && (
           <div className="suggest row">
-            <div>
-              <strong>Style pick · {recommended.name}</strong>
-              <p>Based on your favourite pieces and current layers</p>
+            <div style={{ minWidth: 0 }}>
+              <strong>Back to your saved fit</strong>
+              <p
+                style={{
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {s.saved[0].name}
+              </p>
             </div>
-            <button className="round" onClick={() => restore(recommended)}>
+            <button className="round" onClick={() => restore(s.saved[0])}>
               Try on <ArrowUpRight />
             </button>
           </div>
@@ -2217,6 +2234,7 @@ export default function Locker() {
   }
   return (
     <MotionConfig reducedMotion="user">
+      {peek.bubble}
       <header>
         <div className="wrap mast">
           <button className="brand" onClick={() => go("Home")}>

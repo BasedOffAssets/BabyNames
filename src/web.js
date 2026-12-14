@@ -485,6 +485,12 @@ function startWeb({ password, port, state, persist, store }) {
       csrf: security.random(),
       attempts: [],
     });
+    if (req.url === "/login" && req.headers.accept === "application/json") {
+      return send(res,200,JSON.stringify({destination:location}),{
+        "Content-Type":"application/json",
+        "Set-Cookie":cookie(id,SESSION_MS/1000)
+      });
+    }
     return send(res, 303, "", {
       Location: location,
       "Set-Cookie": cookie(id, SESSION_MS / 1000),

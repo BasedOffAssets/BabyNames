@@ -7,7 +7,7 @@ const path = require("node:path");
 const bundle = esbuild.buildSync({
   stdin: {
     contents:
-      'export * from "./model";export * from "./sync";export {delta} from "./account"',
+      'export * from "./daily";export * from "./model";export * from "./sync";export {delta} from "./account"',
     resolveDir: path.resolve(__dirname, "../studio"),
   },
   platform: "node",
@@ -83,4 +83,41 @@ test("Broken local cache does not prevent loading server favourites", () => {
     cache = value;
     assert.deepEqual(hydrate(store).stars, collection.stars);
   }
+});
+
+test("Daily styling uses personal pieces, stays stable and refreshes with the day", () => {
+  const { dailyPicks, canon } = api.exports;
+  const wardrobe = {
+    top: [61, 179, 304],
+    bottom: [114, 116, 134, 362, 683],
+    footwear: [468, 745],
+    hat: [1, 2, 3],
+  };
+  const prefs = {
+    ...store,
+    stars: ["top:61"],
+    saved: [{ v: { bottom: 683 } }],
+    recent: ["footwear:745"],
+  };
+  const base = { ...initial, hair: 50, footwear: 468 };
+  const looks = (date, p = prefs) =>
+    dailyPicks(date, p, wardrobe, base, "#ccff00", { hat: [2] });
+  const today = looks("2026-12-14");
+  assert.deepEqual(today, looks("2026-12-14"));
+  assert.equal(new Set(today.map((l) => canon(l.v))).size, 5);
+  assert.equal(today[0].v.top, 61);
+  assert.equal(today[0].color, "#ccff00");
+  assert.equal(today[1].v.bottom, 683);
+  assert.equal(today[2].v.footwear, 745);
+  assert.equal(today[3].v.hat, 2);
+  assert.notDeepEqual(
+    today.map((l) => l.v),
+    looks("2026-12-15").map((l) => l.v),
+  );
+  assert.ok(
+    looks("2026-12-14", { ...prefs, locks: ["top"] }).every(
+      (l) => l.v.top === 304 && l.v.hair === 50,
+    ),
+  );
+  assert.ok(looks("2026-12-14", store).length > 1);
 });

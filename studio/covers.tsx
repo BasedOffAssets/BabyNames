@@ -23,7 +23,16 @@ function shuffle() {
   return a;
 }
 const num = (n: number) => String(n).padStart(2, "0");
+const calendar = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Europe/London",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+const londonDay = () =>
+  calendar.format(new Date()).split("/").reverse().join("-");
 export function useCovers() {
+  const [day, setDay] = useState(londonDay);
   const [order] = useState(shuffle),
     [at, set] = useState(0),
     [angle, pose] = useState<number | null>(null);
@@ -31,21 +40,16 @@ export function useCovers() {
   useEffect(() => {
     let busy = false,
       dead = false;
-    const calendar = new Intl.DateTimeFormat("en-GB", {
-      timeZone: "Europe/London",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    });
     let nextAttempt = 0,
       backoff = 30000;
     async function check() {
+      const today = londonDay();
+      setDay(today);
       if (
         busy ||
         Date.now() < nextAttempt ||
         document.hidden ||
-        calendar.format(new Date()).split("/").reverse().join("-") ===
-          prints[0]?.date
+        today === prints[0]?.date
       )
         return;
       busy = true;
@@ -110,6 +114,8 @@ export function useCovers() {
   } as CSSProperties;
   return {
     id,
+    day,
+    today: prints[0]?.date === day ? prints[0] : undefined,
     edition: daily
       ? new Date(daily.date + "T12:00:00Z")
           .toLocaleDateString("en-GB", {

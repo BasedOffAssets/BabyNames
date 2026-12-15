@@ -1,5 +1,5 @@
 import {sets,serial,slot,layers,groupOf,groups,formats} from "./series";
-const frames=["Gold","Platinum","Obsidian"],inks=["#ffd575","#cef1ff","#c19bf9"];
+const frames=["Gold","Platinum","Obsidian","Crystal","Black Diamond","Rose Gold","Titanium","Carbon Fibre","Iridescent","Frosted Glass","Holographic Rainbow"],inks=["#ffd575","#cef1ff","#c19bf9","#cbffff","#a4adc4","#ffb59e","#aabdd6","#a1a9ac","#9bffee","#ebf9ff","#ff97ea"];
 const code=()=>"LKR-"+Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>n.toString(16).padStart(2,"0")).join("").toUpperCase();
 const esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const button=(key,name)=>`<button data-lab="${key}">${name}</button>`;
@@ -39,7 +39,7 @@ if(typeof window!=="undefined"){
 export function lab({merge,ui,data,opened,stars,owned,options,storageKey,cardName,portrait,go,save,printInfo,changePage,inspectCard,close,fx,catalog,label}){
  const p=prefs(),cases=data.cases||={},dates=data.dates||{};
  data.cases=cases;data.dates=dates;
- let current=0,draft,tab="Showcase",a=0,b=1,remote,query="",page=0;
+ let current=0,draft,tab=options.grading?"Choose":"Showcase",a=0,b=1,remote,query="",page=0;
  const looks=options.looks||[];
  const msg=t=>{const el=ui.querySelector(".lab output");if(el)el.textContent=t};
  const local=()=>JSON.stringify({packs:[...opened],room:JSON.parse(localStorage.getItem(storageKey+".room")||"{}")});
@@ -74,7 +74,7 @@ export function lab({merge,ui,data,opened,stars,owned,options,storageKey,cardNam
  }
  function begin(n){
    if(!opened.has(Math.floor(n/10)))return;
-   current=n;draft={frame:0,grade:10,title:label(slot(id(n)),id(n)).slice(0,32),sign:"",code:code(),...cases[n]};
+   current=n;draft={design:0,frame:0,grade:10,title:label(slot(id(n)),id(n)).slice(0,32),sign:"",code:code(),...cases[n]};
    tab="Grade";go("lab");
  }
  function gallery(list){
@@ -82,8 +82,11 @@ export function lab({merge,ui,data,opened,stars,owned,options,storageKey,cardNam
  }
  function grade(){
   if(!draft)return "";
-  return `<div class="work"><div class="plinth"><div class="case" style="--metal:${inks[draft.frame]}"><div class="caseHead"><strong>LOCKER / ${serial(current)}</strong><b></b><small>${draft.code}</small></div><div class="art">${portrait(current)}<i></i></div><small></small></div></div>
+  return `<div class="work"><div class="plinth bench"><div class="case" style="--metal:${inks[draft.frame]}"><div class="lid"></div><div class="caseHead"><strong>LOCKER / ${serial(current)}</strong><b></b><small>${draft.code}</small></div><div class="art">${portrait(current)}<i></i></div><small></small></div></div>
   <div class="editor"><h2>${issue(current)} · #${id(current)}</h2><p>Personal edition · Decorative grading</p>
+  <label>Inspection light<input id="lamp" type="range" min="0" max="100" value="36"></label>
+  <label>Elevation<input id="pitch" type="range" min="-30" max="30" value="0"></label>
+  <label>Card template<select id="design">${["Orbit","Rose print","Blueprint"].map((x,i)=>`<option value="${i}" ${draft.design===i?"selected":""}>${x}</option>`).join("")}</select></label>
   <label>Engraving<input maxlength="32" id="engraving" value="${esc(draft.title)}"></label>
   <label>Signature<input maxlength="24" id="signature" value="${esc(draft.sign)}" placeholder="Optional initials"></label>
   <div class="roomTools">${frames.map((f,i)=>button("frame:"+i,f)).join("")}</div>
@@ -115,7 +118,7 @@ export function lab({merge,ui,data,opened,stars,owned,options,storageKey,cardNam
   const saved=owned().filter(n=>cases[n]),recent=Object.keys(dates).map(Number).filter(i=>opened.has(i)).sort((i,j)=>dates[j]-dates[i]).slice(0,3);
   const fav=owned().filter(n=>stars.has(n));
   return `<div class="roomTools">${button("create","Create a card")+button("binder","All prints")}</div>
-  <h2>Display case · ${saved.length}</h2>${saved.length?gallery(saved.slice(page*12))+"<div class=roomTools>"+(page?button("prev","Previous"):"")+(saved.length>(page+1)*12?button("next","Next"):"")+"</div>":"<p>Choose a collected print to create a signed edition.</p>"}
+  <h2>Display cabinet · ${saved.length}</h2>${saved.length?'<div class="cabinet">'+gallery(saved.slice(page*12))+'</div>'+"<div class=roomTools>"+(page?button("prev","Previous"):"")+(saved.length>(page+1)*12?button("next","Next"):"")+"</div>":"<p>Choose a collected print to create a signed edition.</p>"}
   <h2>Favourites</h2><div class="reel">${fav.length?fav.map(n=>`<button data-lab="inspect:${n}">${portrait(n)}${cardName(n)}</button>`).join(""):"<p>Tap the heart on a print to add it here.</p>"}</div>
   <h2>Recently discovered</h2>${recent.length?recent.map(i=>`<p>${sets[i][0]} · ${new Date(dates[i]).toLocaleDateString()}</p>`+gallery(range(i*10,10))).join(""):gallery(owned().slice(-6))+"<p>Discovery dates start with your next new pack.</p>"}`
  }
@@ -127,6 +130,8 @@ export function lab({merge,ui,data,opened,stars,owned,options,storageKey,cardNam
  function paint(){
   const box=q(".case");
   box.style.setProperty("--metal",inks[draft.frame]);
+  box.dataset.frame=String(draft.frame);box.dataset.design=String(draft.design||0);
+  ui.querySelectorAll('[data-lab^="frame:"]').forEach((b,i)=>b.setAttribute("aria-pressed",String(i===draft.frame)));
   q(".caseHead strong").textContent="LKR / "+serial(current)+" · "+draft.grade+"/10";
   q(".caseHead b").textContent=draft.title;
   q(".case i").textContent=draft.sign;
@@ -139,10 +144,14 @@ export function lab({merge,ui,data,opened,stars,owned,options,storageKey,cardNam
     q("#signature").oninput=e=>{draft.sign=e.target.value;paint()};
     q("#engraving").oninput=e=>{draft.title=e.target.value;paint()};
     const spin=q("#spin"),rotate=()=>{q(".case").style.transform="rotateY("+spin.value+"deg)";q(".case").style.backgroundPosition=(50+Number(spin.value)*.65)+"% 0"};
-    spin.oninput=rotate;
+    const pitch=q("#pitch"),lamp=q("#lamp"),box=q(".case");
+    const light=()=>{box.style.setProperty("--lamp",Math.min(115,Math.max(-15,+lamp.value-Number(spin.value)*.7))+"%");q(".bench").style.setProperty("--beam",lamp.value+"%")};
+    const adjust=()=>{rotate();box.style.transform+=" rotateX("+pitch.value+"deg)";light()};
+    q("#design").onchange=e=>{draft.design=Number(e.target.value);paint()};
+    spin.oninput=pitch.oninput=adjust;lamp.oninput=light;adjust();
     const base=q(".plinth");let start;
     base.onpointerdown=e=>{start=e.clientX-Number(spin.value)*2;base.setPointerCapture(e.pointerId)};
-    base.onpointermove=e=>{if(base.hasPointerCapture(e.pointerId)){spin.value=(e.clientX-start)/2;rotate()}};
+    base.onpointermove=e=>{if(base.hasPointerCapture(e.pointerId)){spin.value=(e.clientX-start)/2;adjust()}};
    }
    if(tab==="Find")q("#find").oninput=e=>{query=e.target.value;page=0;q("#results").innerHTML=search()};
    if(tab==="Compare"&&looks.length>=2){
@@ -167,6 +176,15 @@ export function lab({merge,ui,data,opened,stars,owned,options,storageKey,cardNam
     close(true);options.wear(ids)
   }
   if(op==="save"){
+   const box=q(".case"),serialBefore=draft.code;
+   if(box&&!options.quiet&&!matchMedia("(prefers-reduced-motion:reduce)").matches){
+     box.classList.add("seal");
+     box.closest(".work").querySelectorAll("button,input,select").forEach(el=>el.disabled=true);
+     box.scrollIntoView({block:"center",behavior:"smooth"});
+     await new Promise(done=>setTimeout(done,1750*(options.pace||1)));
+     if(!box.isConnected||draft.code!==serialBefore)return;
+     box.closest(".work").querySelectorAll("button,input,select").forEach(el=>el.disabled=false);
+   }
    cases[current]={...draft};if(!save())throw Error();tab="Showcase";page=Math.floor(owned().filter(n=>cases[n]).indexOf(current)/12);refresh();msg("Sealed · "+draft.code);
   }
   if(op==="png"){
@@ -223,7 +241,7 @@ export function lab({merge,ui,data,opened,stars,owned,options,storageKey,cardNam
   return true;
  }
  function feedback(){
-   if(p.buzz)navigator.vibrate?.(12);
+   if(p.buzz||options.vibrate)navigator.vibrate?.(12);
    if(options.sound)fx();
  }
  function record(i){

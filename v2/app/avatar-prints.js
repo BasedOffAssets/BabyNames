@@ -42,11 +42,11 @@ export function avatarPrints({current,looks,catalog,locks,src,change,photo,color
      const blob=await photo(v,r);
      const img=new Image(),url=URL.createObjectURL(blob);
      try{img.src=url;await img.decode()}finally{URL.revokeObjectURL(url)}
-     const canvas=document.createElement("canvas");canvas.width=1500;canvas.height=2100;
-     const c=canvas.getContext("2d");
+     const canvas=document.createElement("canvas");const scale=seal?2:1;canvas.width=1500*scale;canvas.height=2100*scale;
+     const c=canvas.getContext("2d");c.scale(scale,scale);
      const [name,code,light,dark]=set;
      const g=c.createRadialGradient(750,940,60,750,980,1200);
-     g.addColorStop(0,dark);g.addColorStop(1,"#0c0d18");
+     g.addColorStop(0,seal?.design===1?"#933c58":seal?.design===2?"#13569b":dark);g.addColorStop(1,"#0c0d18");
      c.fillStyle=light;c.fillRect(0,0,1500,2100);c.fillStyle=g;c.fillRect(24,24,1452,2052);
      c.save();c.beginPath();c.rect(24,24,1452,2052);c.clip();
      c.strokeStyle="#ffffff38";c.lineWidth=4;
@@ -58,7 +58,10 @@ export function avatarPrints({current,looks,catalog,locks,src,change,photo,color
      c.restore();c.textAlign="center";c.fillStyle="#fff";c.font="92px Anton, Impact, sans-serif";c.fillText(rarity.toUpperCase(),750,1875,1350);
      c.font="bold 43px monospace";c.fillStyle=light;c.fillText(format.toUpperCase()+"  /  "+ids.map(([k,n])=>k.toUpperCase()+" "+n).join(" + "),750,1995,1320);
      if(seal){
-       c.strokeStyle=seal.ink;c.lineWidth=38;c.strokeRect(19,19,1462,2062);
+       const rim=c.createLinearGradient(0,0,1500,2100);
+       const stops=seal.frame===10?["#ff95c5","#ffe292","#84ffda","#71beff","#d699ff"]:seal.frame===8?["#8fffd2","#daaaff","#ffffcb","#95efff"]:[seal.ink,"#ffffff","#383d4b",seal.ink,"#ffffff",seal.ink];
+       stops.forEach((col,n)=>rim.addColorStop(n/(stops.length-1),col));
+       c.strokeStyle=rim;c.lineWidth=38;c.strokeRect(19,19,1462,2062);
        c.fillStyle="#101117";c.fillRect(38,38,1424,205);c.fillRect(38,1765,1424,296);
        c.fillStyle=seal.ink;c.font="bold 58px monospace";c.fillText(seal.title,750,120,1310);
        c.font="bold 38px monospace";c.fillText(seal.metal+" "+seal.grade+"/10 / "+seal.code+" / "+serial,750,195,1320);

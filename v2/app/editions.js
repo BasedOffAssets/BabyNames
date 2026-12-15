@@ -60,7 +60,9 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
   const motionKey="locker.editions.motion";
   let fullMotion=true;
   try{fullMotion=(localStorage.getItem(motionKey)??(matchMedia("(prefers-reduced-motion: reduce)").matches||document.documentElement.dataset.speed==="low"?"gentle":"full"))!=="gentle"}catch{}
-  let opened = new Set(), persistent = true, audio, timer, page=album?"binder":"shelf", set=0, index=0;
+  if(options.quiet)fullMotion=false;
+  root.style.setProperty("--pace",String(options.pace??1));
+  let opened = new Set(), persistent = true, audio, timer, page=options.destination||(album?"binder":"shelf"), set=0, index=0;
   function read(){
     try { for(const n of JSON.parse(localStorage.getItem(storageKey)||"[]")) if(Number.isInteger(n) && sets[n]) opened.add(n); }
     catch { persistent=false; }
@@ -255,13 +257,13 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
     const pulling=drag?.active;
     let time=pulling?330:0,last=null,snapped=false,sounded=false;
     let awaiting=false;
-    timer=setTimeout(done,drag?12500:7200);
+    timer=setTimeout(done,(drag?12500:7200)*Math.max(1,options.pace||1));
     function frame(now){
       if(opening!==token)return;
       const dt=last===null?0:Math.min(now-last,60);
       last=now;
       if(drag?.active)time=330+990*drag.progress;
-      else time+=dt;
+      else time+=dt/(options.pace||1);
       const pull=Math.max(0,Math.min(1,(time-330)/990));
       const cut=drag?pull:Math.max(0,Math.min(1,pull+.017*Math.sin(pull*PI*8)*Math.sin(pull*PI)));
       const focus=smooth(0,400,time);

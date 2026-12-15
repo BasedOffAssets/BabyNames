@@ -91,12 +91,14 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
  function filtered(){
    return order.filter(n=>(!favOnly||stars.has(n))&&(filter<0||groupOf[Math.floor(n/10)]===filter));
  }
+ const capacity=()=>[4,6,9].includes(data.slots)?data.slots:9;
+ let lastPane="";
  function binder(){
-   const ids=filtered(),pages=Math.max(1,Math.ceil(ids.length/9));page=Math.min(pages-1,Math.max(0,page));
-   const content=ids.slice(page*9,page*9+9);
+   const ids=filtered(),pages=Math.max(1,Math.ceil(ids.length/capacity()));page=Math.min(pages-1,Math.max(0,page));
+   const content=ids.slice(page*capacity(),(page+1)*capacity());
    return '<main class="room bindPage"><div class="bindHead"><h1>Binder</h1><small>'+opened.size*10+' / '+total+'</small>'+
-    action("stars","♥ "+stars.size,'aria-pressed="'+favOnly+'" aria-label="Favourites"')+action("sort",arrange?"Done":"Arrange",'aria-pressed="'+arrange+'"')+action("custom","Design")+'</div>'+
-    '<div class="binding cover'+get('cover')+'" style="--sleeve:'+tints[get("sleeve")]+'"><div class="rings"></div><div class="leaves '+(turn>0?"nextPage":turn<0?"lastPage":"")+'">'+
+    action("stars","♥ "+stars.size,'aria-pressed="'+favOnly+'" aria-label="Favourites"')+action("sort",arrange?"Done":"Arrange",'aria-pressed="'+arrange+'"')+action("custom","Design")+action("slots",capacity()+" pockets")+'</div>'+
+    '<div class="binding slots'+capacity()+' cover'+get('cover')+'" style="--sleeve:'+tints[get("sleeve")]+'"><div class="rings"></div><div class="leaves '+(turn>0?"nextPage":turn<0?"lastPage":"")+'">'+
     (content.length?content.map(n=>tile(n,order.indexOf(n))).join(""):'<p class="emptyRoom">Star cards in Inspect to display them here.</p>')+
     '</div></div><div class="roomTools">'+action("prev","←",'aria-label="Previous page" '+(!page?"disabled":""))+
     '<select aria-label="Binder page" data-book="page">'+Array.from({length:pages},(_,i)=>'<option value="'+i+'" '+(page===i?"selected":"")+'>Page '+(i+1)+' / '+pages+'</option>').join("")+'</select>'+
@@ -139,6 +141,7 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
  }
  function pane(name,set){
    if(name==="lab")return studio.pane();
+   if(name!=="binder")lastPane=name;
    if(name==="series")return series();
    if(name==="binder")return binder();
    if(name==="inspect")return details();
@@ -154,7 +157,7 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
  function dispose(){cleanup?.();cleanup=null;rotator=null}
  function go(view){turn=0;selected=null;changePage(view)}
  function flipPage(step){
-   if(page+step<0||(page+step)*9>=filtered().length)return;
+   if(page+step<0||(page+step)*capacity()>=filtered().length)return;
    page+=step;turn=step;render();turn=0;
  }
  function swap(a,b){
@@ -183,6 +186,8 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
  }
  function mount(name,set){
    const root=ui.querySelector(".room");
+   if(name==="binder"&&lastPane!==name)root?.querySelector(".binding")?.classList.add("unfold");
+   lastPane=name;
    if(!root)return;
    if(name==="lab"){studio.mount();return}
    if(!persist)root.insertAdjacentHTML("afterbegin",'<p role="alert">Storage unavailable. Changes last for this session.</p>');
@@ -256,6 +261,7 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
    const {page:name,set}=readState();
    const [act,arg]=b.dataset.room.split(":"),v=Number(arg);
    if(hideClick){hideClick=false;return true}
+   if(act==="slots"){const first=page*capacity();data.slots=capacity()===9?4:capacity()===4?6:9;page=Math.floor(first/capacity());save();render()}
    if(act==="grade")studio.begin(inspect);
    if(act==="nav"){if(arg==="desk")deck=false;go(arg)}
    if(act==="pack")changePage("shelf",v);

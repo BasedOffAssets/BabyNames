@@ -1,10 +1,27 @@
 import { useState, useEffect, useRef, useMemo, type ReactNode } from "react";
 import {
   Shirt,
+  Backpack,
+  Glasses,
+  Scissors,
+  Smile,
+  CircleDot,
+  Blend,
+  ScanEye,
+  FileJson,
+  Layers3,
+  UserRound,
+  EyeClosed,
+  FolderHeart,
+  Aperture,
+  CopyPlus,
+  Rows3,
+  SwatchBook,
+  Trophy,
+  BadgeCheck,
+  BookOpen,
   ScanFace,
   Hash,
-  GalleryHorizontalEnd,
-  Layers,
   ArrowRight,
   ArrowUpRight,
   Lock,
@@ -157,7 +174,7 @@ function localState() {
 }
 const pages = ["Wardrobe", "Face studio", "Code index", "Looks", "Card room"];
 const routes = ["wardrobe", "studio", "vault", "looks", "collection"];
-const icons = [Shirt, ScanFace, Hash, GalleryHorizontalEnd, Layers];
+const icons = [Shirt, ScanFace, Hash, FolderHeart, Layers3];
 const wardrobes = [
   "hat",
   "outfit",
@@ -275,7 +292,7 @@ function Art({
       alt=""
       referrerPolicy="no-referrer"
       draggable={false}
-      key={reload}
+      key={url + "-" + reload}
       loading={priority ? "eager" : "lazy"}
       decoding="async"
       style={{ width: scale + "%", transform: "translate(-50%,-" + y + "%)" }}
@@ -381,6 +398,48 @@ function Colour({ value, on }: { value?: number; on: (n: number) => void }) {
     </form>
   );
 }
+function CategoryIcon({ kind }: { kind: string }) {
+  const paths: Record<string, string> = {
+    hat: "M3 14v-2a8 8 0 0 1 16 0v2M12 4V3M3 14l10-2 8 3c2 1 1 3-2 3l-9-2-6 1-1-3ZM13 12c0-4-1-6-3-8",
+    outfit:
+      "M2 5l5-2 2 2 2-2 5 2-2 4-2-1v6H6V8L4 9 2 5ZM15 12h5l2 9h-3l-2-5-2 5h-3z",
+    outerwear:
+      "M8 3h8l4 4 2 12-4 1-2-8v9H8v-9L6 20l-4-1L4 7l4-4ZM8 3l4 6 4-6M12 9v12",
+    bottom: "M6 3h12l2 18h-5l-3-11-3 11H4L6 3ZM6 7h12",
+    footwear:
+      "M2 12l2-5c3 2 6 2 8-1l4 5 5 2 1 2v3H2v-6ZM2 15h20M11 11l2-2M14 12l2-1",
+    sock: "M9 2h9v13l-9 6c-5 3-9-3-5-6l5-4zM9 6h9m-4 12q-1-5 4-6",
+  };
+  if (paths[kind])
+    return (
+      <svg
+        viewBox="0 0 24 24"
+        aria-hidden="true"
+        fill="none"
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d={paths[kind]} />
+      </svg>
+    );
+  const glyphs: Record<string, typeof Shirt> = {
+    glasses: Glasses,
+    top: Shirt,
+    hair: Scissors,
+    bag: Backpack,
+    pupil_tone: ScanEye,
+    eye: Eye,
+    eye_size: CircleDot,
+    eye_spacing: Blend,
+    eyelash: EyeClosed,
+    eye_details: Aperture,
+    face_lines: Rows3,
+    body: UserRound,
+  };
+  const Glyph = glyphs[kind] || (tone(kind) ? SwatchBook : Smile);
+  return <Glyph />;
+}
 function Switcher({
   items,
   value,
@@ -411,6 +470,9 @@ function Switcher({
             on(i);
           }}
         >
+          {(items === faces || items === wardrobes) && (
+            <CategoryIcon kind={i} />
+          )}
           {title(i)}
         </button>
       ))}
@@ -775,6 +837,7 @@ export default function Locker() {
       <article className={"tile" + (active ? " active" : "")} key={tag(x, n)}>
         <button
           className="product"
+          title={name + " · #" + n}
           aria-pressed={active}
           aria-label={"Try " + name + " " + n}
           disabled={!!dead}
@@ -839,14 +902,13 @@ export default function Locker() {
     const enlarged = (face && k !== "body") !== zoom;
     return (
       <section className={"stage scene" + room} aria-label="Your avatar">
-        <div className="sweep" />
-        <div className="orbit" />
-        <div className="plate" />
-        <div className="floor" />
+        <div className="location" aria-hidden="true" />
+        <div className="glow" aria-hidden="true" />
+        <div className="floor" aria-hidden="true" />
         <div className="line stageTitle">
           <b>
             <i />
-            {peek ? "COMPARING" : diff.length ? "DRAFT" : "ON BITMOJI"}
+            {peek ? "Comparing" : diff.length ? "In preview" : "On Bitmoji"}
           </b>
           <div className="row">
             <Icon
@@ -895,6 +957,11 @@ export default function Locker() {
           onPointerCancel={() => (drag.current = null)}
         >
           <Art v={peek || v} r={rotation} priority />
+          {!enlarged && (
+            <div aria-hidden="true" className="reflection">
+              <Art v={peek || v} r={rotation} />
+            </div>
+          )}
         </div>
         <div className="tools">
           <Icon name="Change lighting" onClick={() => O((room + 1) % 3)}>
@@ -936,13 +1003,23 @@ export default function Locker() {
           <Icon name="Rotate left" onClick={() => spin(-1)}>
             <RotateCcw />
           </Icon>
-          <span>{rotation * 45}°</span>
+          <div className="angle">
+            <div aria-hidden="true">
+              {Array.from({ length: 17 }, (_, i) => (
+                <i
+                  key={i}
+                  className={i === ((rotation + 4) % 8) * 2 ? "point" : ""}
+                />
+              ))}
+            </div>
+            <span>{rotation * 45}°</span>
+          </div>
           <Icon name="Rotate right" onClick={() => spin(1)}>
             <RotateCw />
           </Icon>
         </div>
         <div className="stageActions">
-          <button onClick={() => show("Save look")}>
+          <button className="hot" onClick={() => show("Save look")}>
             <BookmarkPlus /> Save look
           </button>
           <button onClick={() => show("Equipped IDs")}>
@@ -981,7 +1058,10 @@ export default function Locker() {
         )}
         <section className="panel">
           <div className="line">
-            <h1>{pages[pg]}</h1>
+            <div>
+              <span className="kicker">Avatar studio</span>
+              <h1>{pages[pg]}</h1>
+            </div>
             <div className="row">
               {lockButton(k)}
               <Icon
@@ -1063,7 +1143,7 @@ export default function Locker() {
                 "Worn",
                 "Recent",
                 "Imported",
-                ...Object.keys(s.folders).map((n) => "✦ " + n),
+                ...Object.keys(s.folders).map((n) => "› " + n),
               ].map((x) => (
                 <option key={x} value={x}>
                   {x === "All" ? "All items" : x}
@@ -1118,59 +1198,69 @@ export default function Locker() {
           ? 2147483647
           : Math.max(16777215, ...(all[idKey] || [])));
     return (
-      <section>
+      <section className="vault workspace">
         <div className="line">
-          <h1>Code index</h1>
+          <div>
+            <span className="kicker">Item library</span>
+            <h1>Code index</h1>
+          </div>
           <small>{codes.length} imported</small>
         </div>
-        <p>
-          Names from your code list. Preview and save support vary by avatar.
-          Two retired IDs are listed for reference.
-        </p>
-        <div className="row wrap">
-          <button onClick={() => show("Wardrobe file")}>
-            Load wardrobe JSON
-          </button>
-          <button
-            onClick={() => {
-              D("");
-              show("Import appearance");
+        <div className="consoleBox">
+          <div>
+            <h2>Try an item by ID</h2>
+            <p>
+              Preview a code on your avatar. Two retired items are listed for
+              reference only.
+            </p>
+            <div className="row wrap">
+              <button onClick={() => show("Wardrobe file")}>
+                <FileJson />
+                Load wardrobe JSON
+              </button>
+              <button
+                onClick={() => {
+                  D("");
+                  show("Import appearance");
+                }}
+              >
+                <CopyPlus />
+                Import L2 code
+              </button>
+            </div>
+          </div>
+          <form
+            className="codeForm"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (valid) inspect(idKey, +id);
             }}
           >
-            Import L2 code
-          </button>
+            <select
+              aria-label="ID category"
+              value={idKey}
+              onChange={(e) => K(e.target.value)}
+            >
+              {fields.map((x) => (
+                <option key={x} value={x}>
+                  {title(x)}
+                </option>
+              ))}
+            </select>
+            <input
+              aria-label="Item ID"
+              placeholder="Enter item ID"
+              inputMode="numeric"
+              value={id}
+              onChange={(e) => N(e.target.value.trim())}
+            />
+            <button className="hot" disabled={!valid}>
+              <Eye />
+              Preview ID
+            </button>
+          </form>
         </div>
-        <form
-          className="codeForm"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (valid) inspect(idKey, +id);
-          }}
-        >
-          <select
-            aria-label="ID category"
-            value={idKey}
-            onChange={(e) => K(e.target.value)}
-          >
-            {fields.map((x) => (
-              <option key={x} value={x}>
-                {title(x)}
-              </option>
-            ))}
-          </select>
-          <input
-            aria-label="Item ID"
-            placeholder="Enter item ID"
-            inputMode="numeric"
-            value={id}
-            onChange={(e) => N(e.target.value.trim())}
-          />
-          <button className="hot" disabled={!valid}>
-            <Eye />
-            Preview ID
-          </button>
-        </form>
-        <div className="line wrap">
+        <div className="line wrap vaultSearch">
           {query}
           <Switcher
             items={["All", "hat", "outfit", "top", "footwear", "glasses"]}
@@ -1201,9 +1291,12 @@ export default function Locker() {
     };
     const list = groups[focus];
     return (
-      <section>
+      <section className="book workspace">
         <div className="line">
-          <h1>Looks</h1>
+          <div>
+            <span className="kicker">Personal archive</span>
+            <h1>Looks</h1>
+          </div>
           <div className="row">
             <Icon
               name="Import appearance"
@@ -1229,6 +1322,26 @@ export default function Locker() {
             </button>
           </div>
         </div>
+        <div className="runway">
+          <div>
+            <small>ON THE RACK</small>
+            <h2>{diff.length ? "Your draft" : "Current look"}</h2>
+            <div className="row">
+              <button onClick={() => go("Wardrobe")}>
+                <Shirt /> Edit look
+              </button>
+              <button onClick={() => show("Equipped IDs")}>
+                <Hash />
+                Inspect
+              </button>
+            </div>
+          </div>
+          <div className="mannequins" aria-hidden="true">
+            {[7, 0, 1].map((r) => (
+              <Art key={r} r={r} v={v} />
+            ))}
+          </div>
+        </div>
         <Switcher
           items={[...Object.keys(groups), "Favourites"]}
           value={focus}
@@ -1252,7 +1365,7 @@ export default function Locker() {
               <article
                 key={i}
                 className={focus === "Cards" ? "mini" : ""}
-                style={{ "--ink": look.color || "#ff632f" } as any}
+                style={{ "--ink": look.color || "#65deff" } as any}
               >
                 <div className="shot">
                   <Art v={look.v} />
@@ -1315,33 +1428,50 @@ export default function Locker() {
         )}
         {!list && more(s.stars.length)}
         {list && !list.length && (
-          <button className="wide" onClick={() => J("Presets")}>
-            Explore studio presets <ArrowRight />
-          </button>
+          <div className="blank">
+            <FolderHeart />
+            <h3>
+              No{" "}
+              {focus === "History"
+                ? "edits yet"
+                : focus === "Cards"
+                  ? "portraits yet"
+                  : "saved looks yet"}
+            </h3>
+            <button onClick={() => J("Presets")}>
+              Explore studio presets <ArrowRight />
+            </button>
+          </div>
         )}
       </section>
     );
   }
   function roomPage() {
     return (
-      <section className="room">
+      <section className="room workspace">
         <div className="cover">
-          <img src="/star.webp" alt="Chrome Star in flight" />
-          <div>
-            <span className="kicker">LOCKER PRINTS / VOL. 03</span>
+          <div className="poster" aria-hidden="true">
+            <img src="/studio/airtime.webp" alt="" fetchPriority="high" />
+          </div>
+          <div className="copy">
+            <span className="kicker">After Hours · Series 03</span>
             <h1>Card room</h1>
             <p>
-              76 fixed sets. Ten prints per pack. Collect the pieces and try
-              them on your avatar.
+              76 sets. 760 prints. Open a pack and try on the pieces from each
+              card.
             </p>
             <div className="row wrap">
-              <button onClick={() => packs()}>
+              <button className="hot" onClick={() => packs()}>
                 Open packs <ArrowRight />
               </button>
-              <button onClick={() => packs(true)}>My binder</button>
+              <button onClick={() => packs(true)}>
+                <BookOpen />
+                My binder
+              </button>
             </div>
           </div>
         </div>
+        <h2 className="deskTitle">Collector’s desk</h2>
         <div className="stands">
           {["Portrait press", "Grading desk", "Awards"].map((x, i) => (
             <button
@@ -1352,15 +1482,18 @@ export default function Locker() {
                   : show("Portrait press")
               }
             >
-              <div className={"mock m" + i}>
+              <div aria-hidden="true" className={"mock m" + i}>
                 {i === 0 ? (
                   <div className="shot">
                     <Art v={v} />
                   </div>
                 ) : i === 1 ? (
-                  <b>10</b>
+                  <>
+                    <BadgeCheck />
+                    <b>10</b>
+                  </>
                 ) : (
-                  <img src="/studio/mark.svg" alt="" />
+                  <Trophy />
                 )}
               </div>
               <span>
@@ -1715,7 +1848,7 @@ export default function Locker() {
               e.preventDefault();
               const form = new FormData(e.currentTarget);
               const name = String(form.get("name")).trim() || "My look",
-                color = String(form.get("color") || "#ff6229");
+                color = String(form.get("color") || "#65deff");
               task(async () => {
                 if (card) {
                   if (
@@ -1758,7 +1891,7 @@ export default function Locker() {
                 <input
                   name="color"
                   type="color"
-                  defaultValue="#ff6a31"
+                  defaultValue="#65deff"
                   onChange={(e) =>
                     e.currentTarget.form
                       ?.querySelector<HTMLElement>(".print")
@@ -1908,7 +2041,7 @@ export default function Locker() {
                       <button
                         className="wide"
                         onClick={() => {
-                          apply(match(fit, fit[inkKey] ?? 0xff6622, locks));
+                          apply(match(fit, fit[inkKey] ?? 0x65deff, locks));
                           close();
                         }}
                       >
@@ -1979,10 +2112,14 @@ export default function Locker() {
   return (
     <>
       <header className="top">
-        <div className="shell line">
-          <button className="brand" onClick={() => go("Wardrobe")}>
+        <div className="dock">
+          <button
+            className="brand"
+            aria-label="Locker"
+            onClick={() => go("Wardrobe")}
+          >
             <img src="/studio/mark.svg" width={35} alt="" />
-            Locker<sup>3.0</sup>
+            <span>LOCKER</span>
           </button>
           <nav>
             {pages.map((name, i) => {

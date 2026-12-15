@@ -183,7 +183,7 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
   function stockFor(i){
     if(!stocks.has(i)){
       if(stocks.size>2)stocks.delete(stocks.keys().next().value);
-      try{stocks.set(i,foilStock(sets[i],i,cover(i)))}
+      try{stocks.set(i,foilStock(sets[i],i))}
       catch{return null}
     }
     return stocks.get(i);
@@ -202,7 +202,8 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
       obj.classList.add("printed");
       }catch{obj.classList.remove("printed")}
     };
-    if(stock.art.complete)paint();
+    // A cached image can report complete before its load handler prints the artwork.
+    if(stock.ready)paint();
     else stock.art.addEventListener("load",paint,{once:true});
   }
   function open(drag=null,manual=false){
@@ -362,9 +363,9 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
   }
   function wrapper(i){
     const [title,caption,,,items]=sets[i];
-    return `<div class="surface" style="${theme(i)}"><div class="print"><b>LKR® <span>${num(i)}/76</span></b>
+    return `<div class="surface" style="${theme(i)}"><div class="print"><b>LKR <span>${num(i)}/76</span></b>
       <strong>${title}</strong><i></i><div class="art">${cover(i)}</div>
-      <div class="bottom"><em>${caption}</em><small>10 accessories + 2 inserts</small></div></div></div>`;
+      <div class="bottom"><em>${caption}</em><small>10 prints + 2 inserts</small></div></div></div>`;
   }
   function shelf(){
     const name=sets[set][0];
@@ -372,7 +373,7 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
       <div class="stage shelf">${[-1,1].map(d=>{const i=wrap(set+d);return `<button class="side s${d}" data-set="${i}" aria-label="View ${sets[i][0]}">${wrapper(i)}<canvas class="sealed" width="800" height="1168"></canvas></button>`}).join("")}
       <div class="object"><div class="strip"></div><div class="seal"></div>${wrapper(set)}<canvas class="sealed" width="800" height="1168"></canvas>
       <button class="tear" data-action="open" aria-label="Tear foil">✂ ┄ ┄ ┄ ┄ ┄ ┄ ┄ ┄ ┄ ┄ →</button></div></div>
-      <h1>${name}</h1><button class="link" data-action="contents">See all 10 accessories + 2 inserts →</button>
+      <h1>${name}</h1><button class="link" data-action="contents">See all 10 prints + 2 inserts →</button>
       <div class="actions"><button data-set="${wrap(set-1)}" aria-label="Previous pack">←</button>
       <button class="primary" data-action="open">${opened.has(set)?"Replay":"Open"} pack</button>
       <button data-set="${wrap(set+1)}" aria-label="Next pack">→</button></div>
@@ -422,7 +423,7 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
         ${section(set,page)}
         <button class="primary" data-action="back">Back to packs</button></main>`);
     ui.innerHTML=`<style>${css}${room.css}${finishCSS}${pressCSS}</style><section data-glow="${room.studio.theme()}" data-motion="${fullMotion?"full":"gentle"}" style="${theme(set)}">
-      <header><button data-action="back">${page==="shelf"?"← Locker":"← Packs"}</button><b>LOCKER &nbsp; / &nbsp; 03</b>
+      <header><button data-action="back">${page==="shelf"?"← Locker":"← Packs"}</button><b><img src="/studio/mark.svg" alt="">LOCKER</b>
       <button data-action="album">Binder ${opened.size*10}/760</button></header>${room.nav(page)}${content}</section>`;
     expose(ui);
     if(extra)room.mount(page,set);
@@ -649,7 +650,7 @@ h2{color:var(--acid);font-size:32px;margin-right:auto}
 @keyframes arrive{from{transform:translateY(6%) rotate(4deg);opacity:0}}
 
 @keyframes deal{from{opacity:0;transform:rotateY(-85deg) translateY(12%)}}
-@media(max-width:620px){header b{font-size:0}header b:before{content:"LKR®";font-size:15px}button{font-size:14px;padding:12px 15px}article{flex-direction:column;align-items:stretch;padding:14px}.stage{--w:min(34dvh,54vw)}}
+@media(max-width:620px){header b{font-size:0}header b:before{content:"LKR";font-size:15px}button{font-size:14px;padding:12px 15px}article{flex-direction:column;align-items:stretch;padding:14px}.stage{--w:min(34dvh,54vw)}}
 
 .link{background:transparent;border:0;padding:12px 14px;font-size:14px;color:#dedde4;text-decoration:underline;text-underline-offset:4px}
 .shelf+h1+.link{margin-bottom:8px}

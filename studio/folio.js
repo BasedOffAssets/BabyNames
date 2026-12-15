@@ -2,22 +2,22 @@ import {sets,serial,groups} from "./series";
 
 export function reverseFace(i,n,inspect=false){
  return `<div aria-hidden="true" class="imprint ${inspect?"verso":"reverse"}">
- <div class="coin"><div class="guilloche"></div><div class="die">★</div></div>
- <span>LOCKER　✦　${sets[i][0]}</span><span>${n==null?"COLLECTOR SERIES":serial(n)+"　/　760"}</span></div>`;
+ <div class="coin"><div class="guilloche"></div><div class="die"></div></div>
+ <span>LOCKER　/　${sets[i][0]}</span><span>${n==null?"COLLECTOR SERIES":serial(n)+"　/　760"}</span></div>`;
 }
 function relief(back,count){
   return back
-   ? '<div class="rear"><small>SERIES 03 &nbsp; / &nbsp; LKR</small><div class="stamp"></div><b>'+count+' / 760</b><i></i></div>'
-   : '<div class="starCover"><span>LOCKER</span><small>CHROME STAR • VOL. 03</small></div>';
+   ? '<div class="rear"><small>LOCKER　/　AFTER HOURS</small><div class="stamp"></div><b>'+count+' / 760</b><i></i></div>'
+   : '<div class="nightCover"><span>LOCKER</span><small>AFTER HOURS　/　VOL. 03</small></div>';
 }
 export function jacket(side,colour,count,mark,action,progress){
  const back=side==="back";
  return `<main class="room bindPage portfolio">
  <div class="bookCase cover${colour} ${side}">
- <button class="board" data-room="${back?"end":"read"}" aria-label="${back?"Afterimage · Open last page":"Chrome Star · Open binder"}">
- ${relief(back,count)}
+ <button class="board" data-room="${back?"end":"read"}" aria-label="${back?"Skyline · Open last page":"Air time · Open binder"}">
+ ${relief(back,count)}<div class="spineFoil">LOCKER　/　SERIES 03</div>
  </button><div class="zip" aria-hidden="true"></div></div>
- <div class="bookMeta">${back?"Afterimage":"Chrome Star"}　 /　 ${count} of 760 prints</div>
+ <div class="bookMeta">${back?"Skyline":"Air time"}　 /　 ${count} of 760 prints</div>
  <div class="roomTools">${action(back?"end":"read",back?"Last page":"Open binder",'class="primary"')}${action("turnCover",back?"Front cover":"Back cover")}${action("custom","Design")}</div>
  ${mark!=null?action("resume","♢  Bookmark · "+serial(mark),'class="link"'):""}
  ${back?`<details class="bookIndex"><summary>Series index</summary><div class="volumes">${groups.map(([name,,size,ink],j)=>`<span style="--ink:${ink}">${name}<b>${progress(j)} / ${size}</b></span>`).join("")}</div></details>`:""}
@@ -29,7 +29,7 @@ export const folioCSS=`
 .portfolio{position:relative;isolation:isolate;gap:12px;background:radial-gradient(ellipse at 50% 42%,#174f70 0%,#0f2239 36%,#080b14 74%)}
 .portfolio:has(.back){background:radial-gradient(ellipse at 50% 42%,#973620,#38152b 38%,#0b0911 75%)}
 .portfolio:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(#ffe6a68c 1px,transparent 1.6px) 0 0/69px 97px,radial-gradient(#fff8 .7px,transparent 1.3px) 0 0/103px 57px;mask-image:linear-gradient(transparent,#000 36% 62%,transparent)}
-.bookCase{--leather:#161e31;--gold:#ffdfa1;position:relative;width:min(87%,49dvh,470px);aspect-ratio:.75;container-type:inline-size;isolation:isolate;perspective:1150px;touch-action:pan-y;filter:drop-shadow(0 21px 21px #0009)}
+.bookCase{--leather:#161e31;--gold:#94e5ff;position:relative;width:min(87%,49dvh,470px);aspect-ratio:.75;container-type:inline-size;isolation:isolate;perspective:1150px;touch-action:pan-y;filter:drop-shadow(0 21px 21px #0009)}
 .bookCase.cover1{--leather:#064e61;--gold:#aef9ff}.bookCase.cover2{--leather:#711731;--gold:#ffc7c7}.bookCase.cover3{--leather:#986529;--gold:#fff4b6}
 .bookCase .board{position:absolute;inset:0;width:100%;height:100%;padding:0;overflow:hidden;color:var(--gold);border-radius:2.8cqw 6cqw 6cqw 2.8cqw;border:1px solid #ffffff64;background:var(--leather);box-shadow:0 3px #090912,0 5px #887e6d,0 9px var(--leather),0 10px #fff4;transform-origin:left;touch-action:pan-y}
 .jacketArt{position:absolute;inset:0;background:linear-gradient(0deg,#050b1cf5,#050b1c75 17%,transparent 36%),url(/studio/celestial.webp) right center/200% 100%;box-shadow:inset 0 0 1.3cqw #000,inset 0 0 3px white}

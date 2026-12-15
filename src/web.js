@@ -43,9 +43,9 @@ const page = (
   body,
   { narrow = false } = {},
 ) => `<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect%20width%3D%2240%22%20height%3D%2240%22%20rx%3D%2213%22%20fill%3D%22%23ff6028%22/%3E%3Cpath%20d%3D%22M12%2018v-4a8%208%200%200116%200v4%22%20stroke%3D%22%23101010%22%20fill%3D%22none%22%20stroke-width%3D%223.5%22/%3E%3Crect%20x%3D%227%22%20y%3D%2216%22%20width%3D%2226%22%20height%3D%2218%22%20rx%3D%227%22%20fill%3D%22%23101010%22/%3E%3Cpath%20d%3D%22M15%2022v5m10-5v5%22%20stroke%3D%22%23ff6028%22%20stroke-width%3D%224%22%20stroke-linecap%3D%22round%22/%3E%3C/svg%3E"><title>Locker 3.0 · Bitmoji studio</title><meta name="description" content="A private panel for changing the item IDs on your own Bitmoji.">
-<meta name="theme-color" content="#101011"><style>${gateFonts}${CSS}</style></head><body>
-<header class="top"><div class="top-in"><a href="/studio" class="word">${entryArt}Locker <sup>3.0</sup></a><span>PRIVATE STUDIO</span></div></header>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="icon" href="/sign.svg"><title>Locker 3.0 · Bitmoji studio</title><meta name="description" content="A private panel for changing the item IDs on your own Bitmoji.">
+<meta name="theme-color" content="#070e1c"><style>${gateFonts}${CSS}</style></head><body>
+<header class="top"><div class="top-in"><a href="/studio" class="word">${entryArt}LOCKER</a><span>STUDIO SETTINGS</span></div></header>
 <main${narrow ? ' class="narrow"' : ""}>
 ${body}</main></body></html>`;
 class FormTooLarge extends Error {}
@@ -72,22 +72,27 @@ const dial = require("./dial");
 const dialScript = fs.readFileSync(path.join(__dirname,"dial-client.js"),"utf8");
 const dialSource = "'sha256-"+crypto.createHash("sha256").update(dialScript).digest("base64")+"'";
 
-const mascot = fs.readFileSync(path.join(__dirname,"../studio/star.webp"));
-const loginForm = (
-  message, setup=false,
-) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101011"><title>Unlock Locker · Private studio</title><style>${entryCSS}</style></head>
-<body><main>
-<div class="artwork"><aside aria-label="Chrome star in flight"><img src="/star.webp" alt="" fetchpriority="high"></aside>
-<div class="caption"><b>LKR / 03</b> &nbsp; CHROME STAR <i></i></div></div>
+const nightScene = fs.readFileSync(path.join(__dirname,"../studio/afterhours.webp"));
+const loginForm = (message, setup=false) => {
+  const icon=(path,size=20)=>'<svg aria-hidden="true" viewBox="0 0 24 24" width="'+size+'" height="'+size+'" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>';
+  const lock=icon("M7 10V7a5 5 0 0 1 10 0v3M5 10h14v11H5zM12 15v2");
+  const wheel=icon("M12 3a9 9 0 1 0 .001 0M12 9a3 3 0 1 0 .001 0M12 3v2M21 12h-2M5 12H3M12 21v-2");
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#070e1c"><link rel="icon" href="/sign.svg"><link rel="preload" as="image" href="/afterhours.webp"><title>Locker · Studio access</title><style>${entryCSS}</style></head>
+<body>
+<div class="artwork" aria-hidden="true"><aside><img src="/afterhours.webp" alt="" fetchpriority="high"></aside><canvas></canvas></div>
+<main>
+<div class="mast"><div class="brand">${entryArt}LOCKER</div>
+<div class="sceneControls">
+<button type="button" id="rainAudio" title="Rain sound" aria-label="Rain sound" aria-pressed="false" hidden><i></i><i></i><i></i><i></i><i></i></button>
+<button type="button" id="motion" aria-label="Pause animation" title="Pause animation" hidden>${icon("M8 6v12M16 6v12",19)}</button>
+</div></div>
 <form method="post" action="${setup?"/security/dial":"/login"}">
-<div class="brand">${entryArt}Locker<sup>3.0</sup></div>
-<div class="tag">PRIVATE STUDIO</div>
-<h1>${setup?"Set your dial":"Welcome back"}<span>.</span></h1>
-${message ? '<p role="alert" class="notice">' + esc(message) + "</p>" : setup?"<p>Choose three numbers from 00 to 49, then repeat. Sign-in also needs your authenticator or, if it’s off, your password.</p>":"<p>Sign in to your avatar studio.</p>"}
-
+<div class="signal"><i></i> ${setup?"SECURITY":"PRIVATE STUDIO"}</div>
+<h1>${setup?"Set your dial":"Sign in"}</h1>
+${message?'<p role="alert" class="notice">'+esc(message)+'</p>':setup?'<p>Choose three numbers from 00 to 49, then repeat. You’ll also need your authenticator or password.</p>':""}
 <div id="combination" data-count="${setup?3:dial.size()}" data-factor="${security.factor()?"yes":"no"}" data-enabled="${dial.enabled()?"yes":"no"}" hidden>
 <header><span id="dots" aria-hidden="true"></span><span id="progress" role="status"></span></header>
-<div class="dial"><i class="wheel"></i></div><div id="turns"><i></i><i></i><i></i></div>
+<div class="dial"><i class="wheel"></i><span aria-hidden="true">◆</span></div><div id="turns"><i></i><i></i><i></i></div>
 <div class="dialRow"><button type="button" id="minus" aria-label="Turn left">↶</button><output id="value">00</output><button type="button" id="plus" aria-label="Turn right">↷</button></div>
 <div class="dialActions"><button type="button" id="undo">Undo</button><button type="button" id="add">Pull</button><button type="button" id="reset">Reset</button></div>
 <p id="hint" role="status"></p>
@@ -95,15 +100,20 @@ ${message ? '<p role="alert" class="notice">' + esc(message) + "</p>" : setup?"<
 ${setup?"":dial.enabled()?dial.size()===10?"<small>Legacy combination · Switch to three numbers in Security.</small>":!security.factor()?"<small>Enter your password as well, or set up an authenticator in Security.</small>":"":"<small>Practice only · Set your combination in Security.</small>"}
 <input type="hidden" id="sequence" name="sequence" disabled><input type="hidden" id="repeat" name="repeat" disabled>
 </div>
-<div id="passwordBox"><label for="p">${setup?"Current site password":"Locker password"}</label>
-<input id="p" placeholder="Enter your password" name="password" type="password" autocomplete="current-password" required><button id="reveal" type="button" hidden>Show</button></div>
-${security.factor() ? '<label for="code">Locker authenticator or recovery code</label><input name="code" id="code" required maxlength="32" autocapitalize="none" autocomplete="one-time-code">' : ""}
-${setup?"":'<label class="destination">Open after sign-in<select name="start"><option value="Wardrobe">Wardrobe</option><option value="Studio">Face studio</option><option value="Vault">Code index</option><option value="Collection">Card room</option></select></label>'}
-<button id="unlock" ${setup?"disabled":""}>${setup?"Save combination":"Unlock studio"} <span aria-hidden="true">→</span></button>
-<button type="button" id="mode" hidden>Try dial</button>
-${setup?'<a href="/security" style="display:block;color:white;margin-top:12px">Cancel</a>':""}
-</form></main><div class="shutter" aria-hidden="true">${entryArt} Locker</div><script>${dialScript}</script></body></html>`;
 
+<div id="passwordBox"><label for="p">${setup?"Current site password":"Locker password"}</label><div class="field">${lock}
+<input id="p" placeholder="Enter password" name="password" type="password" autocomplete="current-password" required>
+<button id="reveal" type="button" aria-label="Show password" hidden>${icon("M2 12C6 3 18 3 22 12C18 21 6 21 2 12ZM12 9a3 3 0 1 0 .01 0M4 4L20 20")}</button></div></div>
+${security.factor()?'<label for="code">Authenticator or recovery code</label><div class="field">'+wheel+'<input name="code" id="code" placeholder="Enter code" required maxlength="32" autocapitalize="none" autocomplete="one-time-code"></div>':""}
+${setup?"":'<label for="start">Open in</label><div class="field destination">'+icon("M8 4h8l5 5v10H3V9zM8 4c0 5 8 5 8 0M8 13h8")+'<select id="start" name="start"><option value="Wardrobe">Wardrobe</option><option value="Studio">Face studio</option><option value="Vault">Code index</option><option value="Collection">Card room</option></select>'+icon("m7 9 5 5 5-5")+'</div>'}
+<button id="unlock" ${setup?"disabled":""}><span>${setup?"Save combination":"Unlock Locker"}</span>${icon("M3 12h17m-7-7 7 7-7 7")}</button>
+<button type="button" id="mode" hidden>${wheel}<span>Try combination dial</span></button>
+${setup?'<a href="/security">Cancel</a>':""}
+</form>
+<footer><span><b>03</b><em></em> AFTER HOURS</span><time></time></footer>
+</main><div class="shutter" aria-hidden="true"><div class="brand">${entryArt}LOCKER</div></div>
+<script>${dialScript}</script></body></html>`;
+};
 function startWeb({ password, port, state, persist, store }) {
   if(typeof password!=="string"||!password.trim())throw Error("Locker requires a non-empty site password.");
   const sessions = new Map();
@@ -520,8 +530,10 @@ function startWeb({ password, port, state, persist, store }) {
       const asset = studio.assets[path];
       return require("./static-assets").respond(req,res,asset,send);
     }
-    if (req.method === "GET" && path === "/star.webp")
-      return send(res,200,mascot,{"Content-Type":"image/webp","Cache-Control":"public, max-age=86400"});
+    if (req.method === "GET" && path === "/sign.svg")
+      return send(res,200,entryArt,{"Content-Type":"image/svg+xml","Cache-Control":"public, max-age=86400"});
+    if (req.method === "GET" && path === "/afterhours.webp")
+      return send(res,200,nightScene,{"Content-Type":"image/webp","Cache-Control":"public, max-age=86400"});
     if (req.method === "GET" && path === "/login")
       return send(res, 303, "", { Location: "/" });
     if (req.method === "GET" && ["/", "/studio"].includes(path)) {

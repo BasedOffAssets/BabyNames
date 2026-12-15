@@ -15,33 +15,8 @@ function polygon(c,points,fill){
 }
 const chrome=[[0,"#494b55"],[.05,"#f2fcff"],[.12,"#9298a9"],[.24,"#fff"],[.31,"#acb0ba"],[.49,"#54596a"],[.61,"#e7ebf5"],[.7,"#fff"],[.79,"#858896"],[.95,"#f3f7ff"],[1,"#5f646b"]];
 
-// Cut a five-point badge and bevel each facet against the same foil ramp.
-function badge(c, n, accent, ink) {
-  const vertices = Array.from({length:10}, (_,i)=>{
-    const a=PI*i/5-PI/2, r=i%2?82:155;
-    return [cos(a)*r,sin(a)*r];
-  });
-  c.save();c.translate(196,268);c.rotate((n%7-3)*.065);
-  c.lineJoin="round";c.lineWidth=11;
-  c.shadowColor="#000a";c.shadowBlur=28;c.shadowOffsetY=24;
-  polygon(c, vertices,ink);c.strokeStyle="#101014";c.stroke();
-  c.shadowColor="transparent";c.shadowOffsetY=0;
-  c.strokeStyle=ramp(c,-140,-132,150,130,chrome);c.lineWidth=6;c.stroke();
-  for(let i=0;i<10;i++){
-    const a=vertices[i],b=vertices[(i+1)%10];
-    const g=ramp(c,0,0,a[0]*.9+b[0]*.22,a[1]*.9+b[1]*.22,
-      i%2?[[0,accent],[.3,"#fafafa"],[.46,"#818996"],[.63,ink],[.94,accent],[1,"#fff"]]:chrome);
-    polygon(c,[[0,0],a,b],g);
-  }
-  for(const x of [-24,24]){
-    c.beginPath();c.ellipse(x,-3,10,33,.09,0,PI*2);c.fillStyle="#101010";c.fill();
-    c.strokeStyle="#ffffffaa";c.lineWidth=1.5;c.stroke();
-  }
-  c.restore();
-}
-
 // Print once at high resolution. A seeded pattern keeps the same creases throughout a pull.
-export function foilStock(set,number,svg){
+export function foilStock(set,number){
   const [name,edition,accent,ink]=set;
   const stock=document.createElement("canvas");
   stock.width=800;stock.height=1168;
@@ -49,6 +24,7 @@ export function foilStock(set,number,svg){
   if(!c)return null;
   c.scale(2,2);
   const art=new Image();
+  const style=number%4;
   function print(){
     let seed=38+number;
     const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
@@ -61,38 +37,52 @@ export function foilStock(set,number,svg){
     c.save();c.beginPath();c.rect(3,32,394,520);c.clip();
     const no=String(number+1).padStart(2,"0");
     const black="#080a13", pearl="#effbff";
-    const sky=ramp(c,0,38,400,500,[[0,ink],[.55,accent],[.93,ink]]);
-    box(0,30,400,526,sky);
-    c.save();c.translate(195,238);c.rotate(-.46);
-    for(let i=-6;i<=6;i++){
-      c.globalAlpha=i%2?.64:.41;
-      c.fillStyle=i%2?ink:"#fff";c.font="76px Anton,Impact,sans-serif";
-      c.fillText((name.toUpperCase()+" · ").repeat(10),-620+((i+number)%5)*24,i*82);
+    const ice="#8df4ff";
+    box(0,30,400,526,ramp(c,0,32,400,550,[[0,black],[.5,ink],[1,black]]));
+    if(art.naturalWidth && style!==3){
+      // Each print gets a stable crop and a secondary screen in its own ink.
+      const width=Math.min(art.naturalWidth,art.naturalHeight*400/520);
+      const height=width*520/400;
+      const x=(art.naturalWidth-width)*(style===1?.97:.5);
+      c.drawImage(art,x,(art.naturalHeight-height)/2,width,height,0,32,400,520);
     }
+    box(0,32,400,520,ramp(c,0,32,0,552,[[0,"#050c24eb"],[.26,"#050c2400"],[.49,"#050c2400"],[.77,"#040b20d9"],[1,black]]));
+    c.save();c.globalCompositeOperation="screen";
+    box(0,32,400,520,ramp(c,0,338,316,543,[[0,"#0000"],[1,accent+"54"]]));
     c.restore();
-    box(0,36,400,81,"#101013");box(0,435,400,116,"#101013");
-    badge(c,number,accent,ink);
-    for(const [x,y,r] of [[314,156,26],[65,326,17],[333,308,9]]){
-      const halo=c.createRadialGradient(x,y,0,x,y,r);
-      halo.addColorStop(0,"white");halo.addColorStop(1,"#ffffff00");
-      box(x-r,y-r,2*r,2*r,halo);
-      polygon(c,[[x,y-r*1.3],[x+2,y-2],[x+r,y],[x+2,y+2],[x,y+r*1.3],[x-2,y+2],[x-r,y],[x-2,y-2]],"#fff");
+    if(style===3 && art.naturalWidth){
+      c.save();
+      c.beginPath();c.arc(200,256,144,0,2*PI);c.clip();
+      box(50,105,300,300,ramp(c,65,135,327,360,chrome));
+      c.beginPath();c.arc(200,256,136,0,2*PI);c.fillStyle="#07142b";c.fill();
+      for(let i=0;i<72;i++){
+        c.save();c.translate(200,256);c.rotate(i*PI/36);
+        box(0,-129,2,i%6?7:16,i%6?"#84c7de":accent);c.restore();
+      }
+      c.shadowColor=ink;c.shadowBlur=36;
+      c.drawImage(art,105,178,190,155);c.restore();
     }
+    for(let j=0;j<3;j++){
+      const x=36+j*15;
+      polygon(c,[[x,110],[x+10,110],[x,127],[x-10,127]],j===2?accent:ice);
+    }
+    c.save();c.translate(375,134);c.rotate(PI/2);
+    type("LKR  /  A F T E R   H O U R S",0,0,12,pearl,"monospace");
+    c.restore();
     const block=(word,x,y,w,h,fill)=>{
       c.save();c.translate(x,y);c.transform(1,0,-.11,1,0,0);
       c.font=h+"px Anton, Impact, sans-serif";c.scale(w/c.measureText(word).width,1);
       c.lineJoin="round";c.strokeStyle=black;c.lineWidth=7;c.strokeText(word,0,2);
       c.fillStyle=ink;c.fillText(word,0,3);c.fillStyle=fill;c.fillText(word,0,0);c.restore();
     };
-    block("LOCKER",28,105,136,52,silver);
-    type("CHROME SERIES 03",196,81,15,pearl,"monospace");
-    type("Nº "+no+"  /  76",233,103,16,accent,"monospace");
-    box(28,116,344,1,"#ffffffaa");
-    const metal=ramp(c,0,-92,0,5,[[0,pearl],[.28,accent],[.48,pearl],[.5,ink],[.65,accent],[1,pearl]]);
-    block(name.toUpperCase(),30,467,331,79,metal);
-    box(31,478,338,2,accent);
-    type(edition.toUpperCase(),32,508,25,pearl);
-    type("10 PRINTS + 2 INSERTS",33,531,15,accent,"monospace");
+    block("LOCKER",33,98,141,57,silver);
+    type("SERIES   03",252,74,16,ice,"monospace");
+    type("Nº "+no+"  /  76",244,99,16,pearl,"monospace");
+    const metal=ramp(c,0,-72,0,5,[[0,pearl],[.34,"#c0e5ff"],[.62,"#fff"],[1,ice]]);
+    block(name.toUpperCase(),32,465,328,78,metal);
+    box(30,477,338,2,accent);
+    type(edition.toUpperCase(),32,507,23,pearl);
+    type("10 PRINTS + 2 INSERTS",33,530,15,ice,"monospace");
     for(let x=289;x<366;){let w=1+random()*3;box(x,491,w,37,pearl);x+=w+random()*3+1}
     // Tapered folds create discontinuities in the softbox reflections.
     for(let i=0;i<10;i++){
@@ -127,13 +117,11 @@ export function foilStock(set,number,svg){
       box(0,34,400,516,ramp(c,side,0,side+w*39,0,[[0,"#0008"],[.12,"#fff8"],[.21,"#0008"],[.31,"#fff4"],[.59,"#0003"],[1,"#0000"]]));
     }
   }
-  // The existing SVG supplies the small series stamp after decode.
-  art.onload=()=>{c.drawImage(art,352,67,31,29)};
-  const vector=svg.replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" width="800" height="700" ')
-    .replaceAll("currentColor",accent).replaceAll("var(--deep)",ink);
-  art.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(vector);
   print();
-  return {stock,art};
+  const sheet={stock,art,ready:false};
+  art.onload=()=>{print();sheet.ready=true};
+  art.src=["/studio/airtime.webp","/afterhours.webp","/studio/roof.webp","/studio/mark.svg"][style];
+  return sheet;
 }
 
 // Draw the lifted seal as connected cross sections. Integrating the tangent

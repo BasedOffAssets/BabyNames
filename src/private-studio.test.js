@@ -63,7 +63,7 @@ test("signed-in account, private assets, named fits, stale drafts, write confirm
   const home = await get("/");
   const form = await home.text();
   assert.match(form, /name="start"/);
-  assert.match(form, /src="\/star.webp"/);
+  assert.match(form, /src="\/afterhours.webp"/);
   const js = form.match(/<script>([\s\S]*?)<\/script>/)[1];
   const digest = crypto.createHash("sha256").update(js).digest("base64");
   assert.ok(
@@ -72,13 +72,23 @@ test("signed-in account, private assets, named fits, stale drafts, write confirm
       .includes("'sha256-" + digest + "'"),
   );
   assert.equal(
-    (await get("/star.webp")).headers.get("content-type"),
+    (await get("/afterhours.webp")).headers.get("content-type"),
     "image/webp",
   );
   assert.equal((await get("/studio/prints.js")).status, 401);
+  const artPaths = ["/studio/roof.webp", "/studio/airtime.webp"];
+  for (const path of artPaths) assert.equal((await get(path)).status, 401);
   const login = await post("/login", { password: "test-only" });
   headers.cookie = login.headers.get("set-cookie").split(";")[0];
   assert.equal(login.headers.get("location"), "/studio");
+  for (const path of artPaths) {
+    const image = await get(path);
+    assert.equal(image.status, 200);
+    assert.equal(image.headers.get("content-type"), "image/webp");
+    assert.match(image.headers.get("cache-control"), /private/);
+    const bytes = Buffer.from(await image.arrayBuffer());
+    assert.equal(bytes.toString("ascii", 8, 12), "WEBP");
+  }
   store.addSeen({ hat: 36666 });
   store.saveLooks([
     {

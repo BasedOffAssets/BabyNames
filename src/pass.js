@@ -15,7 +15,7 @@ const picker =
         '" ' +
         (i === 0 ? "checked" : "") +
         "><span>" +
-        item +
+        (item === "Vault" ? "Discover" : item) +
         "</span></label>",
     )
     .join("") +
@@ -43,7 +43,7 @@ const tray =
         "</span></label>",
     )
     .join("") +
-  "</fieldset>";
+  '<button class="tune" type="button" aria-expanded="false" aria-controls="decor" title="Customise door">✎</button></fieldset><div id="decor" hidden><label>Finish<select id="finish"><option>Enamel</option><option>Steel</option><option>Carbon</option><option>Pearl</option></select></label><label>Hardware<select id="hardware"><option>Chrome</option><option>Black</option><option>Brass</option></select></label><label>Letters<input maxlength="9" id="letters" placeholder="LKR"></label><label>Locker number<input id="numberplate" maxlength="4" placeholder="07"></label><label>Size<input id="size" type="range" min="65" max="150"></label><label>Rotate<input id="tilt" type="range" min="-90" max="90"></label><button type="button" id="plain">Reset</button><label class="pinPhoto">Pin a public photo<input type="file" id="photo7" accept="image/png,image/jpeg,image/webp"></label><button type="button" id="unpin">Remove photo</button><small>Anyone on this browser can see pinned photos before sign-in. Photos stay on this device.</small><small>Tap a sticker to add or remove it. Drag it on the locker. Decorations stay in this browser.</small></div>';
 const stickers =
   '<div class="stickers" aria-hidden="true">' +
   patches
@@ -61,9 +61,9 @@ const day = new Intl.DateTimeFormat("en-GB", {
 });
 function ticket() {
   return (
-    '<div class="ticket"><span>✳ &nbsp; DAY PASS</span><time>' +
+    '<div class="ticket"><span>DAY PASS <b id="arrival">01 / HOME</b></span><time>' +
     day.format(new Date()) +
-    "</time><i></i></div>"
+    "</time><i></i><em>ACCESS GRANTED</em></div>"
   );
 }
 module.exports = { destination, picker, tray, stickers, ticket };

@@ -95,7 +95,7 @@ export function Timeline({
     .sort((a, b) => (b.time || 0) - (a.time || 0));
   return (
     <>
-      <h2>Time Machine</h2>
+      <h2>History</h2>
       <p>Open a draft or backup in preview. Only Apply changes your avatar.</p>
       <div className="chips">
         {["All", "Drafts", "Backups"].map((f) => (

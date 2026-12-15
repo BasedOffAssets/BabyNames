@@ -1,9 +1,35 @@
 "use client";
-import {useSpace,Space} from "./workspace";
-import {Health,WindowTile,useQuality,qualityCss} from "./quality";
+import { useSpace, Space } from "./workspace";
+import { Health, WindowTile, useQuality, qualityCss } from "./quality";
 import { useDiscovery, DiscoveryPanel } from "./discovery-panel";
 import { avatarPrints } from "./avatar-prints";
-import { openEditions } from "./editions";
+import { Workshop, Bench, Campaign } from "./workshop";
+import { paint as paintItem } from "./palette";
+let loading: Promise<any> | undefined;
+function loadPrints() {
+  if (!loading)
+    loading = new Promise((resolve, reject) => {
+      const el = document.createElement("script");
+      el.src = "/studio/prints.js";
+      el.onload = () => resolve((window as any).LockerPrints);
+      el.onerror = () => {
+        loading = undefined;
+        el.remove();
+        reject(Error("Could not load binder"));
+      };
+      document.head.append(el);
+    });
+  return loading;
+}
+const campaigns = [
+  ["After", "Hours", 9],
+  ["Concrete", "Club", 6],
+  ["Heat", "Wave", 2],
+  ["Chrome", "Season", 0],
+  ["Varsity", "Team", 4],
+  ["Static", "FM", 5],
+  ["Terminal", "05", 3],
+] as const;
 import { PackageOpen } from "lucide-react";
 import { usePeek } from "./peek";
 import { dailyPicks } from "./daily";
@@ -158,7 +184,7 @@ function Dialog({
   children: ReactNode;
   close: () => void;
 }) {
-  const slideY=useRef<number|null>(null);
+  const slideY = useRef<number | null>(null);
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current!;
@@ -176,7 +202,26 @@ function Dialog({
         if (e.target === ref.current) close();
       }}
     >
-      <div className="sheet" onTouchStart={e=>{slideY.current=e.touches.length===1&&e.currentTarget.scrollTop===0&&e.touches[0].clientY-e.currentTarget.getBoundingClientRect().top<55?e.touches[0].clientY:null}} onTouchEnd={e=>{if(slideY.current!==null&&e.changedTouches[0].clientY-slideY.current>100)close();slideY.current=null}}>
+      <div
+        className="sheet"
+        onTouchStart={(e) => {
+          slideY.current =
+            e.touches.length === 1 &&
+            e.currentTarget.scrollTop === 0 &&
+            e.touches[0].clientY - e.currentTarget.getBoundingClientRect().top <
+              55
+              ? e.touches[0].clientY
+              : null;
+        }}
+        onTouchEnd={(e) => {
+          if (
+            slideY.current !== null &&
+            e.changedTouches[0].clientY - slideY.current > 100
+          )
+            close();
+          slideY.current = null;
+        }}
+      >
         <button className="circle close" aria-label="Close" onClick={close}>
           <X />
         </button>
@@ -229,23 +274,62 @@ export default function Locker() {
   const timer = useRef<any>(0),
     audio = useRef<AudioContext | null>(null),
     file = useRef<HTMLInputElement>(null);
-  const [term,find]=useState("");
-  const quality=useQuality(page);
-  const hub=useSpace(live.style,s,page,travel);
-  const recoveryKey="locker.recovery.2." + live.style;
-  const [trash,bin]=useState<{when:number;fit?:Look;item?:string}[]>([]);
-  const tap=useRef({id:"",time:0});
-  useEffect(()=>{try{const saved=JSON.parse(localStorage.getItem(recoveryKey)||"[]");if(Array.isArray(saved)){const recent=saved.filter(r=>r?.when>Date.now()-604800000);bin(recent);if(recent.length!==saved.length)localStorage.setItem(recoveryKey,JSON.stringify(recent))}}catch{}},[recoveryKey]);
-  function keep(row:{fit?:Look;item?:string}){
-   const copy=[{...row,when:Date.now()},...trash].filter(r=>r.when>Date.now()-604800000).slice(0,60);
-   bin(copy);try{localStorage.setItem(recoveryKey,JSON.stringify(copy))}catch{toast("Recovery is only available in this session")}
+  const [term, find] = useState("");
+  const quality = useQuality(page);
+  const [work, setWork] = useState(""),
+    [initialArt, sendArt] = useState(""),
+    [revision, bump] = useState(0),
+    [campaign, cycle] = useState(-1);
+  const launch = (name: string, photo = "") => {
+    sendArt(photo);
+    setWork(name);
+  };
+  const closeWork = () => {
+    setWork("");
+    sendArt("");
+    bump((x) => x + 1);
+  };
+  const pendingPack = useRef(false),
+    tapPoint = useRef<number[]>([]);
+  const hub = useSpace(live.style, s, page, travel);
+  const recoveryKey = "locker.recovery.2." + live.style;
+  const [trash, bin] = useState<{ when: number; fit?: Look; item?: string }[]>(
+    [],
+  );
+  const tap = useRef({ id: "", time: 0 });
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(recoveryKey) || "[]");
+      if (Array.isArray(saved)) {
+        const recent = saved.filter((r) => r?.when > Date.now() - 604800000);
+        bin(recent);
+        if (recent.length !== saved.length)
+          localStorage.setItem(recoveryKey, JSON.stringify(recent));
+      }
+    } catch {}
+  }, [recoveryKey]);
+  function keep(row: { fit?: Look; item?: string }) {
+    const copy = [{ ...row, when: Date.now() }, ...trash]
+      .filter((r) => r.when > Date.now() - 604800000)
+      .slice(0, 60);
+    bin(copy);
+    try {
+      localStorage.setItem(recoveryKey, JSON.stringify(copy));
+    } catch {
+      toast("Recovery is only available in this session");
+    }
   }
-  async function recover(l:Look){
-   if(s.saved.some(a=>canon(a.v)===canon(l.v)))return toast("Already saved");
-   try{
-    const result=await request("fit",l.v,{name:l.name});const {id}=await result.json();
-    set(o=>({...o,saved:[{...l,id},...o.saved]}));toast("Fit restored")
-   }catch{toast("Restore failed. Your recovery copy is still available.")}
+  async function recover(l: Look) {
+    if (s.saved.some((a) => canon(a.v) === canon(l.v)))
+      return toast("Already saved");
+    try {
+      const result = await request("fit", l.v, { name: l.name });
+      const { id } = await result.json();
+      set((o) => ({ ...o, saved: [{ ...l, id }, ...o.saved] }));
+      toast("Fit restored");
+    } catch {
+      toast("Restore failed. Your recovery copy is still available.");
+    }
   }
   const v = s.v,
     locks = s.locks,
@@ -256,17 +340,33 @@ export default function Locker() {
       color: tint,
       v,
     };
-  const discovery = useDiscovery({catalog,groups:names,extra:s.extra,fits:s.saved,
-    style:live.style,current:live.current,history:live.history,discoveries:live.discoveries,badges:live.badges,csrf});
+  const discovery = useDiscovery({
+    catalog,
+    groups: names,
+    extra: s.extra,
+    fits: s.saved,
+    style: live.style,
+    current: live.current,
+    history: live.history,
+    discoveries: live.discoveries,
+    badges: live.badges,
+    csrf,
+  });
   const all = useMemo(
     () =>
       Object.fromEntries(
         Object.entries(catalog).map(([k, a]) => [
           k,
-          [...new Set([...(discovery.indexed[k] || []), ...(s.extra[k] || []), ...a])],
+          [
+            ...new Set([
+              ...(discovery.indexed[k] || []),
+              ...(s.extra[k] || []),
+              ...a,
+            ]),
+          ],
         ]),
       ) as typeof catalog,
-    [s.extra,discovery.indexed],
+    [s.extra, discovery.indexed],
   );
   const peek = usePeek(
     v,
@@ -297,7 +397,7 @@ export default function Locker() {
     timer.current = setTimeout(() => T(""), 3300);
   }
   function go(p: string) {
-    if(p==="Vault"&&page!=="Vault")F("All");
+    if (p === "Vault" && page !== "Vault") F("All");
     location.hash = p.toLowerCase();
     P(p);
     Q("");
@@ -482,7 +582,7 @@ export default function Locker() {
   }
   function apply(f: Fit, item = "") {
     if (canon(v) === canon(f)) return;
-    if(!item)hub.effect("shutter");
+    if (!item) hub.effect("shutter");
     next({
       v: f,
       history: [current, ...s.history].slice(0, 60),
@@ -521,10 +621,13 @@ export default function Locker() {
     });
     H(l.color);
   }
-  function choose(k: string, id: number) {
+  function choose(k: string, id: number, values?: Fit) {
     const f = change(v, k, id, locks);
     if (f === v) return toast("Unlock the affected layer first.");
-    apply(f, id >= 0 ? tag(k, id) : "");
+    apply(
+      values ? paintItem(f, k, values, locks) : f,
+      id >= 0 ? tag(k, id) : "",
+    );
   }
   function random() {
     let f = v;
@@ -546,22 +649,32 @@ export default function Locker() {
       locks: locks.includes(k) ? locks.filter((a) => a !== k) : [...locks, k],
     });
   const star = (id: string) => {
-    if(!s.stars.includes(id))hub.effect("heart");
-    if(s.stars.includes(id))keep({item:id});
+    if (!s.stars.includes(id)) hub.effect("heart");
+    if (s.stars.includes(id)) keep({ item: id });
     next({
       stars: s.stars.includes(id)
         ? s.stars.filter((t) => t !== id)
         : [id, ...s.stars],
-    });};
+    });
+  };
   const edits = delta(v);
-  useEffect(()=>{
-    if(!ready||!Object.keys(edits).length)return;
-    function guard(event:BeforeUnloadEvent){
-      try{if(canon(JSON.parse(localStorage.getItem(key+".draft")||"null")?.v||{})===canon(v))return}catch{}
-      event.preventDefault();event.returnValue="";
+  useEffect(() => {
+    if (!ready || !Object.keys(edits).length) return;
+    function guard(event: BeforeUnloadEvent) {
+      try {
+        if (
+          canon(
+            JSON.parse(localStorage.getItem(key + ".draft") || "null")?.v || {},
+          ) === canon(v)
+        )
+          return;
+      } catch {}
+      event.preventDefault();
+      event.returnValue = "";
     }
-    window.addEventListener("beforeunload",guard);return ()=>window.removeEventListener("beforeunload",guard);
-  },[v,ready]);
+    window.addEventListener("beforeunload", guard);
+    return () => window.removeEventListener("beforeunload", guard);
+  }, [v, ready]);
   const review = () => {
     render("");
     showOriginal(false);
@@ -609,7 +722,7 @@ export default function Locker() {
         });
         M("");
         N("");
-        hub.effect("develop",src(v));
+        hub.effect("develop", src(v));
         toast("Saved in Locker. Your Bitmoji is unchanged.");
       } catch (e) {
         toast(e instanceof Error ? e.message : "Save failed.");
@@ -773,12 +886,55 @@ export default function Locker() {
         <div className="plinth" />
         <div
           className="model"
+          onPointerUp={(e) => {
+            const [x, y] = tapPoint.current;
+            if (
+              x === undefined ||
+              page !== "Wardrobe" ||
+              touches.current.size !== 1 ||
+              Math.hypot(e.clientX - x, e.clientY - y) > 7
+            )
+              return;
+            const r = e.currentTarget
+              .querySelector(".figure>.art")
+              ?.getBoundingClientRect();
+            if (
+              !r ||
+              !r.height ||
+              Math.abs(e.clientX - r.left - r.width / 2) > r.width * 0.36
+            )
+              return;
+            const f = (e.clientY - r.top) / r.height;
+            if (f < 0 || f > 1) return;
+            const item =
+              f < 0.15
+                ? "hat"
+                : f < 0.31
+                  ? "glasses"
+                  : v.outfit >= 0
+                    ? "outfit"
+                    : f < 0.6
+                      ? v.outerwear >= 0
+                        ? "outerwear"
+                        : "top"
+                      : f < 0.84
+                        ? "bottom"
+                        : "footwear";
+            C(item);
+            Q("");
+            F("All");
+            L(12);
+            W(false);
+          }}
           onPointerDown={(e) => {
+            tapPoint.current = touches.current.size
+              ? []
+              : [e.clientX, e.clientY];
             if (touches.current.size >= 2) return;
             e.currentTarget.setPointerCapture(e.pointerId);
             touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
             startX.current = e.clientX;
-            pinch.current = Math.max(1,dist()) / zoom;
+            pinch.current = Math.max(1, dist()) / zoom;
           }}
           onPointerMove={(e) => {
             if (!touches.current.has(e.pointerId)) return;
@@ -796,7 +952,28 @@ export default function Locker() {
             if (remaining) startX.current = remaining.x;
           }}
         >
-          <div className="figure" style={{ transform: "scale(" + zoom + ")" }}>
+          <div
+            className="figure"
+            style={{
+              transform: "scale(" + zoom + ")",
+              transformOrigin:
+                page === "Wardrobe"
+                  ? "50% " +
+                    ((
+                      {
+                        hat: 12,
+                        glasses: 21,
+                        hair: 15,
+                        top: 47,
+                        bottom: 68,
+                        sock: 85,
+                        footwear: 92,
+                      } as Record<string, number>
+                    )[cat] || 50) +
+                    "%"
+                  : "center",
+            }}
+          >
             {ghost && s.history[0] && (
               <div className="ghost">
                 <Art v={s.history[0].v} r={rot} />
@@ -891,8 +1068,14 @@ export default function Locker() {
           arr.map((n) => tag(k, n)),
         );
       if (filter === "Discoveries")
-        ids = [...new Set([...Object.entries(discovery.indexed).flatMap(([k, arr]) =>
-          arr.map((n) => tag(k,n))), ...ids])];
+        ids = [
+          ...new Set([
+            ...Object.entries(discovery.indexed).flatMap(([k, arr]) =>
+              arr.map((n) => tag(k, n)),
+            ),
+            ...ids,
+          ]),
+        ];
       if (filter === "Reviewed")
         ids = parts.flatMap((k) => Object.keys(refs[k]).map((n) => tag(k, +n)));
     }
@@ -922,30 +1105,50 @@ export default function Locker() {
     }
     return (
       <>
-        <details className="health"><summary>Sort and filter · {colour} · {order}</summary><div className="browse">
-          <select
-            aria-label="Sort items"
-            value={order}
-            onChange={(e) => sort(e.target.value)}
+        <details className="health">
+          <summary>
+            Sort and filter · {colour} · {order}
+          </summary>
+          <div className="browse">
+            <select
+              aria-label="Sort items"
+              value={order}
+              onChange={(e) => sort(e.target.value)}
+            >
+              {["Default", "Favourites first", "Most recent"].map((o) => (
+                <option key={o}>{o}</option>
+              ))}
+            </select>
+            <select
+              aria-label="Catalogue colours"
+              value={colour}
+              onChange={(e) => selectColour(e.target.value)}
+            >
+              {["Any colour", "Dark", "Light", "Vivid"].map((o) => (
+                <option key={o}>{o}</option>
+              ))}
+            </select>
+            <button aria-pressed={dense} onClick={() => compact(!dense)}>
+              Compact
+            </button>
+          </div>
+        </details>
+        <div className="quality-controls">
+          {quality.controls}
+          <button
+            onClick={() => {
+              F("All");
+              Q("");
+              G("");
+              L(12);
+              hide([]);
+              selectColour("Any colour");
+              sort("Default");
+            }}
           >
-            {["Default", "Favourites first", "Most recent"].map((o) => (
-              <option key={o}>{o}</option>
-            ))}
-          </select>
-          <select
-            aria-label="Catalogue colours"
-            value={colour}
-            onChange={(e) => selectColour(e.target.value)}
-          >
-            {["Any colour", "Dark", "Light", "Vivid"].map((o) => (
-              <option key={o}>{o}</option>
-            ))}
-          </select>
-          <button aria-pressed={dense} onClick={() => compact(!dense)}>
-            Compact
+            Reset filters
           </button>
-        </div></details>
-        <div className="quality-controls">{quality.controls}<button onClick={()=>{F("All");Q("");G("");L(12);hide([]);selectColour("Any colour");sort("Default");}}>Reset filters</button></div>
+        </div>
         <div className="row small">
           <span>{ids.length} items</span>
           {!vault ? (
@@ -995,7 +1198,9 @@ export default function Locker() {
             return (
               <WindowTile selected={active} key={t}>
                 <button
-                  className={vault&&filter==="Discoveries"?"pick lx-found":"pick"}
+                  className={
+                    vault && filter === "Discoveries" ? "pick lx-found" : "pick"
+                  }
                   {...peek.bind(k, id)}
                   draggable={!vault}
                   onDragStart={(e) => {
@@ -1004,10 +1209,17 @@ export default function Locker() {
                   }}
                   onClick={(e) => {
                     if (peek.consume(e.detail)) return;
-                    if(!vault){
-                      const now=performance.now();
-                      if(tap.current.id===t&&now-tap.current.time<320){tap.current.time=0;star(t);return}
-                      tap.current={id:t,time:now}
+                    if (!vault) {
+                      const now = performance.now();
+                      if (
+                        tap.current.id === t &&
+                        now - tap.current.time < 320
+                      ) {
+                        tap.current.time = 0;
+                        star(t);
+                        return;
+                      }
+                      tap.current = { id: t, time: now };
                     }
                     choose(k, id);
                     if (vault) {
@@ -1078,7 +1290,20 @@ export default function Locker() {
                     {folder}
                   </button>
                 )}
-              {hub.p.enabled&&id>=0&&<button className="lx-open" aria-label={"Inspect "+label(k,id)} onClick={e=>hub.inspect(t,e.currentTarget.parentElement||e.currentTarget)}>↗</button>}
+                {hub.p.enabled && id >= 0 && (
+                  <button
+                    className="lx-open"
+                    aria-label={"Inspect " + label(k, id)}
+                    onClick={(e) =>
+                      hub.inspect(
+                        t,
+                        e.currentTarget.parentElement || e.currentTarget,
+                      )
+                    }
+                  >
+                    ↗
+                  </button>
+                )}
               </WindowTile>
             );
           })}
@@ -1089,7 +1314,9 @@ export default function Locker() {
               ? "Tap a heart on an item to save it here."
               : filter === "Folders"
                 ? "Select a folder and add pieces from the catalogue."
-                : filter==="Discoveries"?"No discoveries match yet. Start Discovery or reset filters.":"No matching items."}
+                : filter === "Discoveries"
+                  ? "No discoveries match yet. Start Discovery or reset filters."
+                  : "No matching items."}
           </p>
         )}
         {ids.length > limit && (
@@ -1136,6 +1363,7 @@ export default function Locker() {
           </div>
           <button
             className="dragbar"
+
             aria-label="Adjust avatar height"
             onPointerDown={(e) => {
               drag.current = [e.clientY, height];
@@ -1179,7 +1407,23 @@ export default function Locker() {
                   <SlidersHorizontal />
                 </button>
               </div>
+              <div className="actions7">
+                <button onClick={() => launch("Fit Wall")}>Fit Wall ↗</button>
+                <button onClick={() => launch("Recreate")}>Recreate ↗</button>
+                <button
+                  onClick={() => resize(height > 25 ? 18 : 40)}
+                  className="mini7"
+                >
+                  {height > 25 ? "Shrink mirror" : "Expand mirror"}
+                </button>
+              </div>
               {categories()}
+              <div className="zones7">
+                <span>Tap the avatar to select a layer</span>
+                <button onClick={() => Z(zoom > 1.1 ? 1 : 1.75)}>
+                  {zoom > 1.1 ? "Full look" : "Focus layer"}
+                </button>
+              </div>
               {cat === "top" && v.outerwear >= 0 && (
                 <button
                   className="peek"
@@ -1221,7 +1465,7 @@ export default function Locker() {
               M("code");
             }}
           >
-            Fit DNA
+            Fit code
             <ScanLine />
           </button>
         </div>
@@ -1235,10 +1479,11 @@ export default function Locker() {
             <Repeat2 />
             Compare
           </button>
-          <button onClick={() => M("history")}>
-            <History />
-            Time Machine
-          </button>
+          {!hub.p.enabled && (
+            <button onClick={() => M("history")}>
+              <History /> History
+            </button>
+          )}
           <button onClick={() => photo(current)} disabled={pending}>
             <Camera />
             Photo
@@ -1369,7 +1614,8 @@ export default function Locker() {
                     if (!confirm("Delete this saved fit from Locker?")) return;
                     try {
                       if (l.id) await request("remove", v, { id: l.id });
-                      hub.effect("archive",src(l.v));keep({fit:l});
+                      hub.effect("archive", src(l.v));
+                      keep({ fit: l });
                       set((o) => ({
                         ...o,
                         saved: o.saved.filter((a) => a !== l),
@@ -1399,61 +1645,94 @@ export default function Locker() {
       </div>
     );
   }
-  function packs(album = false,tool="") {
+  async function packs(album = false, tool = "") {
+    if (pendingPack.current) return;
+    pendingPack.current = true;
+    let lib;
+    try {
+      lib = await loadPrints();
+    } catch {
+      toast("Could not load the binder. Check your connection and try again.");
+      return;
+    } finally {
+      pendingPack.current = false;
+    }
+    if (!lib) return toast("Reload Locker to open the binder.");
+    const { openEditions } = lib;
     const options = avatarPrints({
-      current:v,looks:s.saved,catalog:all,locks,src,change,
-      colors: (k:string,id:number)=>palette(live.gender,live.version,k,id),
-      notes: ([k,id]:[string,number])=>live.badges[k+":"+id]?.join(" · ")||"",
-      photo: async (fit:Fit,r:number)=>(await request("photo",fit,{rotation:String(r)})).blob(),
-      apply(fit:Fit,k:string,id:number){
-        apply(fit,tag(k,id));
+      current: v,
+      looks: s.saved,
+      catalog: all,
+      locks,
+      src,
+      change,
+      colors: (k: string, id: number) =>
+        palette(live.gender, live.version, k, id),
+      notes: ([k, id]: [string, number]) =>
+        live.badges[k + ":" + id]?.join(" · ") || "",
+      photo: async (fit: Fit, r: number) =>
+        (await request("photo", fit, { rotation: String(r) })).blob(),
+      apply(fit: Fit, k: string, id: number) {
+        apply(fit, tag(k, id));
         C(k);
         F("All");
         go("Wardrobe");
-      }
+      },
     });
     openEditions({
-      album,label,style:live.style,catalog:all,locks,sound:s.sound,
-      options:{...options,destination:tool==="Grading"?"lab":tool==="Awards"?"awards":undefined,grading:tool==="Grading",pace:hub.p.enabled?hub.pace:1,quiet:hub.p.enabled&&!hub.pace,vibrate:hub.p.buzz,toggle:(sound:boolean)=>next({sound}),cloud: async(revision?:number,data?:string,restore?:number)=>{
-        const res=await fetch("/studio/editions",{method:"POST",body:new URLSearchParams({_csrf:csrf,style:live.style,...(restore?{restore:String(restore)}:{}),...(data?{data,revision:String(revision)}:{})})});
-        if(!res.ok)throw Error(res.status===409?"conflict":"backup");
-        return res.json();
-      },},wear:options.wear,
+      album,
+      label,
+      style: live.style,
+      catalog: all,
+      locks,
+      sound: s.sound,
+      options: {
+        ...options,
+        destination:
+          tool === "Grading" ? "lab" : tool === "Awards" ? "awards" : undefined,
+        grading: tool === "Grading",
+        pace: hub.p.enabled ? hub.pace : 1,
+        quiet: hub.p.enabled && !hub.pace,
+        vibrate: hub.p.buzz,
+        toggle: (sound: boolean) => next({ sound }),
+        cloud: async (revision?: number, data?: string, restore?: number) => {
+          const res = await fetch("/studio/editions", {
+            method: "POST",
+            body: new URLSearchParams({
+              _csrf: csrf,
+              style: live.style,
+              ...(restore ? { restore: String(restore) } : {}),
+              ...(data ? { data, revision: String(revision) } : {}),
+            }),
+          });
+          if (!res.ok) throw Error(res.status === 409 ? "conflict" : "backup");
+          return res.json();
+        },
+      },
+      wear: options.wear,
     });
   }
   function home() {
+    const scene = campaigns[campaign];
+    const finds = [
+      ...new Set(discovery.history.flatMap((h: any) => h.sample || [])),
+    ]
+      .filter((t: any) => typeof t === "string" && t.includes(":"))
+      .slice(0, 6) as string[];
     return (
       <>
-        <div className="row intro">
-          <span>
+        <div className="lead7">
+          <b style={{ color: hub.p.colour }}>
             <i />
-            {Object.keys(edits).length ? "Unsaved preview" : "My Bitmoji"}
-          </span>
+            {Object.keys(edits).length
+              ? "Unsaved preview"
+              : hub.p.banner || "My locker"}
+          </b>
           <button onClick={() => M("wrapped")}>
-            {s.saved.length} saved fits <span>/</span> {s.stars.length}{" "}
-            favourites <ChevronRight />
+            {s.saved.length} saved · {s.stars.length} favourites
           </button>
-        </div>
-        <div className="chips shortcuts">
-          <button onClick={()=>quality.shortcut==="Packs"?packs():go(quality.shortcut)}>★ {hub.p.enabled&&quality.shortcut==="Vault"?"Discover":quality.shortcut}</button>
-          <button onClick={()=>{if(hub.p.enabled){M("");hub.show("Search")}else M("findAll")}}>Search</button>
-          <button onClick={() => packs()}>
-            <PackageOpen /> Packs
-          </button>
-          <button onClick={() => go("Studio")}>
-            Mix a look <Sparkles />
-          </button>
-          <button
-            onClick={() => {
-              go("Vault");
-              F("Discoveries");
-            }}
-          >
-            Discover <ArrowUpRight />
-          </button>
-          <button onClick={() => M("history")}>
-            History <History />
-          </button>
+          <button onClick={() => hub.show("Search")}>Search</button>
+          <button onClick={() => hub.show("Commands")}>Tools ↗</button>
         </div>
         <div className="billboards">
           <section
@@ -1463,6 +1742,7 @@ export default function Locker() {
             style={deck.style}
             aria-label="Your avatar posters"
           >
+            {scene && <Campaign n={scene[2]} />}
             <div className="dots" />
             <div className="stamp">
               LKR® <span /> 0{deck.id + 1}
@@ -1470,12 +1750,16 @@ export default function Locker() {
             <div className="heroText">
               <div className="micro">
                 <span className="bars" />
-                {deck.edition ? "Daily cover · " + deck.edition : "Your avatar"}
+                {scene
+                  ? "Campaign / 0" + (campaign + 1)
+                  : deck.edition
+                    ? "Daily cover · " + deck.edition
+                    : "Your avatar"}
               </div>
               <h1>
-                {deck.first}
+                {scene ? scene[0] : deck.first}
                 <br />
-                {deck.last}
+                {scene ? scene[1] : deck.last}
                 <span>.</span>
               </h1>
               <button className="cta black" onClick={() => go("Wardrobe")}>
@@ -1494,7 +1778,25 @@ export default function Locker() {
                 strokeLinecap="round"
               />
             </svg>
-            <Switcher deck={deck} />
+            {!scene ? (
+              <Switcher deck={deck} />
+            ) : (
+              <div className="switcher">
+                <button
+                  aria-label="Previous campaign"
+                  onClick={() => cycle((campaign + 6) % 7)}
+                >
+                  ←
+                </button>
+                0{campaign + 1} / 07
+                <button
+                  aria-label="Next campaign"
+                  onClick={() => cycle((campaign + 1) % 7)}
+                >
+                  →
+                </button>
+              </div>
+            )}
             <button
               className="heroShuffle circle"
               aria-label="Shuffle outfit"
@@ -1549,6 +1851,19 @@ export default function Locker() {
             </div>
           </section>
         </div>
+        <div className="run7">
+          {["Daily art", ...campaigns.map((x) => x[0] + " " + x[1])].map(
+            (n, i) => (
+              <button
+                key={n}
+                aria-pressed={campaign === i - 1}
+                onClick={() => cycle(i - 1)}
+              >
+                {n}
+              </button>
+            ),
+          )}
+        </div>
         <div className="row subhead">
           <h2>
             Today’s lineup<span>.</span>
@@ -1563,6 +1878,49 @@ export default function Locker() {
           </button>
         </div>
         {gallery(picks)}
+        <div className="actions7">
+          <button onClick={() => launch("Fit Wall")}>Fit Wall ↗</button>
+          <button onClick={() => launch("Photoshoot")}>Stage a shoot ↗</button>
+          {[...new Set([quality.shortcut, "Packs", "Vault"])].map((n) => (
+            <button key={n} onClick={() => (n === "Packs" ? packs() : go(n))}>
+              {n === quality.shortcut ? "★ " : ""}
+              {n === "Vault" ? "Discover" : n} ↗
+            </button>
+          ))}
+          <button onClick={() => M("history")}>History</button>
+        </div>
+        {finds.length > 0 && (
+          <>
+            <h2>From your scans.</h2>
+            <p className="muted">Catalogue matches · Wearability unconfirmed</p>
+            <div className="pieces7">
+              {finds.map((t) => {
+                const [k, n] = t.split(":");
+                return (
+                  <button key={t} onClick={() => hub.inspect(t)}>
+                    <div className={"crop " + k}>
+                      <Art v={change(v, k, +n)} />
+                    </div>
+                    {label(k, +n)}
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        )}
+        <button className="exhibit7" onClick={() => launch("Exhibition")}>
+          <strong>
+            Private
+            <br />
+            gallery.
+          </strong>
+          <small>Curate your room ↗</small>
+          {[current, ...s.saved, ...picks].slice(0, 3).map((l, i) => (
+            <div key={i}>
+              <Art v={l.v} />
+            </div>
+          ))}
+        </button>
         {s.saved.length > 0 && (
           <div className="suggest row">
             <div style={{ minWidth: 0 }}>
@@ -1587,7 +1945,7 @@ export default function Locker() {
             Recently tried<span>.</span>
           </h2>
           <button onClick={() => go("Vault")}>
-            Explore {hub.p.enabled?"Discover":"Vault"} <ArrowRight />
+            Explore {hub.p.enabled ? "Discover" : "Vault"} <ArrowRight />
           </button>
         </div>
         <div className="recent">
@@ -1610,6 +1968,7 @@ export default function Locker() {
             <span>Your last eight picks will appear here.</span>
           )}
         </div>
+        <Bench open={launch} revision={revision} />
       </>
     );
   }
@@ -1628,6 +1987,11 @@ export default function Locker() {
     ).length;
     return (
       <>
+        <div className="actions7">
+          <button onClick={() => launch("Recreate")}>
+            Recreate from a photo ↗
+          </button>
+        </div>
         <DiscoveryPanel scan={discovery} names={names} />
         <div className="tools">
           <button onClick={() => M("map")}>
@@ -1647,7 +2011,11 @@ export default function Locker() {
             <Upload />
             Import
           </button>
-          {hub.p.enabled&&<a href="/scanner">Scanner <ScanLine /></a>}
+          {hub.p.enabled && (
+            <a href="/scanner">
+              Scanner <ScanLine />
+            </a>
+          )}
           <a href="/clothing" target="_blank" rel="noreferrer">
             Live discovery <ArrowUpRight />
           </a>
@@ -1677,7 +2045,24 @@ export default function Locker() {
         </div>
         {Object.keys(s.folders).length > 0 && (
           <label className="folder">
-            {hub.p.enabled&&hub.p.covers[folder]&&<button type="button" className="lx-cover" onClick={()=>hub.show("Folders")}><img alt={"Cover for "+folder} src={src(change(v,hub.p.covers[folder].split(":")[0],+hub.p.covers[folder].split(":")[1]))}/></button>}
+            {hub.p.enabled && hub.p.covers[folder] && (
+              <button
+                type="button"
+                className="lx-cover"
+                onClick={() => hub.show("Folders")}
+              >
+                <img
+                  alt={"Cover for " + folder}
+                  src={src(
+                    change(
+                      v,
+                      hub.p.covers[folder].split(":")[0],
+                      +hub.p.covers[folder].split(":")[1],
+                    ),
+                  )}
+                />
+              </button>
+            )}
             Organise into
             <select value={folder} onChange={(e) => G(e.target.value)}>
               <option value="">Select a folder</option>
@@ -1725,15 +2110,21 @@ export default function Locker() {
             "Photoshoot",
             "Wrapped",
           ].map((t) => (
-            <button key={t} aria-pressed={tab === t} onClick={() => B(t)}>
+            <button
+              key={t}
+              aria-pressed={tab === t}
+              onClick={() => (t === "Photoshoot" ? launch(t) : B(t))}
+            >
               {t}
             </button>
           ))}
         </div>
-        <div className="tools">
-          <button onClick={() => packs(true)}>
-            <PackageOpen /> Card binder
-          </button>
+        <div className="actions7">
+          {!hub.p.enabled && (
+            <button onClick={() => packs(true)}>Binder</button>
+          )}
+          <button onClick={() => launch("Double Take")}>Double Take ↗</button>
+          <button onClick={() => launch("Exhibition")}>Exhibition ↗</button>
         </div>
         {tab === "My closet" && (
           <Closet
@@ -1854,36 +2245,6 @@ export default function Locker() {
             {gallery(fits)}
           </>
         )}
-        {tab === "Photoshoot" && (
-          <div className="split">
-            {stage()}
-            <div>
-              <h2>Set the scene.</h2>
-              <div className="tones">
-                {tones.map((c) => (
-                  <button
-                    aria-label={"Backdrop " + c}
-                    key={c}
-                    style={{ background: c }}
-                    onClick={() => H(c)}
-                  />
-                ))}
-              </div>
-              <p className="muted">
-                The poster captures your chosen angle against a full-length
-                sunburst backdrop.
-              </p>
-              <button
-                className="cta"
-                disabled={pending}
-                onClick={() => photo(current)}
-              >
-                Download poster
-                <Download />
-              </button>
-            </div>
-          </div>
-        )}
         {tab === "Wrapped" && wrapped()}
       </>
     );
@@ -1933,12 +2294,20 @@ export default function Locker() {
         bad.push(t);
       }
     }
-    const failed:string[]=[];
-    await Promise.all(bad.map(async t=>{
-      const [k,n]=t.split(":");
-      try{const retry=new Image();retry.src=src(change(v,k,+n));await retry.decode()}catch{failed.push(t)}
-    }));
-    bad.splice(0,bad.length,...failed);
+    const failed: string[] = [];
+    await Promise.all(
+      bad.map(async (t) => {
+        const [k, n] = t.split(":");
+        try {
+          const retry = new Image();
+          retry.src = src(change(v, k, +n));
+          await retry.decode();
+        } catch {
+          failed.push(t);
+        }
+      }),
+    );
+    bad.splice(0, bad.length, ...failed);
     hide([]);
     I(false);
     toast(
@@ -1949,12 +2318,63 @@ export default function Locker() {
   }
   function dialog() {
     switch (modal) {
-      case "findAll":{
-        const query=term.trim().toLowerCase().replace("#","");
-        const found=Object.entries(all).flatMap(([k,ids])=>ids.filter(n=>n>=0&&(!query||String(n).includes(query)||label(k,n).toLowerCase().includes(query))).map(n=>tag(k,n)));
-        const results=query?found:[...new Set([...s.recent.filter(t=>found.includes(t)),...found])];
-        return <><h2>Search Locker</h2><input autoFocus type="search" aria-label="Search all items" placeholder="Name or ID" value={term} onChange={e=>find(e.target.value)}/>
-        <p>{query?found.length+(found.length===1?" match":" matches"):"Recently viewed and catalogue"}</p><div className="tools">{results.slice(0,24).map(t=>{const [k,n]=t.split(":");return <button key={t} onClick={()=>{M("");C(k);choose(k,+n);go("Wardrobe")}}>{label(k,+n)} · #{n}</button>})}</div></>
+      case "findAll": {
+        const query = term.trim().toLowerCase().replace("#", "");
+        const found = Object.entries(all).flatMap(([k, ids]) =>
+          ids
+            .filter(
+              (n) =>
+                n >= 0 &&
+                (!query ||
+                  String(n).includes(query) ||
+                  label(k, n).toLowerCase().includes(query)),
+            )
+            .map((n) => tag(k, n)),
+        );
+        const results = query
+          ? found
+          : [
+              ...new Set([
+                ...s.recent.filter((t) => found.includes(t)),
+                ...found,
+              ]),
+            ];
+        return (
+          <>
+            <h2>Search Locker</h2>
+            <input
+              autoFocus
+              type="search"
+              aria-label="Search all items"
+              placeholder="Name or ID"
+              value={term}
+              onChange={(e) => find(e.target.value)}
+            />
+            <p>
+              {query
+                ? found.length + (found.length === 1 ? " match" : " matches")
+                : "Recently viewed and catalogue"}
+            </p>
+            <div className="tools">
+              {results.slice(0, 24).map((t) => {
+                const [k, n] = t.split(":");
+                return (
+                  <button
+                    key={t}
+                    onClick={() => {
+                      M("");
+                      C(k);
+                      choose(k, +n);
+                      go("Wardrobe");
+                    }}
+                  >
+                    {label(k, +n)} · #{n}
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        );
       }
       case "apply":
         return (
@@ -2226,12 +2646,59 @@ export default function Locker() {
       default:
         return (
           <>
-            <h2>Locker settings</h2><button onClick={()=>{M("");hub.show("Motion")}}>Motion & interface</button>
-            <div className="tools"><button onClick={()=>{if(hub.p.enabled){M("");hub.show("Search")}else M("findAll")}}>Search Locker</button></div>{quality.preferences}
-            <Health status={sync.status} styleID={live.style} reset={()=>{hide([]);discovery.repair();toast("Index checked")}}/>
-            <details className="rescue"><summary>Recovery · last 7 days ({trash.length})</summary>
-             {!trash.length&&<p>Removed fits and favourites appear here on this device.</p>}
-             <div className="tools">{trash.map((r,i)=>r.fit?<button key={i} onClick={()=>recover(r.fit!)}>Restore {r.fit.name}</button>:r.item?<button key={i} disabled={s.stars.includes(r.item)} onClick={()=>star(r.item!)}>Restore ♥ {r.item}</button>:null)}</div>
+            <h2>Locker settings</h2>
+            <button
+              onClick={() => {
+                M("");
+                hub.show("Motion");
+              }}
+            >
+              Motion & interface
+            </button>
+            <div className="tools">
+              <button
+                onClick={() => {
+                  if (hub.p.enabled) {
+                    M("");
+                    hub.show("Search");
+                  } else M("findAll");
+                }}
+              >
+                Search Locker
+              </button>
+            </div>
+            {quality.preferences}
+            <Health
+              status={sync.status}
+              styleID={live.style}
+              reset={() => {
+                hide([]);
+                discovery.repair();
+                toast("Index checked");
+              }}
+            />
+            <details className="rescue">
+              <summary>Recovery · last 7 days ({trash.length})</summary>
+              {!trash.length && (
+                <p>Removed fits and favourites appear here on this device.</p>
+              )}
+              <div className="tools">
+                {trash.map((r, i) =>
+                  r.fit ? (
+                    <button key={i} onClick={() => recover(r.fit!)}>
+                      Restore {r.fit.name}
+                    </button>
+                  ) : r.item ? (
+                    <button
+                      key={i}
+                      disabled={s.stars.includes(r.item)}
+                      onClick={() => star(r.item!)}
+                    >
+                      Restore ♥ {r.item}
+                    </button>
+                  ) : null,
+                )}
+              </div>
             </details>
             <p>Private studio · Style {live.version}</p>
             <p>
@@ -2340,7 +2807,12 @@ export default function Locker() {
   return (
     <MotionConfig reducedMotion="user">
       <style>{qualityCss}</style>
-      {page!=="Vault"&&["running","paused"].includes(discovery.phase)&&<button className="scan-track" onClick={()=>go("Vault")}>Discovery · {discovery.phase} {discovery.stats.checked}/{discovery.stats.total}</button>}
+      {page !== "Vault" && ["running", "paused"].includes(discovery.phase) && (
+        <button className="scan-track" onClick={() => go("Vault")}>
+          Discovery · {discovery.phase} {discovery.stats.checked}/
+          {discovery.stats.total}
+        </button>
+      )}
       {peek.bubble}
       <header>
         <div className="wrap mast">
@@ -2349,16 +2821,26 @@ export default function Locker() {
             LOCKER
           </button>
           <nav>
-            {(hub.p.enabled?["Home","Wardrobe","Vault","Collection","Studio"]:nav).map((n) => {
+            {(hub.p.enabled
+              ? ["Home", "Wardrobe", "Vault", "Collection", "Studio"]
+              : nav
+            ).map((n) => {
               const Icon = icons[nav.indexOf(n)];
               return (
                 <button
                   key={n}
                   aria-current={page === n ? "page" : undefined}
-                  onClick={() => quality.navigate(n,go)}
+                  onClick={() => quality.navigate(n, go)}
                 >
                   <Icon />
-                  {hub.p.enabled&&n==="Vault"?"Discover":n}{hub.p.enabled&&page===n&&<motion.span className="lx-tab" layoutId="lx-tab" transition={{duration:hub.pace*.28}}/>}
+                  {hub.p.enabled && n === "Vault" ? "Discover" : n}
+                  {hub.p.enabled && page === n && (
+                    <motion.span
+                      className="lx-tab"
+                      layoutId="lx-tab"
+                      transition={{ duration: hub.pace * 0.28 }}
+                    />
+                  )}
                 </button>
               );
             })}
@@ -2387,6 +2869,7 @@ export default function Locker() {
       <div className="studioLayout">
         {!wide && (
           <Wings
+            launch={launch}
             deck={deck}
             looks={[...s.saved, ...presets]}
             preview={restore}
@@ -2405,7 +2888,21 @@ export default function Locker() {
             }}
           />
         )}
-        <main className="wrap">
+        <main className="wrap" data-page={page}>
+          {work && (
+            <Workshop
+              key={work}
+              name={work}
+              initial={initialArt}
+              open={launch}
+              close={closeWork}
+              current={current}
+              picks={picks}
+              s={s}
+              all={all}
+              restore={restore}
+            />
+          )}
           {live.notices.length > 0 && (
             <p role="alert">{live.notices.join(" · ")}</p>
           )}
@@ -2421,17 +2918,34 @@ export default function Locker() {
               )}
             </div>
           )}
-          <Space hub={hub} page={page} s={s} next={next} all={all} scan={discovery} go={go} packs={packs} choose={choose} restore={restore} openSave={openSave} travel={travel} toast={toast} versions={live.history}/>
-        <motion.div
+          <Space
+            historyPanel={() => M("history")}
+            launch={launch}
+            hub={hub}
+            page={page}
+            s={s}
+            next={next}
+            all={all}
+            scan={discovery}
+            go={go}
+            packs={packs}
+            choose={choose}
+            restore={restore}
+            openSave={openSave}
+            travel={travel}
+            toast={toast}
+            versions={live.history}
+          />
+          <motion.div
             key={page}
-            transition={{duration:hub.p.enabled?.24*hub.pace:.24}}
+            transition={{ duration: hub.p.enabled ? 0.24 * hub.pace : 0.24 }}
             initial={ready ? { opacity: 0.6, y: 9 } : false}
             animate={{ opacity: 1, y: 0 }}
           >
             {page !== "Home" && (
               <div className="pageTitle row">
                 <h1>
-                  {hub.p.enabled&&page==="Vault"?"Discover":page}
+                  {hub.p.enabled && page === "Vault" ? "Discover" : page}
                   <span>.</span>
                 </h1>
                 <button
@@ -2445,6 +2959,9 @@ export default function Locker() {
                 </button>
               </div>
             )}
+            {page === "Studio" && (
+              <Bench compact open={launch} revision={revision} />
+            )}
             {page === "Home"
               ? home()
               : page === "Vault"
@@ -2454,7 +2971,17 @@ export default function Locker() {
                   : editor()}
           </motion.div>
           <footer>
-            <button onClick={()=>{if(hub.p.enabled){M("");hub.show("Search")}else M("findAll")}}>Search Locker</button><button onClick={() => M("data")}>{sync.status}</button>
+            <button
+              onClick={() => {
+                if (hub.p.enabled) {
+                  M("");
+                  hub.show("Search");
+                } else M("findAll");
+              }}
+            >
+              Search Locker
+            </button>
+            <button onClick={() => M("data")}>{sync.status}</button>
             <button onClick={() => M("data")}>
               <Info /> Connected · Account settings
             </button>

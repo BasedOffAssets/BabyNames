@@ -156,6 +156,7 @@ export function Switcher({ deck: d }: { deck: Deck }) {
   );
 }
 export function Wings({
+  launch,
   deck: d,
   v,
   looks,
@@ -168,6 +169,7 @@ export function Wings({
   random,
   tone,
 }: {
+  launch: (n: string) => void;
   deck: Deck;
   v: Fit;
   looks: Look[];
@@ -253,8 +255,11 @@ export function Wings({
           ))}
           <div className="filmCode">LKR / {dna(v)}</div>
         </div>
-        <button className="railAction" onClick={random}>
-          <Shuffle /> Remix fit
+        <button className="railAction" onClick={() => launch("Photoshoot")}>
+          <Camera /> Photoshoot
+        </button>
+        <button className="railAction" onClick={() => launch("Moodboard")}>
+          Open moodboard ↗
         </button>
         <section className="receipt">
           <small>LOCKER / {dna(v)}</small>
@@ -311,6 +316,9 @@ export function Wings({
           </small>
         </div>
         <Switcher deck={d} />
+        <button className="railAction" onClick={() => launch("Magazine")}>
+          Make an issue ↗
+        </button>
         <div className="swatchRack">
           <div>Match a colour</div>
           {d.colors.map((c) => (

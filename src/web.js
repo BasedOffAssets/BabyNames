@@ -1063,6 +1063,18 @@ function startWeb({ password, port, state, persist, store }) {
         403,
         page('<a href="/">Session changed. Reload Locker.</a>'),
       );
+    if(path==="/studio/discover"){
+      let partial=false;
+      try{
+        await scanner.run(new URLSearchParams({from:"0"}),store);
+      }catch(error){
+        if(!(error instanceof scanner.Notice))throw error;
+        partial=true;
+      }
+      if(!signedIn(req))return reply(401,{});
+      const latest=partial?null:scanner.load().runs?.[0];
+      return reply(200,{partial,read:latest?.matched||0,added:latest?.added||0,ids:scanner.wardrobe()});
+    }
     if(path==="/studio/editions")return require("./editions-backup").run(form,reply);
     if (path === "/studio/collection") {
       const collection = require("./collection");

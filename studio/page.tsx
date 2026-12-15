@@ -1,4 +1,5 @@
 "use client";
+import { useDiscovery, DiscoveryPanel } from "./discovery-panel";
 import { avatarPrints } from "./avatar-prints";
 import { openEditions } from "./editions";
 import { PackageOpen } from "lucide-react";
@@ -234,15 +235,17 @@ export default function Locker() {
       color: tint,
       v,
     };
+  const discovery = useDiscovery({catalog,groups:names,extra:s.extra,fits:s.saved,
+    style:live.style,current:live.current,history:live.history,discoveries:live.discoveries,badges:live.badges,csrf});
   const all = useMemo(
     () =>
       Object.fromEntries(
         Object.entries(catalog).map(([k, a]) => [
           k,
-          [...new Set([...(s.extra[k] || []), ...a])],
+          [...new Set([...(discovery.indexed[k] || []), ...(s.extra[k] || []), ...a])],
         ]),
       ) as typeof catalog,
-    [s.extra],
+    [s.extra,discovery.indexed],
   );
   const peek = usePeek(
     v,
@@ -853,6 +856,9 @@ export default function Locker() {
         ids = Object.entries(live.discoveries).flatMap(([k, arr]) =>
           arr.map((n) => tag(k, n)),
         );
+      if (filter === "Discoveries")
+        ids = [...new Set([...Object.entries(discovery.indexed).flatMap(([k, arr]) =>
+          arr.map((n) => tag(k,n))), ...ids])];
       if (filter === "Reviewed")
         ids = parts.flatMap((k) => Object.keys(refs[k]).map((n) => tag(k, +n)));
     }
@@ -1578,6 +1584,7 @@ export default function Locker() {
     ).length;
     return (
       <>
+        <DiscoveryPanel scan={discovery} names={names} />
         <div className="tools">
           <button onClick={() => M("map")}>
             <ScanLine />

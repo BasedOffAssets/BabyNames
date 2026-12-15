@@ -102,15 +102,43 @@ export function lab({merge,ui,data,opened,stars,owned,options,storageKey,cardNam
    draft.grade=scorePrint(draft.marks);
    tab="Grade";go("lab");
  }
+ function certificate(){
+   const canvas=document.createElement("canvas");
+   canvas.width=1450;canvas.height=900;
+   const c=canvas.getContext("2d"),metal=inks[draft.frame];
+   c.fillStyle="#101112";c.fillRect(0,0,1450,900);
+   c.strokeStyle=metal;c.lineWidth=3;c.strokeRect(30,30,1390,840);
+   c.save();c.globalAlpha=.18;
+   for(let i=0;i<70;i++){
+     c.beginPath();c.ellipse(1120,323,205,135,i*.09,0,Math.PI*2);c.stroke();
+   }
+   c.restore();
+   function line(str,x,y,size,w,colour=metal){
+     c.font="bold "+size+"px monospace";
+     c.fillStyle="#000";c.fillText(str,x+2,y+3,w);
+     c.fillStyle=colour;c.fillText(str,x,y,w)
+   }
+   line("LOCKER    /    MOTOR CLUB     +     PERSONAL GRADE",85,130,34,1260);
+   line(draft.title||"Untitled",85,293,76,786,"white");
+   line(serial(current)+"   /   "+frames[draft.frame],85,380,38,770);
+   line(draft.grade+" / 10",960,332,70,316);
+   line(grades[draft.grade],990,392,32,260,"white");
+   marks.forEach((k,i)=>{line(k,85+i*335,585,32,280);line(draft.marks[i]+" / 10",85+i*335,655,47,290,"white")});
+   line(draft.code,85,802,31,650);line(draft.sign,795,802,34,590);
+   canvas.toBlob(blob=>{
+     if(!blob)return msg("Certificate unavailable");
+     const a=document.createElement("a");a.download=draft.code+".png";a.href=URL.createObjectURL(blob);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)
+   })
+ }
  function gallery(list){
-  return '<div class="mini">'+list.slice(0,12).map(n=>`<button data-lab="grade:${n}" style="--metal:${cases[n]?inks[frame(n)]:"#687284"}"><small>${serial(n)} ${stars.has(n)?"♥":""}</small>${portrait(n)}<b>${cases[n]?esc(cases[n].title):cardName(n)}</b></button>`).join("")+"</div>";
+  return '<div class="mini">'+list.slice(0,12).map(n=>`<button data-lab="grade:${n}" style="--metal:${cases[n]?inks[frame(n)]:"#687284"}"><small>${serial(n)} ${stars.has(n)?"♥":""}</small>${portrait(n)}${cases[n]?"<em>"+cases[n].grade+" / 10 · "+frames[frame(n)]+"</em>":""}<b>${cases[n]?esc(cases[n].title):cardName(n)}</b></button>`).join("")+"</div>";
  }
  function grade(){
   if(!draft)return "";
   const i=Math.floor(current/10),j=current%10;
   return `<div class="work"><div class="plinth bench"><div class="case" style="--metal:${inks[draft.frame]}"><div class="lid"></div><div class="caseHead"><strong>LOCKER / ${serial(current)}</strong><b></b><small>${draft.code}</small></div><div class="art stage9"><div class="card mount8 study9">${plate(current,printInfo(i,j),cardName(current),portrait(current))}${reverseFace(i,current,true)}</div><i class="signed9"></i></div><small></small></div></div>
   <div class="editor"><h2>${issue(current)} · #${id(current)}</h2><div class="report9"><strong id="grade9"></strong><span>LOCKER　 /　 PERSONAL GRADE</span><small>${draft.code}</small></div>
-  <div class="roomTools">${button("reverse","Show back")+button("grid","Guides")+button("zoom","2.5× loupe")}</div>
+  <div class="roomTools">${button("sweep","Sweep light")+button("reverse","Show back")+button("grid","Guides")+button("zoom","2.5× loupe")}</div>
   <small id="hint9">Drag to turn · Enable the loupe to move across the print</small>
   <div class="marks9">${marks.map((label,i)=>`<label>${label}<output>${draft.marks[i]}</output><input data-mark="${i}" type="range" min="1" max="10" step="1" value="${draft.marks[i]}"><small>${checks[i]}</small></label>`).join("")}</div>
   <details class="rubric9"><summary>Inspection guide & scoring</summary>
@@ -124,7 +152,7 @@ export function lab({merge,ui,data,opened,stars,owned,options,storageKey,cardNam
   <label>Signature<input maxlength="24" id="signature" value="${esc(draft.sign)}" placeholder="Optional initials"></label>
   <div class="roomTools">${frames.map((f,i)=>button("frame:"+i,f)).join("")}</div>
   <label>Rotate case<input type="range" min="-72" max="72" value="0" id="spin"></label>
-  <div class="roomTools">${button("save","Seal & display") +button("png","Export PNG")+button("inspect","Inspect print")}</div></div></div>`
+  <div class="roomTools">${button("save","Seal & display") +button("certificate","Certificate PNG")+button("png","Export PNG")+button("inspect","Inspect print")}</div></div></div>`
  }
  function search(){
   const q=query.trim().toLowerCase();
@@ -214,6 +242,22 @@ export function lab({merge,ui,data,opened,stars,owned,options,storageKey,cardNam
     if(op==="reverse")btn.textContent=on?"Show front":"Show back";
     if(op==="zoom")q("#hint9").textContent=on?"Move over the card to inspect details":"Drag to turn · Enable the loupe to move across the print";
     return;
+  }
+  if(op==="certificate"){certificate();return}
+  if(op==="sweep"){
+    const lamp=q("#lamp"),start=performance.now(),from=+lamp.value;
+    if(options.quiet||matchMedia("(prefers-reduced-motion:reduce)").matches){
+      lamp.value=from>=50?12:88;lamp.oninput();return
+    }
+    btn.disabled=true;
+    function move(t){
+      if(!lamp.isConnected)return;
+      const f=Math.min(1,(t-start)/2200);
+      lamp.value=f<.25?from*(1-f*4):f<.75?(f-.25)*200:100+(from-100)*(f-.75)*4;
+      lamp.oninput();
+      if(f<1)requestAnimationFrame(move);else btn.disabled=false
+    }
+    requestAnimationFrame(move);return
   }
   if(op==="frame"){draft.frame=n;paint()}
   if(op==="grade")begin(n);

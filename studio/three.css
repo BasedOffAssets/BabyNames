@@ -2145,3 +2145,88 @@ button.hot,.strip button,.switcher button{border-radius:40px}
  .room .stands .mock{width:42px}
 }
 @media(max-width:405px){.clubDesk button svg{display:none}.clubDesk button{padding-inline:8px}}
+
+/* Motor Club creative tools */
+.raceCover.variant1:not(.customFront) .shot{left:-3%;right:auto}
+.raceCover.variant1 h1{right:6%;left:auto;text-align:right;transform:skew(6deg)}
+.raceCover.variant1:before{transform:scaleX(-1)}
+.raceCover.variant2 h1{top:17%;font-size:12cqw;transform:rotate(-7deg);padding:1% 3%;background:#111;color:var(--paint)}
+.raceCover.variant2:before{background:repeating-linear-gradient(-50deg,#0000 0 5cqw,#0002 5cqw 6cqw)}
+.raceCover.customFront{aspect-ratio:auto;min-height:0;background:#19191b}
+.customFront canvas{width:100%;display:block}
+.customFront .coverControls{position:static;padding:10px}
+.customFront:after,.customFront:before{display:none}
+.roomSelect,.mobileClub{display:flex;gap:8px;overflow:auto;scrollbar-width:none;scroll-snap-type:x mandatory;margin-bottom:16px}
+.roomSelect button{min-height:36px;font-size:12px}
+.mobileClub{margin:16px 0 0;padding:3px 1px}
+.mobileClub button{flex:none;scroll-snap-align:start;display:grid;justify-items:start;gap:15px;padding:12px;min-width:128px;border-radius:17px;background:linear-gradient(140deg,#303032,#171719)}
+.mobileClub button svg{color:#ffeb1a}
+.mobileClub button:first-child{background:#ffeb1a;color:#141414}
+.mobileClub button:first-child svg{color:inherit}
+@media(min-width:1280px){.mobileClub{display:none}}
+.garage.garage1 button .shot{background:linear-gradient(135deg,#b5bac5,#ffffff,#686e7c)}
+.garage.garage2 button .shot{background:radial-gradient(circle at 50% 62%,#ffef9d 34%,transparent 34.5%),linear-gradient(#cfadef,#ff8851 75%,#331f4a 76%)}
+.archiveItem{display:block;border-radius:17px;padding:7px 7px 11px;font:700 12px monospace}
+.archiveItem img{aspect-ratio:1.65;object-fit:cover}
+.clubSide .receipt button{color:white;background:#171719;font:700 11px monospace;min-height:34px;margin:10px 0;width:100%;padding:4px}
+.clubSide .sleeve b{overflow-wrap:anywhere}
+.fitLaunch,.pinLook{min-height:36px;margin-top:8px;font-size:12px;padding:7px 12px}
+dialog:has(.workroom){width:min(96%,1050px)}
+dialog:has(.fitting){width:100%;height:100dvh;max-width:100%;max-height:100dvh;border:none;border-radius:0;background:#111}
+dialog:has(.fitting) .sheet{max-width:1080px;margin:auto}
+.workroom{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(320px,1fr);gap:22px;align-items:start}
+.proof{border-radius:18px;background:radial-gradient(#ffffff24 1px,transparent 1px) 0 0/16px 16px,#101012;display:grid;place-items:center;min-height:300px;position:sticky;top:0;z-index:1;padding:12px}
+.proof canvas{max-width:100%;max-height:65svh;box-shadow:0 10px 28px #0009;cursor:crosshair}
+.workroom fieldset{min-width:0;display:grid;gap:10px}
+.toolsGrid,.mirrors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.sheet :is(.workroom,.mirrors,.backupHub,.passKit) label{display:grid;gap:6px;font-size:12px;font-weight:700;color:#ccc;min-width:0}
+.sheet :is(.workroom,.mirrors,.backupHub,.passKit) :is(input,select){width:100%;height:44px;border:1px solid #ffffff28;background:#242426;color:white;border-radius:11px;min-width:0;padding:8px;font-size:16px;accent-color:#ffeb1a}
+.sheet .toolsGrid input[type=range]{padding:0}
+.mirrors{margin:14px 0}
+.mirrors .shot{border-radius:18px;background:url(/studio/circuit.svg) center/cover;height:clamp(235px,48svh,560px);display:block}
+.mirrors .shot img{height:90%;width:auto!important;max-width:100%;object-fit:contain}
+.mirrors.lighting1 .shot{background:radial-gradient(#fff1a5,#ff975e 66%,#752f36)}
+.mirrors.lighting2 .shot{background:radial-gradient(#8ffef2,#4c5da7 75%,#251737)}
+.dropRow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:16px}
+.dropRow button{display:block;font-size:12px;overflow-wrap:anywhere;padding:6px}
+.dropRow .shot{height:10vh;background:#0003;border-radius:12px;margin-bottom:6px}
+.dropRow .shot img{height:100%;width:auto!important}
+.ticket,.backupHub,.passKit{display:grid;gap:14px}
+.ticket{background:#f6f1df;color:#141414;padding:18px;border-radius:8px;font:700 13px monospace}
+.sheet .ticket p{color:#555}
+.ticket .line{border-top:1px dashed #1116;padding-top:6px}
+.ticket .line button:first-child{background:none;color:#161616;text-align:left;border:none;padding:0;justify-content:start;font:inherit}
+.passKit button.metalPass{position:relative;width:100%;aspect-ratio:1.67;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;overflow:hidden;border-radius:20px;padding:6%;color:#111;background:repeating-linear-gradient(120deg,transparent 0 4px,#1111 4px 5px),linear-gradient(125deg,var(--tint) 25%,white,var(--tint) 70%);box-shadow:inset 0 0 0 4px #fff6;transition:transform .35s}
+.metalPass b{font:700 12px monospace;z-index:1}
+.metalPass strong{font:400 clamp(35px,8vw,62px) Anton;transform:skew(-8deg);z-index:1}
+.metalPass .shot{position:absolute;right:-5%;width:41%;height:92%;top:12%;background:none}
+.passKit button.reversePass{transform:perspective(700px) rotateY(-8deg);background:linear-gradient(125deg,#111,#333);color:var(--tint)}
+@media(max-width:760px){
+ .sheet:has(.workroom,.fitting,.passKit,.ticket){padding:13px}
+ .workroom{grid-template-columns:minmax(0,1fr);gap:10px}
+ .proof{min-height:0;padding:6px}
+ .proof canvas{max-height:32svh}
+ .fitting button{padding:7px;font-size:12px}
+ .toolsGrid,.mirrors{gap:8px}
+ .ticket{padding:12px}
+}
+@media(prefers-reduced-motion:reduce){.passKit button.metalPass{transition:none}}
+.ticket button,.dropRow button,.fitting .line b{white-space:normal;overflow-wrap:anywhere}
+.ticket .line button:last-child{flex:none}
+.sheet .fitting .line{gap:5px}
+@media(max-width:400px){.fitting .line b{font-size:12px}.fitLaunch{font-size:11px;padding:5px}.fitLaunch svg{display:none}}
+.mobileClub button{gap:5px}
+.mobileClub button span{margin-top:10px}
+.mobileClub button small{font:700 10px monospace;text-transform:uppercase;opacity:.78}
+.mobileClub button:nth-child(3){background:linear-gradient(124deg,#cfbcff,#d0fff8);color:#141414}
+.mobileClub button:nth-child(3) svg{color:#141414}
+.mobileClub button:last-child{background:#f8f2e3;color:#191919}
+.mobileClub button:last-child svg{color:#191919}
+.oldPrint strong{display:grid;place-content:center;aspect-ratio:1.65;color:#141414;white-space:normal;overflow-wrap:anywhere;border-radius:14px;font:22px/1 Anton;text-transform:uppercase;margin-bottom:8px}
+.dropRow button[aria-pressed=true]{background:var(--accent);color:#101010}
+.mobileClub button small{color:inherit;opacity:.85}
+.raceCover.Winter:not(.customFront){box-shadow:inset 0 0 0 2px #ffffff69,inset 0 12px 42px #d4f5ff70}
+.raceCover.Spring:not(.customFront){box-shadow:inset 0 0 0 5px #d9ff8777}
+.raceCover.Summer:not(.customFront){box-shadow:inset 0 -26px 68px #ff643e66}
+.raceCover.Autumn:not(.customFront){box-shadow:inset 0 0 0 5px #ffb068aa}
+.raceCover.weekend>b{background:#111;color:#ffeb1a;padding:5px 10px;transform:rotate(-4deg)}

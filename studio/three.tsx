@@ -1,3 +1,15 @@
+import {
+  Press,
+  Receipt,
+  Fitting,
+  Pass,
+  Backups,
+  preferences,
+  savePrefs,
+  seasonal,
+  showroom,
+  Front,
+} from "./club-tools";
 import { House, ChevronLeft, ChevronRight } from "lucide-react";
 import { useState, useEffect, useRef, useMemo, type ReactNode } from "react";
 import {
@@ -490,6 +502,31 @@ function Switcher({
   );
 }
 export default function Locker() {
+  const [p, prefs] = useState(preferences),
+    [issue, setIssue] = useState(null);
+  function update(fields, message = "") {
+    const value = { ...p, ...fields };
+    try {
+      savePrefs(value);
+      prefs(value);
+      if (message) toast(message);
+      return true;
+    } catch {
+      toast("Could not save preferences. Check device storage.");
+      return false;
+    }
+  }
+  function cover(item) {
+    setIssue(item);
+    show("Cover Studio");
+  }
+  function pin(look) {
+    const pins = toggle(p.pins, dna(look.v)).slice(0, 4);
+    update(
+      { pins },
+      pins.includes(dna(look.v)) ? "Pinned to your showroom" : "Unpinned",
+    );
+  }
   const [s, set] = useState<Store>(localState),
     [pg, P] = useState(readPage),
     [category, C] = useState(readPage() === 1 ? "pupil_tone" : "hat");
@@ -635,7 +672,7 @@ export default function Locker() {
       else if (back.length || live.saved)
         localStorage.removeItem(key + ".draft");
     } catch {
-      toast("Device storage unavailable. Export a copy in Looks.");
+      toast("Device storage unavailable. Open Backup centre in Settings.");
     }
   }, [s]);
   function apply(fit: Fit, item?: string) {
@@ -759,7 +796,13 @@ export default function Locker() {
       options: {
         ...options,
         destination:
-          tool === "Desk" ? "desk" : tool === "Grading" ? "lab" : tool === "Awards" ? "awards" : undefined,
+          tool === "Desk"
+            ? "desk"
+            : tool === "Grading"
+              ? "lab"
+              : tool === "Awards"
+                ? "awards"
+                : undefined,
         grading: tool === "Grading",
         pace: 1,
         quiet: matchMedia("(prefers-reduced-motion:reduce)").matches,
@@ -1071,6 +1114,14 @@ export default function Locker() {
             <div>
               <span className="kicker">Avatar studio</span>
               <h1>{pages[pg]}</h1>
+              {!face && (
+                <button
+                  className="fitLaunch"
+                  onClick={() => show("Fitting room")}
+                >
+                  <Expand /> Fitting room
+                </button>
+              )}
             </div>
             <div className="row">
               {lockButton(k)}
@@ -1306,6 +1357,7 @@ export default function Locker() {
           <div>
             <span className="kicker">Personal archive</span>
             <h1>Looks</h1>
+            <button onClick={() => show("Backup centre")}>Backup centre</button>
           </div>
           <div className="row">
             <Icon
@@ -1380,6 +1432,17 @@ export default function Locker() {
                 <div className="shot">
                   <Art v={look.v} />
                 </div>
+                {focus === "Saved" && (
+                  <button
+                    className="pinLook"
+                    aria-pressed={p.pins.includes(dna(look.v))}
+                    onClick={() => pin(look)}
+                  >
+                    {p.pins.includes(dna(look.v))
+                      ? "★ Pinned"
+                      : "☆ Pin to showroom"}
+                  </button>
+                )}
                 <div className="line">
                   <b>{look.name}</b>
                   <small>{dna(look.v).slice(0, 4)}</small>
@@ -1465,9 +1528,13 @@ export default function Locker() {
             <span className="kicker">Card room　 /　 76 sets</span>
             <h1>Collector’s desk</h1>
             <div className="row wrap">
-              <button onClick={() => packs(false,"Desk")}>Go to desk <ArrowRight /></button>
+              <button onClick={() => packs(false, "Desk")}>
+                Go to desk <ArrowRight />
+              </button>
               <button onClick={() => packs()}>Packs</button>
-              <button onClick={() => packs(true)}><BookOpen /> My binder</button>
+              <button onClick={() => packs(true)}>
+                <BookOpen /> My binder
+              </button>
             </div>
           </div>
         </div>
@@ -1538,6 +1605,12 @@ export default function Locker() {
                     />
                     Try palette
                   </button>
+                  <button
+                    className="wide"
+                    onClick={() => cover({ ...print, printed: true })}
+                  >
+                    Make cover
+                  </button>
                 </article>
               ))}
             </div>
@@ -1585,6 +1658,28 @@ export default function Locker() {
       );
     }
     switch (dialog) {
+      case "Cover Studio":
+      case "Photo Booth":
+        return (
+          <Press
+            block={B}
+            {...{ s, p, issue, update, collection }}
+            booth={dialog === "Photo Booth"}
+          />
+        );
+      case "Member pass":
+        return <Pass {...{ s, p, update, Art }} />;
+      case "Fit receipt":
+        return (
+          <Receipt
+            {...{ s, title, itemName, inspect, go, close }}
+            fields={wardrobes}
+          />
+        );
+      case "Fitting room":
+        return <Fitting {...{ s, Art, apply, close }} />;
+      case "Backup centre":
+        return <Backups block={B} {...{ s, p, next, update, close, toast }} />;
       case "Wardrobe file":
         return (
           <>
@@ -1673,6 +1768,9 @@ export default function Locker() {
         return (
           <>
             <p>{sync.status}</p>
+            <button className="wide hot" onClick={() => show("Backup centre")}>
+              Backup centre
+            </button>
             <button className="wide" onClick={() => sync.again()}>
               Sync favourites and cards
             </button>
@@ -2162,7 +2260,7 @@ export default function Locker() {
           <p key={n}>{n}</p>
         ))}
         {pg === 5 ? (
-          <ClubHome s={s} go={go} packs={packs} apply={apply} />
+          <ClubHome {...{ s, go, packs, apply, p, update, show, cover }} />
         ) : pg < 2 ? (
           studio()
         ) : pg === 2 ? (
@@ -2189,11 +2287,11 @@ export default function Locker() {
   );
 }
 
-function ClubHome({ s, go, packs, apply }: any) {
+function ClubHome({ s, go, packs, apply, p, update, show, cover }: any) {
   const [day, setDay] = useState(londonDate);
   const [offset, turn] = useState(0);
   const [angle, spin] = useState(0);
-  const [issues, update] = useState(live.prints || []);
+  const [issues, updateIssues] = useState(live.prints || []);
   useEffect(() => {
     const check = async () => {
       const current = londonDate();
@@ -2207,7 +2305,7 @@ function ClubHome({ s, go, packs, apply }: any) {
         const r = await fetch("/studio/prints/index");
         if (r.ok) {
           const next = await r.json();
-          if (Array.isArray(next)) update(next);
+          if (Array.isArray(next)) updateIssues(next);
         }
       } catch {}
     };
@@ -2247,16 +2345,22 @@ function ClubHome({ s, go, packs, apply }: any) {
       ? "url(/studio/prints/" + issue.date + ".png)"
       : "none",
   } as React.CSSProperties;
-  const looks = s.saved.length ? s.saved : presets;
-  const lineup = [...looks.slice(0, 4)];
-  if (s.saved.length < 4) {
-    const start = Math.floor(Date.parse(day) / 86400000);
-    if (!s.saved.length) lineup.length = 0;
-    for (let i = 0; i < presets.length && lineup.length < 4; i++) {
-      const l = presets[(start + i) % presets.length];
-      if (!lineup.some((a) => canon(a.v) === canon(l.v))) lineup.push(l);
-    }
-  }
+  const spec = seasonal(issue.date);
+  const lineup = showroom(s, p, seasonal(day).day);
+  const design = p.designs[issue.date];
+  useEffect(() => {
+    spin(0);
+  }, [design]);
+  const selected = {
+    ...issue,
+    printed,
+    layoutPreview: true,
+    view: ((design?.angle ?? issue.view) + angle) % 8,
+  };
+  const past = Object.keys(p.designs)
+    .filter((d) => !issues.some((x) => x.date === d))
+    .sort()
+    .reverse();
   const jump = (n: number) => {
     turn((offset + n + 7) % 7);
     spin(0);
@@ -2274,11 +2378,12 @@ function ClubHome({ s, go, packs, apply }: any) {
           ))}
           <b>LKR　/　{dna(v)}</b>
         </div>
-        <button onClick={() => go("Face studio")}>
-          Edit face <ArrowRight />
+        <button onClick={() => show("Photo Booth")}>
+          Photo Booth <ArrowRight />
         </button>
         <div className="receipt">
           <b>FIT RECEIPT</b>
+          <button onClick={() => show("Fit receipt")}>View items ↗</button>
           {wardrobes
             .filter((k) => v[k] > 0)
             .map((k) => (
@@ -2297,17 +2402,37 @@ function ClubHome({ s, go, packs, apply }: any) {
           <span>{day.split("-").reverse().join(" / ")}</span>
         </div>
         <div className="coverGrid">
-          <article className="raceCover" key={issue.date}>
-            <b>✦　DAILY COVER　/　{issue.date.slice(5).replace("-", "·")}</b>
-            <h1>
-              {issue.first}
-              <br />
-              {issue.last}
-              <em>.</em>
-            </h1>
-            <div className="shot">
-              <Art v={v} r={(issue.view + angle) % 8} priority />
-            </div>
+          <article
+            className={
+              "raceCover variant" +
+              spec.layout +
+              " " +
+              spec.season +
+              (spec.special ? " weekend" : "") +
+              (design ? " customFront" : "")
+            }
+            key={issue.date}
+          >
+            {design ? (
+              <Front issue={selected} design={design} v={v} />
+            ) : (
+              <>
+                <b>
+                  {spec.special
+                    ? "★ SUNDAY SPECIAL"
+                    : spec.season.toUpperCase() + "　/　" + issue.date.slice(5)}
+                </b>
+                <h1>
+                  {issue.first}
+                  <br />
+                  {issue.last}
+                  <em>.</em>
+                </h1>
+                <div className="shot">
+                  <Art v={v} r={selected.view} priority />
+                </div>
+              </>
+            )}
             <button
               className="rotateClub"
               aria-label="Rotate avatar"
@@ -2343,16 +2468,51 @@ function ClubHome({ s, go, packs, apply }: any) {
             </span>
           </button>
         </div>
+        <div className="mobileClub" aria-label="Studio shortcuts">
+          {["Cover Studio", "Photo Booth", "Member pass", "Fit receipt"].map(
+            (name, i) => (
+              <button
+                key={name}
+                onClick={() => (i ? show(name) : cover(selected))}
+              >
+                {[<Palette />, <Camera />, <BadgeCheck />, <Rows3 />][i]}
+                <span>{name}</span>
+                <small>
+                  {
+                    [
+                      issue.date.slice(5),
+                      "3 frames",
+                      s.saved.length +
+                        (s.saved.length === 1 ? " look" : " looks"),
+                      wardrobes.filter((k) => v[k] > 0).length + " pieces",
+                    ][i]
+                  }
+                </small>
+              </button>
+            ),
+          )}
+        </div>
         <div className="clubLine">
           <h2>
-            {s.saved.length >= 4 ? "Your garage" : "The lineup"}
+            {s.saved.length ? "Showroom" : "The lineup"}
             <em>.</em>
           </h2>
           <button onClick={() => go("Looks")}>
             All looks <ArrowRight />
           </button>
         </div>
-        <div className="garage">
+        <div className="roomSelect">
+          {["Club", "Chrome", "Sunset"].map((x, i) => (
+            <button
+              key={x}
+              aria-pressed={p.room === i}
+              onClick={() => update({ room: i })}
+            >
+              {x}
+            </button>
+          ))}
+        </div>
+        <div className={"garage garage" + p.room}>
           {lineup.map((l, i) => (
             <button
               key={i}
@@ -2362,7 +2522,9 @@ function ClubHome({ s, go, packs, apply }: any) {
             >
               <div className="shot">
                 <Art v={l.v} />
-                <b>0{i + 1}</b>
+                <b>
+                  {p.pins.includes(dna(l.v)) ? "★ " : ""}0{i + 1}
+                </b>
               </div>
               <span>{l.name}</span>
               <small>
@@ -2388,30 +2550,60 @@ function ClubHome({ s, go, packs, apply }: any) {
             );
           })}
         </div>
-        {!!issues.length && (
+        {!!(issues.length || past.length) && (
           <>
             <div className="clubLine">
               <h2>
                 Print archive<em>.</em>
               </h2>
-              <b>DOWNLOAD PNG</b>
+              <b>EDIT & EXPORT</b>
             </div>
             <div className="printing">
               {issues.map((p) => (
-                <a
+                <button
+                  className="archiveItem"
                   key={p.date}
-                  href={"/studio/prints/" + p.date + ".png"}
-                  download
+                  onClick={() => cover({ ...p, printed: true })}
                 >
                   <img
                     loading="lazy"
                     src={"/studio/prints/" + p.date + ".png"}
                     alt={p.first + " " + p.last}
                   />
-                  {p.date.slice(5)} ↓
-                </a>
+                  {p.date.slice(5)} ↗
+                </button>
               ))}
+              {past.map((date) => {
+                const d = p.designs[date];
+                return (
+                  <button
+                    className="archiveItem oldPrint"
+                    key={date}
+                    onClick={() =>
+                      cover({
+                        date,
+                        first: d.one,
+                        last: d.two,
+                        view: d.angle,
+                        colors: [d.ink, d.shade || "#ffc521"],
+                        printed: false,
+                      })
+                    }
+                  >
+                    <strong style={{ background: d.ink }}>
+                      {d.one} {d.two}
+                    </strong>{" "}
+                    {date.slice(5)} ↗
+                  </button>
+                );
+              })}
             </div>
+            {!!past.length && (
+              <p>
+                Older designs reopen with a gradient when the seven-day artwork
+                expires.
+              </p>
+            )}
           </>
         )}
       </section>
@@ -2419,17 +2611,18 @@ function ClubHome({ s, go, packs, apply }: any) {
         <b>02　/　COVER STUDIO</b>
         <div className="sleeve">
           <b>
-            {issue.first}
+            {design?.one ?? issue.first}
             <br />
-            {issue.last}.
+            {design?.two ?? issue.last}.
           </b>
           <div className="shot">
-            <Art v={v} r={(issue.view + angle) % 8} />
+            <Art v={v} r={selected.view} />
           </div>
         </div>
-        <button onClick={() => jump(1)}>
-          Change cover <ChevronRight />
+        <button onClick={() => cover(selected)}>
+          Edit cover <ChevronRight />
         </button>
+        <button onClick={() => show("Member pass")}>Member pass ↗</button>
         <div className="receipt passClub">
           <b>MEMBER PASS</b>
           <strong>{String(s.saved.length).padStart(2, "0")}</strong>Saved looks

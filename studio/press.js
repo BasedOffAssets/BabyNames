@@ -57,5 +57,11 @@ section .bookCase .board:hover{background:var(--leather)}
 [data-motion=full] .reveal .plated .varnish:before{content:"";position:absolute;inset:0;mix-blend-mode:screen;background:linear-gradient(115deg,transparent 33%,#6dd9ff3d 41%,#ffffff9c 49%,#b18aff4f 55%,transparent 65%);animation:glint 4s ease-in-out infinite}
 @keyframes glint{0%,30%{transform:translateX(-116%)}80%,100%{transform:translateX(116%)}}
 @media(max-width:540px){section>nav button{font-size:11px;padding:6px;min-width:0}section>header b{font-size:0;gap:0}section[data-glow]{background-attachment:scroll}}
+.lab .cabinet{border:1px solid #ffd87066;background:linear-gradient(#131313,#252322);box-shadow:inset 0 12px 29px #000b}
+.lab .cabinet .mini button{border:1px solid var(--metal);background:radial-gradient(ellipse at 50% 0%,#ffffff29,transparent 62%),#141414;box-shadow:0 5px 0 #dad7bf,0 10px 0 #4b473f,0 15px 9px #0009;transition:transform .3s}
+.lab .cabinet .mini button:hover{transform:translateY(-5px)}
+.lab .mini em{display:block;font:700 11px monospace;color:var(--metal);white-space:normal}
+.lab .caseHead{background:linear-gradient(115deg,#111,#383838,#111);text-shadow:1px 2px #000}
+.lab .report9{background:repeating-linear-gradient(110deg,#fff1 0 1px,transparent 1px 5px),#161719}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 `;

@@ -131,13 +131,13 @@ export function lab({merge,ui,data,opened,stars,owned,options,storageKey,cardNam
   }
   const saved=owned().filter(n=>cases[n]),recent=Object.keys(dates).map(Number).filter(i=>opened.has(i)).sort((i,j)=>dates[j]-dates[i]).slice(0,3);
   const fav=owned().filter(n=>stars.has(n));
-  return `<div class="roomTools">${button("create","Create a card")+button("binder","All prints")}</div>
+  return `<div class="bench8"><div><small>Personal editions</small><h2>Make your mark</h2><p>${saved.length} sealed　 /　 ${owned().length} collected　 /　 ${fav.length} loved</p><div class="roomTools">${button("create","Grade a print")+button("binder","All prints")}</div></div><div class="sample8" aria-hidden="true">${owned().length?portrait(saved[0]??owned()[0]):"LKR"}</div></div>
   <h2>Display cabinet · ${saved.length}</h2>${saved.length?'<div class="cabinet">'+gallery(saved.slice(page*12))+'</div>'+"<div class=roomTools>"+(page?button("prev","Previous"):"")+(saved.length>(page+1)*12?button("next","Next"):"")+"</div>":"<p>Choose a collected print to create a signed edition.</p>"}
   <h2>Favourites</h2><div class="reel">${fav.length?fav.map(n=>`<button data-lab="inspect:${n}">${portrait(n)}${cardName(n)}</button>`).join(""):"<p>Tap the heart on a print to add it here.</p>"}</div>
   <h2>Recently discovered</h2>${recent.length?recent.map(i=>`<p>${sets[i][0]} · ${new Date(dates[i]).toLocaleDateString()}</p>`+gallery(range(i*10,10))).join(""):gallery(owned().slice(-6))+"<p>Discovery dates start with your next new pack.</p>"}`
  }
  function pane(){
-  return `<main class="room lab"><small>LKR ® / PRIVATE COLLECTION</small><h1>${tab==="Grade"?"Grading Studio":tab==="Showcase"?"Collector Lab":tab}</h1><div class="roomTools">${["Showcase","Find","Compare","Settings"].map(t=>button("tab:"+t,(tab===t?"✓ ":"")+t)).join("")}</div><output role="status"></output>${view()}</main>`;
+  return `<main class="room lab lab8" data-panel="${esc(tab)}"><small>LKR　 /　 EDITION WORKSHOP</small><h1>${tab==="Grade"?"Grading Studio":tab==="Showcase"?"Collector Lab":tab}</h1><div class="roomTools">${["Showcase","Find","Compare","Settings"].map(t=>button("tab:"+t,(tab===t?"✓ ":"")+t)).join("")}</div><output role="status"></output>${view()}</main>`;
  }
 
  const q=s=>ui.querySelector(".lab "+s);

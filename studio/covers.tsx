@@ -2,6 +2,7 @@ import { useState, useEffect, type CSSProperties } from "react";
 import { ArrowLeft, ArrowRight, Shuffle, Camera, Palette } from "lucide-react";
 import { live, type Print } from "./account";
 import { Art } from "./art";
+import { PoseArt } from "./identity";
 import { dna, label, type Look, type Fit } from "./model";
 
 const designs = [
@@ -128,6 +129,7 @@ export function useCovers() {
     first,
     last,
     style,
+    override: angle ?? undefined,
     angle: angle ?? view,
     pose,
     step,
@@ -310,7 +312,7 @@ export function Wings({
             <br />
             {d.last}.
           </strong>
-          <Art v={v} r={d.angle} />
+          <PoseArt v={v} position={d.id} r={d.override} />
           <small>
             {d.edition ? "LKR / " + d.edition : "EDITION " + num(d.id + 1)}
           </small>
@@ -320,14 +322,14 @@ export function Wings({
           Make an issue ↗
         </button>
         <div className="swatchRack">
-          <div>Match a colour</div>
+          <div>Match a colour <small> / 03</small></div>
           {d.colors.map((c) => (
             <button
               key={c}
               aria-label={"Match outfit to " + c}
-              style={{ background: c }}
+              style={{ "--sample":c } as CSSProperties} title={c}
               onClick={() => tone(parseInt(c.slice(1), 16))}
-            />
+            ><span>{c}</span>↗</button>
           ))}
         </div>
         <section className="railPass">
@@ -355,13 +357,13 @@ export function Wings({
                 {design.slice(2, 5).map((c) => (
                   <button
                     key={c}
-                    style={{ background: String(c) }}
+                    title={String(c)} style={{ background: String(c) }}
                     aria-label={"Try " + c}
                     onClick={() => tone(parseInt(String(c).slice(1), 16))}
-                  />
+                  ><small>{String(c)}</small></button>
                 ))}
               </div>
-              <span>Pick a shade to match</span>
+              <span>Apply a shade ↗</span>
             </section>
           );
         })}

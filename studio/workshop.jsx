@@ -43,7 +43,6 @@ export const tools = [
   "Magazine",
   "Double Take",
   "Recreate",
-  "Exhibition",
   "Motion Cut",
   "Merch",
   "Moodboard",
@@ -54,7 +53,6 @@ const subtitles = [
   "Publish an issue",
   "Flip a foil print",
   "Match a reference",
-  "Curate your room",
   "Cut a look film",
   "Print on objects",
   "Collect inspiration",
@@ -65,7 +63,6 @@ const icons = [
   BookOpen,
   Layers,
   ImagePlus,
-  Landmark,
   Clapperboard,
   Shirt,
   Sticker,
@@ -286,131 +283,6 @@ function Wall({ list, all, s, p, patch, wear }) {
       {limit < items.length && (
         <button onClick={() => more(limit + 24)}>More pieces</button>
       )}
-    </>
-  );
-}
-function Gallery({ p, list, patch, wear, notify }) {
-  const [slot, choose] = state(0),
-    [move, drag] = state(false);
-  return (
-    <>
-      <div
-        className={"museum7 floor" + p.floor}
-        style={{ "--light": p.color }}
-        onPointerMove={(e) => {
-          if (!move || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
-          const r = e.currentTarget.getBoundingClientRect();
-          patch({
-            positions: p.positions.map((a, i) =>
-              i === slot
-                ? [
-                    Math.min(
-                      82,
-                      Math.max(18, (100 * (e.clientX - r.x)) / r.width),
-                    ),
-                    Math.min(
-                      73,
-                      Math.max(29, (100 * (e.clientY - r.y)) / r.height),
-                    ),
-                  ]
-                : a,
-            ),
-          });
-        }}
-        onLostPointerCapture={() => drag(false)}
-      >
-        {p.stack.map((f, i) => (
-          <button
-            key={i}
-            aria-label={"Exhibit " + (i + 1)}
-            aria-pressed={slot === i}
-            className={"ex" + p.frames[i]}
-            style={{
-              left: p.positions[i][0] + "%",
-              top: p.positions[i][1] + "%",
-            }}
-            onPointerDown={(e) => {
-              e.currentTarget.parentElement.setPointerCapture(e.pointerId);
-              choose(i);
-              drag(true);
-            }}
-            onClick={() => choose(i)}
-          >
-            {p.artwork?.[i] ? (
-              <img className="art" src={p.artwork[i]} alt="Exhibition print" />
-            ) : (
-              <Art v={f} eager />
-            )}
-            <small>0{i + 1}　/　LKR</small>
-          </button>
-        ))}
-      </div>
-      <div className="panel7">
-        <LookSelect
-          title={"Exhibit 0" + (slot + 1)}
-          list={list}
-          value={p.stack[slot]}
-          set={(f) =>
-            patch({ stack: p.stack.map((a, i) => (i === slot ? f : a)) })
-          }
-        />
-        <Switch
-          title="Display"
-          list={["Framed print", "Glass case", "Mannequin"]}
-          value={p.frames[slot]}
-          set={(n) =>
-            patch({ frames: p.frames.map((f, i) => (i === slot ? n : f)) })
-          }
-        />
-        <Switch
-          title="Floor"
-          list={["Walnut", "Concrete", "Checker"]}
-          value={p.floor}
-          set={(floor) => patch({ floor })}
-        />
-        <label>
-          Spotlight
-          <input
-            type="color"
-            value={p.color}
-            onChange={(e) => patch({ color: e.target.value })}
-          />
-        </label>
-        <label>
-          Hang a local print
-          <input
-            type="file"
-            accept="image/*"
-            onChange={async (e) => {
-              try {
-                patch({
-                  artwork: {
-                    ...p.artwork,
-                    [slot]: await localPhoto(e.target.files[0]),
-                  },
-                });
-              } catch (e) {
-                notify(e.message);
-              }
-            }}
-          />
-        </label>
-        {p.artwork?.[slot] ? (
-          <button
-            onClick={() => patch({ artwork: { ...p.artwork, [slot]: null } })}
-          >
-            Remove print
-          </button>
-        ) : (
-          <button onClick={() => wear(p.stack[slot])}>
-            Wear display 0{slot + 1} ↗
-          </button>
-        )}
-        <p>
-          Drag the exhibits around the room. Pick a saved look or card for each
-          display.
-        </p>
-      </div>
     </>
   );
 }
@@ -1555,8 +1427,6 @@ export function Workshop({
             )}
             {name === "Fit Wall" ? (
               <Wall {...props} />
-            ) : name === "Exhibition" ? (
-              <Gallery {...props} />
             ) : name === "Recreate" ? (
               <Recreate {...props} />
             ) : (

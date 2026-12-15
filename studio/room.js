@@ -1,3 +1,4 @@
+import {museumCSS} from "./museum";
 import {reverseFace,jacket,folioCSS} from "./folio";
 import {plate} from "./lustre";
 import { lab } from "./lab";
@@ -68,11 +69,15 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
  }
  const hero=(k,t,sub)=>'<div class="roomHeading"><small>'+k+'</small><h1>'+t+'</h1><p>'+sub+'</p></div>';
  function series(){
-   return '<main class="room">'+hero("Locker editions / 4.1","Series library",opened.size*10+' of '+total+' prints · '+sets.length+' fixed packs')+
-   '<div class="library">'+groups.map(([name,code,count,a,b,tag,start],g)=>
-     '<article class="volume" style="--acid:'+a+';--deep:'+b+'">'+emblem(start)+'<small>'+code+' / '+String(g+1).padStart(2,"0")+'</small><h2>'+name+'</h2><p>'+tag+'</p>'+
-     '<progress max="'+count+'" value="'+progress(g)+'"></progress><small>'+progress(g)*10+' / '+count*10+' prints</small><div class="issues">'+sets.slice(start,start+count).map(([title],j)=>
-      action("pack:"+(start+j),(opened.has(start+j)?"✓ ":"")+title,'aria-label="View '+name+' '+title+'"')).join("")+'</div></article>').join("")+'</div></main>';
+   const next=sets.findIndex((_,i)=>!opened.has(i));
+   return '<main class="room stacks8">'+hero("Edition archive　/　"+groups.length+" volumes","Series library",opened.size*10+' of '+total+' prints collected')+
+   '<div class="index8">'+(next<0?'All series complete':action("pack:"+next,"Continue with "+sets[next][0]+" ↗","class=primary"))+
+   '<button data-scope="all" aria-pressed="true">All</button><button data-scope="active">In progress</button><button data-scope="new">Unopened</button><button data-scope="done">Complete</button></div>'+
+   '<div class="shelves8">'+groups.map(([name,code,count,a,b,tag,start],g)=>{
+     const done=progress(g),state=done===count?"done":done?"active":"new";
+     return '<details class="vol8" data-state="'+state+'" style="--acid:'+a+';--deep:'+b+'"><summary><div class="jewel8"><canvas data-view="'+(start*10)+'" width="330" height="475"></canvas>'+emblem(start)+'<b>'+code+'</b></div><div><small>VOL. '+String(g+1).padStart(2,"0")+'　 /　'+count+' PACKS</small><h2>'+name+'</h2><p>'+tag+'</p><progress max="'+count+'" value="'+done+'"></progress><small>'+done*10+' / '+count*10+' prints</small></div><i aria-hidden="true">＋</i></summary><div class="issues8">'+sets.slice(start,start+count).map(([title,caption,ink],j)=>
+      action("pack:"+(start+j),'<b>'+title+'</b><small>'+caption+'</small><span>'+(opened.has(start+j)?"✓ Collected":"View ↗")+'</span>','style="--issue:'+ink+'" aria-label="View '+name+' '+title+'"')).join("")+'</div></details>';
+    }).join("")+'</div><p class="no8" hidden>No series in this view yet.</p></main>';
  }
  function cardName(n){
    const [i,j]=keyOf(n),id=sets[i][4][j];return escape(label(slot(id),id));
@@ -88,8 +93,9 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
  function tile(n,pos,spread=false){
    const [i,j]=keyOf(n),p=printInfo(i,j);
    if(!unlocked(n))return action("pack:"+i,'<span class="ghost">'+emblem(i)+'</span><small>#'+serial(n)+'</small>','class="pocket missing" aria-label="Find card '+serial(n)+' in '+sets[i][0]+'"');
-   return action("inspect:"+n,'<canvas width="160" height="234" aria-hidden="true" data-view="'+n+'"></canvas><small>'+serial(n)+' &nbsp; '+(stars.has(n)?"♥":p.mark)+'</small>'+portrait(n)+'<b>'+cardName(n)+'</b>',
-     'class="pocket '+(p.rank===7||p.rank===10?"gilt ":"")+(selected===pos?"selected ":"")+(j>=7?"glint ":"")+'" data-pos="'+pos+'" style="'+accent(i)+';--tilt:'+((pos%5-2)*2)+'deg" aria-label="Inspect '+cardName(n)+' print '+serial(n)+'"');
+   const print=plate(n,p,cardName(n),portrait(n)).replace('width="800" height="1168"','width="320" height="467"');
+   return action("inspect:"+n,'<span class="card mount8" aria-hidden="true">'+print+'</span>'+(stars.has(n)?'<span class="tab8">♥</span>':''),
+     'class="pocket sleeve8 '+(p.rank===7||p.rank===10?"gilt ":"")+(selected===pos?"selected ":"")+(j>=7?"glint ":"")+'" data-pos="'+pos+'" style="'+accent(i)+';--tint:'+p.tint+';--tilt:'+((pos%5-2)*2)+'deg" aria-label="Inspect '+cardName(n)+' print '+serial(n)+'"');
  }
  function filtered(){
    return order.filter(n=>(!onlyOwned||unlocked(n))&&(!favOnly||stars.has(n))&&(filter<0||groupOf[Math.floor(n/10)]===filter));
@@ -137,10 +143,10 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
    const choices={cover:covers,mat:mats,sleeve:skins};
    const needed={cover:[-1,0,4,7],mat:[-1,-1,1,5],sleeve:[-1,2,3,6]};
    const has=k=>k===-1||achievementsNow[k][1]>=achievementsNow[k][2];
-   return '<main class="room">'+hero("Personal collection","Awards",achievementsNow.filter((_,i)=>has(i)).length+' of 8 earned · Saved on this device')+
+   return '<main class="room awards8">'+hero("Personal collection","Awards",achievementsNow.filter((_,i)=>has(i)).length+' of 8 earned · Saved on this device')+
     '<div class="roomTools">'+Object.keys(choices).map(k=>action("theme:"+k,k==="cover"?"Covers":k==="mat"?"Playmats":"Sleeves",'aria-pressed="'+(themeTab===k)+'"')).join("")+'</div>'+
     '<div class="roomTools">'+choices[themeTab].map((name,i)=>action("pick:"+i,name+(has(needed[themeTab][i])?"":" · Locked"),'aria-pressed="'+(get(themeTab)===i)+'" '+(has(needed[themeTab][i])?"":"disabled"))).join("")+'</div>'+
-    '<div class="badges">'+achievementsNow.map(([name,n,max,reward,desc],i)=>'<article class="'+(n>=max?"won":"")+'"><small>'+(n>=max?"✓ Earned":n+" / "+max)+'</small><h2>'+name+'</h2><p>'+desc+'</p><progress max="'+max+'" value="'+n+'"></progress><b>'+reward+'</b></article>').join("")+'</div></main>';
+    '<div class="badges medals8">'+achievementsNow.map(([name,n,max,reward,desc],i)=>'<article class="'+(n>=max?"won":"")+'" style="--prize:'+groups[i][3]+'"><div class="medal8" aria-hidden="true">'+emblem(groups[i][6])+'</div><small>'+(n>=max?"✓ Earned":n+" / "+max)+'</small><h2>'+name+'</h2><p>'+desc+'</p><progress max="'+max+'" value="'+n+'"></progress><b>'+reward+'</b></article>').join("")+'</div></main>';
  }
  function desk(set){
    const [name,,, ,ids]=sets[set];
@@ -217,6 +223,7 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
  }
  function mount(name,set){
    const root=ui.querySelector(".room");
+   if(root)root.dataset.finish=document.documentElement.dataset.finish||"original";
    if(name==="binder"){
      const resize=()=>{page=wide.matches?Math.floor(page/2):page*2;render()};
      wide.addEventListener("change",resize);
@@ -224,6 +231,14 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
    }
 
    if(!root)return;
+   if(name==="series"){
+     const controls=root.querySelectorAll("[data-scope]"), volumes=[...root.querySelectorAll(".vol8")];
+     for(const btn of controls)btn.onclick=()=>{
+       controls.forEach(b=>b.setAttribute("aria-pressed",String(b===btn)));
+       volumes.forEach(v=>v.hidden=btn.dataset.scope!=="all"&&v.dataset.state!==btn.dataset.scope);
+       root.querySelector(".no8").hidden=volumes.some(v=>!v.hidden);
+     };
+   }
    if(name==="lab"){studio.mount();return}
    if(!persist)root.insertAdjacentHTML("afterbegin",'<p role="alert">Storage unavailable. Changes last for this session.</p>');
    if(name==="desk"&&!deck){
@@ -358,5 +373,5 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
  function afterPull(i){
    deck=true;changePage("desk",i);
  }
- return {studio,nav,pane,mount,handle,dispose,inspectCard,afterPull,flipPage,css:roomCSS+folioCSS,portrait};
+ return {studio,nav,pane,mount,handle,dispose,inspectCard,afterPull,flipPage,css:roomCSS+folioCSS+museumCSS,portrait};
 }

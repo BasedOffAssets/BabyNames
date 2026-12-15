@@ -1,4 +1,5 @@
 "use client";
+import {Themes,Poses} from "./identity";
 import { Showroom, tools as projects } from "./workshop";
 import { useEffect, useRef, useState } from "react";
 import { src, change, label, names } from "./model";
@@ -7,26 +8,6 @@ import { cue } from "./actions";
 import { spaceCSS } from "./space-css";
 
 const pages = ["Home", "Wardrobe", "Vault", "Collection", "Studio"];
-const commands = [
-  "Search",
-  "Lens",
-  "Colour",
-  "Wanted",
-  "Museum",
-  "Compare",
-  "Camera",
-  "Versions",
-  "Favourites",
-  "Folders",
-  "Profile",
-  "Motion",
-  "Diagnostics",
-  "What's new",
-  "Packs",
-  "Binder",
-  "Grading",
-  "Awards",
-];
 const caption = (t: string) => {
   const [k, n] = t.split(":");
   return label(k, +n) + " · #" + n;
@@ -140,6 +121,7 @@ export function useSpace(
   }
   useEffect(() => {
     const d = document.documentElement;
+    try{d.dataset.finish=localStorage.getItem("locker.finish")||"original"}catch{}
     d.classList.toggle("lx-on", p.enabled);
     d.classList.toggle("lx-hand", p.enabled && p.hand);
     d.style.setProperty("--lx", pace + "");
@@ -266,13 +248,13 @@ const toolMap: Record<string, string[]> = {
   Home: ["What's new", "Profile", "Motion"],
   Wardrobe: ["Colour", "Compare", "Versions", "Favourites"],
   Vault: ["Lens", "Wanted", "Museum", "Favourites"],
-  Collection: ["Packs", "Binder", "Grading", "Awards", "Folders", "Favourites"],
+  Collection: ["Packs", "Binder", "Grading", "Awards", "Favourites"],
   Studio: ["Compare", "Versions"],
 };
 export function Space({
   historyPanel,
   launch,
-  hub: h,
+  hub: h, pickFit,
   page,
   s,
   next,
@@ -300,7 +282,7 @@ export function Space({
   const [crop, cut] = useState([0, 0, 1, 1]),
     [shot, photo] = useState("");
   const [offsetForNext, advance] = useState(0);
-  const [folder, group] = useState(""),
+  const [scope,scopeTo]=useState(""),
     [wipe, slide] = useState(50);
   const ref = useRef<HTMLImageElement>(null),
     focal = useRef<HTMLImageElement>(null),
@@ -432,7 +414,7 @@ export function Space({
     );
     return (
       <>
-        <div className="lx-grid">
+        <small className="count8">{results.length} {results.length===1?"piece":"pieces"}</small><div className="lx-grid">
           {results.slice(0, limit || 24).map((t) => (
             <button
               key={t}
@@ -442,7 +424,7 @@ export function Space({
               }
             >
               <img loading="lazy" alt="" src={url(t)} />
-              <span>{caption(t)}</span>
+              <span>{caption(t).split(" · #")[0]}</span><small>#{t.split(":")[1]}</small>
             </button>
           ))}
         </div>
@@ -456,7 +438,7 @@ export function Space({
   const input = (
     <input
       type="search"
-      placeholder="Name or ID"
+      placeholder="Search by name, category or #ID" autoFocus={screen==="Search"}
       aria-label="Filter pieces"
       value={q}
       onChange={(e) => {
@@ -595,9 +577,10 @@ export function Space({
       />
     </label>
   );
-  const folderID = (s.folders[folder] && folder) || Object.keys(s.folders)[0];
   function content() {
     switch (screen) {
+      case "Themes":return <Themes/>;
+      case "Poses":return <Poses fit={s.v} pick={pickFit}/>;
       case "Commands":
         return (
           <>
@@ -605,19 +588,16 @@ export function Space({
               autoFocus
               type="search"
               aria-label="Command"
-              placeholder="Search commands"
+              placeholder="Jump to a tool or page" onKeyDown={e=>{if(e.key==="Enter")e.currentTarget.parentElement?.querySelector<HTMLButtonElement>(".cmd8 button")?.click()}}
               value={q}
               onChange={(e) => query(e.target.value)}
             />
-            {buttons(
-              [
-                ...pages,
-                ...commands.filter((x) => x !== "Camera"),
-                ...projects,
-              ].filter((n) =>
-                labelPage(n).toLowerCase().includes(q.toLowerCase()),
-              ),
-            )}
+            <div className="cmd8">
+              {Object.entries({Destinations:pages,Collection:["Packs","Binder","Grading","Awards","Favourites","Wanted","Museum"],Wardrobe:["Search","Colour","Compare","Lens","Versions"],Create:projects,Personalise:["Themes","Poses","Profile","Motion","Diagnostics","What's new"]}).map(([section,items])=>{
+                const found=items.filter(x=>(p.lens||x!=="Lens")&&labelPage(x).toLowerCase().includes(q.trim().toLowerCase()));
+                return found.length?<section key={section}><small>{section}</small>{buttons(found)}</section>:null
+              })}
+            </div><p className="none8">No commands match that search.</p>
           </>
         );
       case "Search":
@@ -636,7 +616,8 @@ export function Space({
                 </button>
               )}
             </div>
-            {rows(keys.flatMap(items), keydown)}
+            <div className="filter8"><select aria-label="Search category" value={scope} onChange={e=>{scopeTo(e.target.value);more(24)}}><option value="">All categories</option>{keys.map(k=><option key={k} value={k}>{names[k]}</option>)}</select><button onClick={()=>{query("");scopeTo("");more(24)}}>Reset</button></div>
+            {rows(scope?items(scope):keys.flatMap(items), keydown)}
           </>
         );
       case "Inspect":
@@ -793,6 +774,7 @@ export function Space({
       case "Favourites":
         return (
           <>
+            <div className="fave8"><b>♥ {s.stars.length}</b><span>{selected.length} selected</span></div>
             {input}
             <div className="lx-row">
               <button onClick={() => select(s.stars.slice())}>
@@ -836,6 +818,7 @@ export function Space({
           <>
             {left && right ? (
               <>
+                <div className="lx-row"><button onClick={()=>{first(right);second(left);slide(100-wipe)}}>Swap sides ⇄</button><button onClick={()=>slide(50)}>Centre divider</button></div>
                 <div className="lx-side">
                   {[left, right].map((t, i) => (
                     <div key={i}>
@@ -845,7 +828,7 @@ export function Space({
                   ))}
                 </div>
                 <div className="lx-focus">
-                  <img alt="" src={url(left)} />
+                  <img alt="" src={url(left)} /><i className="divider8" style={{left:wipe+"%"}}/>
                   <img
                     style={{ clipPath: "inset(0 0 0 " + wipe + "%)" }}
                     alt=""
@@ -880,31 +863,6 @@ export function Space({
               </>
             )}
           </>
-        );
-      case "Folders":
-        return folderID ? (
-          <>
-            <select
-              aria-label="Folder"
-              value={folderID}
-              onChange={(e) => group(e.target.value)}
-            >
-              {Object.keys(s.folders).map((k) => (
-                <option key={k}>{k}</option>
-              ))}
-            </select>
-            {p.covers[folderID] && (
-              <div className="lx-focus">
-                <img alt="Folder cover" src={url(p.covers[folderID])} />
-              </div>
-            )}
-            <p>Choose a cover from this folder.</p>
-            {rows(s.folders[folderID], (t) =>
-              patch({ covers: { ...p.covers, [folderID]: t } }),
-            )}
-          </>
-        ) : (
-          <p>Create your first folder in Discover.</p>
         );
       case "Profile":
         return (
@@ -1086,7 +1044,7 @@ export function Space({
             show("");
           }}
         >
-          <h2>{screen}</h2>
+          <small className="eyebrow8" data-tool={screen}>Locker　/　{screen==="Commands"?"Quick access":screen==="Search"?"Catalogue":"Personal studio"}</small><h2>{screen}</h2>
           {!h.persist && <p>Storage full · Changes are temporary</p>}
           <div role="status">{info}</div>
           {content()}

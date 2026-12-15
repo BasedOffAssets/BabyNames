@@ -78,7 +78,6 @@ import {
   Upload,
   Download,
   Copy,
-  FolderPlus,
   Settings2,
   Play,
   Pause,
@@ -153,6 +152,7 @@ import {
 import { hydrate, useSync } from "./sync";
 import { palette } from "./palette";
 import { Wings, Switcher, useCovers } from "./covers";
+import { PoseArt } from "./identity";
 import { Art } from "./art";
 function Sticker() {
   return (
@@ -241,7 +241,6 @@ export default function Locker() {
     [q, Q] = useState(""),
     [limit, L] = useState(12),
     [tab, B] = useState("My fits"),
-    [folder, G] = useState(""),
     [tint, H] = useState(tones[0]),
     [rot, R] = useState(0),
     [zoom, Z] = useState(1),
@@ -358,7 +357,7 @@ export default function Locker() {
   const peek = usePeek(
     v,
     locks,
-    JSON.stringify([page, modal, cat, filter, folder, q, order, colour, dense]),
+    JSON.stringify([page, modal, cat, filter, q, order, colour, dense]),
   );
   const day = deck.day;
   const picks = useMemo(
@@ -736,18 +735,6 @@ export default function Locker() {
     J(l);
     M("card");
   };
-  function folderAdd() {
-    const n = name.trim();
-    if (!n || Object.hasOwn(Object.prototype, n) || Object.hasOwn(s.folders, n))
-      return toast("Choose a different folder name.");
-    next({ folders: { ...s.folders, [n]: [] } });
-    G(n);
-    F("All");
-    L(12);
-    Q("");
-    M("");
-    N("");
-  }
   async function photo(l: Look, card = false) {
     I(true);
     try {
@@ -1002,7 +989,7 @@ export default function Locker() {
       <input
         type="search"
         value={q}
-        placeholder="Search by name or ID"
+        aria-label="Search wardrobe" placeholder="Name or item ID"
         onChange={(e) => {
           Q(e.target.value);
           L(12);
@@ -1046,12 +1033,10 @@ export default function Locker() {
       .toLowerCase()
       .includes(q.trim().toLowerCase().replace("#", ""));
   function tiles(vault = false) {
-    const fav = filter === "Favourites",
-      group = folder && s.folders[folder];
+    const fav = filter === "Favourites";
     let ids = all[cat].map((n) => tag(cat, n));
     if (vault) {
       if (fav) ids = s.stars;
-      if (filter === "Folders") ids = group || [];
       if (filter === "Archive")
         ids = archive.map((row) => tag("outfit", row.id));
       if (filter === "Recent") ids = s.recent;
@@ -1120,7 +1105,6 @@ export default function Locker() {
             onClick={() => {
               F("All");
               Q("");
-              G("");
               L(12);
               hide([]);
               selectColour("Any colour");
@@ -1147,7 +1131,7 @@ export default function Locker() {
         <p className="peekHint">Hover or hold to preview · Tap to try on</p>
         <div
           className={
-            "items " + (dense ? "compact " : "") + (vault ? "vaultGrid" : "")
+            "items " + (vault&&fav?"hearts8 ":"") + (dense ? "compact " : "") + (vault ? "vaultGrid" : "")
           }
           onTouchStart={(e) => {
             swipe.current = e.touches.length === 1
@@ -1177,8 +1161,7 @@ export default function Locker() {
             const [k, num] = t.split(":"),
               id = +num,
               active = (v[k] ?? -1) === id,
-              tone = k.includes("_tone"),
-              on = group && group.includes(t);
+              tone = k.includes("_tone");
             return (
               <WindowTile selected={active} key={t}>
                 <button
@@ -1252,24 +1235,6 @@ export default function Locker() {
                     <Heart />
                   </button>
                 )}
-                {vault && group && (
-                  <button
-                    className="file"
-                    onClick={() =>
-                      next({
-                        folders: {
-                          ...s.folders,
-                          [folder]: on
-                            ? group.filter((x) => x !== t)
-                            : [...group, t],
-                        },
-                      })
-                    }
-                  >
-                    {on ? <Check /> : <Plus />}
-                    {folder}
-                  </button>
-                )}
                 {hub.p.enabled && id >= 0 && (
                   <button
                     className="lx-open"
@@ -1292,8 +1257,6 @@ export default function Locker() {
           <p className="empty">
             {fav
               ? "Tap a heart on an item to save it here."
-              : filter === "Folders"
-                ? "Select a folder and add pieces from the catalogue."
                 : cat === "bag" && !all.bag.length && !vault ? "No bags saved yet." : "No matching items."}
           </p>
         )}
@@ -1491,9 +1454,7 @@ export default function Locker() {
           </button>
         </div>
         <Mixer s={s} all={all} apply={apply} />
-        <p className="small">
-          Colour match · nearest catalogue colours for supported separates
-        </p>
+        <div className="tonePanel8"><strong>Match a colour</strong><p className="small">Coordinate unlocked layers with the closest available shades.</p>
         <div className="tones">
           {tones.map((c) => (
             <button
@@ -1506,7 +1467,7 @@ export default function Locker() {
               }}
             />
           ))}
-        </div>
+        </div></div>
         <Swatches
           key={field + v[field.split("_tone")[0]]}
           saved={s.saved}
@@ -1712,6 +1673,11 @@ export default function Locker() {
       wear: options.wear,
     });
   }
+  function coordinate(n:number) {
+    const fit=match(v,n,locks);
+    if(canon(fit)===canon(v))toast("No closer colour on the unlocked pieces.");
+    else apply(fit);
+  }
   function home() {
     const scene = campaigns[campaign];
     return (
@@ -1727,6 +1693,8 @@ export default function Locker() {
             {s.saved.length} saved · {s.stars.length} favourites
           </button>
           <button onClick={() => hub.show("Search")}>Search</button>
+          <button onClick={() => hub.show("Themes")}>Themes</button>
+          <button onClick={() => hub.show("Poses")}>Poses</button>
           <button onClick={() => hub.show("Commands")}>Tools ↗</button>
         </div>
         <div className="billboards">
@@ -1762,7 +1730,7 @@ export default function Locker() {
               </button>
             </div>
             <div className="portrait">
-              <Art v={v} r={deck.angle} eager />
+              <PoseArt v={v} r={deck.override} position={deck.id} />
             </div>
             <Sticker />
             <svg className="rays" viewBox="0 0 110 100">
@@ -1818,7 +1786,7 @@ export default function Locker() {
                 animate={{ opacity: 1, x: 0 }}
                 className="dailyArt"
               >
-                <Art v={hero.v} eager />
+                <PoseArt v={hero.v} position={index+1}/>
               </motion.div>
             </div>
             <div className="dailyArrows" hidden={picks.length < 2}>
@@ -1845,6 +1813,10 @@ export default function Locker() {
               </button>
             </div>
           </section>
+        </div>
+        <div className="mobilePalette8">
+          <div><small>Colour study</small><strong>Match a colour</strong></div>
+          {deck.colors.map((c,i)=><button key={i} aria-label={"Match outfit to "+c} style={{"--sample":c} as React.CSSProperties} onClick={()=>coordinate(parseInt(c.slice(1),16))}><i/>{c}</button>)}
         </div>
         <div className="run7">
           {["Daily art", ...campaigns.map((x) => x[0] + " " + x[1])].map(
@@ -1958,15 +1930,6 @@ export default function Locker() {
             <ScanLine />
             Collection map · {progress} / {total.length}
           </button>
-          <button
-            onClick={() => {
-              N("");
-              M("folder");
-            }}
-          >
-            <FolderPlus />
-            New folder
-          </button>
           <button onClick={() => M("data")}>
             <Upload />
             Import
@@ -1978,7 +1941,6 @@ export default function Locker() {
             "Reviewed",
             "Archive",
             "Favourites",
-            "Folders",
             "Recent",
           ].map((t) => (
             <button
@@ -1994,35 +1956,6 @@ export default function Locker() {
             </button>
           ))}
         </div>
-        {Object.keys(s.folders).length > 0 && (
-          <label className="folder">
-            {hub.p.enabled && hub.p.covers[folder] && (
-              <button
-                type="button"
-                className="lx-cover"
-                onClick={() => hub.show("Folders")}
-              >
-                <img
-                  alt={"Cover for " + folder}
-                  src={src(
-                    change(
-                      v,
-                      hub.p.covers[folder].split(":")[0],
-                      +hub.p.covers[folder].split(":")[1],
-                    ),
-                  )}
-                />
-              </button>
-            )}
-            Organise into
-            <select value={folder} onChange={(e) => G(e.target.value)}>
-              <option value="">Select a folder</option>
-              {Object.keys(s.folders).map((f) => (
-                <option key={f}>{f}</option>
-              ))}
-            </select>
-          </label>
-        )}
         {filter === "Archive" && (
           <p className="small">
             68 historical outfit references · Search by collection or ID.
@@ -2072,7 +2005,6 @@ export default function Locker() {
             <button onClick={() => packs(true)}>Binder</button>
           )}
           <button onClick={() => launch("Double Take")}>Double Take ↗</button>
-          <button onClick={() => launch("Exhibition")}>Exhibition ↗</button>
         </div>
         {tab === "My closet" && (
           <Closet
@@ -2345,19 +2277,18 @@ export default function Locker() {
           </>
         );
       case "save":
-      case "folder":
         return (
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              modal === "save" ? save() : folderAdd();
+              save();
             }}
           >
-            <h2>{modal === "save" ? "Save your fit" : "New folder"}</h2>
+            <h2>Save your fit</h2>
             <input
               aria-label="Name"
               autoFocus
-              placeholder={modal === "save" ? current.name : "Folder name"}
+              placeholder={current.name}
               maxLength={32}
               value={name}
               onChange={(e) => N(e.target.value)}
@@ -2370,17 +2301,17 @@ export default function Locker() {
       case "compare":
         return (
           <>
-            <h2>Side by side</h2>
+            <small className="eyebrow8">Fitting room　 /　 02</small><h2>Side by side</h2>
             <div className="compare">
               {[current, chosen].map((l, i) => (
                 <div key={i}>
                   <Art v={l.v} />
-                  <strong>{i ? l.name : "Current"}</strong>
+                  <strong>{i ? l.name : "Current"}</strong><small>{dna(l.v)}</small>
                 </div>
               ))}
             </div>
             <select
-              aria-label="Compare with"
+              aria-label="Compare with" className="choose8"
               value={dna(chosen.v)}
               onChange={(e) =>
                 J(fits.find((l) => dna(l.v) === e.target.value) || fits[0])
@@ -2559,6 +2490,7 @@ export default function Locker() {
         return (
           <>
             <h2>Locker settings</h2>
+            <div className="tools">{["Themes","Poses"].map(t=><button key={t} onClick={()=>{M("");hub.show(t)}}>{t}</button>)}</div>
             <button
               onClick={() => {
                 M("");
@@ -2614,7 +2546,7 @@ export default function Locker() {
             <p>Private studio · Style {live.version}</p>
             <p>
               Save fit keeps a look in your Locker collection. Apply to Bitmoji
-              changes your avatar after review. Cards, folders and favourites
+              changes your avatar after review. Cards and favourites
               sync when online. Reload to see edits from another device.
             </p>
             <div className="tools">
@@ -2675,7 +2607,7 @@ export default function Locker() {
                     s.cards.length -
                     s.history.length;
                   set(data);
-                  toast(count + " records added. Folders merged.");
+                  toast(count + " records added.");
                 } catch {
                   toast("Choose a compatible JSON file under 5 MB.");
                 }
@@ -2785,12 +2717,7 @@ export default function Locker() {
             v={v}
             rotate={R}
             random={random}
-            tone={(n) => {
-              const fit = match(v, n, locks);
-              if (canon(fit) === canon(v))
-                toast("No closer colour on the unlocked pieces.");
-              else apply(fit);
-            }}
+            tone={coordinate}
           />
         )}
         <main className="wrap" data-page={page}>
@@ -2835,7 +2762,7 @@ export default function Locker() {
             packs={packs}
             choose={choose}
             restore={restore}
-            openSave={openSave}
+            pickFit={hero?.v} openSave={openSave}
             travel={travel}
             toast={toast}
             versions={live.history}

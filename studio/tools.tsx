@@ -95,7 +95,7 @@ export function Timeline({
     .sort((a, b) => (b.time || 0) - (a.time || 0));
   return (
     <>
-      <h2>History</h2>
+      <small className="eyebrow8">Look archive　 /　 {rows.length}</small><h2>History</h2>
       <p>Open a draft or backup in preview. Only Apply changes your avatar.</p>
       <div className="chips">
         {["All", "Drafts", "Backups"].map((f) => (
@@ -106,7 +106,7 @@ export function Timeline({
       </div>
       {!rows.length && <p>No looks here yet.</p>}
       {rows.map((l, i) => (
-        <div className="timeline" key={i}>
+        <div className="timeline time8" key={i}><small>{String(i+1).padStart(2,"0")}</small>
           <button className="history" onClick={() => restore(l)}>
             <Art v={l.v} />
             <span>

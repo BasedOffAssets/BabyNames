@@ -75,14 +75,17 @@ const dialSource = "'sha256-"+crypto.createHash("sha256").update(dialScript).dig
 const loginForm = (
   message, setup=false,
 ) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101011"><title>Unlock Locker · Private studio</title><style>${entryCSS}</style></head>
-<body><main>
+<body class="checkpoint8"><main>
 ${require("./editions").margins}
 <div class="spine" aria-hidden="true">LKR® / 03 <i></i> WARDROBE &nbsp; ✳ &nbsp; STUDIO &nbsp; ✳ &nbsp; COLLECTION</div>
-<div class="artwork"><aside aria-label="Locker artwork" role="radiogroup">${require("./editions")()}${pass.stickers}</aside>
+<div class="artwork"><div class="optics8" aria-hidden="true"><div class="legend8"><b><i></i> LKR　 /　 08</b><span>PRIVATE STUDIO</span></div>
+<div class="optic8"><div class="bezel8"><div class="glass8"><div class="iris8"></div></div></div><span></span></div>
+<div class="scan8"></div><div class="spec8"><b>ACCESS<br>CONTROL</b><span>OPTICAL EFFECT<br>NO CAMERA IN USE</span></div></div>
+<button type="button" class="switch8" aria-pressed="false">View locker artwork ↗</button><aside aria-label="Locker artwork" role="radiogroup">${require("./editions")()}${pass.stickers}</aside>
 ${pass.tray}</div>
 <form method="post" action="${setup?"/security/dial":"/login"}">
 <div class="brand">${entryArt}Locker <small>MEMBER ACCESS</small></div>
-<h1>${setup?"Set dial":"Welcome <br>back"}<span>.</span></h1>
+<h1>${setup?"Set dial":"Unlock <br>Locker"}<span>.</span></h1>
 ${message ? '<p role="alert" class="notice">' + esc(message) + "</p>" : setup?"<p>Choose three numbers from 00 to 49, then repeat. Sign-in also needs your authenticator or, if it’s off, your password.</p>":"<p>Sign in to open your wardrobe.</p>"}
 ${setup?"":pass.picker}
 <div id="combination" data-count="${setup?3:dial.size()}" data-factor="${security.factor()?"yes":"no"}" data-enabled="${dial.enabled()?"yes":"no"}" hidden>
@@ -104,6 +107,7 @@ ${setup?'<a href="/security" style="display:block;color:white;margin-top:12px">C
 ${pass.ticket()}</form></main><script>${dialScript}</script></body></html>`;
 
 function startWeb({ password, port, state, persist, store }) {
+  if(typeof password!=="string"||!password.trim())throw Error("Locker requires a non-empty site password.");
   const sessions = new Map();
   let checkingDial = false;
   let fails = [];
@@ -440,7 +444,7 @@ function startWeb({ password, port, state, persist, store }) {
   const send = (res, status, html, extra = {}) => {
     const auth = sessions.get(sessionId(res.req));
     if (
-      auth &&
+      auth && Date.now()<auth.expiry && Date.now()-auth.active<30*60000 &&
       typeof html === "string" &&
       html.startsWith("<!doctype html>")
     ) {
@@ -598,9 +602,13 @@ function startWeb({ password, port, state, persist, store }) {
 
     if (path === "/login") {
       const form = await readForm(req);
+      if (["password", "sequence", "code"].some(k=>form.getAll(k).length>1))
+        return send(res,400,loginForm("Please enter one set of sign-in details."));
       fails = fails.filter((t) => Date.now() - t < FAIL_WINDOW_MS);
-      if (fails.length >= MAX_FAILS)
-        return send(res, 429, loginForm("Too many tries. Wait 15 minutes."));
+      if (fails.length >= MAX_FAILS) {
+        const delay=Math.ceil((fails[0]+FAIL_WINDOW_MS-Date.now())/1000);
+        return send(res,429,loginForm("Too many tries. Please wait before signing in again."),{"Retry-After":String(Math.max(1,delay))});
+      }
       let confirmed=false;
       if(form.has("sequence")){
         if(checkingDial)return send(res,429,loginForm("Another dial check is in progress. Try again."));

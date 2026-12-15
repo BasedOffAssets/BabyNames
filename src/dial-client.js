@@ -1,5 +1,25 @@
 (() => {
   const $ = (s) => document.querySelector(s);
+  const visual=$(".optics8"),switcher=$(".switch8");
+  if(visual&&switcher){
+    const body=document.body;
+    try{const id=localStorage.getItem("locker.finish");
+      if(["orbit","mint","heat","flash"].includes(id))document.documentElement.dataset.finish=id;
+    }catch{}
+    switcher.onclick=()=>{
+      const on=body.classList.toggle("showDoor8");
+      switcher.setAttribute("aria-pressed",String(on));
+      switcher.textContent=on?"Return to lens ↗":"View locker artwork ↗";
+    };
+    const motion=matchMedia("(prefers-reduced-motion:reduce)");
+    visual.onpointermove=e=>{
+      if(motion.matches)return;
+      const r=visual.getBoundingClientRect();
+      visual.style.setProperty("--gx",(e.clientX-r.left)/r.width*16-8+"%");
+      visual.style.setProperty("--gy",(e.clientY-r.top)/r.height*16-8+"%");
+    };
+    visual.onpointerleave=()=>{visual.style.removeProperty("--gx");visual.style.removeProperty("--gy")};
+  }
   const form = $("form"),
     panel = $("#combination"),
     setup = form.action.endsWith("/security/dial");

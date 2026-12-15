@@ -826,6 +826,10 @@ function startWeb({ password, port, state, persist, store }) {
         "Content-Type": "application/json",
         "Referrer-Policy": "no-referrer",
       });
+    if(req.method==="GET"&&(path.startsWith("/locker-")||path==="/locker.webmanifest")){
+      const resource=require("./locker-app").get(path);
+      if(resource)return send(res,200,resource[1],{"Content-Type":resource[0],"Content-Security-Policy":"default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'"});
+    }
     if (req.method === "GET" && path === "/healthz") return reply(studio.available ? 200 : 503, {ready:studio.available});
     if(req.method==="GET"&&path.startsWith("/studio/prints/")){
       if(!signedIn(req))return send(res,401,"");
@@ -1051,7 +1055,7 @@ function startWeb({ password, port, state, persist, store }) {
     }
 
     if (!signedIn(req)) return send(res, 401, loginForm("Please sign in."));
-    const form = await readForm(req, path === "/studio/collection" ? 1600000 : 10000);
+    const form = await readForm(req, ["/studio/collection","/studio/editions"].includes(path) ? 1600000 : 10000);
 
     if (!guard(req, form))
       return send(
@@ -1059,6 +1063,7 @@ function startWeb({ password, port, state, persist, store }) {
         403,
         page('<a href="/">Session changed. Reload Locker.</a>'),
       );
+    if(path==="/studio/editions")return require("./editions-backup").run(form,reply);
     if (path === "/studio/collection") {
       const collection = require("./collection");
       const style = form.get("style");

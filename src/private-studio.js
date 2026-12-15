@@ -149,11 +149,11 @@ function studioState(avatar, store, revision) {
 function html(data) {
   const payload = JSON.stringify(data).replace(/</g, "\\u003c");
   return (
-    '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101011"><title>Locker 2.0 · Private studio</title><link rel="icon" href="/studio/mark.svg"><link rel="stylesheet" href="/studio/app.css"></head><body><div id="studio-root"><p>Opening Locker… <a href="/studio">Reload</a></p></div><script type="application/json" id="account-view">' +
+    '<!doctype html><html lang="en"><head><link rel="manifest" href="/locker.webmanifest"><link rel="apple-touch-icon" href="/locker-192.png"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101011"><title>Locker 2.0 · Private studio</title><link rel="icon" href="/studio/mark.svg"><link rel="stylesheet" href="/studio/app.css"></head><body><div id="studio-root"><p>Opening Locker… <a href="/studio">Reload</a></p></div><script type="application/json" id="account-view">' +
     payload +
     '</script><script src="/studio/app.js" defer></script></body></html>'
   );
 }
 const csp =
-  "default-src 'none'; img-src 'self' https://preview.bitmoji.com data: blob:; connect-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
+  "default-src 'none'; manifest-src 'self'; worker-src 'self'; img-src 'self' https://preview.bitmoji.com data: blob:; connect-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
 module.exports = { assets, available, html, csp, studioState, changes, filter };

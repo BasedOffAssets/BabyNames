@@ -1366,7 +1366,11 @@ export default function Locker() {
     });
     openEditions({
       album,label,style:live.style,catalog:all,locks,sound:s.sound,
-      options,wear:options.wear,
+      options:{...options,toggle:(sound:boolean)=>next({sound}),cloud: async(revision?:number,data?:string)=>{
+        const res=await fetch("/studio/editions",{method:"POST",body:new URLSearchParams({_csrf:csrf,style:live.style,...(data?{data,revision:String(revision)}:{})})});
+        if(!res.ok)throw Error(res.status===409?"conflict":"backup");
+        return res.json();
+      },},wear:options.wear,
     });
   }
   function home() {

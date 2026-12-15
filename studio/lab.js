@@ -1,0 +1,211 @@
+import {sets,serial,slot,layers,groupOf,groups,formats} from "./series";
+const frames=["Gold","Platinum","Obsidian"],inks=["#ffd575","#cef1ff","#c19bf9"];
+const code=()=>"LKR-"+Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>n.toString(16).padStart(2,"0")).join("").toUpperCase();
+const esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const button=(key,name)=>`<button data-lab="${key}">${name}</button>`;
+const range=(k,n)=>Array.from({length:n},(_,i)=>k+i);
+const id=n=>sets[Math.floor(n/10)][4][n%10];
+const issue=n=>sets[Math.floor(n/10)][0];
+const settings="locker.fx.2";
+function prefs(){try{return JSON.parse(localStorage.getItem(settings))||{}}catch{return {}}}
+export function ambience(){
+ const p=prefs(),body=document.body;
+ body.dataset.lkr=["classic","prism","season"][p.theme]||"classic";
+ body.dataset.season=["frost","bloom","sun","amber"][Math.floor(((new Date().getMonth()+1)%12)/3)];
+ if(document.getElementById("locker-fx"))return;
+ const style=document.createElement("style");style.id="locker-fx";
+ style.textContent=`body[data-lkr]:not([data-lkr=classic]):before{content:"";position:fixed;inset:0;pointer-events:none;z-index:99999;opacity:.14;background:linear-gradient(115deg,#00ebff,transparent 32%,#ed65fe,transparent,#9bffc5);background-size:250% 100%;animation:lkrSheen 10s ease infinite alternate}
+ body[data-lkr=season]{--weather:#92e5ff}body[data-season=bloom]{--weather:#ffade4}body[data-season=sun]{--weather:#ffcc35}body[data-season=amber]{--weather:#ff7822}
+ body[data-lkr=season]:before{background:radial-gradient(circle at 15% 5%,var(--weather),transparent 60%),radial-gradient(circle at 97% 90%,var(--weather),transparent 50%)}
+ @keyframes lkrSheen{to{background-position:100% 0}}@media(prefers-reduced-motion:reduce){body:before{animation:none!important}}`;
+ document.head.append(style);
+ const dot=document.createElement("i");
+ dot.style.cssText="position:fixed;left:-8px;top:-8px;width:16px;height:16px;border:1px solid #caff48;border-radius:50%;box-shadow:0 0 14px #bcff4499;pointer-events:none;z-index:999999;opacity:0";
+ body.append(dot);
+ window.addEventListener("pointermove",e=>{
+   if(e.pointerType!=="mouse"||body.dataset.cursor!=="yes"||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+   const target=document.querySelector("dialog[data-editions]")||body;
+   if(dot.parentNode!==target)target.append(dot);
+   dot.style.transform="translate("+e.clientX+"px,"+e.clientY+"px)";dot.style.opacity=".85";
+   dot.getAnimations().forEach(a=>a.cancel());dot.animate([{opacity:.85},{opacity:0}],{duration:550,fill:"forwards"});
+ });
+}
+let install;
+if(typeof window!=="undefined"){
+ window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();install=e});
+ const start=()=>{ambience();document.body.dataset.cursor=prefs().cursor?"yes":"no"};
+ if(document.body)start();else document.addEventListener("DOMContentLoaded",start);
+}
+export function lab({ui,data,opened,stars,owned,options,storageKey,cardName,portrait,go,save,printInfo,changePage,inspectCard,close,fx,catalog,label}){
+ const p=prefs(),cases=data.cases||={},dates=data.dates||{};
+ data.cases=cases;data.dates=dates;
+ let current=0,draft,tab="Showcase",a=0,b=1,remote,query="",page=0;
+ const looks=options.looks||[];
+ const msg=t=>{const el=ui.querySelector(".lab output");if(el)el.textContent=t};
+ const local=()=>JSON.stringify({packs:[...opened],room:JSON.parse(localStorage.getItem(storageKey+".room")||"{}")});
+ const frame=n=>cases[n]?.frame??0;
+ function snapshot(){
+   if(!p.offline)return;
+   const list=owned().map(n=>[serial(n),label(slot(id(n)),id(n)),issue(n)+" · #"+id(n)+(cases[n]?" · "+frames[frame(n)]+" "+cases[n].code:""),stars.has(n)]);
+   localStorage.setItem("locker.reader",JSON.stringify(list));
+ }
+ function begin(n){
+   if(!opened.has(Math.floor(n/10)))return;
+   current=n;draft={frame:0,grade:10,title:label(slot(id(n)),id(n)).slice(0,32),sign:"",code:code(),...cases[n]};
+   tab="Grade";go("lab");
+ }
+ function gallery(list){
+  return '<div class="mini">'+list.slice(0,12).map(n=>`<button data-lab="grade:${n}" style="--metal:${cases[n]?inks[frame(n)]:"#687284"}"><small>${serial(n)} ${stars.has(n)?"♥":""}</small>${portrait(n)}<b>${cases[n]?esc(cases[n].title):cardName(n)}</b></button>`).join("")+"</div>";
+ }
+ function grade(){
+  if(!draft)return "";
+  return `<div class="work"><div class="plinth"><div class="case" style="--metal:${inks[draft.frame]}"><div class="caseHead"><strong>LOCKER / ${serial(current)}</strong><b></b><small>${draft.code}</small></div><div class="art">${portrait(current)}<i></i></div><small></small></div></div>
+  <div class="editor"><h2>${issue(current)} · #${id(current)}</h2><p>Personal edition · Decorative grading</p>
+  <label>Engraving<input maxlength="32" id="engraving" value="${esc(draft.title)}"></label>
+  <label>Signature<input maxlength="24" id="signature" value="${esc(draft.sign)}" placeholder="Optional initials"></label>
+  <div class="roomTools">${frames.map((f,i)=>button("frame:"+i,f)).join("")}</div>
+  <label>Personal grade<select id="rating">${range(1,10).reverse().map(n=>`<option value="${n}" ${draft.grade===n?"selected":""}>${n} / 10</option>`).join("")}</select></label><label>Rotate case<input type="range" min="-72" max="72" value="0" id="spin"></label>
+  <div class="roomTools">${button("save","Seal & display") +button("png","Export PNG")+button("inspect","Inspect print")}</div></div></div>`
+ }
+ function search(){
+  const q=query.trim().toLowerCase();
+  const results=Object.entries(catalog||{}).flatMap(([k,ids])=>ids.map(n=>[k,n])).filter(([k,n])=>!q||String(n).includes(q)||String(label(k,n)).toLowerCase().includes(q));
+  return `<p>${results.length} catalogue ${results.length===1?"entry":"entries"} · Tap to preview</p><div class="mini">${results.slice(12*page,12*page+12).map(([k,n])=>{
+   const src=options.image([[k,n]],0);
+   return `<button data-lab="try:${esc(k)}:${n}"><small>${esc(k)} #${n}</small>${src?'<img alt="" loading="lazy" src="'+esc(src)+'">':""}<b>${esc(label(k,n))}</b></button>`
+  }).join("")}</div><div class="roomTools">${page?button("prev","Previous"):""}${12*page+12<results.length?button("next","Next"):""}</div>`
+ }
+ function view(){
+  if(tab==="Grade")return grade();
+  if(tab==="Choose")return "<p>Pick a print to customise</p>"+gallery(owned().slice(page*12))+'<div class="roomTools">'+(page?button("prev","Previous"):"")+(owned().length>(page+1)*12?button("next","Next"):"")+"</div>";
+  if(tab==="Find")return `<label>Find an item by ID or name<input type="search" id="find" placeholder="e.g. 2546" value="${esc(query)}"></label><div id="results">${search()}</div>`;
+  if(tab==="Compare"){
+   const select=(key,n)=>`<select id="${key}" aria-label="Outfit ${key}">${looks.map((_,i)=>`<option value="${i}" ${n===i?"selected":""}>${i?esc(options.names[i-1]||"Fit "+i):"Current"}</option>`).join("")}</select>`;
+   if(looks.length<2)b=0;
+   return `<div class="roomTools">${select("left",a)}${select("right",b)}</div><div class="split"><img alt="Right outfit" src="${esc(options.look(b))}"><img alt="Left outfit" src="${esc(options.look(a))}"></div><input type="range" aria-label="Compare outfits" id="wipe"><p>${looks.length<2?"Save another fit in Studio to compare looks.":"Slide to compare · Colours sampled from each render"}</p><div class="roomTools">${button("colour:"+a,"Left palette")+button("colour:"+b,"Right palette")}</div><div class="samples"></div>`;
+  }
+  if(tab==="Settings"){
+    return `<h2>Atmosphere</h2><div class="roomTools">${["Classic","Hologram","Seasonal"].map((t,i)=>button("theme:"+i,(i===(p.theme||0)?"✓ ":"")+t)).join("")}</div><div class="roomTools">${button("cursor","Cursor "+(p.cursor?"on":"off"))+button("buzz","Haptics "+(p.buzz?"on":"off"))+button("sound","Sound "+(options.sound?"on":"off"))}</div>
+    ${options.cloud?`<h2>Take Locker with you</h2><p>Offline keeps a readable list of print names, IDs and serials on this device, even after logout. Online access is required for avatars.</p><div class="roomTools">${button("install","Install app")+button("offline",p.offline?"Remove offline list":"Enable offline list")}</div>
+    <h2>Encrypted collection backup</h2><p>Includes opened packs, binder, favourites and personal cases for this avatar style. Check the server copy before saving or merging.</p><div class="roomTools">${button("check","Check backup")}${remote?button("upload","Save to cloud")+(remote.revision?button("restore","Merge into device"):""):""}</div><p>${remote?.revision?remote.packs.length+" packs · "+new Date(remote.updated).toLocaleString():""}</p>`:"<p>Installation and backup are available in private Locker.</p>"}`;
+  }
+  const saved=owned().filter(n=>cases[n]),recent=Object.keys(dates).map(Number).filter(i=>opened.has(i)).sort((i,j)=>dates[j]-dates[i]).slice(0,3);
+  const fav=owned().filter(n=>stars.has(n));
+  return `<div class="roomTools">${button("create","Create a card")+button("binder","All prints")}</div>
+  <h2>Display case · ${saved.length}</h2>${saved.length?gallery(saved.slice(page*12))+"<div class=roomTools>"+(page?button("prev","Previous"):"")+(saved.length>(page+1)*12?button("next","Next"):"")+"</div>":"<p>Choose a collected print to create a signed edition.</p>"}
+  <h2>Favourites</h2><div class="reel">${fav.length?fav.map(n=>`<button data-lab="inspect:${n}">${portrait(n)}${cardName(n)}</button>`).join(""):"<p>Tap the heart on a print to add it here.</p>"}</div>
+  <h2>Recently discovered</h2>${recent.length?recent.map(i=>`<p>${sets[i][0]} · ${new Date(dates[i]).toLocaleDateString()}</p>`+gallery(range(i*10,10))).join(""):gallery(owned().slice(-6))+"<p>Discovery dates start with your next new pack.</p>"}`
+ }
+ function pane(){
+  return `<main class="room lab"><small>LKR ® / PRIVATE COLLECTION</small><h1>${tab==="Grade"?"Grading Studio":tab==="Showcase"?"Collector Lab":tab}</h1><div class="roomTools">${["Showcase","Find","Compare","Settings"].map(t=>button("tab:"+t,(tab===t?"✓ ":"")+t)).join("")}</div><output role="status"></output>${view()}</main>`;
+ }
+
+ const q=s=>ui.querySelector(".lab "+s);
+ function paint(){
+  const box=q(".case");
+  box.style.setProperty("--metal",inks[draft.frame]);
+  q(".caseHead strong").textContent="LKR / "+serial(current)+" · "+draft.grade+"/10";
+  q(".caseHead b").textContent=draft.title;
+  q(".case i").textContent=draft.sign;
+  q(".case>small").textContent=frames[draft.frame]+" / "+printInfo(Math.floor(current/10),current%10).title;
+ }
+ function mount(){
+   if(tab==="Grade"){
+    paint();
+    q("#rating").onchange=e=>{draft.grade=Number(e.target.value);paint()};
+    q("#signature").oninput=e=>{draft.sign=e.target.value;paint()};
+    q("#engraving").oninput=e=>{draft.title=e.target.value;paint()};
+    const spin=q("#spin"),rotate=()=>{q(".case").style.transform="rotateY("+spin.value+"deg)";q(".case").style.backgroundPosition=(50+Number(spin.value)*.65)+"% 0"};
+    spin.oninput=rotate;
+    const base=q(".plinth");let start;
+    base.onpointerdown=e=>{start=e.clientX-Number(spin.value)*2;base.setPointerCapture(e.pointerId)};
+    base.onpointermove=e=>{if(base.hasPointerCapture(e.pointerId)){spin.value=(e.clientX-start)/2;rotate()}};
+   }
+   if(tab==="Find")q("#find").oninput=e=>{query=e.target.value;page=0;q("#results").innerHTML=search()};
+   if(tab==="Compare"){
+    q("#wipe").oninput=e=>q(".split").style.setProperty("--cut",e.target.value+"%");
+    q("#left").onchange=e=>{a=Number(e.target.value);go("lab")};
+    q("#right").onchange=e=>{b=Number(e.target.value);go("lab")};
+   }
+ }
+ async function act(btn){
+  const [op,arg,num]=btn.dataset.lab.split(":"),n=Number(arg);
+  const refresh=()=>go("lab");
+  if(op==="tab"){page=0;tab=arg;refresh()}
+  if(op==="prev"||op==="next"){page+=op==="prev"?-1:1;refresh()}
+  if(op==="frame"){draft.frame=n;paint()}
+  if(op==="grade")begin(n);
+  if(op==="create"){if(!owned().length){msg("Open a pack to create your first edition.");return}tab="Choose";page=0;refresh()}
+  if(op==="binder")go("binder");
+  if(op==="inspect")inspectCard(arg==null?current:n,"lab");
+  if(op==="try"){
+    const ids=[[arg,Number(num)]];
+    if(!options.canWear(ids))return msg("This layer is locked or unavailable.");
+    close();options.wear(ids)
+  }
+  if(op==="save"){
+   cases[current]={...draft};if(!save())throw Error();tab="Showcase";page=Math.floor(owned().filter(n=>cases[n]).indexOf(current)/12);refresh();msg("Sealed · "+draft.code);
+  }
+  if(op==="png"){
+    const i=Math.floor(current/10),j=current%10;
+    await options.exportPrint(layers(i,j),0,-1,sets[i],serial(current),printInfo(i,j).title,formats[j],{...draft,ink:inks[draft.frame],metal:frames[draft.frame]});
+    msg("PNG ready");
+  }
+  if(op==="colour"){
+    const colors=await options.sample(n);
+    q(".samples").innerHTML=colors.map(hex=>`<span style="border-top:26px solid ${hex}">${hex}</span>`).join("");
+  }
+  if(op==="check"){remote=await options.cloud();refresh();msg(remote.revision?"Cloud copy found. Merging keeps local case edits.":"No cloud backup yet.")}
+  if(op==="upload"){
+    if(!save())throw Error();const snapshot=JSON.parse(local());
+    if(!snapshot.packs.length)return msg("Open a pack before backing up.");
+    if(remote.revision&&remote.packs.some(i=>!opened.has(i)))return msg("Merge missing cloud packs first.");
+    if(remote.revision&&!confirm("Replace the cloud backup with this device’s collection?"))return;
+    remote=await options.cloud(remote.revision,JSON.stringify(snapshot));refresh();msg("Backup saved.");
+  }
+  if(op==="restore"){
+   const empty=!opened.size,other=remote.room;
+   for(const i of remote.packs)opened.add(i);
+   for(const i of other.stars)stars.add(i);
+   Object.assign(cases,{...other.cases,...cases});Object.assign(dates,{...other.dates,...dates});
+   if(empty)Object.assign(data,other,{cases,dates});
+   if(!save())throw Error();
+   const merged=JSON.parse(localStorage.getItem(storageKey+".room"));
+   if(empty)merged.order=other.order;
+   merged.viewed=[...new Set([...merged.viewed,...other.viewed])];
+   localStorage.setItem(storageKey+".room",JSON.stringify(merged));
+   localStorage.setItem(storageKey,JSON.stringify([...opened]));
+   location.reload();
+  }
+  if(op==="install"){
+    if(install){await install.prompt();install=null}
+    else msg("Use your browser menu → Install app or Share → Add to Home Screen.")
+  }
+  if(["sound","cursor","theme","buzz","offline"].includes(op)){
+    if(op==="sound"){options.sound=!options.sound;options.toggle(options.sound)}
+    else if(op==="theme")p.theme=n;
+    else if(op==="offline"){
+     if(!p.offline){await navigator.serviceWorker.register("/locker-reader-worker.js");await navigator.serviceWorker.ready;p.offline=true;snapshot()}
+     else{localStorage.removeItem("locker.reader");p.offline=false}
+    }else p[op]=!p[op];
+    localStorage.setItem(settings,JSON.stringify(p));ambience();document.body.dataset.cursor=p.cursor?"yes":"no";refresh();
+    if(op==="buzz"&&!navigator.vibrate)msg("Haptics are unavailable on this device.");
+  }
+ }
+ function handle(btn){
+  if(!btn.dataset.lab)return false;
+  btn.disabled=true;
+  act(btn).catch(e=>msg(e.message==="conflict"?"Cloud copy changed. Check backup again.":"Could not complete that action. Check connectivity, storage and avatar availability.")).finally(()=>{btn.disabled=false});
+  return true;
+ }
+ function feedback(){
+   if(p.buzz)navigator.vibrate?.(12);
+   if(options.sound)fx();
+ }
+ function record(i){
+   dates[i]=Date.now();save();
+   const g=groupOf[i];
+   if([...opened].filter(k=>groupOf[k]===g).length===groups[g][2])return groups[g][0];
+ }
+ return {theme:()=>p.theme||0,pane,begin,mount,handle,feedback,record,snapshot};
+}

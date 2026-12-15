@@ -1,3 +1,4 @@
+import { lab } from "./lab";
 import { sets, groups, groupOf, slot, layers, serial, formats, emblem } from "./series";
 import { roomCSS } from "./room-design";
 import { mountDesk } from "./table";
@@ -14,9 +15,9 @@ const covers=["Graphite","Lagoon","Bordeaux","Champagne"];
 const mats=["Carbon","Walnut","Glacier","Velvet"];
 const skins=["Classic","Ice","Sunset","Aurora"];
 const tints=["#c7f565","#72ddff","#ff948e","#ebbaff"];
-const navNames={shelf:"Packs",series:"Series",binder:"Binder",desk:"Desk",awards:"Awards"};
+const navNames={shelf:"Packs",series:"Series",binder:"Binder",desk:"Desk",awards:"Awards",lab:"Lab"};
 
-export function collectionRoom({ui,storageKey,opened,label,printInfo,options,changePage,openPack,stockFor,wear,close,render,readState}){
+export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,options,changePage,openPack,stockFor,wear,close,render,readState}){
  const key=storageKey+".room";
  let data={},persist=true;
  try{data=JSON.parse(localStorage.getItem(key)||"{}")||{}}catch{persist=false}
@@ -30,9 +31,10 @@ export function collectionRoom({ui,storageKey,opened,label,printInfo,options,cha
  let turn=0,cleanup,hideClick=false,deck=false,themeTab="cover",manual=false;
  const owned=()=>defaultOrder.filter(unlocked);
  const get=(k)=>Number.isInteger(data[k])&&data[k]>=0&&data[k]<=3?data[k]:0;
+ const studio=lab({ui,data,opened,stars,owned,options,storageKey,cardName,portrait,go,save,printInfo,changePage,inspectCard,close,fx,catalog,label});
  function save(){
-   try{localStorage.setItem(key,JSON.stringify({...data,order,stars:[...stars],viewed:[...viewed]}))}
-   catch{persist=false}
+   try{localStorage.setItem(key,JSON.stringify({...data,order,stars:[...stars],viewed:[...viewed]}));studio.snapshot();return true}
+   catch{persist=false;return false}
  }
  function progress(g){return [...opened].filter(i=>groupOf[i]===g).length}
  function achievements(){
@@ -104,7 +106,7 @@ export function collectionRoom({ui,storageKey,opened,label,printInfo,options,cha
    const ids=layers(i,j),enabled=options.canWear(ids),variant=options.variants?.(ids[0])||[];
    const pano=j>=4&&j<=6;
    const faces='<div class="specimen rank'+p.rank+' '+(j>=7?"glint":"")+' type'+j+'" style="--offset:'+((j-4)*50)+'%"><small>'+groups[g][1]+' / '+serial(inspect)+'</small><strong>'+sets[i][0]+'</strong>'+portrait(inspect,angle)+'<div class="caption"><b>'+cardName(inspect)+'</b><small>'+p.mark+' '+p.title+'</small></div></div>';
-   return '<main class="room detail" style="'+accent(i)+'"><div class="roomTools">'+action("return","← Back")+action("star",stars.has(inspect)?"♥ Saved":"♡ Favourite",'aria-pressed="'+stars.has(inspect)+'"')+action("expand","Full screen")+'</div>'+
+   return '<main class="room detail" style="'+accent(i)+'"><div class="roomTools">'+action("return","← Back")+action("star",stars.has(inspect)?"♥ Saved":"♡ Favourite",'aria-pressed="'+stars.has(inspect)+'"')+action("expand","Full screen")+action("grade","Grade / Create")+'</div>'+
     '<div class="inspectGrid"><div class="showCard"><div class="rotor">'+faces+'<div class="verso">'+emblem(i)+'<h2>'+groups[g][1]+'</h2><small>LOCKER / '+serial(inspect)+'</small></div></div></div>'+
     '<div class="specs"><small>'+title(inspect)+' / '+formats[j]+'</small><h1>'+cardName(inspect)+'</h1><p>'+p.title+' · '+p.finish+'</p>'+
     '<div class="ids">'+ids.map(([k,id])=>'<span>'+k+' #'+id+'</span>').join("")+'</div>'+
@@ -133,6 +135,7 @@ export function collectionRoom({ui,storageKey,opened,label,printInfo,options,cha
     '</div><div class="roomTools">'+action("contents","View contents")+(opened.has(set)&&!deck?action("spread","Spread cards"):"")+'</div><p>'+ (deck?"Drag a card to the binder tray or tap to inspect.":"Drag to turn the pack · Opening adds all 10 prints to your binder.")+'</p>'+(deck?'<div class="tray">↓ Binder tray · Drop here to pin at the front</div>':'')+'</main>';
  }
  function pane(name,set){
+   if(name==="lab")return studio.pane();
    if(name==="series")return series();
    if(name==="binder")return binder();
    if(name==="inspect")return details();
@@ -178,6 +181,7 @@ export function collectionRoom({ui,storageKey,opened,label,printInfo,options,cha
  function mount(name,set){
    const root=ui.querySelector(".room");
    if(!root)return;
+   if(name==="lab"){studio.mount();return}
    if(!persist)root.insertAdjacentHTML("afterbegin",'<p role="alert">Storage unavailable. Changes last for this session.</p>');
    if(name==="desk"&&!deck){
      rotator=mountDesk(root.querySelector("canvas"),stockFor(set),sets[set]);cleanup=()=>rotator?.dispose();return;
@@ -244,10 +248,12 @@ export function collectionRoom({ui,storageKey,opened,label,printInfo,options,cha
    surface.style.touchAction=arrange||name==="desk"?"none":"pan-y";
  }
  function handle(b){
+   if(studio.handle(b))return true;
    if(!b.dataset.room)return false;
    const {page:name,set}=readState();
    const [act,arg]=b.dataset.room.split(":"),v=Number(arg);
    if(hideClick){hideClick=false;return true}
+   if(act==="grade")studio.begin(inspect);
    if(act==="nav"){if(arg==="desk")deck=false;go(arg)}
    if(act==="pack")changePage("shelf",v);
    if(act==="packPrev"||act==="packNext"){deck=false;changePage("desk",(set+(act==="packPrev"?-1:1)+sets.length)%sets.length)}
@@ -290,5 +296,5 @@ export function collectionRoom({ui,storageKey,opened,label,printInfo,options,cha
  function afterPull(i){
    deck=true;changePage("desk",i);
  }
- return {nav,pane,mount,handle,dispose,inspectCard,afterPull,flipPage,css:roomCSS,portrait};
+ return {studio,nav,pane,mount,handle,dispose,inspectCard,afterPull,flipPage,css:roomCSS,portrait};
 }

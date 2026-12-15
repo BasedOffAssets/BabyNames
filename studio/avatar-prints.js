@@ -2,7 +2,7 @@
 // The active fit, account data and render URLs are never saved to the binder.
 export function avatarPrints({current,looks,catalog,locks,src,change,photo,colors,apply,notes}){
  const available=ids=>ids.every(([key,id])=>catalog[key]?.includes(id));
- const choices=([key,id])=>colors(key,id).slice(0,8);
+ const choices=([key,id])=>colors(key,id);
  function fit(ids,color=-1,review=false){
    if(!available(ids))return null;
    let v=current;
@@ -12,7 +12,12 @@ export function avatarPrints({current,looks,catalog,locks,src,change,photo,color
      if(draft[key]!==id)return null;
      v=draft;
    }
-   if(color>=0)v={...v,...choices(ids[0])[color]?.values};
+   if(color>=0){
+     const values=choices(ids[0])[color]?.values;
+     if(!values)return null;
+     if(review&&Object.keys(values).some(k=>locks.includes(k)&&current[k]!==values[k]))return null;
+     v={...v,...values};
+   }
    if(review&&locks.some(k=>v[k]!==current[k]))return null;
    return v;
  }
@@ -32,10 +37,11 @@ export function avatarPrints({current,looks,catalog,locks,src,change,photo,color
      return [...counts].sort((a,b)=>b[1]-a[1]).slice(0,6).map(([hex])=>hex);
    },
    looks:[current,...looks.map(l=>l.v)],notes,
+   variantId:(pair,i)=>choices(pair)[i]?.values[pair[0]],
    variants:pair=>choices(pair).map(c=>"#"+(c.primary&0xffffff).toString(16).padStart(6,"0")),
    image(ids,r=0,color=-1){const v=fit(ids,color);return v?src(v,r):""},
    canWear:(ids,color=-1)=>!!fit(ids,color,true),
-   wear(ids,color=-1){const v=fit(ids,color,true);if(v)apply(v,...ids[0])},
+   wear(ids,color=-1){const v=fit(ids,color,true);if(v)apply(v,ids[0][0],v[ids[0][0]])},
    async exportPrint(ids,r,color,set,serial,rarity,format,seal){
      const v=fit(ids,color);
      if(!v)throw Error("Unavailable");

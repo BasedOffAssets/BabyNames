@@ -408,6 +408,8 @@
     if (setup || reduced.matches || !window.fetch) return;
     e.preventDefault();
     const body = new URLSearchParams(new FormData(form));
+    document.body.classList.add("checkingPass");
+    form.setAttribute("aria-busy","true");
     waiting = true;
     submit.disabled = true;
     const status = document.createElement("p");
@@ -458,6 +460,8 @@
       status.textContent =
         "Could not finish signing in. Reload Locker to check your connection.";
     } finally {
+      document.body.classList.remove("checkingPass");
+      form.removeAttribute("aria-busy");
       if (!document.body.classList.contains("opening")) {
         waiting = false;
         draw();

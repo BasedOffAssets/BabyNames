@@ -1,3 +1,4 @@
+import {reverseFace} from "./folio";
 import {plate,expose,finishCSS} from "./lustre";
 import {sets,groupOf,groups,slot,layers,formats,emblem,serial} from "./series";
 import {collectionRoom} from "./room";
@@ -6,12 +7,13 @@ const PI=Math.PI;
 let queue=[],previousTrack;
 function nextOpening(){
   if(!queue.length){
-    queue=["fan","orbit","swing","lift"];
+    queue=["fan","orbit","swing","lift","cascade","eclipse"];
     for(let k=queue.length-1;k>0;k--){
       const j=Math.floor(Math.random()*(k+1));
       [queue[k],queue[j]]=[queue[j],queue[k]];
     }
-    if(queue[3]===previousTrack)[queue[3],queue[0]]=[queue[0],queue[3]];
+    const last=queue.length-1;
+    if(queue[last]===previousTrack)[queue[last],queue[0]]=[queue[0],queue[last]];
   }
   previousTrack=queue.pop();
   return previousTrack;
@@ -74,6 +76,7 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
   let fullMotion=!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   // The dedicated pack switch owns foil animation, card tilt and swipe playback.
   try{const stored=localStorage.getItem(motionKey);if(stored)fullMotion=stored==="full"}catch{}
+  if(options.quiet)fullMotion=false;
   root.style.setProperty("--pace",String(options.pace??1));
   let opened = new Set(), persistent = true, audio, timer, page=options.destination||(album?"binder":"shelf"), set=0, index=0;
   function read(){
@@ -156,7 +159,7 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
   const theme=i=>`--acid:${sets[i][2]};--deep:${sets[i][3]}`;
   const item=n=>label(slot(n),n);
   const wrap=i=>(i+sets.length)%sets.length;
-  const back=()=>`<div class="reverse"><span>LOCKER &nbsp; / &nbsp; ${num(set)}</span><strong>LKR</strong><span>${sets[set][0]} &nbsp; EDITION</span></div>`;
+  const back=(current=false)=>reverseFace(set,current&&index<10?set*10+index:null);
   const sparks=(count)=>`<div class="sparks" aria-hidden="true">${Array.from({length:count},(_,n)=>`<i style="--a:${n*360/count}deg;--d:${(n*71)%210}ms;--r:${95+n%5*9}%"></i>`).join("")}</div>`;
 
 
@@ -276,12 +279,13 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
     // Shuffle choreography only. No item, rarity or collection state depends on this.
     const sequence=nextOpening();
     stage.dataset.sequence=sequence;
-    const fan=sequence==="fan"?[-1,1].map(sign=>{
+    const cascade=sequence==="cascade", eclipse=sequence==="eclipse";
+    const fan=(cascade?[1,2,3]:sequence==="fan"?[-1,1]:[]).map(sign=>{
       const card=document.createElement("div");
       card.className="fanLeaf";card.innerHTML=back();
       stage.insertBefore(card,front);
       return {card,sign};
-    }):[];
+    });
     const dir=drag?(drag.reverse?-1:1):sequence==="swing"?-1:1;
     const pulling=drag?.active;
     let time=pulling?330:0,last=null,snapped=false,sounded=false;
@@ -318,13 +322,15 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
       const deck=`${base} translate(${-dir*4*lift}%,${2.4*(1-settle)-17*lift}%) rotate(${twist-dir*4*lift}deg)`;
       stack.style.transform=deck+` translate(${4*slide}%,${slide}%) rotate(${4*slide}deg)`;
       for(const {card,sign} of fan){
-        card.style.transform=deck+` translate(${sign*21*arc}%,${4*arc}%) rotate(${sign*19*arc}deg)`;
+        const staggered=Math.sin(PI*smooth(.06*sign,.76+.07*sign,travel));
+        card.style.transform=cascade?deck+` translate(${dir*sign*5*staggered}%,${sign*5*staggered}%) rotate(${dir*sign*6*staggered}deg)`:deck+` translate(${sign*21*arc}%,${4*arc}%) rotate(${sign*19*arc}deg)`;
         card.style.opacity=String(smooth(0,.28,travel)*(1-smooth(.71,1,travel)));
       }
-      const flip=smooth(roll?2160:swing?2430:2680,3410,time);
+      if(eclipse){stage.style.setProperty("--aura",String(arc));stage.style.setProperty("--orbit",travel*180+"deg")}
+      const flip=smooth(eclipse?2290:roll?2160:swing?2430:2680,3410,time);
       const offset=swing?-22*arc:roll?13*Math.sin(2*PI*travel)*arc:-5*Math.sin(PI*flip);
-      const spin=roll?360*travel:swing?-18*arc:0;
-      front.style.transform=deck+` translate(${dir*offset}%,${(stagger?-11:roll?-7:0)*arc}%) rotate(${dir*spin}deg) scale(${1+arc*(roll ? .09 : stagger ? .04 : 0)})`;
+      const spin=eclipse?-12*arc:cascade?-9*arc:roll?360*travel:swing?-18*arc:0;
+      front.style.transform=deck+` translate(${dir*offset}%,${(stagger||cascade?-11:roll?-7:0)*arc}%) rotate(${dir*spin}deg) scale(${1+arc*(eclipse ? .22 : roll ? .09 : stagger ? .04 : 0)})`;
       turn.style.transform=swing?`rotateX(${dir*180*(1-flip)}deg) rotateZ(${180*(1-flip)}deg)`:`rotateY(${dir*180*(1-flip)}deg)`;
       if(time>=330&&!sounded){sounded=true;fx(true)}
       if(time>=1320&&!snapped){snapped=true;fx("snap")}
@@ -419,7 +425,7 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
       <div class="stage card tier${printInfo(set,Math.min(index,9)).rank} ${index>=7&&!bonus?"special":""}">
       ${index<11?`<div class="stack">${back()}</div>`:""}
       ${index>=7&&!bonus?sparks(p.rank<2?6:p.rank<6?14:26)+(p.rank>=3?'<div class="halo"></div>':"")+(p.rank===10||p.rank===7?'<div class="halo"></div>':""):""}
-      <div class="object"><div class="turn">${face()}${back()}</div></div></div>
+      <div class="object"><div class="turn">${face()}${back(true)}</div></div></div>
       <h1>${p.title}</h1>
       <div class="descriptor">${bonus?index===10?"Three shades from the wrapper":"Paste into Studio → Fit DNA":`<span aria-hidden="true">${p.mark}</span> ${item(id)} · ${p.finish}`}</div>
       <div class="actions">
@@ -446,8 +452,33 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
     if(extra)room.mount(page,set);
     dialog.scrollTop=0;
     const obj=ui.querySelector(".object");
-    if(obj){gestures(obj);if(page==="shelf"){printShelf(obj);ui.querySelectorAll(".side").forEach(el=>printShelf(el,Number(el.dataset.set)))}}
+    if(obj){gestures(obj);if(page==="shelf"){swipeShelf(obj);printShelf(obj);ui.querySelectorAll(".side").forEach(el=>printShelf(el,Number(el.dataset.set)))}}
     (ui.querySelector(".primary")||ui.querySelector("[data-action=back]")).focus({preventScroll:true});
+  }
+  function swipeShelf(obj){
+    const shelf=obj.parentElement;
+    let start=null;
+    shelf.style.touchAction="pan-y";
+    shelf.onpointerdown=e=>{
+      if(!e.isPrimary||e.button!==0||e.target.closest(".tear"))return;
+      start={x:e.clientX,y:e.clientY,id:e.pointerId};
+    };
+    shelf.onpointermove=e=>{
+      if(!start||e.pointerId!==start.id)return;
+      const dx=e.clientX-start.x;
+      if(!start.sliding&&Math.abs(e.clientY-start.y)>Math.abs(dx)+6){start=null;return}
+      if(Math.abs(dx)>9&&!start.sliding){shelf.setPointerCapture(e.pointerId);start.sliding=true}
+      if(start.sliding&&fullMotion)obj.style.translate=Math.max(-95,Math.min(95,dx))+"px";
+    };
+    shelf.onpointercancel=()=>{obj.style.translate="";start=null};
+    shelf.onpointerup=e=>{
+      if(!start||start.id!==e.pointerId)return;
+      const dx=e.clientX-start.x,move=start.sliding&&Math.abs(dx)>40;
+      shelf.onpointercancel();
+      if(!move)return;
+      set=wrap(set+(dx<0?1:-1));render();
+      if(fullMotion)ui.querySelector(".shelf .object")?.animate([{translate:(dx<0?68:-68)+"% 0"},{translate:"0 0"}],{duration:370,easing:"cubic-bezier(.17,.8,.24,1)"});
+    };
   }
   function gestures(obj){
     let origin;
@@ -463,6 +494,10 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
       const b=obj.getBoundingClientRect(),x=(e.clientX-b.left)/b.width,y=(e.clientY-b.top)/b.height;
       obj.style.setProperty("--rx",(0.5-y)*15+"deg");
       obj.style.setProperty("--ry",(x-.5)*22+"deg");
+      if(fullMotion){
+        obj.style.setProperty("--parallaxX",(x-.5)*2+"%");
+        obj.style.setProperty("--parallaxY",(y-.5)*1.3+"%");
+      }
       obj.style.setProperty("--hotY",y*100+"%");
       obj.style.setProperty("--light",x*100+"%");
       if(origin==null)return;
@@ -663,6 +698,7 @@ h2{color:var(--acid);font-size:32px;margin-right:auto}
 .opening aside{display:flex;position:absolute;inset:auto 0 6%;align-items:center;justify-content:center;gap:18px;color:#ddd;font-size:14px;z-index:8}
 .opening aside span{letter-spacing:.1em;text-transform:uppercase;font:700 12px monospace}
 .opening .stage{pointer-events:none}
+.opening [data-sequence=eclipse]:after{content:"";position:absolute;inset:-18% -45%;z-index:-1;opacity:var(--aura,0);transform:rotate(var(--orbit,0deg));background:repeating-conic-gradient(var(--acid) 0deg,transparent 3deg 11deg);mask-image:radial-gradient(closest-side,transparent 35%,black 55%,transparent 97%);pointer-events:none}
 .fanLeaf{position:absolute;inset:0;opacity:0;transform-origin:50% 90%;pointer-events:none}
 .opening [data-sequence=orbit]:before{animation:orbitLight 3.45s both}
 @keyframes orbitLight{0%,46%,100%{opacity:.35}73%{opacity:1;transform:scale(1.28);filter:hue-rotate(85deg)}}

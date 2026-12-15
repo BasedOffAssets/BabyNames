@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { live, request } from "./account";
-import { palette, observed, paint, variants, visibleChange } from "./palette";
+import { palette, observed, paint, familyFor, visibleChange } from "./palette";
 import { hex, canon, parts, change, type Fit } from "./model";
 
 async function pixels(v: Fit) {
@@ -50,12 +50,14 @@ export function Swatches({
   k,
   v,
   previous,
+  saved = [],
   locks,
   apply,
 }: {
   k: string;
   v: Fit;
   previous?: Fit;
+  saved?: {v: Fit}[];
   locks: string[];
   apply: (v: Fit, item?: string) => void;
 }) {
@@ -66,10 +68,7 @@ export function Swatches({
     return (
       <p className="small">Select a piece to see its available colours.</p>
     );
-  const family =
-    live.version === 5
-      ? variants[k]?.find((group) => Object.hasOwn(group, id))
-      : undefined;
+  const family = familyFor(live.version,k,id);
   const sets = palette(live.gender, live.version, k, id);
   const rows: { values: Fit; ink: string; info: string; variant?: number }[] =
     [];
@@ -90,9 +89,9 @@ export function Swatches({
       info: set.default ? "Catalogue default" : "Catalogue",
     });
   const listed = rows.length;
-  if (!family) {
+  {
     const seen = new Set(rows.map((r) => canon(r.values)));
-    for (const fit of [live.current, ...live.history.map((l) => l.v)]) {
+    for (const fit of [live.current, ...live.history.map((l) => l.v), ...saved.map(l=>l.v)]) {
       if (parts.includes(k) && fit.outfit >= 0) continue;
       const values = observed(fit, k, id),
         key = canon(values);
@@ -101,13 +100,14 @@ export function Swatches({
       rows.push({
         values,
         ink: hex(values[k + "_tone1"] ?? Object.values(values)[0]),
-        info: "Seen on avatar",
+        info: "Avatar or saved look",
       });
     }
   }
-  const selected = rows.findIndex((row) =>
+  const exact = rows.findIndex((row) => row.variant == null &&
     Object.entries(row.values).every(([key, n]) => v[key] === n),
   );
+  const selected = exact >= 0 ? exact : rows.findIndex(row=>row.variant===id);
   const different = previous
     ? Object.keys({ ...previous, ...v }).filter(
         (key) => previous[key] !== v[key],
@@ -117,9 +117,7 @@ export function Swatches({
     previous &&
     different.length > 0 &&
     different.every((key) =>
-      family
-        ? key === k && Object.hasOwn(family, previous[k])
-        : key.startsWith(k + "_tone"),
+      key.startsWith(k + "_tone") || (family && key === k && Object.hasOwn(family, previous[k])),
     );
   const visible = expand ? rows : rows.slice(0, 10);
   if (!expand && selected >= 10) visible[9] = rows[selected];
@@ -141,7 +139,7 @@ export function Swatches({
           }
         >
           {visible.map((row) => {
-            const active = rows[selected] === row;
+            const active = row.variant != null ? row.variant===id : rows[selected] === row;
             const next =
               row.variant != null
                 ? change(v, k, row.variant, locks)
@@ -169,10 +167,7 @@ export function Swatches({
                       row.variant || inks.length < 2
                         ? row.ink
                         : "linear-gradient(135deg," +
-                          row.ink +
-                          " 65%," +
-                          inks[1] +
-                          " 65%)",
+                          inks.map((ink,j)=>ink+" "+(100*j/inks.length)+"% "+(100*(j+1)/inks.length)+"%").join(",") + ")",
                   }}
                 />
               </button>
@@ -182,12 +177,12 @@ export function Swatches({
       )}
       <p>
         {family
-          ? "Preview-matched variants · choosing a colour switches the item ID."
+          ? listed+" preview-matched IDs. Swatches are approximate. Choose one to switch items."
           : listed
             ? "Bitmoji catalogue · " + listed + " sets for this item."
-            : "No published palette found for this item."}
-        {!family && rows.length > listed
-          ? " Includes colours seen on your avatar."
+            : "Bitmoji lists no swatch set for this item."}
+        {rows.length > listed
+          ? " Also showing tones recorded with this ID. Check the preview for a visible change."
           : ""}
         {locks.includes(k)
           ? " Layer locked."

@@ -73,3 +73,43 @@ test("preview comparison rejects scattered noise and unrelated areas", () => {
   for (let i = 0; i < 120; i++) b[4 * i] = 0;
   assert.equal(visibleChange(a, b, 100, "hat"), true);
 });
+
+test("preview families are disjoint, reversible and restricted to the right style", () => {
+  const {choicesFor, familyFor}=container.exports;
+  for (const [slot,families] of Object.entries(variants)) {
+    const ids=new Set();
+    for(const family of families) {
+      for(const [id,ink] of Object.entries(family)) {
+        assert.match(ink,/^#[0-9a-f]{6}$/i);
+        assert(!ids.has(id),slot+" "+id);
+        ids.add(id);
+        assert.equal(familyFor(5,slot,+id),family);
+        assert.equal(familyFor(1,slot,+id),undefined);
+        const rows=choicesFor(1,5,slot,+id);
+        assert.deepEqual(rows.map(r=>r.values[slot]),Object.keys(family).map(Number));
+        assert.deepEqual(rows.find(r=>r.default).values,{[slot]:+id});
+      }
+    }
+  }
+  assert.deepEqual(choicesFor(1,5,"hat",2869).map(r=>r.values.hat),[2868,2869,2870,2871]);
+  assert.deepEqual(choicesFor(1,5,"hat",2776),[]);
+  assert.equal(choicesFor(1,5,"top",304).length,palette(1,5,"top",304).length);
+});
+
+test("print previews and wear preserve the chosen item ID, full palettes and locks",()=>{
+  const code=esbuild.buildSync({entryPoints:[path.join(__dirname,"../studio/avatar-prints.js")],bundle:true,platform:"node",write:false}).outputFiles[0].text;
+  const lib={exports:{}};
+  new Function("module","exports",code)(lib,lib.exports);
+  let worn;
+  const locks=[];
+  const prints=lib.exports.avatarPrints({
+    current:{hat:2869},looks:[],catalog:catalog["1-5"],locks,
+    colors:(k,n)=>container.exports.choicesFor(1,5,k,n),
+    change:(v,k,n)=>({...v,[k]:n}),src:v=>v,apply:(...args)=>{worn=args}
+  });
+  const hat=[["hat",2869]];
+  assert.equal(prints.image(hat,0,3).hat,2871);
+  prints.wear(hat,3);assert.deepEqual(worn,[{hat:2871},"hat",2871]);
+  assert.equal(prints.variants(["top",304]).length,palette(1,5,"top",304).length);
+  locks.push("hat");assert.equal(prints.canWear(hat,1),false);
+});

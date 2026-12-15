@@ -6,17 +6,22 @@ export function plate(n,p,label,portrait,inspect=false){
   const full=p.rank>=3&&p.rank!==8;
   const foil=j>=7;
   const stars=[3,8,9,10].includes(p.rank);
+  const sky=Array.from({length:foil?13:6},(_,k)=>{
+    const x=(k*37+n*13)%94,y=(k*23+n*7)%52;
+    return `<i style="--x:${x}%;--y:${y}%;--lag:-${(n+k*3)%11*.6}s;--s:${1.2+k%4*.78}cqw"></i>`;
+  }).join("");
   const size=Math.min(10,127/Math.max(1,label.length));
-  return `<div class="${inspect?"specimen":"surface"} plate ${["hat","glasses"].includes(slot(id))?"bust":"bodyPrint"} r${p.rank} ${full?"bleed":"framed"} ${foil?"plated":""}" style="--metal:${p.tint};--size:${size}cqw">
+  return `<div class="${inspect?"specimen":"surface"} plate ${["hat","glasses"].includes(slot(id))?"bust":"bodyPrint"} r${p.rank} ${full?"bleed":"framed"} ${foil?"plated":""}" style="--metal:${p.tint};--size:${size}cqw;--sealSize:${104/Math.max(1,label.length)}cqw">
     <div class="paper">
       <div class="scenePrint">
         <canvas data-view="${n}" width="800" height="1168" aria-hidden="true"></canvas>
         <div class="etch"></div><div class="spectrum"></div>
         ${stars?'<div class="starScreen"></div>':""}
+        <div class="printSky" aria-hidden="true" style="--tail:-${n%7}s">${sky}</div>
         ${portrait}
       </div>
       <div class="mast"><span>LK<span>R</span></span> ${name}<span>${String(i+1).padStart(2,"0")} / 76</span></div>
-      <div class="legend"><div class="editionLine">${edition} &nbsp; / &nbsp; ${slot(id)}</div>
+      <div class="legend">${foil?'<div aria-hidden="true" class="editionSeal"></div>':""}<div class="editionLine">${edition} &nbsp; / &nbsp; ${slot(id)}</div>
         <div class="pieceName">${label}</div>
         <div class="serialLine"><span>${serial(n)} / 760</span><span>${p.mark} ${p.title}</span></div>
       </div>
@@ -103,6 +108,21 @@ export const finishCSS=`
 .starScreen{background:center / 19cqw 23cqw url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='54' height='65'%3E%3Cpath fill='white' stroke='%23ffcf42' d='M13 3L15 13L23 15L15 17L13 27L11 17L3 15L11 13ZM40 39L42 45L47 47L42 49L40 55L38 49L33 47L38 45Z'/%3E%3C/svg%3E");opacity:.89}
 .r3 .starScreen{opacity:.52;background-size:13cqw 14cqw}
 .r10 .starScreen{background-size:32cqw 40cqw}
+.printSky{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.printSky i{position:absolute;left:var(--x);top:var(--y);width:var(--s);aspect-ratio:1;background:#fffde9;clip-path:polygon(50% 0,59% 39%,96% 50%,60% 58%,50% 100%,40% 59%,2% 50%,41% 40%);opacity:.56}
+.printSky:after{content:"";position:absolute;width:37%;height:1px;top:0;right:-40%;background:linear-gradient(90deg,#fff,transparent);transform:rotate(-35deg)}
+.plate .editionSeal{position:absolute;right:0;top:7%;width:12cqw;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;box-shadow:0 0 0 .32cqw #ffffffb3,inset 0 0 0 .45cqw #101323,0 2px 4px #0006;background:repeating-conic-gradient(from 25deg,#fff9bd 0deg,var(--metal) 24deg,#7ebac6 38deg,#ffc4fc 55deg,#fff9bd 72deg);transform:rotate(-12deg)}
+.editionSeal:before{content:"LKR";font:400 4.5cqw Anton,Impact,sans-serif;color:#18172a;text-shadow:0 1px #fff7;letter-spacing:-.06em}
+.plated .pieceName{max-width:84%;font-size:min(var(--size),var(--sealSize))}
+.plate .scenePrint .portraitSlot{translate:var(--parallaxX,0) var(--parallaxY,0);transition:translate .2s ease-out}
+@media(prefers-reduced-motion:no-preference){
+[data-motion=full] .printSky i{animation:skyPulse 3.6s ease-in-out var(--lag) infinite alternate}
+[data-motion=full] .printSky:after{animation:comet 8s var(--tail) infinite linear}
+[data-motion=full] .editionSeal{animation:coinTilt 5.4s infinite alternate ease-in-out}
+}
+@keyframes coinTilt{to{transform:rotate(8deg);filter:hue-rotate(82deg)}}
+@keyframes skyPulse{0%,20%{opacity:.16;transform:scale(.35)}76%{opacity:1;transform:scale(1.17)}100%{opacity:.51;transform:scale(.78)}}
+@keyframes comet{0%,67%{opacity:0;transform:translate(0,0) rotate(-35deg)}70%{opacity:.94}82%,100%{opacity:0;transform:translate(-380%,86cqw) rotate(-35deg)}}
 @keyframes polish{from{background-position:140% 50%}to{background-position:var(--shineX) 50%}}
 @keyframes flareRing{0%{transform:scale(.52);opacity:0}28%{opacity:.94}100%{transform:scale(2.35);opacity:0}}
 @keyframes unveil{0%{transform:translateY(12%) scale(.78) rotateY(-76deg) rotateZ(-8deg)}58%{transform:translateY(-3%) scale(1.045) rotateY(9deg)}}

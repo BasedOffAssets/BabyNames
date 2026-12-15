@@ -2347,3 +2347,10 @@ html:has(.stage.expanded),html:has(dialog[open]){overflow:hidden}
 .bagPicker p {font-size:13px;color:#c4c4cb;line-height:1.5}
 .bagPicker button,.bagPicker input {min-height:44px}
 .crop.bag .art {height:160%;top:-28%}
+
+@media(prefers-reduced-motion:no-preference){
+  #studio-root{isolation:isolate}
+  .studioLights{position:fixed;inset:-12%;z-index:-1;pointer-events:none;opacity:.14;background:radial-gradient(ellipse at 20% 20%,var(--beam,#ccff47),transparent 39%),radial-gradient(ellipse at 76% 75%,#7662fc,transparent 44%);animation:studioAurora 19s ease-in-out infinite alternate}
+  body:has(dialog[open]) .studioLights{animation-play-state:paused}
+  @keyframes studioAurora{0%{transform:translate3d(-7%,-4%,0)}100%{transform:translate3d(9%,6%,0) scale(1.18)}}
+}

@@ -1,3 +1,4 @@
+import {reverseFace,jacket,folioCSS} from "./folio";
 import {plate} from "./lustre";
 import { lab } from "./lab";
 import { sets, groups, groupOf, slot, layers, serial, formats, emblem } from "./series";
@@ -28,6 +29,7 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
  if(order.length!==total||new Set(order).size!==total)order=defaultOrder.slice();
  const stars=new Set(list("stars")),viewed=new Set(list("viewed"));
  const unlocked=n=>opened.has(Math.floor(n/10));
+ let cover="front",onlyOwned=false;
  let page=0,selected=null,arrange=false,favOnly=false,filter=-1,inspect=0,origin="shelf",yaw=0,zoom=1,angle=0;
  let turn=0,cleanup,hideClick=false,deck=false,themeTab="cover",manual=false;
  const owned=()=>defaultOrder.filter(unlocked);
@@ -90,20 +92,27 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
      'class="pocket '+(p.rank===7||p.rank===10?"gilt ":"")+(selected===pos?"selected ":"")+(j>=7?"glint ":"")+'" data-pos="'+pos+'" style="'+accent(i)+';--tilt:'+((pos%5-2)*2)+'deg" aria-label="Inspect '+cardName(n)+' print '+serial(n)+'"');
  }
  function filtered(){
-   return order.filter(n=>(!favOnly||stars.has(n))&&(filter<0||groupOf[Math.floor(n/10)]===filter));
+   return order.filter(n=>(!onlyOwned||unlocked(n))&&(!favOnly||stars.has(n))&&(filter<0||groupOf[Math.floor(n/10)]===filter));
  }
  const capacity=()=>[4,6,9].includes(data.slots)?data.slots:9;
- let lastPane="";
+ const wide=matchMedia("(min-width: 860px)");
+ const span=()=>capacity()*(wide.matches?2:1);
+ 
+ const bookmark=()=>valid(data.bookmark)?data.bookmark:null;
  function binder(){
-   const ids=filtered(),pages=Math.max(1,Math.ceil(ids.length/capacity()));page=Math.min(pages-1,Math.max(0,page));
-   const content=ids.slice(page*capacity(),(page+1)*capacity());
-   return '<main class="room bindPage"><div class="bindHead"><h1>Binder</h1><small>'+opened.size*10+' / '+total+'</small>'+
+   if(cover)return jacket(cover,get("cover"),opened.size*10,bookmark(),action,progress);
+   const ids=filtered(),pages=Math.max(1,Math.ceil(ids.length/span()));page=Math.min(pages-1,Math.max(0,page));
+   const content=ids.slice(page*span(),(page+1)*span());
+   const sheet=(items,side)=>'<div class="leaves '+(turn>0&&side==="right"?"nextPage":turn<0&&side==="left"?"lastPage":"")+'">'+
+      (items.length?items.map(n=>tile(n,order.indexOf(n))).join(""):!content.length&&(!wide.matches||side==="left")?'<p class="emptyRoom">No cards here. Change the filter or open a pack.</p>':'')+
+      (content.length?'<span class="emptySlip"></span>'.repeat(capacity()-items.length):'')+'</div>';
+   return '<main class="room bindPage"><div class="roomTools bookLine">'+action("front","Front cover")+action("backCover","Back cover")+action("owned","Collected",'aria-pressed="'+onlyOwned+'"')+(content.length?action("mark",content.includes(bookmark())?"Remove bookmark":"Bookmark page"):"")+(bookmark()!=null?action("resume","Go to bookmark"):"")+'</div><div class="bindHead"><h1>Binder</h1><small>'+opened.size*10+' / '+total+'</small>'+
     action("stars","♥ "+stars.size,'aria-pressed="'+favOnly+'" aria-label="Favourites"')+action("sort",arrange?"Done":"Arrange",'aria-pressed="'+arrange+'"')+action("custom","Design")+action("slots",capacity()+" pockets")+'</div>'+
-    '<div class="binding slots'+capacity()+' cover'+get('cover')+'" style="--sleeve:'+tints[get("sleeve")]+'"><div class="rings"></div><div class="leaves '+(turn>0?"nextPage":turn<0?"lastPage":"")+'">'+
-    (content.length?content.map(n=>tile(n,order.indexOf(n))).join(""):'<p class="emptyRoom">Star cards in Inspect to display them here.</p>')+
-    '</div></div><div class="roomTools">'+action("prev","←",'aria-label="Previous page" '+(!page?"disabled":""))+
-    '<select aria-label="Binder page" data-book="page">'+Array.from({length:pages},(_,i)=>'<option value="'+i+'" '+(page===i?"selected":"")+'>Page '+(i+1)+' / '+pages+'</option>').join("")+'</select>'+
-    action("next","→",'aria-label="Next page" '+(page===pages-1?"disabled":""))+
+    '<div class="binding slots'+capacity()+' cover'+get('cover')+(wide.matches?' facing':'')+(arrange?' sorting':'')+'" style="--sleeve:'+tints[get("sleeve")]+'"><div class="rings"></div>'+
+    sheet(content.slice(0,capacity()),wide.matches||turn<0?"left":"right")+(wide.matches?sheet(content.slice(capacity()),"right"):"")+
+    '</div><div class="roomTools">'+action("prev","←",'aria-label="Previous page"')+
+    '<select aria-label="Binder page" data-book="page">'+Array.from({length:pages},(_,i)=>'<option value="'+i+'" '+(page===i?"selected":"")+'>'+(wide.matches?'Spread ':'Page ')+(i+1)+' / '+pages+'</option>').join("")+'</select>'+
+    action("next","→",'aria-label="Next page"')+
     '<select aria-label="Series" data-book="filter"><option value="-1">All series</option>'+groups.map(([name],i)=>'<option value="'+i+'" '+(filter===i?"selected":"")+'>'+name+'</option>').join("")+'</select></div>'+
     '<p>'+(arrange?(selected==null?"Drag or tap a print, then another to swap.":"Select a second print on any page."):"Swipe to turn pages · Select a print to inspect")+'</p></main>';
  }
@@ -113,7 +122,7 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
    const pano=j>=4&&j<=6;
    const faces=plate(inspect,p,cardName(inspect),portrait(inspect,angle),true);
    return '<main class="room detail" style="'+accent(i)+'"><div class="roomTools">'+action("return","← Back")+action("star",stars.has(inspect)?"♥ Saved":"♡ Favourite",'aria-pressed="'+stars.has(inspect)+'"')+action("expand","Full screen")+action("grade","Grade / Create")+'</div>'+
-    '<div class="inspectGrid"><div class="showCard"><div class="rotor">'+faces+'<div class="verso">'+emblem(i)+'<h2>'+groups[g][1]+'</h2><small>LOCKER / '+serial(inspect)+'</small></div></div></div>'+
+    '<div class="inspectGrid"><div class="showCard"><div class="rotor">'+faces+reverseFace(i,inspect,true)+'</div></div>'+
     '<div class="specs"><small>'+title(inspect)+' / '+formats[j]+'</small><h1>'+cardName(inspect)+'</h1><p>'+p.title+' · '+p.finish+'</p>'+
     '<div class="ids">'+ids.map(([k,id])=>'<span>'+k+' #'+id+'</span>').join("")+'</div>'+
     '<p class="micro">'+(options.notes?.(ids[0])||'Locker catalogue · '+sets[i][0])+'</p>'+
@@ -142,7 +151,7 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
  }
  function pane(name,set){
    if(name==="lab")return studio.pane();
-   if(name!=="binder")lastPane=name;
+   
    if(name==="series")return series();
    if(name==="binder")return binder();
    if(name==="inspect")return details();
@@ -157,14 +166,35 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
  let color=-1,rotator=null;
  function dispose(){cleanup?.();cleanup=null;rotator=null}
  function go(view){turn=0;selected=null;changePage(view)}
+ function unseal(where){
+   const board=ui.querySelector(".bookCase");
+   if(board?.classList.contains("unseal"))return;
+   const open=()=>{
+     if(board&&!board.isConnected)return;
+     if(where==="resume"&&bookmark()!=null){
+       filter=-1;favOnly=onlyOwned=false;page=Math.floor(order.indexOf(bookmark())/span());
+     }else page=where==="end"?Math.max(0,Math.ceil(filtered().length/span())-1):0;
+     cover="";turn=where==="end"?-1:1;render();turn=0;
+   };
+   if(board&&board.closest('[data-motion=full]')&&!matchMedia("(prefers-reduced-motion: reduce)").matches){
+     board.classList.add("unseal");const t=setTimeout(open,560);const before=cleanup;cleanup=()=>{before?.();clearTimeout(t)};
+   }else open();
+ }
  function flipPage(step){
-   if(page+step<0||(page+step)*capacity()>=filtered().length)return;
+   if(cover){
+     if((cover==="front")!==(step>0)){cover=step>0?"front":"back";render();return}
+     return unseal(cover==="front"?"read":"end");
+   }
+   if(page+step<0||(page+step)*span()>=filtered().length){
+     cover=step<0?"front":"back";render();return;
+   }
    page+=step;turn=step;render();turn=0;
  }
  function swap(a,b){
    if(a===b){selected=null;render();return}
    if(!valid(a)||!valid(b)||!unlocked(order[a])||!unlocked(order[b]))return;
    [order[a],order[b]]=[order[b],order[a]];selected=null;save();render();
+   for(const pos of [a,b])ui.querySelector('[data-pos="'+pos+'"]')?.classList.add("slidingIn");
  }
  function inspectCard(n,from){
    if(!valid(n)||!unlocked(n))return;
@@ -187,8 +217,12 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
  }
  function mount(name,set){
    const root=ui.querySelector(".room");
-   if(name==="binder"&&lastPane!==name)root?.querySelector(".binding")?.classList.add("unfold");
-   lastPane=name;
+   if(name==="binder"){
+     const resize=()=>{page=wide.matches?Math.floor(page/2):page*2;render()};
+     wide.addEventListener("change",resize);
+     cleanup=()=>wide.removeEventListener("change",resize);
+   }
+
    if(!root)return;
    if(name==="lab"){studio.mount();return}
    if(!persist)root.insertAdjacentHTML("afterbegin",'<p role="alert">Storage unavailable. Changes last for this session.</p>');
@@ -215,7 +249,7 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
      spin();return;
    }
    if(name!=="binder"&&!(name==="desk"&&deck))return;
-   const surface=root.querySelector(".leaves,.spread");
+   const surface=root.querySelector(".binding,.spread,.bookCase");
    if(!surface)return;
    root.querySelectorAll("select").forEach(el=>el.onchange=()=>{
      if(el.dataset.book==="page"){turn=+el.value>page?1:-1;page=+el.value}
@@ -248,9 +282,9 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
          if(dest)swap(+moved.dataset.pos,+dest.dataset.pos);
        }else if(target?.closest(".tray")){
          const n=+moved.dataset.room.split(":")[1];
-         order.splice(order.indexOf(n),1);order.unshift(n);save();page=0;filter=-1;favOnly=false;go("binder");
+         order.splice(order.indexOf(n),1);order.unshift(n);save();cover="";page=0;filter=-1;favOnly=false;go("binder");
        }
-     }else if(!arrange&&name==="binder"&&Math.abs(dx)>52&&Math.abs(dx)>Math.abs(dy)){
+     }else if((cover||!arrange)&&name==="binder"&&Math.abs(dx)>52&&Math.abs(dx)>Math.abs(dy)){
        hideClick=true;setTimeout(()=>hideClick=false,180);flipPage(dx<0?1:-1);
      }
    };
@@ -262,7 +296,17 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
    const {page:name,set}=readState();
    const [act,arg]=b.dataset.room.split(":"),v=Number(arg);
    if(hideClick){hideClick=false;return true}
-   if(act==="slots"){const first=page*capacity();data.slots=capacity()===9?4:capacity()===4?6:9;page=Math.floor(first/capacity());save();render()}
+   if(["read","end","resume"].includes(act)){unseal(act);return true}
+   if(["turnCover","front","backCover"].includes(act)){
+     cover=act==="front"||act==="turnCover"&&cover==="back"?"front":"back";render();return true;
+   }
+   if(act==="owned"){onlyOwned=!onlyOwned;page=0;selected=null;render();return true}
+   if(act==="mark"){
+     const ids=filtered().slice(page*span(),(page+1)*span());
+     if(ids.includes(bookmark()))delete data.bookmark;else data.bookmark=ids[0];
+     save(false);render();return true;
+   }
+   if(act==="slots"){const first=page*span();data.slots=capacity()===9?4:capacity()===4?6:9;page=Math.floor(first/span());save();render()}
    if(act==="grade")studio.begin(inspect);
    if(act==="nav"){if(arg==="desk")deck=false;go(arg)}
    if(act==="pack")changePage("shelf",v);
@@ -290,7 +334,15 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
    if(act==="zoom"){zoom=zoom===1?1.5:1;spin();b.textContent=zoom===1?"Zoom +":"Zoom −"}
    if(act==="expand"){const full=ui.querySelector(".detail").classList.toggle("expanded");b.textContent=full?"Exit full screen":"Full screen";ui.querySelector(".showCard").scrollIntoView({block:"nearest"})}
    if(act==="angle"){angle=(angle+1)%8;refreshPhoto()}
-   if(act==="colour"){color=v;refreshPhoto()}
+   if(act==="colour"){
+     color=v;refreshPhoto();
+     for(const chip of ui.querySelectorAll(".swatchRow button"))chip.setAttribute("aria-pressed",String(chip===b));
+     const ids=layers(...keyOf(inspect));
+     const chosen=options.variantId?.(ids[0],v);
+     if(chosen!=null)ui.querySelector(".ids span").textContent=ids[0][0]+" #"+chosen;
+     const wearButton=ui.querySelector('[data-room="wear"]');
+     if(wearButton)wearButton.disabled=!options.canWear(ids,color);
+   }
    if(act==="panorama")go("panorama");
    if(act==="wear"){const ids=layers(...keyOf(inspect));if(options.canWear(ids)){close(true);wear(ids,color)}}
    if(act==="export"){
@@ -306,5 +358,5 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
  function afterPull(i){
    deck=true;changePage("desk",i);
  }
- return {studio,nav,pane,mount,handle,dispose,inspectCard,afterPull,flipPage,css:roomCSS,portrait};
+ return {studio,nav,pane,mount,handle,dispose,inspectCard,afterPull,flipPage,css:roomCSS+folioCSS,portrait};
 }

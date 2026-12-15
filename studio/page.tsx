@@ -32,7 +32,7 @@ const campaigns = [
 import { PackageOpen } from "lucide-react";
 import { usePeek } from "./peek";
 import { dailyPicks } from "./daily";
-import { forStyle, variants } from "./palette";
+import { forStyle, variants, choicesFor, familyFor } from "./palette";
 import { Closet } from "./closet-view";
 import type { Piece } from "./closet";
 import { Swatches } from "./swatches";
@@ -580,7 +580,6 @@ export default function Locker() {
       recent: item
         ? [item, ...s.recent.filter((t) => t !== item)].slice(0, 100)
         : s.recent,
-      events: [Date.now(), ...s.events].slice(0, 2000),
     });
     E([]);
     beep();
@@ -1063,7 +1062,9 @@ export default function Locker() {
       const [k, n] = t.split(":");
       if (
         colour !== "Any colour" &&
-        !palette(live.gender, live.version, k, +n).some(({ primary }) => {
+        !(familyFor(live.version,k,+n)
+          ? [{primary:parseInt(familyFor(live.version,k,+n)![+n].slice(1),16)}]
+          : palette(live.gender, live.version, k, +n)).some(({ primary }) => {
           const r = (primary >> 16) & 255,
             g = (primary >> 8) & 255,
             b = primary & 255;
@@ -1385,8 +1386,7 @@ export default function Locker() {
                 </button>
               </div>
               <div className="actions7">
-                <button onClick={() => launch("Fit Wall")}>Fit Wall ↗</button>
-                <button onClick={() => launch("Recreate")}>Recreate ↗</button>
+                      <button onClick={() => launch("Recreate")}>Recreate ↗</button>
                 <button
                   onClick={() => resize(height > 25 ? 18 : 40)}
                   className="mini7"
@@ -1436,6 +1436,7 @@ export default function Locker() {
               <Swatches
                 key={cat + ":" + v[cat]}
                 k={cat}
+                saved={s.saved}
                 v={v}
                 locks={locks}
                 previous={s.history[0]?.v}
@@ -1508,6 +1509,7 @@ export default function Locker() {
         </div>
         <Swatches
           key={field + v[field.split("_tone")[0]]}
+          saved={s.saved}
           k={field.split("_tone")[0]}
           v={v}
           locks={locks}
@@ -1667,7 +1669,7 @@ export default function Locker() {
       src,
       change,
       colors: (k: string, id: number) =>
-        palette(live.gender, live.version, k, id),
+        choicesFor(live.gender, live.version, k, id),
       photo: async (fit: Fit, r: number) =>
         (await request("photo", fit, { rotation: String(r) })).blob(),
       apply(fit: Fit, k: string, id: number) {
@@ -1721,7 +1723,7 @@ export default function Locker() {
               ? "Unsaved preview"
               : hub.p.banner || "My locker"}
           </b>
-          <button onClick={() => M("wrapped")}>
+          <button onClick={() => { B("My fits"); go("Collection"); }}>
             {s.saved.length} saved · {s.stars.length} favourites
           </button>
           <button onClick={() => hub.show("Search")}>Search</button>
@@ -1872,8 +1874,6 @@ export default function Locker() {
         </div>
         {gallery(picks)}
         <div className="actions7">
-          <button onClick={() => launch("Fit Wall")}>Fit Wall ↗</button>
-          <button onClick={() => launch("Photoshoot")}>Stage a shoot ↗</button>
           {[...new Set([quality.shortcut, "Packs", "Vault"])].map((n) => (
             <button key={n} onClick={() => (n === "Packs" ? packs() : go(n))}>
               {n === quality.shortcut ? "★ " : ""}
@@ -1882,19 +1882,6 @@ export default function Locker() {
           ))}
           <button onClick={() => M("history")}>History</button>
         </div>
-        <button className="exhibit7" onClick={() => launch("Exhibition")}>
-          <strong>
-            Private
-            <br />
-            gallery.
-          </strong>
-          <small>Curate your room ↗</small>
-          {[current, ...s.saved, ...picks].slice(0, 3).map((l, i) => (
-            <div key={i}>
-              <Art v={l.v} />
-            </div>
-          ))}
-        </button>
         {s.saved.length > 0 && (
           <div className="suggest row">
             <div style={{ minWidth: 0 }}>
@@ -2070,13 +2057,11 @@ export default function Locker() {
             "My closet",
             "Cards",
             "Lookbook",
-            "Photoshoot",
-            "Wrapped",
           ].map((t) => (
             <button
               key={t}
               aria-pressed={tab === t}
-              onClick={() => (t === "Photoshoot" ? launch(t) : B(t))}
+              onClick={() => B(t)}
             >
               {t}
             </button>
@@ -2206,39 +2191,7 @@ export default function Locker() {
             {gallery(fits)}
           </>
         )}
-        {tab === "Wrapped" && wrapped()}
       </>
-    );
-  }
-  function wrapped() {
-    const events = s.events.filter((t) => Date.now() - t < 30 * 86400000);
-    return (
-      <div className="wrapped">
-        <p className="micro">Last 30 days / this device</p>
-        <h2>{events.length} edits.</h2>
-        <p>
-          {new Set(events.map((t) => new Date(t).toDateString())).size} active
-          days
-        </p>
-        <div className="chart">
-          {Array.from({ length: 30 }, (_, i) => {
-            const count = events.filter(
-              (t) => Math.floor((Date.now() - t) / 86400000) === 29 - i,
-            ).length;
-            return (
-              <i
-                key={i}
-                title={count + " edits"}
-                style={{ height: Math.min(100, count * 6 + 3) + "%" }}
-              />
-            );
-          })}
-        </div>
-        <p>
-          {s.saved.length} saved fits · {s.cards.length} cards in your
-          collection
-        </p>
-      </div>
     );
   }
   async function cleanup() {
@@ -2414,8 +2367,6 @@ export default function Locker() {
             </button>
           </form>
         );
-      case "wrapped":
-        return wrapped();
       case "compare":
         return (
           <>
@@ -2766,6 +2717,7 @@ export default function Locker() {
   return (
     <MotionConfig reducedMotion="user">
       <style>{qualityCss}</style>
+      {hub.pace > 0 && <div aria-hidden="true" className="studioLights" style={{"--beam":hub.p.colour} as React.CSSProperties} />}
       {peek.bubble}
       <header>
         <div className="wrap mast">

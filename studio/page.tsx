@@ -1,4 +1,5 @@
 "use client";
+import {Health,WindowTile,useQuality,qualityCss} from "./quality";
 import { useDiscovery, DiscoveryPanel } from "./discovery-panel";
 import { avatarPrints } from "./avatar-prints";
 import { openEditions } from "./editions";
@@ -156,6 +157,7 @@ function Dialog({
   children: ReactNode;
   close: () => void;
 }) {
+  const slideY=useRef<number|null>(null);
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current!;
@@ -173,7 +175,7 @@ function Dialog({
         if (e.target === ref.current) close();
       }}
     >
-      <div className="sheet">
+      <div className="sheet" onTouchStart={e=>{slideY.current=e.touches.length===1&&e.currentTarget.scrollTop===0&&e.touches[0].clientY-e.currentTarget.getBoundingClientRect().top<55?e.touches[0].clientY:null}} onTouchEnd={e=>{if(slideY.current!==null&&e.changedTouches[0].clientY-slideY.current>100)close();slideY.current=null}}>
         <button className="circle close" aria-label="Close" onClick={close}>
           <X />
         </button>
@@ -226,6 +228,23 @@ export default function Locker() {
   const timer = useRef<any>(0),
     audio = useRef<AudioContext | null>(null),
     file = useRef<HTMLInputElement>(null);
+  const [term,find]=useState("");
+  const quality=useQuality(page);
+  const recoveryKey="locker.recovery.2." + live.style;
+  const [trash,bin]=useState<{when:number;fit?:Look;item?:string}[]>([]);
+  const tap=useRef({id:"",time:0});
+  useEffect(()=>{try{const saved=JSON.parse(localStorage.getItem(recoveryKey)||"[]");if(Array.isArray(saved)){const recent=saved.filter(r=>r?.when>Date.now()-604800000);bin(recent);if(recent.length!==saved.length)localStorage.setItem(recoveryKey,JSON.stringify(recent))}}catch{}},[recoveryKey]);
+  function keep(row:{fit?:Look;item?:string}){
+   const copy=[{...row,when:Date.now()},...trash].filter(r=>r.when>Date.now()-604800000).slice(0,60);
+   bin(copy);try{localStorage.setItem(recoveryKey,JSON.stringify(copy))}catch{toast("Recovery is only available in this session")}
+  }
+  async function recover(l:Look){
+   if(s.saved.some(a=>canon(a.v)===canon(l.v)))return toast("Already saved");
+   try{
+    const result=await request("fit",l.v,{name:l.name});const {id}=await result.json();
+    set(o=>({...o,saved:[{...l,id},...o.saved]}));toast("Fit restored")
+   }catch{toast("Restore failed. Your recovery copy is still available.")}
+  }
   const v = s.v,
     locks = s.locks,
     current: Look = {
@@ -276,6 +295,7 @@ export default function Locker() {
     timer.current = setTimeout(() => T(""), 3300);
   }
   function go(p: string) {
+    if(p==="Vault"&&page!=="Vault")F("All");
     location.hash = p.toLowerCase();
     P(p);
     Q("");
@@ -522,13 +542,22 @@ export default function Locker() {
     next({
       locks: locks.includes(k) ? locks.filter((a) => a !== k) : [...locks, k],
     });
-  const star = (id: string) =>
+  const star = (id: string) => {
+    if(s.stars.includes(id))keep({item:id});
     next({
       stars: s.stars.includes(id)
         ? s.stars.filter((t) => t !== id)
         : [id, ...s.stars],
-    });
+    });};
   const edits = delta(v);
+  useEffect(()=>{
+    if(!ready||!Object.keys(edits).length)return;
+    function guard(event:BeforeUnloadEvent){
+      try{if(canon(JSON.parse(localStorage.getItem(key+".draft")||"null")?.v||{})===canon(v))return}catch{}
+      event.preventDefault();event.returnValue="";
+    }
+    window.addEventListener("beforeunload",guard);return ()=>window.removeEventListener("beforeunload",guard);
+  },[v,ready]);
   const review = () => {
     render("");
     showOriginal(false);
@@ -744,7 +773,7 @@ export default function Locker() {
             e.currentTarget.setPointerCapture(e.pointerId);
             touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
             startX.current = e.clientX;
-            pinch.current = dist() / zoom;
+            pinch.current = Math.max(1,dist()) / zoom;
           }}
           onPointerMove={(e) => {
             if (!touches.current.has(e.pointerId)) return;
@@ -888,7 +917,7 @@ export default function Locker() {
     }
     return (
       <>
-        <div className="browse">
+        <details className="health"><summary>Sort and filter · {colour} · {order}</summary><div className="browse">
           <select
             aria-label="Sort items"
             value={order}
@@ -910,7 +939,8 @@ export default function Locker() {
           <button aria-pressed={dense} onClick={() => compact(!dense)}>
             Compact
           </button>
-        </div>
+        </div></details>
+        <div className="quality-controls">{quality.controls}<button onClick={()=>{F("All");Q("");G("");L(12);hide([]);selectColour("Any colour");sort("Default");}}>Reset filters</button></div>
         <div className="row small">
           <span>{ids.length} items</span>
           {!vault ? (
@@ -958,7 +988,7 @@ export default function Locker() {
               tone = k.includes("_tone"),
               on = group && group.includes(t);
             return (
-              <div className={"tile " + (active ? "on" : "")} key={t}>
+              <WindowTile selected={active} key={t}>
                 <button
                   className="pick"
                   {...peek.bind(k, id)}
@@ -969,6 +999,11 @@ export default function Locker() {
                   }}
                   onClick={(e) => {
                     if (peek.consume(e.detail)) return;
+                    if(!vault){
+                      const now=performance.now();
+                      if(tap.current.id===t&&now-tap.current.time<320){tap.current.time=0;star(t);return}
+                      tap.current={id:t,time:now}
+                    }
                     choose(k, id);
                     if (vault) {
                       if (Object.hasOwn(names, k)) C(k);
@@ -1038,7 +1073,7 @@ export default function Locker() {
                     {folder}
                   </button>
                 )}
-              </div>
+              </WindowTile>
             );
           })}
         </div>
@@ -1048,7 +1083,7 @@ export default function Locker() {
               ? "Tap a heart on an item to save it here."
               : filter === "Folders"
                 ? "Select a folder and add pieces from the catalogue."
-                : "No matching items."}
+                : filter==="Discoveries"?"No discoveries match yet. Start Discovery or reset filters.":"No matching items."}
           </p>
         )}
         {ids.length > limit && (
@@ -1328,6 +1363,7 @@ export default function Locker() {
                     if (!confirm("Delete this saved fit from Locker?")) return;
                     try {
                       if (l.id) await request("remove", v, { id: l.id });
+                      keep({fit:l});
                       set((o) => ({
                         ...o,
                         saved: o.saved.filter((a) => a !== l),
@@ -1372,8 +1408,8 @@ export default function Locker() {
     });
     openEditions({
       album,label,style:live.style,catalog:all,locks,sound:s.sound,
-      options:{...options,toggle:(sound:boolean)=>next({sound}),cloud: async(revision?:number,data?:string)=>{
-        const res=await fetch("/studio/editions",{method:"POST",body:new URLSearchParams({_csrf:csrf,style:live.style,...(data?{data,revision:String(revision)}:{})})});
+      options:{...options,toggle:(sound:boolean)=>next({sound}),cloud: async(revision?:number,data?:string,restore?:number)=>{
+        const res=await fetch("/studio/editions",{method:"POST",body:new URLSearchParams({_csrf:csrf,style:live.style,...(restore?{restore:String(restore)}:{}),...(data?{data,revision:String(revision)}:{})})});
         if(!res.ok)throw Error(res.status===409?"conflict":"backup");
         return res.json();
       },},wear:options.wear,
@@ -1393,6 +1429,8 @@ export default function Locker() {
           </button>
         </div>
         <div className="chips shortcuts">
+          <button onClick={()=>quality.shortcut==="Packs"?packs():go(quality.shortcut)}>★ {quality.shortcut}</button>
+          <button onClick={()=>M("findAll")}>Search</button>
           <button onClick={() => packs()}>
             <PackageOpen /> Packs
           </button>
@@ -1887,16 +1925,29 @@ export default function Locker() {
         bad.push(t);
       }
     }
-    hide(bad);
+    const failed:string[]=[];
+    await Promise.all(bad.map(async t=>{
+      const [k,n]=t.split(":");
+      try{const retry=new Image();retry.src=src(change(v,k,+n));await retry.decode()}catch{failed.push(t)}
+    }));
+    bad.splice(0,bad.length,...failed);
+    hide([]);
     I(false);
     toast(
       bad.length
-        ? bad.length + " unavailable previews hidden for this visit."
+        ? bad.length + " previews still unavailable. Items kept."
         : "No unavailable previews found.",
     );
   }
   function dialog() {
     switch (modal) {
+      case "findAll":{
+        const query=term.trim().toLowerCase().replace("#","");
+        const found=Object.entries(all).flatMap(([k,ids])=>ids.filter(n=>n>=0&&(!query||String(n).includes(query)||label(k,n).toLowerCase().includes(query))).map(n=>tag(k,n)));
+        const results=query?found:[...new Set([...s.recent.filter(t=>found.includes(t)),...found])];
+        return <><h2>Search Locker</h2><input autoFocus type="search" aria-label="Search all items" placeholder="Name or ID" value={term} onChange={e=>find(e.target.value)}/>
+        <p>{query?found.length+(found.length===1?" match":" matches"):"Recently viewed and catalogue"}</p><div className="tools">{results.slice(0,24).map(t=>{const [k,n]=t.split(":");return <button key={t} onClick={()=>{M("");C(k);choose(k,+n);go("Wardrobe")}}>{label(k,+n)} · #{n}</button>})}</div></>
+      }
       case "apply":
         return (
           <>
@@ -2058,8 +2109,8 @@ export default function Locker() {
           <>
             <h2>Preview review</h2>
             <p>
-              Check up to 12 favourite and recent items. Unavailable images are
-              hidden for this visit. Your IDs stay saved.
+              Check up to 12 favourite and recent items. Failed previews are
+              retried once. Your items stay visible and saved.
             </p>
             <button className="cta" disabled={pending} onClick={cleanup}>
               {pending ? "Checking…" : "Check previews"}
@@ -2167,7 +2218,13 @@ export default function Locker() {
       default:
         return (
           <>
-            <h2>Locker 2.0</h2>
+            <h2>Locker settings</h2>
+            <div className="tools"><button onClick={()=>M("findAll")}>Search Locker</button></div>{quality.preferences}
+            <Health status={sync.status} styleID={live.style} reset={()=>{hide([]);discovery.repair();toast("Index checked")}}/>
+            <details className="rescue"><summary>Recovery · last 7 days ({trash.length})</summary>
+             {!trash.length&&<p>Removed fits and favourites appear here on this device.</p>}
+             <div className="tools">{trash.map((r,i)=>r.fit?<button key={i} onClick={()=>recover(r.fit!)}>Restore {r.fit.name}</button>:r.item?<button key={i} disabled={s.stars.includes(r.item)} onClick={()=>star(r.item!)}>Restore ♥ {r.item}</button>:null)}</div>
+            </details>
             <p>Private studio · Style {live.version}</p>
             <p>
               Save fit keeps a look in your Locker collection. Apply to Bitmoji
@@ -2274,6 +2331,8 @@ export default function Locker() {
   }
   return (
     <MotionConfig reducedMotion="user">
+      <style>{qualityCss}</style>
+      {page!=="Vault"&&["running","paused"].includes(discovery.phase)&&<button className="scan-track" onClick={()=>go("Vault")}>Discovery · {discovery.phase} {discovery.stats.checked}/{discovery.stats.total}</button>}
       {peek.bubble}
       <header>
         <div className="wrap mast">
@@ -2288,7 +2347,7 @@ export default function Locker() {
                 <button
                   key={n}
                   aria-current={page === n ? "page" : undefined}
-                  onClick={() => go(n)}
+                  onClick={() => quality.navigate(n,go)}
                 >
                   <Icon />
                   {n}
@@ -2385,7 +2444,7 @@ export default function Locker() {
                   : editor()}
           </motion.div>
           <footer>
-            <button onClick={() => M("data")}>{sync.status}</button>
+            <button onClick={()=>M("findAll")}>Search Locker</button><button onClick={() => M("data")}>{sync.status}</button>
             <button onClick={() => M("data")}>
               <Info /> Connected · Account settings
             </button>

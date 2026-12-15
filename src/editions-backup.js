@@ -20,12 +20,25 @@ function run(form,reply){
  const file=path.join(process.env.DATA_DIR||"/data","editions-"+style+".json");
  let saved={revision:0};
  try{saved=security.unseal(JSON.parse(fs.readFileSync(file,"utf8")),purpose+style)}catch(e){if(e.code!=="ENOENT")throw e}
- if(!form.has("data"))return reply(200,saved);
+ const now=Date.now(),day=86400000;
+ const history=(saved.history||[]).filter(x=>x.updated>=now-7*day);
+ const summaries=items=>items.map(({updated,revision,packs})=>({updated,revision,count:packs.length}));
+ if(!form.has("data")){
+   if(form.has("restore")){
+     const copy=history.find(x=>x.revision===Number(form.get("restore")));
+     return copy?reply(200,copy):reply(404,{});
+   }
+   return reply(200,{...saved,history:summaries(history)});
+ }
  if(form.get("revision")!==String(saved.revision))return reply(409,{});
  let content;
  try{content=clean(JSON.parse(form.get("data")))}catch{return reply(400,{})}
- const next={revision:saved.revision+1,updated:Date.now(),...content};
+ if(saved.revision&&saved.updated>=now-7*day){
+  const {history:ignored,...snapshot}=saved;
+  if(!history.some(x=>Math.floor(x.updated/day)===Math.floor(saved.updated/day)))history.unshift(snapshot);
+ }
+ const next={revision:saved.revision+1,updated:now,...content,history:history.slice(0,7)};
  security.atomic(file,security.seal(next,purpose+style));
- return reply(200,next);
+ return reply(200,{...next,history:summaries(next.history)});
 }
 module.exports={run,clean};

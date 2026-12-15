@@ -31,9 +31,12 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
  let turn=0,cleanup,hideClick=false,deck=false,themeTab="cover",manual=false;
  const owned=()=>defaultOrder.filter(unlocked);
  const get=(k)=>Number.isInteger(data[k])&&data[k]>=0&&data[k]<=3?data[k]:0;
- const studio=lab({ui,data,opened,stars,owned,options,storageKey,cardName,portrait,go,save,printInfo,changePage,inspectCard,close,fx,catalog,label});
- function save(){
-   try{localStorage.setItem(key,JSON.stringify({...data,order,stars:[...stars],viewed:[...viewed]}));studio.snapshot();return true}
+ const studio=lab({merge(other,empty){
+    if(empty)order=other.order.slice();
+    other.viewed.forEach(n=>viewed.add(n));
+   },ui,data,opened,stars,owned,options,storageKey,cardName,portrait,go,save,printInfo,changePage,inspectCard,close,fx,catalog,label});
+ function save(sync=true){
+   try{localStorage.setItem(key,JSON.stringify({...data,order,stars:[...stars],viewed:[...viewed]}));studio.snapshot();if(sync)studio.queue();return true}
    catch{persist=false;return false}
  }
  function progress(g){return [...opened].filter(i=>groupOf[i]===g).length}
@@ -282,7 +285,7 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
    if(act==="angle"){angle=(angle+1)%8;refreshPhoto()}
    if(act==="colour"){color=v;refreshPhoto()}
    if(act==="panorama")go("panorama");
-   if(act==="wear"){const ids=layers(...keyOf(inspect));if(options.canWear(ids)){close();wear(ids,color)}}
+   if(act==="wear"){const ids=layers(...keyOf(inspect));if(options.canWear(ids)){close(true);wear(ids,color)}}
    if(act==="export"){
      const status=ui.querySelector('.detail [role="status"]');
      const [i,j]=keyOf(inspect);

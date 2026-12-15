@@ -7,8 +7,11 @@ const pending = new Map<string, Set<(ok: boolean) => void>>();
 const active = new Set<string>();
 const cache = new Map<string, HTMLImageElement>();
 const priority = new Set<string>();
+if(typeof window!=="undefined")window.addEventListener("locker-clear",()=>{
+ cache.clear();document.documentElement.dataset.thumbs="0";
+});
 function pump() {
-  while (active.size < 5) {
+  while (active.size < (document.documentElement.dataset.speed==="low"?3:5)) {
     const url = [...priority, ...pending.keys()].find(
       (u) => pending.has(u) && !active.has(u),
     );
@@ -21,8 +24,8 @@ function pump() {
       img.onload = img.onerror = null;
       if (!ok) img.removeAttribute("src");
       if (ok) {
-        if (cache.size >= 20) cache.delete(cache.keys().next().value!);
-        cache.set(url, img);
+        if (cache.size >= (document.documentElement.dataset.speed==="low"?12:32)) cache.delete(cache.keys().next().value!);
+        cache.set(url, img);document.documentElement.dataset.thumbs=String(cache.size);
       }
       const listeners = pending.get(url);
       active.delete(url);
@@ -77,7 +80,7 @@ export function Art({
     }
     const observer = new IntersectionObserver(
       ([entry]) => show(entry.isIntersecting),
-      { rootMargin: "100px" },
+      { rootMargin: document.documentElement.dataset.speed==="low"?"40px":"220px" },
     );
     observer.observe(ref.current.parentElement || ref.current);
     return () => observer.disconnect();
@@ -101,6 +104,13 @@ export function Art({
       cancel?.();
     };
   }, [visible, url, eager, retry, loaded, error]);
+  useEffect(()=>{
+   if(error!==url)return;
+   const retryNow=()=>{fail("");set(v=>v+1)};
+   window.addEventListener("locker-retry",retryNow);
+   window.addEventListener("online",retryNow);
+   return ()=>{window.removeEventListener("locker-retry",retryNow);window.removeEventListener("online",retryNow)};
+  },[error,url]);
   return (
     <>
       <img

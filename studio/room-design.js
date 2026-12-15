@@ -199,4 +199,8 @@ section[data-glow="2"]:before{background:radial-gradient(ellipse at top left,var
 [data-motion=full] .victory{animation:celebrate .7s ease-out}
 @keyframes celebrate{from{transform:translateX(-50%) scale(.2) rotate(-8deg)}70%{transform:translateX(-50%) scale(1.12)}}
 @container(max-width:680px){.work{grid-template-columns:100%;gap:0}.lab .mini{grid-template-columns:repeat(3,minmax(0,1fr))}.mini img,.mini .portraitSlot{height:103px}.lab .mini small{font-size:10px;overflow-wrap:anywhere}.lab .roomTools{gap:4px}.lab .roomTools button{font-size:12px;padding:7px}.lab select{max-width:40cqw}.lab input{min-width:0}nav button{padding:6px 4px;font-size:11px}nav{justify-content:space-around}}
+
+nav button,.roomTools button,header button{min-height:44px;min-width:44px;touch-action:manipulation}
+@container(max-width:440px){nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:4px 8px}nav button{font-size:13px}.room{padding-bottom:calc(42px + env(safe-area-inset-bottom))}}
+@media(max-height:530px){nav{display:flex;overflow-x:auto;justify-content:flex-start;flex-wrap:nowrap}.room .mat{height:68dvh;min-height:205px}.lab .case{width:180px}.opening aside{bottom:6px}}
 `;

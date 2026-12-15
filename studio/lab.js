@@ -36,7 +36,7 @@ if(typeof window!=="undefined"){
  const start=()=>{ambience();document.body.dataset.cursor=prefs().cursor?"yes":"no"};
  if(document.body)start();else document.addEventListener("DOMContentLoaded",start);
 }
-export function lab({ui,data,opened,stars,owned,options,storageKey,cardName,portrait,go,save,printInfo,changePage,inspectCard,close,fx,catalog,label}){
+export function lab({merge,ui,data,opened,stars,owned,options,storageKey,cardName,portrait,go,save,printInfo,changePage,inspectCard,close,fx,catalog,label}){
  const p=prefs(),cases=data.cases||={},dates=data.dates||{};
  data.cases=cases;data.dates=dates;
  let current=0,draft,tab="Showcase",a=0,b=1,remote,query="",page=0;
@@ -44,6 +44,29 @@ export function lab({ui,data,opened,stars,owned,options,storageKey,cardName,port
  const msg=t=>{const el=ui.querySelector(".lab output");if(el)el.textContent=t};
  const local=()=>JSON.stringify({packs:[...opened],room:JSON.parse(localStorage.getItem(storageKey+".room")||"{}")});
  const frame=n=>cases[n]?.frame??0;
+ const autoKey=storageKey+".auto",revKey=autoKey+".revision";
+ let expected=0;try{expected=Number(localStorage.getItem(revKey))}catch{}
+ let backupTimer,writing=false,dirty=false;
+ function queue(){
+   if(!options.cloud||!opened.size||!expected||!localStorage.getItem(revKey))return;
+   dirty=true;
+   clearTimeout(backupTimer);
+   backupTimer=setTimeout(sync,1200);
+ }
+ async function sync(){
+   if(writing||!dirty)return;
+   const rev=expected;if(!rev||!localStorage.getItem(revKey))return;
+   dirty=false;writing=true;
+   try{
+     const copy=await options.cloud(rev,local());
+     if(localStorage.getItem(revKey)===String(rev))localStorage.setItem(revKey,String(copy.revision));
+     expected=copy.revision;remote=copy;localStorage.setItem(autoKey,"Binder backed up · "+new Date().toLocaleString());
+   }catch(err){
+     if(err.message==="conflict")localStorage.removeItem(revKey);
+     const reason=err.message==="conflict"?"Cloud changed · merge before saving":"Backup pending · check connection and save again";
+     localStorage.setItem(autoKey,reason);msg(reason);
+   }finally{writing=false;if(dirty)queue()}
+ }
  function snapshot(){
    if(!p.offline)return;
    const list=owned().map(n=>[serial(n),label(slot(id(n)),id(n)),issue(n)+" · #"+id(n)+(cases[n]?" · "+frames[frame(n)]+" "+cases[n].code:""),stars.has(n)]);
@@ -81,13 +104,13 @@ export function lab({ui,data,opened,stars,owned,options,storageKey,cardName,port
   if(tab==="Find")return `<label>Find an item by ID or name<input type="search" id="find" placeholder="e.g. 2546" value="${esc(query)}"></label><div id="results">${search()}</div>`;
   if(tab==="Compare"){
    const select=(key,n)=>`<select id="${key}" aria-label="Outfit ${key}">${looks.map((_,i)=>`<option value="${i}" ${n===i?"selected":""}>${i?esc(options.names[i-1]||"Fit "+i):"Current"}</option>`).join("")}</select>`;
-   if(looks.length<2)b=0;
+   if(looks.length<2)return '<p>Save another outfit in Studio to compare looks.</p><div class="roomTools">'+button("colour:0","Sample current palette")+'</div><div class="samples"></div>';
    return `<div class="roomTools">${select("left",a)}${select("right",b)}</div><div class="split"><img alt="Right outfit" src="${esc(options.look(b))}"><img alt="Left outfit" src="${esc(options.look(a))}"></div><input type="range" aria-label="Compare outfits" id="wipe"><p>${looks.length<2?"Save another fit in Studio to compare looks.":"Slide to compare · Colours sampled from each render"}</p><div class="roomTools">${button("colour:"+a,"Left palette")+button("colour:"+b,"Right palette")}</div><div class="samples"></div>`;
   }
   if(tab==="Settings"){
     return `<h2>Atmosphere</h2><div class="roomTools">${["Classic","Hologram","Seasonal"].map((t,i)=>button("theme:"+i,(i===(p.theme||0)?"✓ ":"")+t)).join("")}</div><div class="roomTools">${button("cursor","Cursor "+(p.cursor?"on":"off"))+button("buzz","Haptics "+(p.buzz?"on":"off"))+button("sound","Sound "+(options.sound?"on":"off"))}</div>
     ${options.cloud?`<h2>Take Locker with you</h2><p>Offline keeps a readable list of print names, IDs and serials on this device, even after logout. Online access is required for avatars.</p><div class="roomTools">${button("install","Install app")+button("offline",p.offline?"Remove offline list":"Enable offline list")}</div>
-    <h2>Encrypted collection backup</h2><p>Includes opened packs, binder, favourites and personal cases for this avatar style. Check the server copy before saving or merging.</p><div class="roomTools">${button("check","Check backup")}${remote?button("upload","Save to cloud")+(remote.revision?button("restore","Merge into device"):""):""}</div><p>${remote?.revision?remote.packs.length+" packs · "+new Date(remote.updated).toLocaleString():""}</p>`:"<p>Installation and backup are available in private Locker.</p>"}`;
+    <h2>Encrypted collection backup</h2><p>Includes opened packs, binder, favourites and personal cases for this avatar style. Save once to enable automatic backups on this device. Daily snapshots kept for seven days.</p><div class="roomTools">${button("check","Check backup")}${remote?button("upload","Save to cloud")+(remote.revision?button("restore","Merge into device"):""):""}</div><p>${remote?.revision?remote.packs.length+" packs · "+new Date(remote.updated).toLocaleString():""}</p><p>${esc(localStorage.getItem(autoKey)||"Automatic backups off")}</p><div class="roomTools">${localStorage.getItem(revKey)?button("stopBackup","Pause automatic backups"):""}${(remote?.history||[]).map(x=>button("past:"+x.revision,"Merge "+new Date(x.updated).toLocaleDateString()+" · "+x.count+" packs")).join("")}</div>`:"<p>Installation and backup are available in private Locker.</p>"}`;
   }
   const saved=owned().filter(n=>cases[n]),recent=Object.keys(dates).map(Number).filter(i=>opened.has(i)).sort((i,j)=>dates[j]-dates[i]).slice(0,3);
   const fav=owned().filter(n=>stars.has(n));
@@ -122,7 +145,7 @@ export function lab({ui,data,opened,stars,owned,options,storageKey,cardName,port
     base.onpointermove=e=>{if(base.hasPointerCapture(e.pointerId)){spin.value=(e.clientX-start)/2;rotate()}};
    }
    if(tab==="Find")q("#find").oninput=e=>{query=e.target.value;page=0;q("#results").innerHTML=search()};
-   if(tab==="Compare"){
+   if(tab==="Compare"&&looks.length>=2){
     q("#wipe").oninput=e=>q(".split").style.setProperty("--cut",e.target.value+"%");
     q("#left").onchange=e=>{a=Number(e.target.value);go("lab")};
     q("#right").onchange=e=>{b=Number(e.target.value);go("lab")};
@@ -141,7 +164,7 @@ export function lab({ui,data,opened,stars,owned,options,storageKey,cardName,port
   if(op==="try"){
     const ids=[[arg,Number(num)]];
     if(!options.canWear(ids))return msg("This layer is locked or unavailable.");
-    close();options.wear(ids)
+    close(true);options.wear(ids)
   }
   if(op==="save"){
    cases[current]={...draft};if(!save())throw Error();tab="Showcase";page=Math.floor(owned().filter(n=>cases[n]).indexOf(current)/12);refresh();msg("Sealed · "+draft.code);
@@ -156,26 +179,27 @@ export function lab({ui,data,opened,stars,owned,options,storageKey,cardName,port
     q(".samples").innerHTML=colors.map(hex=>`<span style="border-top:26px solid ${hex}">${hex}</span>`).join("");
   }
   if(op==="check"){remote=await options.cloud();refresh();msg(remote.revision?"Cloud copy found. Merging keeps local case edits.":"No cloud backup yet.")}
+  if(op==="stopBackup"){localStorage.removeItem(revKey);localStorage.removeItem(autoKey);dirty=false;refresh()}
   if(op==="upload"){
-    if(!save())throw Error();const snapshot=JSON.parse(local());
+    if(writing)return msg("Backup in progress. Try again shortly.");
+    clearTimeout(backupTimer);dirty=false;
+    if(!save(false))throw Error();const snapshot=JSON.parse(local());
     if(!snapshot.packs.length)return msg("Open a pack before backing up.");
     if(remote.revision&&remote.packs.some(i=>!opened.has(i)))return msg("Merge missing cloud packs first.");
     if(remote.revision&&!confirm("Replace the cloud backup with this device’s collection?"))return;
-    remote=await options.cloud(remote.revision,JSON.stringify(snapshot));refresh();msg("Backup saved.");
+    remote=await options.cloud(remote.revision,JSON.stringify(snapshot));expected=remote.revision;localStorage.setItem(revKey,String(remote.revision));localStorage.setItem(autoKey,"Binder backed up · "+new Date().toLocaleString());refresh();msg("Backup saved. Automatic backups enabled.");
   }
-  if(op==="restore"){
-   const empty=!opened.size,other=remote.room;
-   for(const i of remote.packs)opened.add(i);
+  if(op==="restore"||op==="past"){
+   const copy=op==="past"?await options.cloud(undefined,undefined,n):remote;
+   const empty=!opened.size,other=copy.room;
+   for(const i of copy.packs)opened.add(i);
    for(const i of other.stars)stars.add(i);
    Object.assign(cases,{...other.cases,...cases});Object.assign(dates,{...other.dates,...dates});
    if(empty)Object.assign(data,other,{cases,dates});
-   if(!save())throw Error();
-   const merged=JSON.parse(localStorage.getItem(storageKey+".room"));
-   if(empty)merged.order=other.order;
-   merged.viewed=[...new Set([...merged.viewed,...other.viewed])];
-   localStorage.setItem(storageKey+".room",JSON.stringify(merged));
+   merge(other,empty);
+   if(!save(false))throw Error();
    localStorage.setItem(storageKey,JSON.stringify([...opened]));
-   location.reload();
+   refresh();msg("Merged into the device. Existing local cases kept.");
   }
   if(op==="install"){
     if(install){await install.prompt();install=null}
@@ -207,5 +231,5 @@ export function lab({ui,data,opened,stars,owned,options,storageKey,cardName,port
    const g=groupOf[i];
    if([...opened].filter(k=>groupOf[k]===g).length===groups[g][2])return groups[g][0];
  }
- return {theme:()=>p.theme||0,pane,begin,mount,handle,feedback,record,snapshot};
+ return {queue,theme:()=>p.theme||0,pane,begin,mount,handle,feedback,record,snapshot};
 }

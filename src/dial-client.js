@@ -618,3 +618,28 @@ reveal.onclick = () => {
     audio.setAttribute("aria-pressed", "false");
   });
 })();
+
+;(() => {
+  const dial = document.getElementById("livery");
+  if (!dial) return;
+  const poster = dial.closest(".poster");
+  const titles = [["FAST","LANE"],["HIGH","TIDE"],["CLUB","VIP"]];
+  let i = 0;
+  function choose(n) {
+    i = n;
+    const [a,b] = titles[n];
+    document.getElementById("headline").replaceChildren(a, document.createElement("br"), b);
+    poster.dataset.paint = String(n);
+    dial.querySelector("b").textContent = "0" + (n + 1) + " / 03";
+    poster.querySelector(".edition b").textContent = "№ 0" + (n + 1);
+  }
+  dial.hidden = false;
+  try {
+    const n = Number(localStorage.getItem("locker.poster"));
+    if (Number.isInteger(n) && n >= 0 && n < titles.length) choose(n);
+  } catch {}
+  dial.onclick = () => {
+    choose((i + 1) % titles.length);
+    try {localStorage.setItem("locker.poster",String(i))} catch {}
+  };
+})();

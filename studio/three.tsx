@@ -1,3 +1,4 @@
+import { House, ChevronLeft, ChevronRight } from "lucide-react";
 import { useState, useEffect, useRef, useMemo, type ReactNode } from "react";
 import {
   Shirt,
@@ -172,9 +173,16 @@ function localState() {
     return hydrate(initial);
   }
 }
-const pages = ["Wardrobe", "Face studio", "Code index", "Looks", "Card room"];
-const routes = ["wardrobe", "studio", "vault", "looks", "collection"];
-const icons = [Shirt, ScanFace, Hash, FolderHeart, Layers3];
+const pages = [
+  "Wardrobe",
+  "Face studio",
+  "Code index",
+  "Looks",
+  "Card room",
+  "Home",
+];
+const routes = ["wardrobe", "studio", "vault", "looks", "collection", "home"];
+const icons = [Shirt, ScanFace, Hash, FolderHeart, Layers3, House];
 const wardrobes = [
   "hat",
   "outfit",
@@ -235,7 +243,9 @@ const removed = (k: string, n: number) =>
 const itemName = (k: string, n: number) =>
   lookup.get(tag(k, n)) || archived.get(tag(k, n)) || label(k, n);
 const readPage = () =>
-  Math.max(0, routes.indexOf(location.hash.slice(1).toLowerCase()));
+  routes.indexOf(location.hash.slice(1).toLowerCase()) < 0
+    ? 5
+    : routes.indexOf(location.hash.slice(1).toLowerCase());
 const tone = (k: string) => /_tone\d*$/.test(k);
 const toggle = (a: string[], id: string) =>
   a.includes(id) ? a.filter((x) => x !== id) : [id, ...a];
@@ -645,7 +655,7 @@ export default function Locker() {
       )
     ) {
       toast("Unlock the affected layers first.");
-      return;
+      return false;
     }
     U([v, ...back].slice(0, 60));
     A([]);
@@ -1454,7 +1464,7 @@ export default function Locker() {
             <img src="/studio/airtime.webp" alt="" fetchPriority="high" />
           </div>
           <div className="copy">
-            <span className="kicker">After Hours · Series 03</span>
+            <span className="kicker">Motor Club · Series 03</span>
             <h1>Card room</h1>
             <p>
               76 sets. 760 prints. Open a pack and try on the pieces from each
@@ -2116,13 +2126,14 @@ export default function Locker() {
           <button
             className="brand"
             aria-label="Locker"
-            onClick={() => go("Wardrobe")}
+            onClick={() => go("Home")}
           >
             <img src="/studio/mark.svg" width={35} alt="" />
             <span>LOCKER</span>
           </button>
           <nav>
-            {pages.map((name, i) => {
+            {[5, 0, 1, 2, 3, 4].map((i) => {
+              const name = pages[i];
               const Glyph = icons[i];
               return (
                 <button
@@ -2131,7 +2142,10 @@ export default function Locker() {
                   onClick={() => go(name)}
                 >
                   <Glyph />
-                  {name}
+                  <span>{name}</span>
+                  <small>
+                    {["Fits", "Face", "Codes", "Looks", "Cards", "Home"][i]}
+                  </small>
                 </button>
               );
             })}
@@ -2158,13 +2172,17 @@ export default function Locker() {
         {live.notices?.map((n) => (
           <p key={n}>{n}</p>
         ))}
-        {pg < 2
-          ? studio()
-          : pg === 2
-            ? vault()
-            : pg === 3
-              ? looks()
-              : roomPage()}
+        {pg === 5 ? (
+          <ClubHome s={s} go={go} packs={packs} apply={apply} />
+        ) : pg < 2 ? (
+          studio()
+        ) : pg === 2 ? (
+          vault()
+        ) : pg === 3 ? (
+          looks()
+        ) : (
+          roomPage()
+        )}
       </main>
       {dialog && (
         <Modal name={dialog} close={close}>
@@ -2180,4 +2198,271 @@ export default function Locker() {
       )}
     </>
   );
+}
+
+function ClubHome({ s, go, packs, apply }: any) {
+  const [day, setDay] = useState(londonDate);
+  const [offset, turn] = useState(0);
+  const [angle, spin] = useState(0);
+  const [issues, update] = useState(live.prints || []);
+  useEffect(() => {
+    const check = async () => {
+      const current = londonDate();
+      if (document.hidden) return;
+      if (day !== current) {
+        setDay(current);
+        turn(0);
+      }
+      if (issues[0]?.date === current) return;
+      try {
+        const r = await fetch("/studio/prints/index");
+        if (r.ok) {
+          const next = await r.json();
+          if (Array.isArray(next)) update(next);
+        }
+      } catch {}
+    };
+    const id = setInterval(check, 60000);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [day, issues]);
+  const editions = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(Date.parse(day) - 86400000 * i)
+      .toISOString()
+      .slice(0, 10);
+    const print = issues.find((p) => p.date === d);
+    const n = Math.floor(Date.parse(d) / 86400000) % 7;
+    const [first, last, c, b] = [
+      ["Full", "Tilt", "#ffed19", "#ff9322"],
+      ["Pink", "Slip", "#ffc0ec", "#fc6783"],
+      ["Night", "Drive", "#bbadff", "#8173ff"],
+      ["Pit", "Stop", "#94efdd", "#18bd96"],
+      ["Sun", "Club", "#ffbc69", "#ff6445"],
+      ["Blue", "Line", "#9bdfff", "#459afd"],
+      ["Fast", "Lane", "#e6ff72", "#67eda4"],
+    ][n];
+    return (
+      print || { date: d, first, last, colors: [c, b], view: [0, 1, 7][i % 3] }
+    );
+  });
+  const issue = editions[offset],
+    v = s.v;
+  const printed = issues.some((p) => p.date === issue.date);
+  const style = {
+    "--paint": issue.colors[0],
+    "--shade": issue.colors[1],
+    "--edition-image": printed
+      ? "url(/studio/prints/" + issue.date + ".png)"
+      : "none",
+  } as React.CSSProperties;
+  const looks = s.saved.length ? s.saved : presets;
+  const lineup = [...looks.slice(0, 4)];
+  if (s.saved.length < 4) {
+    const start = Math.floor(Date.parse(day) / 86400000);
+    if (!s.saved.length) lineup.length = 0;
+    for (let i = 0; i < presets.length && lineup.length < 4; i++) {
+      const l = presets[(start + i) % presets.length];
+      if (!lineup.some((a) => canon(a.v) === canon(l.v))) lineup.push(l);
+    }
+  }
+  const jump = (n: number) => {
+    turn((offset + n + 7) % 7);
+    spin(0);
+  };
+  return (
+    <div className="club" style={style}>
+      <aside className="clubSide">
+        <b>01　/　PHOTO BOOTH</b>
+        <div className="film">
+          {[7, 0, 1].map((r, i) => (
+            <div key={r} className="shot">
+              <Art v={v} k={i === 1 ? "" : "glasses"} r={r} />
+              <small>0{i + 1}</small>
+            </div>
+          ))}
+          <b>LKR　/　{dna(v)}</b>
+        </div>
+        <button onClick={() => go("Face studio")}>
+          Edit face <ArrowRight />
+        </button>
+        <div className="receipt">
+          <b>FIT RECEIPT</b>
+          {wardrobes
+            .filter((k) => v[k] > 0)
+            .map((k) => (
+              <div key={k}>
+                {title(k)} <span>#{v[k]}</span>
+              </div>
+            ))}
+          <i />
+        </div>
+      </aside>
+      <section className="pit">
+        <div className="clubLine">
+          <b>
+            <i /> MY LOCKER
+          </b>
+          <span>{day.split("-").reverse().join(" / ")}</span>
+        </div>
+        <div className="coverGrid">
+          <article className="raceCover" key={issue.date}>
+            <b>✦　DAILY COVER　/　{issue.date.slice(5).replace("-", "·")}</b>
+            <h1>
+              {issue.first}
+              <br />
+              {issue.last}
+              <em>.</em>
+            </h1>
+            <div className="shot">
+              <Art v={v} r={(issue.view + angle) % 8} priority />
+            </div>
+            <button
+              className="rotateClub"
+              aria-label="Rotate avatar"
+              onClick={() => spin((angle + 1) % 8)}
+            >
+              <RotateCw />
+            </button>
+            <div className="coverControls">
+              <button onClick={() => go("Wardrobe")}>
+                Edit fit <ArrowRight />
+              </button>
+              <div>
+                <button aria-label="Previous cover" onClick={() => jump(1)}>
+                  <ChevronLeft />
+                </button>
+                <span>{offset === 0 ? "Today" : issue.date.slice(5)}</span>
+                <button aria-label="Next cover" onClick={() => jump(-1)}>
+                  <ChevronRight />
+                </button>
+              </div>
+            </div>
+          </article>
+          <button className="pitPass" onClick={() => go("Card room")}>
+            <b>COLLECTOR SERIES　/　03</b>
+            <strong>
+              Motor
+              <br />
+              Club.
+            </strong>
+            <img alt="" src="/club.svg" />
+            <span>
+              Card room <ArrowRight />
+            </span>
+          </button>
+        </div>
+        <div className="clubLine">
+          <h2>
+            {s.saved.length >= 4 ? "Your garage" : "The lineup"}
+            <em>.</em>
+          </h2>
+          <button onClick={() => go("Looks")}>
+            All looks <ArrowRight />
+          </button>
+        </div>
+        <div className="garage">
+          {lineup.map((l, i) => (
+            <button
+              key={i}
+              onClick={() => {
+                if (apply(resolveLook(v, l.v)) !== false) go("Wardrobe");
+              }}
+            >
+              <div className="shot">
+                <Art v={l.v} />
+                <b>0{i + 1}</b>
+              </div>
+              <span>{l.name}</span>
+              <small>
+                {s.saved.includes(l) ? "Saved" : "Preset"} · Try on ↗
+              </small>
+            </button>
+          ))}
+        </div>
+        <div className="clubLine">
+          <h2>
+            Studio tools<em>.</em>
+          </h2>
+        </div>
+        <div className="pitLinks">
+          {pages.slice(0, 4).map((page, i) => {
+            const Glyph = icons[i];
+            return (
+              <button key={page} onClick={() => go(page)}>
+                <Glyph />
+                {page}
+                <ArrowRight />
+              </button>
+            );
+          })}
+        </div>
+        {!!issues.length && (
+          <>
+            <div className="clubLine">
+              <h2>
+                Print archive<em>.</em>
+              </h2>
+              <b>DOWNLOAD PNG</b>
+            </div>
+            <div className="printing">
+              {issues.map((p) => (
+                <a
+                  key={p.date}
+                  href={"/studio/prints/" + p.date + ".png"}
+                  download
+                >
+                  <img
+                    loading="lazy"
+                    src={"/studio/prints/" + p.date + ".png"}
+                    alt={p.first + " " + p.last}
+                  />
+                  {p.date.slice(5)} ↓
+                </a>
+              ))}
+            </div>
+          </>
+        )}
+      </section>
+      <aside className="clubSide">
+        <b>02　/　COVER STUDIO</b>
+        <div className="sleeve">
+          <b>
+            {issue.first}
+            <br />
+            {issue.last}.
+          </b>
+          <div className="shot">
+            <Art v={v} r={(issue.view + angle) % 8} />
+          </div>
+        </div>
+        <button onClick={() => jump(1)}>
+          Change cover <ChevronRight />
+        </button>
+        <div className="receipt passClub">
+          <b>MEMBER PASS</b>
+          <strong>{String(s.saved.length).padStart(2, "0")}</strong>Saved looks
+          <strong>{String(s.stars.length).padStart(2, "0")}</strong>Favourites
+          <i />
+        </div>
+        <button onClick={() => packs(true)}>
+          Open binder <ArrowRight />
+        </button>
+      </aside>
+    </div>
+  );
+}
+function londonDate() {
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/London",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  })
+    .format()
+    .split("/")
+    .reverse()
+    .join("-");
 }

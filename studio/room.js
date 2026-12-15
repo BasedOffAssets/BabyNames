@@ -12,7 +12,7 @@ const action=(what,caption,extra="")=>'<button data-room="'+what+'" '+extra+'>'+
 const valid=n=>Number.isInteger(n)&&n>=0&&n<total;
 const keyOf=n=>[Math.floor(n/10),n%10];
 const covers=["Graphite","Lagoon","Bordeaux","Champagne"];
-const mats=["Carbon","Walnut","Glacier","Velvet","Pelican Bay"];
+const mats=["Carbon","Walnut","Glacier","Velvet"];
 const skins=["Classic","Ice","Sunset","Aurora"];
 const tints=["#c7f565","#72ddff","#ff948e","#ebbaff"];
 const navNames={shelf:"Packs",series:"Series",binder:"Binder",desk:"Desk",awards:"Awards",lab:"Lab"};
@@ -30,7 +30,7 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
  let page=0,selected=null,arrange=false,favOnly=false,filter=-1,inspect=0,origin="shelf",yaw=0,zoom=1,angle=0;
  let turn=0,cleanup,hideClick=false,deck=false,themeTab="cover",manual=false;
  const owned=()=>defaultOrder.filter(unlocked);
- const get=(k)=>Number.isInteger(data[k])&&data[k]>=0&&data[k]<=(k==="mat"?4:3)?data[k]:0;
+ const get=(k)=>Number.isInteger(data[k])&&data[k]>=0&&data[k]<=3?data[k]:0;
  const studio=lab({ui,data,opened,stars,owned,options,storageKey,cardName,portrait,go,save,printInfo,changePage,inspectCard,close,fx,catalog,label});
  function save(){
    try{localStorage.setItem(key,JSON.stringify({...data,order,stars:[...stars],viewed:[...viewed]}));studio.snapshot();return true}
@@ -120,7 +120,7 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
  function awards(){
    const achievementsNow=achievements();
    const choices={cover:covers,mat:mats,sleeve:skins};
-   const needed={cover:[-1,0,4,7],mat:[-1,-1,1,5,-1],sleeve:[-1,2,3,6]};
+   const needed={cover:[-1,0,4,7],mat:[-1,-1,1,5],sleeve:[-1,2,3,6]};
    const has=k=>k===-1||achievementsNow[k][1]>=achievementsNow[k][2];
    return '<main class="room">'+hero("Personal collection","Awards",achievementsNow.filter((_,i)=>has(i)).length+' of 8 earned · Saved on this device')+
     '<div class="roomTools">'+Object.keys(choices).map(k=>action("theme:"+k,k==="cover"?"Covers":k==="mat"?"Playmats":"Sleeves",'aria-pressed="'+(themeTab===k)+'"')).join("")+'</div>'+

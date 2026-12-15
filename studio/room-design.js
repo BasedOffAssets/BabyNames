@@ -104,7 +104,7 @@ button.pocket,.room .pocket:hover{display:flex;flex-direction:column;justify-con
 .panels .portraitSlot{width:100%;height:80%}
 .mat{width:min(100%,850px);height:clamp(300px,54dvh,630px);border-radius:26px;position:relative;isolation:isolate;box-shadow:0 22px 40px #0007,inset 0 0 25px #0007;background:repeating-linear-gradient(45deg,#ffffff08 0 2px,#0001 2px 4px),radial-gradient(#3b424c,#181923)}
 .mat:before{content:"";position:absolute;inset:10px;pointer-events:none;border:2px dashed #fff3;border-radius:20px}
-.mat4{background:linear-gradient(#220d3740,#1c0c3b70),url(/studio/coast.webp) 73% center/cover}.mat1{background:repeating-linear-gradient(87deg,#0002 0 1px,transparent 2px 8px),linear-gradient(30deg,#381f17,#805133,#372319)}
+.mat1{background:repeating-linear-gradient(87deg,#0002 0 1px,transparent 2px 8px),linear-gradient(30deg,#381f17,#805133,#372319)}
 .mat2{background:radial-gradient(#298497,#11304c)}.mat3{background:radial-gradient(#a64563,#330f29)}
 .table{width:100%;height:100%;touch-action:none;cursor:grab;filter:drop-shadow(8px 20px 13px #0009)}
 .deskFallback{position:absolute;inset:15%;color:var(--acid)}

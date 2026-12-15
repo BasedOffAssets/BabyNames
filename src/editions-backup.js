@@ -6,7 +6,7 @@ function clean(payload){
  const {packs,room:r}=payload||{};
  if(!list(packs,76)||!r||!list(r.order,760)||r.order.length!==760||!list(r.viewed,760)||!list(r.stars,760))throw Error();
  const room={order:r.order,stars:r.stars,viewed:r.viewed,cases:{},dates:{}};
- for(const k of ["cover","mat","sleeve"])if([0,1,2,3].includes(r[k])||(k==="mat"&&r[k]===4))room[k]=r[k];
+ for(const k of ["cover","mat","sleeve"])if([0,1,2,3].includes(r[k]))room[k]=r[k];
  for(const [n,v] of Object.entries(r.cases||{})){
    if(!/^(0|[1-9]\d{0,2})$/.test(n)||n>=760||!packs.includes(Math.floor(n/10))||![0,1,2].includes(v.frame)||typeof v.title!=="string"||typeof v.sign!=="string"||!/^LKR-[A-F0-9]{16}$/.test(v.code))throw Error();
    room.cases[n]={frame:v.frame,grade:Number.isInteger(v.grade)&&v.grade>=1&&v.grade<=10?v.grade:10,title:v.title.slice(0,32),sign:v.sign.slice(0,24),code:v.code};

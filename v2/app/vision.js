@@ -2,7 +2,7 @@
 export function cropCanvas(image,box){
  const c=document.createElement("canvas");c.width=c.height=64;
  const g=c.getContext("2d",{willReadFrequently:true});
- const {width:w,height:h}=image;
+ const w=image.naturalWidth||image.width,h=image.naturalHeight||image.height;
  const [x,y,r,b]=box||[0,0,1,1];
  g.drawImage(image,w*x,h*y,w*(r-x),h*(b-y),0,0,64,64);
  return c

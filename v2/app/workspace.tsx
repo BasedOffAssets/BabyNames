@@ -46,6 +46,17 @@ export function useSpace(style:string,s:any,page:string,travel:(b:boolean)=>void
   const adjust=()=>d.classList.toggle("lx-key",!!vv&&vv.height<innerHeight*.74);
   vv?.addEventListener("resize",adjust);return ()=>vv?.removeEventListener("resize",adjust)
  },[p.enabled,p.hand,pace]);
+ const previous=useRef(s.v.hat);
+ useEffect(()=>{
+   const changed=previous.current!==s.v.hat;
+   previous.current=s.v.hat;
+   if(!changed||!pace||s.v.hat<0||matchMedia("(prefers-reduced-motion:reduce)").matches)return;
+   const art=document.querySelector<HTMLImageElement>(".figure > img.art");
+   if(!art)return;
+   const settle=()=>art.animate([{translate:"0 -10px"},{translate:"0 3px",offset:.62},{translate:"0 0"}],{duration:370*pace,easing:"ease-out"});
+   art.addEventListener("load",settle,{once:true});
+   return ()=>art.removeEventListener("load",settle)
+ },[s.v.hat,pace]);
  const finger=useRef<number|null>(null);
  useEffect(()=>{
   if(!p.enabled||page!=="Wardrobe")return;
@@ -62,7 +73,7 @@ function Sheet({children,close,full}:{children:any;close:()=>void;full:boolean})
  return <dialog className={"lx-sheet "+(full?"lx-full":"")} ref={ref} onCancel={e=>{e.preventDefault();close()}} onClick={e=>{if(e.target===ref.current)close()}}>
  <div className="lx-inner"><div className="lx-handle" onTouchStart={e=>touch.current=e.touches[0].clientY} onTouchEnd={e=>{if(e.changedTouches[0].clientY-touch.current>85)close()}}><b>LKR　/　06</b><button onClick={close}>Close ×</button></div>{children}</div></dialog>
 }
-const toolMap:Record<string,string[]>={Home:["What's new","Profile","Commands"],Wardrobe:["Colour","Compare","Versions"],Vault:["Lens","Wanted","Museum","Timeline"],Collection:["Packs","Binder","Grading","Awards","Folders","Favourites"],Studio:["Camera","Compare","Versions"]};
+const toolMap:Record<string,string[]>={Home:["What's new","Profile","Motion"],Wardrobe:["Colour","Compare","Versions","Favourites"],Vault:["Lens","Wanted","Museum","Timeline","Favourites"],Collection:["Packs","Binder","Grading","Awards","Folders","Favourites"],Studio:["Camera","Compare","Versions"]};
 export function Space({hub:h,page,s,next,all,scan,go,packs,choose,restore,openSave,travel,toast,versions}:any){
  const {p,screen,show,patch,inspect,piece}=h;
  const [q,query]=useState(""),[limit,more]=useState(24),[left,first]=useState(""),[right,second]=useState(""),[selected,select]=useState<string[]>([]);
@@ -97,7 +108,7 @@ export function Space({hub:h,page,s,next,all,scan,go,packs,choose,restore,openSa
  }
  const input=<input type="search" placeholder="Name or ID" aria-label="Filter pieces" value={q} onChange={e=>{query(e.target.value);more(24)}}/>;
  const cats=<select aria-label="Category" value={cat} onChange={e=>{category(e.target.value);rank([]);notify("");token.current++;working(false)}}>{keys.map(k=><option key={k} value={k}>{names[k]}</option>)}</select>;
- const recent=Object.entries(scan.indexed).flatMap(([k,ids]:any)=>ids.map((id:number)=>k+":"+id)).reverse();
+ const recent=(screen==="Timeline"||page==="Home")?[...new Set<string>([...scan.history.flatMap((h:any)=>h.sample||[]),...Object.entries(scan.indexed).flatMap(([k,ids]:any)=>ids.map((id:number)=>k+":"+id)).reverse()])]:[];
  async function find(kind:string,offset=0){
   const seq=++token.current;working(true);notify("Sampling previews…");
   try{
@@ -127,10 +138,10 @@ export function Space({hub:h,page,s,next,all,scan,go,packs,choose,restore,openSa
  const labelPage=(x:string)=>x==="Vault"?"Discover":x;
  const buttons=(list:string[])=><div className="lx-row">{list.filter(x=>p.lens||x!=="Lens").map(n=><button className={n==="Favourites"?"fav-link":""} key={n} onClick={()=>open(n)}>{labelPage(n)}</button>)}</div>;
  const notes=(t:string)=><label>Private notes<textarea maxLength={900} value={p.notes[t]||""} onChange={e=>patch({notes:{...p.notes,[t]:e.target.value}})}/></label>;
- const folderID=folder||Object.keys(s.folders)[0];
- const opened=read("locker.editions.1."+h.style,[]),dates=Object.values(read("locker.editions.1."+h.style+".room",{}).dates||{}).map(Number).sort((a,b)=>a-b);
+ const folderID=(s.folders[folder]&&folder)||Object.keys(s.folders)[0];
+ const opened=screen==="Timeline"?read("locker.editions.1."+h.style,[]):[],dates=screen==="Timeline"?Object.values(read("locker.editions.1."+h.style+".room",{}).dates||{}).map(Number).sort((a,b)=>a-b):[];
  const days=dates.length>1?Math.ceil((76-opened.length)*(dates[dates.length-1]-dates[0])/86400000/(dates.length-1)):0;
- const versionsList=[...s.history,...versions];
+ const versionsList=[...s.history,...(versions||[])].filter(l=>l?.v);
  const past=scan.history[timeline];
  const running=useRef(false);
  useEffect(()=>{
@@ -169,7 +180,7 @@ export function Space({hub:h,page,s,next,all,scan,go,packs,choose,restore,openSa
    <div className="lx-row"><button onClick={()=>turn((rot+1)%4)}>Turn</button><button onClick={()=>canvasPrint(src(s.v,rot),cfg).catch(()=>notify("Preview unavailable for export"))}>Export cover</button></div></>;
    case "Versions":return <>{!versionsList.length&&<p>Edit your look to start a version history.</p>}<div className="lx-grid">{versionsList.slice(0,limit).map((l,i)=><button key={i} onClick={()=>{show("");restore(l)}}><img loading="lazy" alt="" src={src(l.v)}/>{l.name}</button>)}</div>{versionsList.length>limit&&<button onClick={()=>more(limit+24)}>Show more</button>}</>;
    case "Timeline":return <><p>{opened.length*10} / 760 prints · {opened.length===76?"Complete":days&&dates[dates.length-1]-dates[0]>86400000?"About "+days+" days remaining at your current pace":"Forecast needs discoveries on different days"}</p>
-    {past?<><label>Scan {timeline+1}<input type="range" min="0" max={scan.history.length-1} value={timeline} onChange={e=>point(+e.target.value)}/></label><h3>{past.date}</h3><p>{past.unique} unique · {past.count} new</p></>:<p>Run Discovery to begin your timeline.</p>}{rows(recent)}</>;
+    {past?<><label>Scan {timeline+1}<input type="range" min="0" max={scan.history.length-1} value={timeline} onChange={e=>point(+e.target.value)}/></label><h3>{past.date}</h3><p>{past.unique} unique · {past.count} new</p></>:<p>Run Discovery to begin your timeline.</p>}{past?.sample&&<h3>From this scan · up to 24 items</h3>}{rows(past?.sample||recent)}</>;
    case "Profile":return <><div className="lx-profile" style={{backgroundColor:p.colour}}>{p.banner}</div><input aria-label="Banner title" maxLength={22} value={p.banner} onChange={e=>patch({banner:e.target.value})}/><input aria-label="Banner colour" type="color" value={p.colour} onChange={e=>patch({colour:e.target.value})}/>{notes("Collection")}</>;
    case "Diagnostics":return <><p>{h.fps} FPS at startup · {h.errors.length} events this session</p>{h.errors.map((e:string,i:number)=><p key={i}>{e}</p>)}<button onClick={()=>navigator.clipboard.writeText([h.fps+" FPS",...h.errors].join("\n")).then(()=>notify("Copied locally")).catch(()=>notify("Clipboard unavailable"))}>Copy report</button></>;
    case "What's new":return <><h3>06 / Make it yours</h3><p>Inspect a piece with ↗. Compare two previews, pin a wish, or build a cover. Swipe two fingers across the wardrobe controls for undo or redo.</p><p>In Collection, choose Grading to light, tilt and seal a card. Your notes, wishes and appearance settings stay in this browser.</p>{buttons(["Motion","Grading","Profile","Commands"])}</>;
@@ -183,7 +194,7 @@ export function Space({hub:h,page,s,next,all,scan,go,packs,choose,restore,openSa
  }
  const fab:Record<string,string>={Home:"Commands",Vault:"Search",Wardrobe:"Save fit",Studio:"Camera",Collection:"Binder"};
  return <><style>{spaceCSS}</style>
- {p.enabled&&<><div className="lx-strip">
+ {p.enabled&&<><div className="lx-strip" key={page}>
  {page==="Home"&&<div className="lx-profile" style={{backgroundColor:p.colour}}>{p.banner}<small>{s.saved.length} looks · {s.stars.length} favourites</small></div>}
  {buttons(toolMap[page]||[])}
  {p.notice&&<div className="lx-row" role="status"><button onClick={()=>open("Timeline")}>{p.notice}</button><button onClick={()=>patch({notice:""})}>Dismiss</button></div>}

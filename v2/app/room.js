@@ -80,7 +80,7 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
  }
  function portrait(n,r=0){
    const path=imageFor(n,r);
-   return '<span class="portraitSlot">'+emblem(Math.floor(n/10))+(path?'<img draggable="false" loading="lazy" decoding="async" alt="" src="'+escape(path)+'">':'')+'</span>';
+   return '<span class="portraitSlot">'+emblem(Math.floor(n/10))+(path?'<img data-print="'+n+'" '+(studio.offline()?'crossorigin="anonymous" ':'')+'draggable="false" loading="lazy" decoding="async" alt="" src="'+escape(path)+'">':'')+'</span>';
  }
  function tile(n,pos,spread=false){
    const [i,j]=keyOf(n),p=printInfo(i,j);

@@ -21,7 +21,7 @@ export const spaceCSS=`
 .lx-crop{position:relative;touch-action:none;width:fit-content;max-width:100%;margin:auto;overflow:hidden}.lx-crop img{display:block;max-width:100%;max-height:44dvh}.lx-crop i{position:absolute;border:2px solid #caff45;box-shadow:0 0 0 800px #0007;pointer-events:none}
 .lx-wheel{width:176px;aspect-ratio:1;margin:auto;border-radius:50%;cursor:crosshair;background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red)}
 .lx-float{position:fixed;z-index:12;bottom:23px;right:22px;display:flex;gap:6px;filter:drop-shadow(0 5px 12px #0003)}
-.lx-key .lx-float,body:has(dialog[open]) .lx-float{display:none}
+.lx-cover img{width:54px;height:64px;object-fit:contain}.lx-on .lx-found img[aria-busy=false]{animation:lx-reveal calc(.65s * var(--lx)) both}.lx-key .lx-float,body:has(dialog[open]) .lx-float{display:none}
 .tile button.lx-open{position:absolute;left:4px;top:5px;z-index:2;width:34px;min-height:34px;padding:0;font-size:16px;background:#15151bbb}
 .lx-on .mast nav button{position:relative}.lx-tab{position:absolute;inset:auto 27% 1px;height:3px;background:currentColor;border-radius:6px}
 .lx-cue{position:fixed;z-index:2147483646;pointer-events:none;color:#ff426a;font-size:36px}.lx-cue.shutter{inset:0}.lx-cue i{display:block;height:50%;background:#16161b;animation:lx-snap var(--cue) both}.lx-cue i+i{transform-origin:bottom}.lx-cue i:first-child{transform-origin:top}

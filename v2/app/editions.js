@@ -300,7 +300,7 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
           if(!manual||opening!==token)return;
           manual=false;last=null;pull.remove();
           stage.onpointerdown=stage.onpointermove=stage.onpointerup=stage.onpointercancel=null;
-          timer=setTimeout(done,5000);requestAnimationFrame(frame);
+          timer=setTimeout(done,5000*Math.max(1,options.pace||1));requestAnimationFrame(frame);
         };
         pull.onclick=resume;
         stage.onpointerdown=e=>{startY=e.clientY;stage.setPointerCapture(e.pointerId)};

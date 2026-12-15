@@ -673,7 +673,7 @@ export default function Locker() {
             return (
               <WindowTile selected={active} key={t}>
                 <button
-                  className="pick"
+                  className={vault&&filter==="Discoveries"?"pick lx-found":"pick"}
                   draggable={!vault}
                   onDragStart={(e) =>
                     e.dataTransfer.setData("application/x-locker", t)
@@ -1081,7 +1081,7 @@ export default function Locker() {
           </button>
         </div>
         <div className="tools">
-          <button onClick={()=>quality.shortcut==="Packs"?packs():go(quality.shortcut)}>★ {quality.shortcut}</button>
+          <button onClick={()=>quality.shortcut==="Packs"?packs():go(quality.shortcut)}>★ {hub.p.enabled&&quality.shortcut==="Vault"?"Discover":quality.shortcut}</button>
           <button onClick={()=>{if(hub.p.enabled){M("");hub.show("Search")}else M("findAll")}}>Search</button>
           <button onClick={() => packs()}><PackageOpen /> Packs</button>
         </div>
@@ -1197,7 +1197,7 @@ export default function Locker() {
             Recently tried<span>.</span>
           </h2>
           <button onClick={() => go("Vault")}>
-            Explore Vault <ArrowRight />
+            Explore {hub.p.enabled?"Discover":"Vault"} <ArrowRight />
           </button>
         </div>
         <div className="recent">
@@ -1291,6 +1291,7 @@ export default function Locker() {
         </div>
         {Object.keys(s.folders).length > 0 && (
           <label className="folder">
+            {hub.p.enabled&&hub.p.covers[folder]&&<button type="button" className="lx-cover" onClick={()=>hub.show("Folders")}><img alt={"Cover for "+folder} src={src(change(v,hub.p.covers[folder].split(":")[0],+hub.p.covers[folder].split(":")[1]))}/></button>}
             Organise into
             <select value={folder} onChange={(e) => G(e.target.value)}>
               <option value="">Select a folder</option>
@@ -1904,7 +1905,8 @@ export default function Locker() {
         <Space hub={hub} page={page} s={s} next={next} all={all} scan={discovery} go={go} packs={packs} choose={choose} restore={restore} openSave={openSave} travel={travel} toast={toast} versions={[]}/>
         <motion.div
           key={page}
-          initial={ready ? { opacity: 0.6, y: 9 } : false}
+          transition={{duration:hub.p.enabled?.24*hub.pace:.24}}
+            initial={ready ? { opacity: 0.6, y: 9 } : false}
           animate={{ opacity: 1, y: 0 }}
         >
           {page !== "Home" && (

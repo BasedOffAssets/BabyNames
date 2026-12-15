@@ -67,9 +67,23 @@ export function lab({merge,ui,data,opened,stars,owned,options,storageKey,cardNam
      localStorage.setItem(autoKey,reason);msg(reason);
    }finally{writing=false;if(dirty)queue()}
  }
+ const artPrefix="locker.offline.thumb.";
+ function thumbnail(img){
+   if(!p.offline||!img?.dataset?.print||!img.naturalWidth)return;
+   try{
+    const canvas=document.createElement("canvas");canvas.width=68;canvas.height=90;
+    const ratio=Math.min(68/img.naturalWidth,90/img.naturalHeight);
+    const w=img.naturalWidth*ratio,h=img.naturalHeight*ratio;
+    const ctx=canvas.getContext("2d");ctx.fillStyle="#353840";ctx.fillRect(0,0,68,90);
+    ctx.drawImage(img,(68-w)/2,(90-h)/2,w,h);
+    const url=canvas.toDataURL("image/jpeg",.63);
+    localStorage.setItem(artPrefix+storageKey+"."+img.dataset.print,url.split(",")[1]);
+   }catch{}
+ }
+ ui.addEventListener?.("load",e=>thumbnail(e.target),true);
  function snapshot(){
    if(!p.offline)return;
-   const list=owned().map(n=>[serial(n),label(slot(id(n)),id(n)),issue(n)+" · #"+id(n)+(cases[n]?" · "+frames[frame(n)]+" "+cases[n].code:""),stars.has(n)]);
+   const list=owned().map(n=>[serial(n),label(slot(id(n)),id(n)),issue(n)+" · #"+id(n)+(cases[n]?" · "+frames[frame(n)]+" "+cases[n].code:""),stars.has(n),artPrefix+storageKey+"."+n]);
    localStorage.setItem("locker.reader",JSON.stringify(list));
  }
  function begin(n){
@@ -112,7 +126,7 @@ export function lab({merge,ui,data,opened,stars,owned,options,storageKey,cardNam
   }
   if(tab==="Settings"){
     return `<h2>Atmosphere</h2><div class="roomTools">${["Classic","Hologram","Seasonal"].map((t,i)=>button("theme:"+i,(i===(p.theme||0)?"✓ ":"")+t)).join("")}</div><div class="roomTools">${button("cursor","Cursor "+(p.cursor?"on":"off"))+button("buzz","Haptics "+(p.buzz?"on":"off"))+button("sound","Sound "+(options.sound?"on":"off"))}</div>
-    ${options.cloud?`<h2>Take Locker with you</h2><p>Offline keeps a readable list of print names, IDs and serials on this device, even after logout. Online access is required for avatars.</p><div class="roomTools">${button("install","Install app")+button("offline",p.offline?"Remove offline list":"Enable offline list")}</div>
+    ${options.cloud?`<h2>Take Locker with you</h2><p>Offline keeps print details and small previews of cards viewed in the binder on this device, even after logout. Turn off to erase them.</p><div class="roomTools">${button("install","Install app")+button("offline",p.offline?"Remove offline list":"Enable offline list")}</div>
     <h2>Encrypted collection backup</h2><p>Includes opened packs, binder, favourites and personal cases for this avatar style. Save once to enable automatic backups on this device. Daily snapshots kept for seven days.</p><div class="roomTools">${button("check","Check backup")}${remote?button("upload","Save to cloud")+(remote.revision?button("restore","Merge into device"):""):""}</div><p>${remote?.revision?remote.packs.length+" packs · "+new Date(remote.updated).toLocaleString():""}</p><p>${esc(localStorage.getItem(autoKey)||"Automatic backups off")}</p><div class="roomTools">${localStorage.getItem(revKey)?button("stopBackup","Pause automatic backups"):""}${(remote?.history||[]).map(x=>button("past:"+x.revision,"Merge "+new Date(x.updated).toLocaleDateString()+" · "+x.count+" packs")).join("")}</div>`:"<p>Installation and backup are available in private Locker.</p>"}`;
   }
   const saved=owned().filter(n=>cases[n]),recent=Object.keys(dates).map(Number).filter(i=>opened.has(i)).sort((i,j)=>dates[j]-dates[i]).slice(0,3);
@@ -228,7 +242,7 @@ export function lab({merge,ui,data,opened,stars,owned,options,storageKey,cardNam
     else if(op==="theme")p.theme=n;
     else if(op==="offline"){
      if(!p.offline){await navigator.serviceWorker.register("/locker-reader-worker.js");await navigator.serviceWorker.ready;p.offline=true;snapshot()}
-     else{localStorage.removeItem("locker.reader");p.offline=false}
+     else{localStorage.removeItem("locker.reader");p.offline=false;for(const k of Object.keys(localStorage))if(k.startsWith(artPrefix))localStorage.removeItem(k)}
     }else p[op]=!p[op];
     localStorage.setItem(settings,JSON.stringify(p));ambience();document.body.dataset.cursor=p.cursor?"yes":"no";refresh();
     if(op==="buzz"&&!navigator.vibrate)msg("Haptics are unavailable on this device.");
@@ -249,5 +263,5 @@ export function lab({merge,ui,data,opened,stars,owned,options,storageKey,cardNam
    const g=groupOf[i];
    if([...opened].filter(k=>groupOf[k]===g).length===groups[g][2])return groups[g][0];
  }
- return {queue,theme:()=>p.theme||0,pane,begin,mount,handle,feedback,record,snapshot};
+ return {queue,offline:()=>p.offline,theme:()=>p.theme||0,pane,begin,mount,handle,feedback,record,snapshot};
 }

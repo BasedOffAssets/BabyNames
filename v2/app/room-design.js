@@ -221,7 +221,9 @@ nav button,.roomTools button,header button{min-height:44px;min-width:44px;touch-
 .cabinet{width:100%;background:linear-gradient(#090910,#222638);padding:17px;border-radius:18px;border:1px solid #373846}
 .cabinet .mini{row-gap:26px}.cabinet .mini button{box-shadow:0 6px 0 #ffffff39,0 10px 0 #474c61,0 -5px 23px #aadaff23,inset 0 0 12px #fff2;border:3px double var(--metal)}
 @media(prefers-reduced-motion:no-preference){
-.unfold{transform-origin:left;animation:unfold calc(var(--pace,1)*.73s) cubic-bezier(.2,.7,.25,1)}
+[data-motion=full] .unfold:after{content:"LKR   /   COLLECTION";position:absolute;inset:0;z-index:4;pointer-events:none;display:grid;place-items:center;font:800 clamp(14px,4cqw,24px) monospace;letter-spacing:.09em;color:var(--sleeve);border-radius:18px;background:repeating-linear-gradient(38deg,#1111 0 1px,transparent 1px 4px),linear-gradient(110deg,#101017,var(--leather) 33%,#ffffff29 52%,var(--leather) 70%),var(--leather);box-shadow:inset 10px 0 17px #0007,inset 0 0 0 2px #fff2,0 10px 28px #0008;transform-origin:left;backface-visibility:hidden;animation:lx-cover-turn calc(var(--pace,1)*1.14s) cubic-bezier(.59,.04,.27,.94) both}
+@keyframes lx-cover-turn{0%,13%{transform:perspective(1300px) rotateY(0)}99%{opacity:1}100%{transform:perspective(1300px) rotateY(-128deg);opacity:0}}
+@media(prefers-reduced-motion:reduce){[data-motion=full] .unfold:after{display:none}}
 .bench .case{animation:placeCard calc(var(--pace,1)*.55s) ease-out}
 .case.seal .lid{animation:clampLid calc(var(--pace,1)*1s) both}
 .case.seal .caseHead{animation:stampIn calc(var(--pace,1)*.5s) calc(var(--pace,1)*.82s) both}

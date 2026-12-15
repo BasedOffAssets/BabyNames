@@ -884,14 +884,7 @@ function startWeb({ password, port, state, persist, store }) {
         ? send(res, 200, connection())
         : send(res, 401, loginForm());
     if (req.method === "POST") {
-      const host = process.env.RAILWAY_PUBLIC_DOMAIN || req.headers.host;
-      const source = req.headers.origin;
-      if (
-        !host ||
-        source !== "https://" + host ||
-        (req.headers["sec-fetch-site"] &&
-          req.headers["sec-fetch-site"] !== "same-origin")
-      ) {
+      if (!require("./form-origin")(req.headers, process.env.RAILWAY_PUBLIC_DOMAIN)) {
         return send(
           res,
           403,

@@ -1,7 +1,6 @@
 "use client";
 import { useSpace, Space } from "./workspace";
 import { Health, WindowTile, useQuality, qualityCss } from "./quality";
-import { useDiscovery, DiscoveryPanel } from "./discovery-panel";
 import { avatarPrints } from "./avatar-prints";
 import { Workshop, Bench, Campaign } from "./workshop";
 import { paint as paintItem } from "./palette";
@@ -35,7 +34,7 @@ import { usePeek } from "./peek";
 import { dailyPicks } from "./daily";
 import { forStyle, variants } from "./palette";
 import { Closet } from "./closet-view";
-import type { Scan, Piece } from "./closet";
+import type { Piece } from "./closet";
 import { Swatches } from "./swatches";
 import { Prism, printCard } from "./prism";
 import { live, delta, request, csrf } from "./account";
@@ -340,18 +339,6 @@ export default function Locker() {
       color: tint,
       v,
     };
-  const discovery = useDiscovery({
-    catalog,
-    groups: names,
-    extra: s.extra,
-    fits: s.saved,
-    style: live.style,
-    current: live.current,
-    history: live.history,
-    discoveries: live.discoveries,
-    badges: live.badges,
-    csrf,
-  });
   const all = useMemo(
     () =>
       Object.fromEntries(
@@ -359,14 +346,13 @@ export default function Locker() {
           k,
           [
             ...new Set([
-              ...(discovery.indexed[k] || []),
               ...(s.extra[k] || []),
               ...a,
             ]),
           ],
         ]),
       ) as typeof catalog,
-    [s.extra, discovery.indexed],
+    [s.extra],
   );
   const peek = usePeek(
     v,
@@ -375,7 +361,7 @@ export default function Locker() {
   );
   const day = deck.day;
   const picks = useMemo(
-    () => dailyPicks(day, s, all, v, deck.today?.colors[0], live.discoveries),
+    () => dailyPicks(day, s, all, v, deck.today?.colors[0]),
     [day, s.stars, s.saved, s.recent, locks, all, v, deck.today],
   );
   useEffect(() => D(1), [day]);
@@ -418,7 +404,11 @@ export default function Locker() {
         }
       };
       const local = readLocal(key, {});
-      const get = (name: string) => readLocal("locker2." + name, []);
+      // Only adopt the old shared cache for the first avatar style that opens it.
+      const owner = "locker2.legacyStyle";
+      if (!localStorage.getItem(owner)) localStorage.setItem(owner, live.style);
+      const get = (name: string) => readLocal(key + "." + name,
+        localStorage.getItem(owner) === live.style ? readLocal("locker2." + name, []) : []);
       const stars = get("favourites"),
         folders = get("folders"),
         recent = get("recent");
@@ -534,19 +524,19 @@ export default function Locker() {
             }),
           );
         if (prev?.stars !== s.stars)
-          localStorage.setItem("locker2.favourites", JSON.stringify(s.stars));
+          localStorage.setItem(key + ".favourites", JSON.stringify(s.stars));
         if (prev?.recent !== s.recent)
-          localStorage.setItem("locker2.recent", JSON.stringify(s.recent));
+          localStorage.setItem(key + ".recent", JSON.stringify(s.recent));
         if (prev?.folders !== s.folders) {
           let old: any[] = [];
           try {
             const parsed = JSON.parse(
-              localStorage.getItem("locker2.folders") || "[]",
+              localStorage.getItem(key + ".folders") || "[]",
             );
             if (Array.isArray(parsed)) old = parsed.filter(Boolean);
           } catch {}
           localStorage.setItem(
-            "locker2.folders",
+            key + ".folders",
             JSON.stringify(
               Object.entries(s.folders).map(([name, ids]) => ({
                 ...old.find((f: any) => f.name === name),
@@ -704,7 +694,7 @@ export default function Locker() {
     if (sending) return;
     const field = card ? "cards" : "saved";
     if (
-      s[field].some((l) => dna(l.v) === dna(v) && (!card || l.color === tint))
+      s[field].some((l) => canon(l.v) === canon(v) && (!card || l.color === tint))
     )
       return toast("Already in your collection.");
     if (!card) {
@@ -752,7 +742,9 @@ export default function Locker() {
       return toast("Choose a different folder name.");
     next({ folders: { ...s.folders, [n]: [] } });
     G(n);
-    F("Favourites");
+    F("All");
+    L(12);
+    Q("");
     M("");
     N("");
   }
@@ -1063,19 +1055,6 @@ export default function Locker() {
       if (filter === "Archive")
         ids = archive.map((row) => tag("outfit", row.id));
       if (filter === "Recent") ids = s.recent;
-      if (filter === "Discoveries")
-        ids = Object.entries(live.discoveries).flatMap(([k, arr]) =>
-          arr.map((n) => tag(k, n)),
-        );
-      if (filter === "Discoveries")
-        ids = [
-          ...new Set([
-            ...Object.entries(discovery.indexed).flatMap(([k, arr]) =>
-              arr.map((n) => tag(k, n)),
-            ),
-            ...ids,
-          ]),
-        ];
       if (filter === "Reviewed")
         ids = parts.flatMap((k) => Object.keys(refs[k]).map((n) => tag(k, +n)));
     }
@@ -1169,10 +1148,13 @@ export default function Locker() {
             "items " + (dense ? "compact " : "") + (vault ? "vaultGrid" : "")
           }
           onTouchStart={(e) => {
-            swipe.current = [e.touches[0].clientX, e.touches[0].clientY];
+            swipe.current = e.touches.length === 1
+              ? [e.touches[0].clientX, e.touches[0].clientY] : [];
+          }}
+          onTouchCancel={() => { swipe.current = [];
           }}
           onTouchEnd={(e) => {
-            if (vault || !e.changedTouches.length) return;
+            if (vault || !swipe.current.length || e.touches.length || !e.changedTouches.length) return;
             const dx = e.changedTouches[0].clientX - swipe.current[0],
               dy = e.changedTouches[0].clientY - swipe.current[1];
             if (Math.abs(dx) > 75 && Math.abs(dy) < 35) {
@@ -1198,9 +1180,7 @@ export default function Locker() {
             return (
               <WindowTile selected={active} key={t}>
                 <button
-                  className={
-                    vault && filter === "Discoveries" ? "pick lx-found" : "pick"
-                  }
+                  className="pick"
                   {...peek.bind(k, id)}
                   draggable={!vault}
                   onDragStart={(e) => {
@@ -1212,7 +1192,7 @@ export default function Locker() {
                     if (!vault) {
                       const now = performance.now();
                       if (
-                        tap.current.id === t &&
+                        id >= 0 && e.detail !== 0 && tap.current.id === t &&
                         now - tap.current.time < 320
                       ) {
                         tap.current.time = 0;
@@ -1250,9 +1230,7 @@ export default function Locker() {
                   </strong>
                   <small>
                     {id >= 0 ? "#" + id : "Remove"}
-                    {live.badges[t]?.length
-                      ? " · " + live.badges[t].at(-1)
-                      : forStyle(live.gender, live.version)[t]
+                    {forStyle(live.gender, live.version)[t]
                         ? " · Colours"
                         : live.version === 5 &&
                             variants[k]?.some((family) =>
@@ -1301,7 +1279,7 @@ export default function Locker() {
                       )
                     }
                   >
-                    ↗
+                    <ArrowUpRight aria-hidden="true" /><span className="inspect-label">Inspect</span>
                   </button>
                 )}
               </WindowTile>
@@ -1314,9 +1292,7 @@ export default function Locker() {
               ? "Tap a heart on an item to save it here."
               : filter === "Folders"
                 ? "Select a folder and add pieces from the catalogue."
-                : filter === "Discoveries"
-                  ? "No discoveries match yet. Start Discovery or reset filters."
-                  : "No matching items."}
+                : "No matching items."}
           </p>
         )}
         {ids.length > limit && (
@@ -1668,8 +1644,6 @@ export default function Locker() {
       change,
       colors: (k: string, id: number) =>
         palette(live.gender, live.version, k, id),
-      notes: ([k, id]: [string, number]) =>
-        live.badges[k + ":" + id]?.join(" · ") || "",
       photo: async (fit: Fit, r: number) =>
         (await request("photo", fit, { rotation: String(r) })).blob(),
       apply(fit: Fit, k: string, id: number) {
@@ -1714,11 +1688,6 @@ export default function Locker() {
   }
   function home() {
     const scene = campaigns[campaign];
-    const finds = [
-      ...new Set(discovery.history.flatMap((h: any) => h.sample || [])),
-    ]
-      .filter((t: any) => typeof t === "string" && t.includes(":"))
-      .slice(0, 6) as string[];
     return (
       <>
         <div className="lead7">
@@ -1889,25 +1858,6 @@ export default function Locker() {
           ))}
           <button onClick={() => M("history")}>History</button>
         </div>
-        {finds.length > 0 && (
-          <>
-            <h2>From your scans.</h2>
-            <p className="muted">Catalogue matches · Wearability unconfirmed</p>
-            <div className="pieces7">
-              {finds.map((t) => {
-                const [k, n] = t.split(":");
-                return (
-                  <button key={t} onClick={() => hub.inspect(t)}>
-                    <div className={"crop " + k}>
-                      <Art v={change(v, k, +n)} />
-                    </div>
-                    {label(k, +n)}
-                  </button>
-                );
-              })}
-            </div>
-          </>
-        )}
         <button className="exhibit7" onClick={() => launch("Exhibition")}>
           <strong>
             Private
@@ -1992,7 +1942,6 @@ export default function Locker() {
             Recreate from a photo ↗
           </button>
         </div>
-        <DiscoveryPanel scan={discovery} names={names} />
         <div className="tools">
           <button onClick={() => M("map")}>
             <ScanLine />
@@ -2011,14 +1960,6 @@ export default function Locker() {
             <Upload />
             Import
           </button>
-          {hub.p.enabled && (
-            <a href="/scanner">
-              Scanner <ScanLine />
-            </a>
-          )}
-          <a href="/clothing" target="_blank" rel="noreferrer">
-            Live discovery <ArrowUpRight />
-          </a>
         </div>
         <div className="tabs">
           {[
@@ -2028,7 +1969,6 @@ export default function Locker() {
             "Favourites",
             "Folders",
             "Recent",
-            "Discoveries",
           ].map((t) => (
             <button
               key={t}
@@ -2084,7 +2024,6 @@ export default function Locker() {
       </>
     );
   }
-  const [closetScan, setClosetScan] = useState<Scan | null>(null);
   function tryPiece(row: Piece) {
     const draft = change(v, row.key, row.id, locks);
     if (
@@ -2128,8 +2067,6 @@ export default function Locker() {
         </div>
         {tab === "My closet" && (
           <Closet
-            scan={closetScan}
-            update={setClosetScan}
             wear={tryPiece}
             preview={(row) => (
               <Art
@@ -2673,8 +2610,7 @@ export default function Locker() {
               styleID={live.style}
               reset={() => {
                 hide([]);
-                discovery.repair();
-                toast("Index checked");
+                toast("Hidden previews restored");
               }}
             />
             <details className="rescue">
@@ -2735,7 +2671,7 @@ export default function Locker() {
             <Recovery status={sync.status} retry={sync.again} />
             <h3>Bring your collection</h3>
             <p>
-              Merge a Locker backup, exported item list or compatible saved
+              Merge a Locker backup or compatible saved
               looks. Only supported items and looks are imported. Keep your
               original backup.
             </p>
@@ -2750,18 +2686,19 @@ export default function Locker() {
                 if (!f) return;
                 try {
                   if (f.size > 5000000) throw Error();
-                  const data = importData(JSON.parse(await f.text()), s);
+                  const raw = JSON.parse(await f.text());
+                  if (raw?.version === "locker-studio-1" && raw.style && raw.style !== live.style)
+                    return toast("This backup belongs to another avatar style.");
+                  const data = importData(raw, s);
                   const count =
                     data.saved.length +
                     data.stars.length +
                     data.cards.length +
-                    data.history.length +
-                    Object.values(data.extra).flat().length -
+                    data.history.length -
                     s.saved.length -
                     s.stars.length -
                     s.cards.length -
-                    s.history.length -
-                    Object.values(s.extra).flat().length;
+                    s.history.length;
                   set(data);
                   toast(count + " records added. Folders merged.");
                 } catch {
@@ -2778,7 +2715,7 @@ export default function Locker() {
                 onClick={() =>
                   download(
                     new Blob(
-                      [JSON.stringify({ version: "locker-studio-1", ...s })],
+                      [JSON.stringify({ version: "locker-studio-1", style: live.style, ...s })],
                       { type: "application/json" },
                     ),
                     "locker-backup.json",
@@ -2792,8 +2729,6 @@ export default function Locker() {
 
             <div className="tools">
               <a href="/security">Security</a>
-              <a href="/results">Discovery history</a>
-              <a href="/scanner">Scanner</a>
               <a href="/connection">Account connection</a>
             </div>
             <form method="post" action="/logout">
@@ -2807,12 +2742,6 @@ export default function Locker() {
   return (
     <MotionConfig reducedMotion="user">
       <style>{qualityCss}</style>
-      {page !== "Vault" && ["running", "paused"].includes(discovery.phase) && (
-        <button className="scan-track" onClick={() => go("Vault")}>
-          Discovery · {discovery.phase} {discovery.stats.checked}/
-          {discovery.stats.total}
-        </button>
-      )}
       {peek.bubble}
       <header>
         <div className="wrap mast">
@@ -2926,7 +2855,6 @@ export default function Locker() {
             s={s}
             next={next}
             all={all}
-            scan={discovery}
             go={go}
             packs={packs}
             choose={choose}

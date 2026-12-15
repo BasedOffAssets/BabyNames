@@ -101,7 +101,7 @@ test("Daily styling uses personal pieces, stays stable and refreshes with the da
   };
   const base = { ...initial, hair: 50, footwear: 468 };
   const looks = (date, p = prefs) =>
-    dailyPicks(date, p, wardrobe, base, "#ccff00", { hat: [2] });
+    dailyPicks(date, p, wardrobe, base, "#ccff00");
   const today = looks("2026-12-14");
   assert.deepEqual(today, looks("2026-12-14"));
   assert.equal(new Set(today.map((l) => canon(l.v))).size, 5);
@@ -109,7 +109,7 @@ test("Daily styling uses personal pieces, stays stable and refreshes with the da
   assert.equal(today[0].color, "#ccff00");
   assert.equal(today[1].v.bottom, 683);
   assert.equal(today[2].v.footwear, 745);
-  assert.equal(today[3].v.hat, 2);
+  assert.equal(today[3].reason, "Daily mix");
   assert.notDeepEqual(
     today.map((l) => l.v),
     looks("2026-12-15").map((l) => l.v),
@@ -120,4 +120,12 @@ test("Daily styling uses personal pieces, stays stable and refreshes with the da
     ),
   );
   assert.ok(looks("2026-12-14", store).length > 1);
+});
+
+test("Backups stay with the matching style and raw catalogue dumps are ignored", () => {
+  const {importData} = api.exports;
+  const data = {version:"locker-studio-1", style:"1-5", stars:["top:61"], folders:[null]};
+  assert.deepEqual(importData(data, store).stars, ["top:61"]);
+  assert.throws(() => importData({...data, style:"2-5"},store), /Different avatar/);
+  assert.throws(() => importData({rows:[{category:"top",id:123}]}, store), /No compatible/);
 });

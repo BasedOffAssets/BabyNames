@@ -3,7 +3,7 @@ import {
   Columns3,
   BookOpen,
   Layers,
-  Scan,
+  ImagePlus,
   Landmark,
   Clapperboard,
   Shirt,
@@ -64,7 +64,7 @@ const icons = [
   Columns3,
   BookOpen,
   Layers,
-  Scan,
+  ImagePlus,
   Landmark,
   Clapperboard,
   Shirt,
@@ -1298,12 +1298,16 @@ export function Workshop({
   const undo = ref([]),
     redo = ref([]),
     last = ref(0);
+  function remember() {
+    undo.current.push({ doc, page });
+    if (undo.current.length > 25) undo.current.shift();
+    redo.current = [];
+    last.current = -Infinity;
+    mark(true);
+  }
   function patch(data) {
     const now = performance.now();
-    if (!undo.current.length || now - last.current > 350) {
-      undo.current.push(doc);
-      if (undo.current.length > 25) undo.current.shift();
-    }
+    if (!undo.current.length || now - last.current > 350) remember();
     last.current = now;
     redo.current = [];
     mark(true);
@@ -1311,17 +1315,26 @@ export function Workshop({
   }
   function step(from, to) {
     if (!from.current.length) return;
-    to.current.push(doc);
+    to.current.push({ doc, page });
     const next = from.current.pop();
-    set(next);
-    num(Math.min(page, next.length - 1));
+    set(next.doc);
+    num(next.page);
     mark(true);
-    last.current = 0;
+    last.current = -Infinity;
   }
   function resetHistory() {
     undo.current = [];
     redo.current = [];
   }
+  effect(() => {
+    if (!dirty) return;
+    const guard = (event) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", guard);
+    return () => window.removeEventListener("beforeunload", guard);
+  }, [dirty]);
   function leave() {
     return !dirty || confirm("Leave without saving your latest changes?");
   }
@@ -1371,7 +1384,12 @@ export function Workshop({
       })
       .then((d) => {
         if (!live) return;
-        const pages = d || (initial ? [] : [fresh(name, list)]);
+        const pages = Array.isArray(d) && d.length ? d : (initial ? [] : [fresh(name, list)]);
+        if (initial && pages.length >= 16) {
+          notify("Magazine full. Remove a page and save before adding another photo.");
+          set(pages);
+          return;
+        }
         if (initial) {
           pages.push({
             ...fresh(name, list),
@@ -1493,7 +1511,7 @@ export function Workshop({
                   <button
                     key={i}
                     aria-pressed={page === i}
-                    onClick={() => num(i)}
+                    onClick={() => { last.current = -Infinity; num(i); }}
                   >
                     P.{i + 1}
                   </button>
@@ -1501,7 +1519,7 @@ export function Workshop({
                 <button
                   disabled={doc.length >= 16}
                   onClick={() => {
-                    resetHistory();
+                    remember();
                     set([
                       ...doc,
                       {
@@ -1519,7 +1537,7 @@ export function Workshop({
                 {doc.length > 1 && (
                   <button
                     onClick={() => {
-                      resetHistory();
+                      remember();
                       set(
                         doc
                           .filter((_, i) => i !== page)

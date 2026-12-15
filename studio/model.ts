@@ -78,6 +78,7 @@ for (const [k, v] of Object.entries(refs))
     ];
 for (const tag of Object.keys(forStyle(live.gender, live.version))) {
   const [k, id] = tag.split(":");
+  catalog[k] ||= [];
   if (!catalog[k].includes(+id)) catalog[k].push(+id);
 }
 for (const key of ["outerwear", "sock"]) catalog[key].push(-1);
@@ -231,6 +232,8 @@ export const initial: Store = {
   sound: false,
 };
 export function importData(raw: any, s: Store): Store {
+  if (raw?.version === "locker-studio-1" && raw.style && raw.style !== live.style)
+    throw Error("Different avatar style");
   const result = structuredClone(s);
   const items = (arr: any) =>
     Array.isArray(arr)
@@ -253,6 +256,7 @@ export function importData(raw: any, s: Store): Store {
           name,
           ids,
         }))) {
+      if (!f || !Array.isArray(f.ids)) continue;
       const name = String(f.name || "Imported").slice(0, 40);
       if (Object.hasOwn(Object.prototype, name)) continue;
       result.folders[name] = [
@@ -288,25 +292,6 @@ export function importData(raw: any, s: Store): Store {
           });
       } catch {}
     }
-  }
-  const records = Array.isArray(raw) ? raw : raw.rows || [];
-  for (const r of [
-    ...records,
-    ...Object.entries(raw.extra || {}).flatMap(([category, ids]) =>
-      Array.isArray(ids) ? ids.map((id) => ({ category, id })) : [],
-    ),
-  ]) {
-    const k = r?.category || r?.key;
-    if (
-      !Object.hasOwn(catalog, k) ||
-      !Number.isSafeInteger(r.id) ||
-      r.id < 1 ||
-      r.id > 16777215
-    )
-      continue;
-    recognised = true;
-    if (!catalog[k].includes(r.id) && !(result.extra[k] ||= []).includes(r.id))
-      result.extra[k].push(r.id);
   }
   if (!recognised) throw Error("No compatible records");
   return result;

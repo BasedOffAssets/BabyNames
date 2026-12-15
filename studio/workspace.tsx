@@ -13,7 +13,6 @@ const commands = [
   "Colour",
   "Wanted",
   "Museum",
-  "Timeline",
   "Compare",
   "Camera",
   "Versions",
@@ -27,7 +26,6 @@ const commands = [
   "Binder",
   "Grading",
   "Awards",
-  "Scan",
 ];
 const caption = (t: string) => {
   const [k, n] = t.split(":");
@@ -267,7 +265,7 @@ function Sheet({
 const toolMap: Record<string, string[]> = {
   Home: ["What's new", "Profile", "Motion"],
   Wardrobe: ["Colour", "Compare", "Versions", "Favourites"],
-  Vault: ["Lens", "Wanted", "Museum", "Timeline", "Favourites"],
+  Vault: ["Lens", "Wanted", "Museum", "Favourites"],
   Collection: ["Packs", "Binder", "Grading", "Awards", "Folders", "Favourites"],
   Studio: ["Compare", "Versions"],
 };
@@ -279,7 +277,6 @@ export function Space({
   s,
   next,
   all,
-  scan,
   go,
   packs,
   choose,
@@ -304,8 +301,7 @@ export function Space({
     [shot, photo] = useState("");
   const [offsetForNext, advance] = useState(0);
   const [folder, group] = useState(""),
-    [wipe, slide] = useState(50),
-    [timeline, point] = useState(0);
+    [wipe, slide] = useState(50);
   const ref = useRef<HTMLImageElement>(null),
     focal = useRef<HTMLImageElement>(null),
     token = useRef(0),
@@ -363,9 +359,9 @@ export function Space({
       packs(name === "Binder", name);
       return;
     }
-    if (pages.includes(name) || name === "Scan") {
+    if (pages.includes(name)) {
       show("");
-      go(name === "Scan" ? "Vault" : name);
+      go(name);
       return;
     }
     if (name === "Save fit") {
@@ -488,17 +484,6 @@ export function Space({
       ))}
     </select>
   );
-  const recent =
-    screen === "Timeline"
-      ? [
-          ...new Set<string>([
-            ...scan.history.flatMap((h: any) => h.sample || []),
-            ...Object.entries(scan.indexed)
-              .flatMap(([k, ids]: any) => ids.map((id: number) => k + ":" + id))
-              .reverse(),
-          ]),
-        ]
-      : [];
   async function find(kind: string, offset = 0) {
     const seq = ++token.current;
     working(true);
@@ -611,63 +596,6 @@ export function Space({
     </label>
   );
   const folderID = (s.folders[folder] && folder) || Object.keys(s.folders)[0];
-  const opened =
-      screen === "Timeline" ? read("locker.editions.1." + h.style, []) : [],
-    dates =
-      screen === "Timeline"
-        ? Object.values(
-            read("locker.editions.1." + h.style + ".room", {}).dates || {},
-          )
-            .map(Number)
-            .sort((a, b) => a - b)
-        : [];
-  const days =
-    dates.length > 1
-      ? Math.ceil(
-          ((76 - opened.length) * (dates[dates.length - 1] - dates[0])) /
-            86400000 /
-            (dates.length - 1),
-        )
-      : 0;
-  const past = scan.history[timeline];
-  const running = useRef(false);
-  useEffect(() => {
-    if (scan.phase === "running") running.current = true;
-    if (scan.phase === "done" && running.current) {
-      running.current = false;
-      patch({
-        notice:
-          "Discovery finished · " +
-          scan.stats.count +
-          " new · " +
-          scan.history[0]?.date,
-      });
-      if (p.enabled) cue("notice", 0, s.sound, p.buzz, p.tone, "");
-      if (
-        p.alerts &&
-        document.hidden &&
-        "Notification" in window &&
-        Notification.permission === "granted"
-      ) {
-        const body = "Scan finished · " + scan.stats.count + " new items";
-        const fallback = () => {
-          try {
-            new Notification("Locker", { body, tag: "locker-scan" });
-          } catch {}
-        };
-        if ("serviceWorker" in navigator)
-          navigator.serviceWorker
-            .getRegistration()
-            .then((r) =>
-              r
-                ? r.showNotification("Locker", { body, tag: "locker-scan" })
-                : fallback(),
-            )
-            .catch(fallback);
-        else fallback();
-      }
-    }
-  }, [scan.phase]);
   function content() {
     switch (screen) {
       case "Commands":
@@ -978,41 +906,6 @@ export function Space({
         ) : (
           <p>Create your first folder in Discover.</p>
         );
-      case "Timeline":
-        return (
-          <>
-            <p>
-              {opened.length * 10} / 760 prints ·{" "}
-              {opened.length === 76
-                ? "Complete"
-                : days && dates[dates.length - 1] - dates[0] > 86400000
-                  ? "About " + days + " days remaining at your current pace"
-                  : "Forecast needs discoveries on different days"}
-            </p>
-            {past ? (
-              <>
-                <label>
-                  Scan {timeline + 1}
-                  <input
-                    type="range"
-                    min="0"
-                    max={scan.history.length - 1}
-                    value={timeline}
-                    onChange={(e) => point(+e.target.value)}
-                  />
-                </label>
-                <h3>{past.date}</h3>
-                <p>
-                  {past.unique} unique · {past.count} new
-                </p>
-              </>
-            ) : (
-              <p>Run Discovery to begin your timeline.</p>
-            )}
-            {past?.sample && <h3>From this scan · up to 24 items</h3>}
-            {rows(past?.sample || recent)}
-          </>
-        );
       case "Profile":
         return (
           <>
@@ -1074,8 +967,7 @@ export function Space({
             <h3>Discover</h3>
             <p>
               Search by dominant colour or compare a screenshot against known
-              pieces in Lens. Your discovery timeline keeps samples from recent
-              scans.
+              pieces in Lens.
             </p>
             <h3>Make it yours</h3>
             <p>
@@ -1132,34 +1024,8 @@ export function Space({
                 Vibration {p.buzz ? "on" : "off"}
               </button>
             </div>
-            <button
-              aria-pressed={!!p.alerts}
-              onClick={async () => {
-                if (p.alerts) {
-                  patch({ alerts: false });
-                  return;
-                }
-                if (!("Notification" in window))
-                  return notify(
-                    "Browser alerts unavailable. Results stay in Locker.",
-                  );
-                try {
-                  if ((await Notification.requestPermission()) === "granted")
-                    patch({ alerts: true });
-                  else notify("Notifications are off in browser settings.");
-                } catch {
-                  notify("Alerts unavailable here.");
-                }
-              }}
-            >
-              Background scan alerts · {p.alerts ? "On" : "Off"}
-            </button>
-            <p>
-              Keep this tab open while a scan runs. Results stay visible in
-              Locker until dismissed.
-            </p>
             <label>
-              Notification tone
+              Action sound
               <select
                 value={p.tone}
                 onChange={(e) => patch({ tone: +e.target.value })}
@@ -1203,12 +1069,6 @@ export function Space({
         <>
           <div className="lx-strip" key={page}>
             {page !== "Home" && buttons([...(toolMap[page] || []), "Commands"])}
-            {p.notice && (
-              <div className="lx-row" role="status">
-                <button onClick={() => open("Timeline")}>{p.notice}</button>
-                <button onClick={() => patch({ notice: "" })}>Dismiss</button>
-              </div>
-            )}
           </div>
           {page === "Wardrobe" && p.hand && (
             <div className="row7">

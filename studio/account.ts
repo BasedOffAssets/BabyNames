@@ -10,7 +10,6 @@ type Account = {
   prints?: Print[];
   collection: import("./sync").RecordState | null;
   saved: boolean;
-  discoveries: Record<string, number[]>;
   current: Fit;
   gender: number;
   version: number;
@@ -20,7 +19,6 @@ type Account = {
   looks: Look[];
   catalog: Record<string, number[]>;
   extra: Record<string, number[]>;
-  badges: Record<string, string[]>;
   notices: string[];
 };
 export const live: Account = JSON.parse(

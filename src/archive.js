@@ -3,24 +3,9 @@ const fs=require('node:fs');
 const path=require('node:path');
 const crypto=require('node:crypto');
 const sec=require('./security');
-const store=require('./store');
-const scanner=require('./scanner');
-const catalog=require('./catalog.json');
 const dir=process.env.DATA_DIR||'/data';
 const filename=path.join(dir,'wardrobe-history.json');
 const purpose='cosmetic-history-v1';
-const styleIndex=new Map();
-for(const [style,fields] of Object.entries(catalog)){
-  for(const [key,ids] of Object.entries(fields)){
-    if(!scanner.item(key))continue;
-    for(const id of ids){
-      if(id<0)continue;
-      const tag=scanner.pair(key,id);
-      if(!styleIndex.has(tag))styleIndex.set(tag,{key,id,styles:[]});
-      styleIndex.get(tag).styles.push(style);
-    }
-  }
-}
 function read(){
   try{return sec.unseal(JSON.parse(fs.readFileSync(filename,'utf8')),purpose);}
   catch(err){if(err.code==='ENOENT')return {entries:[],events:[]};throw err;}
@@ -60,7 +45,7 @@ function checkpoint(){
   const target=path.join(dir,'collection-day-'+now.getUTCDay()+'.json');
   if(fs.existsSync(target)&&fs.statSync(target).mtime.toISOString().slice(0,10)===now.toISOString().slice(0,10))return;
   const data={};
-  for(const name of ['studio-collection.json','looks.json','seen-ids.json','scan-results.json','wardrobe-history.json']){
+  for(const name of ['studio-collection.json','looks.json','seen-ids.json','wardrobe-history.json']){
     const file=path.join(dir,name);
     if(fs.existsSync(file))data[name]=JSON.parse(fs.readFileSync(file,'utf8'));
   }
@@ -78,7 +63,7 @@ function schedule(server){
 }
 function report(){
   const history=read();
-  history.storage=Object.fromEntries(['wardrobe-history.json','scan-results.json','looks.json','seen-ids.json'].map(name=>{
+  history.storage=Object.fromEntries(['wardrobe-history.json','looks.json','seen-ids.json'].map(name=>{
     try{return [name,fs.statSync(path.join(dir,name)).size];}catch{return [name,0];}
   }));
   history.checkpoints=[];
@@ -93,24 +78,6 @@ function report(){
   history.uptime=Math.round(process.uptime());
   return history;
 }
-function database(){
-  const data=scanner.load();
-  const rows=new Map(styleIndex);
-  const add=(key,id,obj)=>{
-    if(!scanner.item(key)||!Number.isSafeInteger(id)||id<0)return;
-    const tag=scanner.pair(key,id);
-    rows.set(tag,{...rows.get(tag),key,id,...obj});
-  };
-  for(const row of data.rows)add(row.key,row.id,row);
-  for(const [key,ids] of Object.entries(store.seen()))for(const id of ids)add(key,id,{worn:true});
-  for(const [tag,h] of Object.entries(data.history||{})){
-    const [key,value]=tag.split(':');add(key,Number(value),h);
-  }
-  for(const [tag,info] of Object.entries(data.details||{})){
-    if(rows.has(tag))rows.set(tag,{...rows.get(tag),...info});
-  }
-  return [...rows.values()];
-}
 let busy=false;
 async function change(token,changes,source,stillCurrent,api){
   if(busy)throw Error('Another change is in progress');
@@ -123,13 +90,10 @@ async function change(token,changes,source,stillCurrent,api){
     const result=await api.saveAvatar(payload,token);
     await new Promise(resolve=>setTimeout(resolve,1500));
     const after=(await api.fetchAvatar(token)).option_ids;
-    if(stillCurrent()&&avatar.style===5){
-      try{require('./clothing').confirm(changes,after);}catch{console.error('Clothing confirmation unavailable');}
-    }
     const missed=Object.keys(changes).filter(k=>after[k]!==changes[k]);
     audit(source+(missed.length?' · partial update':' · confirmed update'));
     return {result,after};
   }catch(err){audit(source+' · update not confirmed');throw err;}
   finally{busy=false;}
 }
-module.exports={checkpoint,schedule,snapshot,pin,report,database,change,audit};
+module.exports={checkpoint,schedule,snapshot,pin,report,change,audit};

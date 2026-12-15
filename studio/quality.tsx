@@ -58,8 +58,6 @@ export function Health({status,styleID,reset}:{status:string;styleID:string;rese
    const start=performance.now();let n=0;
    while(performance.now()-start<480){await new Promise(resolve=>requestAnimationFrame(resolve));n++}
    readings.push(Math.round(1000*n/(performance.now()-start))+" FPS sampled");
-   const history=JSON.parse(localStorage.getItem("locker.discovery.v1."+styleID)||"null");
-   readings.push(history?.last?"Last scan "+history.last:"No completed scans on this device");
    readings.push(localStorage.getItem("locker.editions.1."+styleID+".auto")||"No automatic binder backup recorded");
    report(readings)
   }catch{report(["Storage unavailable"])}finally{setBusy(false)}
@@ -68,7 +66,7 @@ export function Health({status,styleID,reset}:{status:string;styleID:string;rese
  <div className="tools"><button disabled={busy} onClick={check}>{busy?"Testing…":"Run diagnostics"}</button>
  <button onClick={()=>{window.dispatchEvent(new Event("locker-retry"));report(["Requested another preview attempt"])}}>Retry previews</button>
  <button onClick={()=>{window.dispatchEvent(new Event("locker-clear"));report(["Cleared in-memory thumbnails"])}}>Clear image cache</button>
- <button onClick={reset}>Repair local index</button></div>
+ <button onClick={reset}>Restore hidden previews</button></div>
  <div role="status">{info.map(t=><p key={t}>{t}</p>)}</div></details>
 }
 export const qualityCss=`
@@ -77,7 +75,6 @@ export const qualityCss=`
 .quality-controls button[aria-pressed=true]{background:#cbff40;color:#121212}
 .health summary,.rescue summary{padding:14px 0;cursor:pointer;font-weight:800}
 .health p{margin:4px auto;font-size:13px}
-.scan-track{position:fixed;right:12px;bottom:calc(90px + env(safe-area-inset-bottom));z-index:40;background:#cbff40;color:#111;padding:12px;border-radius:22px;font-weight:800}
 .art.loading{background:linear-gradient(115deg,#8881,#aaa4,#8881);background-size:200% 100%;animation:loadShine 1.5s infinite}
 @keyframes loadShine{to{background-position:200% 0}}
 html[data-speed=low] .art,html[data-speed=low] .dots{animation:none!important;filter:none!important}
@@ -87,7 +84,7 @@ html[data-density="3"] .items{grid-template-columns:repeat(3,minmax(0,1fr))!impo
 html[data-density="4"] .items{grid-template-columns:repeat(4,minmax(0,1fr))!important}
 html[data-density="4"] .items .tile{min-width:0;overflow:hidden}
 html[data-density="4"] .pick strong{font-size:11px;overflow-wrap:anywhere}
-.sheet input,.controls input,.discover-run input,select{font-size:16px!important;max-width:100%}
+.sheet input,.controls input,select{font-size:16px!important;max-width:100%}
 .sheet{padding-bottom:max(24px,env(safe-area-inset-bottom))!important;overscroll-behavior:contain}
 .mast nav{border-radius:22px 22px 0 0;box-shadow:0 -6px 22px #0002}
 .mast nav button,.tools button,.tabs button{min-height:44px;touch-action:manipulation}

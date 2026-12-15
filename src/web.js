@@ -19,13 +19,6 @@ const esc = (s) =>
   );
 const sha = (s) => crypto.createHash("sha256").update(s).digest();
 const same = (a, b) => crypto.timingSafeEqual(sha(a), sha(b));
-const date = (ms) =>
-  new Date(ms).toLocaleString("en-GB", {
-    timeZone: "Europe/London",
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
-
 const archive = require("./archive");
 const studio = require("./private-studio");
 const dailyArt=require("./daily-art");
@@ -48,338 +41,14 @@ const note = (message) =>
 
 const page = (
   body,
-  { narrow = false, action = "" } = {},
+  { narrow = false } = {},
 ) => `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect%20width%3D%2240%22%20height%3D%2240%22%20rx%3D%2213%22%20fill%3D%22%23ffed24%22/%3E%3Cpath%20d%3D%22M12%2018v-4a8%208%200%200116%200v4%22%20stroke%3D%22%23101010%22%20fill%3D%22none%22%20stroke-width%3D%223.5%22/%3E%3Crect%20x%3D%227%22%20y%3D%2216%22%20width%3D%2226%22%20height%3D%2218%22%20rx%3D%227%22%20fill%3D%22%23101010%22/%3E%3Cpath%20d%3D%22M15%2022v5m10-5v5%22%20stroke%3D%22%23ffed24%22%20stroke-width%3D%224%22%20stroke-linecap%3D%22round%22/%3E%3C/svg%3E"><title>Locker · Bitmoji studio</title><meta name="description" content="A private panel for changing the item IDs on your own Bitmoji.">
 <meta name="theme-color" content="#101011"><style>${CSS}</style></head><body>
-<header class="top"><div class="top-in"><h1><svg width="37" height="37" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="13" fill="currentColor"/><path d="M12 18v-4a8 8 0 0116 0v4" stroke="#101010" fill="none" stroke-width="3.5"/><rect x="7" y="16" width="26" height="18" rx="7" fill="#101010"/><path d="M15 22v5m10-5v5" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>Locker</h1><span class="brand">Avatar studio</span>${action}</div></header>
+<header class="top"><div class="top-in"><h1><svg width="37" height="37" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="13" fill="currentColor"/><path d="M12 18v-4a8 8 0 0116 0v4" stroke="#101010" fill="none" stroke-width="3.5"/><rect x="7" y="16" width="26" height="18" rx="7" fill="#101010"/><path d="M15 22v5m10-5v5" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>Locker</h1><span class="brand">Avatar studio</span></div></header>
 <main${narrow ? ' class="narrow"' : ""}>
 ${body}</main></body></html>`;
-const scanner = require("./scanner");
-const clothing = require("./clothing");
-function clothingPage(query) {
-  const rows = Object.values(clothing.display(clothing.read()));
-  const paused = scanner.load().paused;
-  const filters = {
-    all: () => true,
-    new: (r) =>
-      !r.starter &&
-      r.preview &&
-      Date.now() - Date.parse(r.preview) < 7 * 86400000,
-    ready: (r) => r.preview,
-    pending: (r) => !r.preview && !r.error,
-    retry: (r) => r.error,
-    similar: (r) => r.similar,
-    saved: (r) => r.saved,
-  };
-  const mode = Object.hasOwn(filters, query.get("view"))
-    ? query.get("view")
-    : "all";
-  const list = rows
-    .filter(filters[mode])
-    .sort(
-      (a, b) =>
-        b.first.localeCompare(a.first) ||
-        Number(!!a.starter) - Number(!!b.starter),
-    );
-  const pages = Math.max(1, Math.ceil(list.length / 36));
-  const n = Math.min(pages, Math.max(1, parseInt(query.get("p"), 10) || 1));
-  const pager = (p) => "/clothing?view=" + mode + "&amp;p=" + p;
-  const tabs = Object.entries({
-    all: "All",
-    new: "New this week",
-    ready: "Preview verified",
-    pending: "Queued",
-    retry: "Retry later",
-    similar: "Lookalikes",
-    saved: "Save confirmed",
-  })
-    .map(
-      ([k, v]) =>
-        '<a class="filter" aria-current="' +
-        (mode === k ? "page" : "false") +
-        '" href="/clothing?view=' +
-        k +
-        '">' +
-        v +
-        " " +
-        rows.filter(filters[k]).length +
-        "</a>",
-    )
-    .join("");
-  const cards = list
-    .slice(36 * (n - 1), 36 * n)
-    .map((r) => {
-      const badges = [
-        r.preview ? "Preview verified" : r.error ? "Retry later" : "Queued",
-        r.worn ? "Previously worn" : "",
-        r.saved ? "Save confirmed" : "",
-      ].filter(Boolean);
-      return (
-        "<article>" +
-        (r.preview
-          ? '<img loading="lazy" alt="" src="' +
-            esc(clothing.url(r.key, r.id)) +
-            '">'
-          : "") +
-        "<h3>" +
-        esc(r.key) +
-        " #" +
-        r.id +
-        '</h3><div class="proofs">' +
-        badges.map((b) => "<span>" + b + "</span>").join("") +
-        "</div>" +
-        "<p>" +
-        esc(r.sources.join(" · ")) +
-        " · " +
-        esc(r.first) +
-        "</p>" +
-        (r.similar
-          ? "<p>Matches #" + r.similar + " on the sample avatar.</p>"
-          : "") +
-        (r.error
-          ? "<p>" + esc(r.error) + " · queued for another check</p>"
-          : "") +
-        (r.preview
-          ? '<a href="/studio#try=' + r.key + ":" + r.id + '">Try on ↗</a>'
-          : "") +
-        "</article>"
-      );
-    })
-    .join("");
-  return page(
-    '<nav><a href="/">Wardrobe</a><a href="/scanner">Scanner</a></nav><div class="serviceMark">Style 5</div><h2>Clothing discovery</h2>' +
-      '<p class="sub intro">' +
-      (paused
-        ? "Automatic checks paused. "
-        : "Checks run in small batches every two minutes. ") +
-      "Previews use a sample avatar. A matching image can hide differences. Only a save read back from Bitmoji earns Save confirmed.</p>" +
-      '<form method="post" action="/clothing"><button class="primary">Check next batch</button> <a href="/scanner">Import appearances ↗</a></form>' +
-      '<div class="chips">' +
-      tabs +
-      '</div><p role="status">' +
-      (query.has("check")
-        ? "Check requested. Refresh for updated results. "
-        : "") +
-      list.length +
-      " pieces · Page " +
-      n +
-      " of " +
-      pages +
-      ' · <a href="' +
-      pager(n) +
-      '">Refresh</a></p>' +
-      '<div class="pieceReport">' +
-      (cards || "<p>No matching pieces yet.</p>") +
-      '</div><div class="pager">' +
-      (n > 1 ? '<a href="' + pager(n - 1) + '">Previous</a>' : "") +
-      (n < pages ? '<a href="' + pager(n + 1) + '">Next</a>' : "") +
-      "</div>",
-  );
-}
-const scanLink =
-  (studio.available
-    ? '<a style="margin-left:auto" href="/studio">Locker 2.0 ↗</a>'
-    : "") +
-  '<a href="/scanner" style="margin-left:auto;padding:12px 4px">Scanner</a>';
-const scanErrors = [];
-function scanPage(store, results, query, message = "", avatar) {
-  const state = scanner.load();
-  const rows = [...state.rows].reverse();
-  const mode = query.get("view") || "";
-  const selected = query.get("category") || "";
-  const keys = [...new Set([...scanner.categories, ...rows.map((r) => r.key)])]
-    .filter(scanner.item)
-    .sort();
-  const options =
-    '<option value="">All categories</option>' +
-    keys
-      .map(
-        (k) =>
-          "<option " +
-          (selected === k ? "selected" : "") +
-          ' value="' +
-          k +
-          '">' +
-          k.replace(/_/g, " ") +
-          "</option>",
-      )
-      .join("");
-  const menu =
-    '<nav><a href="/">Wardrobe</a><a href="/clothing">Clothing</a><a href="/scanner">Scan</a><a href="/results">Results (' +
-    rows.length +
-    ")</a></nav>";
-  const log =
-    "<details><summary>Debug log</summary>" +
-    [...scanErrors, ...state.logs]
-      .sort()
-      .reverse()
-      .slice(0, 20)
-      .map(
-        (l) =>
-          '<p style="padding:10px 0;overflow-wrap:anywhere">' + esc(l) + "</p>",
-      )
-      .join("") +
-    "</details>";
-  if (!results)
-    return page(
-      menu +
-        note(message) +
-        `
-    <div class="serviceMark">Discovery</div><h2>Catalogue scan</h2><div id="metrics"></div>
-    <p class="sub intro">Search the public Bitmoji catalogue or paste a list below. Only listed IDs are checked. Matches are unverified.</p>
-    <form method="post" action="/scanner">
-    <div class="grid"><div><label for="from">Start ID</label><input name="from" id="from" type="number" required min="0" value="1"></div>
-    <div><label for="to">End ID</label><input name="to" id="to" type="number" min="0" placeholder="No limit"></div></div>
-    <label for="scope">Category</label><select style="width:100%;max-width:none" name="category" id="scope">${options}</select>
-    <label for="year">Source</label>
-    <select id="year" name="year" style="width:100%;max-width:none"><option value="">Live public catalogue</option>
-    ${Array.from(
-      { length: new Date().getUTCFullYear() - 2017 },
-      (_, i) =>
-        '<option value="' +
-        (2018 + i) +
-        '">Wayback · ' +
-        (2018 + i) +
-        "</option>",
-    )
-      .reverse()
-      .join("")}</select>
-    <details><summary>Import community JSON or CSV instead</summary>
-    <p class="sub">Paste an appearance with option_ids, a JSON list or two-column CSV with a category,id header. Pasted data overrides the source. JSON records can include category, id, title, collection, colour, sourceURL, limitedSource, unavailableSource and checked (YYYY-MM-DD). Cite public HTTPS sources for release claims. Import only trusted public lists.</p>
-    <label for="json">Category map or array of item records · 1 MB encoded request limit</label>
-    <textarea id="json" name="json" rows="5" style="width:100%;padding:12px;background:#191919;color:white" placeholder='{"hat":[123],"hair":[456]}'></textarea></details>
-    <button class="primary">Start Scan</button></form>
-    <p class="sub intro">The live list is checked daily and one archive year weekly, when available. Last live check: ${esc(state.checked || "pending")}. Clothing goes through preview checks before appearing on your next wardrobe load. Your avatar stays unchanged.</p>` +
-        log,
-      { action: scanLink },
-    );
-  const list = rows.filter((r) => {
-    if (selected && r.key !== selected) return false;
-    const h = state.history?.[scanner.pair(r.key, r.id)];
-    if (mode === "missing") return h?.missing;
-    if (mode === "archive") return h?.archive || r.source === "Archive";
-    if (mode === "recent")
-      return r.added && Date.now() - Date.parse(r.added) < 30 * 86400000;
-    if (mode === "import") return r.source === "Import";
-    return true;
-  });
-  const pages = Math.max(1, Math.ceil(list.length / 60));
-  const n = Math.min(pages, Math.max(1, parseInt(query.get("p"), 10) || 1));
-  const url =
-    "/results?category=" +
-    encodeURIComponent(selected) +
-    "&amp;view=" +
-    encodeURIComponent(mode) +
-    "&amp;p=";
-  const cards = list
-    .slice((n - 1) * 60, n * 60)
-    .map((r) => {
-      const h = state.history?.[scanner.pair(r.key, r.id)];
-      let status = "Unverified";
-      if (h?.missing) status = "Missing since " + h.missing;
-      else if (h?.live) status = "Listed";
-      else if (h?.archive) status = "Historical";
-      if (clothing.keys.includes(r.key))
-        return (
-          '<li class="tile"><h3>' +
-          esc(r.key) +
-          " #" +
-          r.id +
-          "</h3><p>" +
-          esc(r.source) +
-          " · " +
-          esc(r.added) +
-          '</p><a href="/clothing">Check status ↗</a></li>'
-        );
-      const photo = avatar
-        ? '<img loading="lazy" alt="Preview unavailable" src="' +
-          esc(
-            previewUrl({
-              ...avatar,
-              option_ids: { ...avatar.option_ids, [r.key]: r.id },
-            }),
-          ) +
-          '">'
-        : "";
-      return (
-        '<li class="tile">' +
-        photo +
-        '<span class="sub">' +
-        esc(r.key) +
-        "</span><h3>#" +
-        r.id +
-        "</h3>" +
-        esc(r.source) +
-        "<p>" +
-        esc(status) +
-        "</p>" +
-        (h
-          ? '<p class="sub">First seen ' +
-            esc(h.first) +
-            "<br>Last seen " +
-            esc(h.last) +
-            "</p>"
-          : r.added
-            ? "<p>Added " + esc(r.added) + "</p>"
-            : "") +
-        '<a style="display:block;padding:12px 0;text-decoration:underline" href="/studio#try=' +
-        r.key +
-        ":" +
-        r.id +
-        '">Try on ↗</a></li>'
-      );
-    })
-    .join("");
-  return page(
-    menu +
-      '<div class="serviceMark">Collection</div><h2>Saved IDs</h2><p class="sub intro">Dates reflect observed listings. Missing means absent from a later catalogue check. Rarity and wearability are unverified.</p>' +
-      '<div class="chips">' +
-      Object.entries({
-        all: "All",
-        recent: "Last 30 days",
-        archive: "Archived",
-        missing: "Missing",
-        import: "Community",
-      })
-        .map(
-          ([value, title]) =>
-            '<a class="filter" aria-current="' +
-            ((mode || "all") === value) +
-            '" href="/results?view=' +
-            value +
-            "&amp;category=" +
-            encodeURIComponent(selected) +
-            '">' +
-            title +
-            "</a>",
-        )
-        .join("") +
-      "</div>" +
-      '<form class="name-row" method="get" action="/results"><input type="hidden" name="view" value="' +
-      esc(mode) +
-      '"><select aria-label="Category" name="category">' +
-      options +
-      "</select><button>Filter</button></form>" +
-      '<p class="intro">' +
-      list.length +
-      ' results</p><ul class="tiles">' +
-      cards +
-      "</ul>" +
-      '<div class="pager">' +
-      (n > 1 ? '<a href="' + url + (n - 1) + '">Previous</a>' : "") +
-      "<span>" +
-      n +
-      " / " +
-      pages +
-      "</span>" +
-      (n < pages ? '<a href="' + url + (n + 1) + '">Next</a>' : "") +
-      "</div>" +
-      log,
-    { action: scanLink },
-  );
-}
-
+class FormTooLarge extends Error {}
 const entryArt = fs.readFileSync(
   path.join(__dirname, "../studio/mark.svg"),
   "utf8",
@@ -453,7 +122,7 @@ function startWeb({ password, port, state, persist, store }) {
       sessions.delete(id);
       return null;
     }
-    if (req.url !== "/collection") value.active = now;
+    value.active = now;
     return value;
   }
   const signedIn = (req) => Boolean(session(req));
@@ -517,7 +186,7 @@ function startWeb({ password, port, state, persist, store }) {
           new Date(v.active).toISOString().slice(0, 16).replace("T", " ") +
           " UTC</span>" +
           (req && sessionId(req) === id
-            ? "This session"
+            ? " · This session"
             : '<form method="post" action="/security/revoke"><input type="hidden" name="ref" value="' +
               v.ref +
               '"><button>Sign out</button></form>') +
@@ -567,7 +236,7 @@ function startWeb({ password, port, state, persist, store }) {
         (dial.enabled()?'<form method="post" action="/security/dial-off">'+passwordField.replaceAll("confirm-password","dial-password")+(active?otpField.replace('for="otp"','for="dial-otp"').replace('id="otp"','id="dial-otp"'):"")+'<button>Turn off dial sign-in</button></form>':"")+
         "<h3>Active sessions</h3>" +
         devices +
-        '<label><input type="checkbox" id="erase-local"> Clear local drafts, favourites and preferences on explicit sign-out here</label>' +
+        '<p>Signing out leaves local projects and preferences on this device.</p>' +
         '<form method="post" action="/security/end"><button class="quiet">Sign out on all devices</button></form><h3>Recent security events</h3>' +
         events,
     );
@@ -697,7 +366,11 @@ function startWeb({ password, port, state, persist, store }) {
     if (!state.token) return undefined;
     try {
       const avatar = await fetchAvatar(state.token);
-      store.addSeen(avatar.option_ids); // whatever you are wearing is known to work
+      try {
+        store.addSeen(avatar.option_ids);
+      } catch {
+        console.warn("Worn history unavailable");
+      }
       return avatar;
     } catch {
       return undefined;
@@ -810,7 +483,7 @@ function startWeb({ password, port, state, persist, store }) {
         if (size <= limit) body += chunk;
         if (size > limit)
           reject(
-            new scanner.Notice(
+            new FormTooLarge(
               "Request too large. Split the input into smaller files.",
             ),
           );
@@ -845,6 +518,8 @@ function startWeb({ password, port, state, persist, store }) {
       const asset = studio.assets[path];
       return require("./static-assets").respond(req,res,asset,send);
     }
+    if (req.method === "GET" && path === "/login")
+      return send(res, 303, "", { Location: "/" });
     if (req.method === "GET" && ["/", "/studio"].includes(path)) {
       if (!signedIn(req)) return send(res, 200, loginForm());
       if (!studio.available)
@@ -910,98 +585,9 @@ function startWeb({ password, port, state, persist, store }) {
             401,
             loginForm("Sign in, then open the shield icon for Security."),
           );
-    if (req.method === "GET" && path === "/clothing") {
-      if (!signedIn(req))
-        return send(res, 401, loginForm("Sign in to view clothing."));
-      return send(
-        res,
-        200,
-        clothingPage(new URLSearchParams(req.url.split("?")[1])),
-      );
-    }
-    if (req.method === "GET" && ["/backups", "/database"].includes(path)) {
+    if (req.method === "GET" && path === "/backups") {
       if (!signedIn(req)) return send(res, 401, "");
-      let data = path === "/backups" ? archive.report() : archive.database();
-      if (path === "/database") {
-        const verified = clothing.read();
-        data = data.filter(
-          (r) =>
-            !clothing.keys.includes(r.key) ||
-            r.worn ||
-            verified[scanner.pair(r.key, r.id)]?.preview ||
-            verified[scanner.pair(r.key, r.id)]?.saved,
-        );
-      }
-      return send(res, 200, JSON.stringify(data), {
-        "Content-Type": "application/json",
-      });
-    }
-    if (req.method === "GET" && path === "/collection") {
-      if (!signedIn(req)) return send(res, 401, "");
-      const data = scanner.load();
-      const summary = {
-        latest: data.rows.slice(-8).reverse(),
-        count: data.rows.length,
-        checked: data.checked,
-        logs: data.logs,
-        paused: !!data.paused,
-        runs: data.runs || [],
-      };
-      if (req.url === "/collection?editions")
-        summary.editions = data.editions || [];
-      if (req.url === "/collection?export")
-        summary.rows = data.rows.map((row) => ({
-          ...row,
-          ...data.history?.[scanner.pair(row.key, row.id)],
-        }));
-      return send(res, 200, JSON.stringify(summary), {
-        "Content-Type": "application/json",
-      });
-    }
-    if (path === "/scanner" || path === "/results") {
-      if (!signedIn(req)) return send(res, 401, loginForm("Please sign in."));
-      const query = new URLSearchParams(req.url.split("?")[1]);
-      try {
-        if (req.method === "GET")
-          return send(
-            res,
-            200,
-            scanPage(
-              store,
-              path === "/results",
-              query,
-              "",
-              path === "/results" && state.token ? await currentAvatar() : null,
-            ),
-          );
-        if (req.method !== "POST" || path !== "/scanner")
-          return send(res, 405, page("<p>Method not allowed.</p>"));
-        const params = await readForm(req, 1000000);
-        if (!guard(req, params))
-          return send(
-            res,
-            403,
-            page('<a href="/">Session changed. Reload Locker.</a>'),
-          );
-        await scanner.run(params, store);
-        checkClothing();
-        return send(res, 303, "", { Location: "/results" });
-      } catch (err) {
-        const userError = err instanceof scanner.Notice;
-        const message = userError
-          ? err.message
-          : "Scan failed. Check storage permissions and saved JSON files.";
-        scanErrors.unshift(new Date().toISOString() + " · " + message);
-        scanErrors.splice(20);
-        console.error("[scanner]", message, err.code || err.name);
-        if (userError)
-          return send(res, 400, scanPage(store, false, query, message));
-        return send(
-          res,
-          500,
-          page(note(message) + '<a href="/">Back to wardrobe</a>'),
-        );
-      }
+      return reply(200, archive.report());
     }
     if (req.method !== "POST")
       return send(
@@ -1056,18 +642,6 @@ function startWeb({ password, port, state, persist, store }) {
         403,
         page('<a href="/">Session changed. Reload Locker.</a>'),
       );
-    if(path==="/studio/discover"){
-      let partial=false;
-      try{
-        await scanner.run(new URLSearchParams({from:"0"}),store);
-      }catch(error){
-        if(!(error instanceof scanner.Notice))throw error;
-        partial=true;
-      }
-      if(!signedIn(req))return reply(401,{});
-      const latest=partial?null:scanner.load().runs?.[0];
-      return reply(200,{partial,read:latest?.matched||0,added:latest?.added||0,ids:scanner.wardrobe()});
-    }
     if(path==="/studio/editions")return require("./editions-backup").run(form,reply);
     if (path === "/studio/collection") {
       const collection = require("./collection");
@@ -1192,18 +766,6 @@ function startWeb({ password, port, state, persist, store }) {
         "Content-Type": "application/json",
       });
     }
-    if (path === "/clothing") {
-      clothing
-        .tick(scanner, store, archive, true)
-        .catch(() => console.error("Clothing check unavailable"));
-      return send(res, 303, "", { Location: "/clothing?check=1" });
-    }
-    if (path === "/monitor") {
-      const data = scanner.load();
-      data.paused = form.get("paused") === "1";
-      scanner.save(data);
-      return send(res, 303, "", { Location: "/scanner" });
-    }
     if (path === "/logout") {
       archive.audit("Signed out");
       sessions.delete(sessionId(req));
@@ -1267,7 +829,7 @@ function startWeb({ password, port, state, persist, store }) {
 
   const server = http.createServer((req, res) => {
     handle(req, res).catch((e) => {
-      if (e instanceof scanner.Notice && !res.headersSent)
+      if (e instanceof FormTooLarge && !res.headersSent)
         return send(res, 413, "Request too large.");
       console.error("Web request failed", e.name);
       if (!res.headersSent)
@@ -1279,15 +841,8 @@ function startWeb({ password, port, state, persist, store }) {
   server.requestTimeout = 30000;
   server.keepAliveTimeout = 5000;
   server.maxRequestsPerSocket = 100;
-  try {
-    clothing.collect(scanner.load(), store, archive.report().entries);
-  } catch {
-    console.error("Clothing index unavailable");
-  }
-  const checkClothing = clothing.schedule(server, scanner, store, archive);
   archive.schedule(server);
   dailyArt.schedule(server);
-  server.once("close", scanner.monitor(store));
   server.listen(port, () => console.log(`Website listening on port ${port}`));
   return server;
 }

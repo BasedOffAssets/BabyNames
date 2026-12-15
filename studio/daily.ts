@@ -45,7 +45,6 @@ export function dailyPicks(
   all: Record<string, number[]>,
   base: Fit,
   cover?: string,
-  discoveries: Record<string, number[]> = {},
 ) {
   let seed = parseInt(dna(base), 16);
   for (const c of day) seed = Math.imul(seed ^ c.charCodeAt(0), 16777619);
@@ -58,10 +57,7 @@ export function dailyPicks(
     [s.stars, "Favourite remix"],
     [s.saved.flatMap((l) => items(l.v)), "From saved fits"],
     [s.recent.slice(0, 18), "Recently tried"],
-    [
-      layers.flatMap((k) => (discoveries[k] || []).map((n) => tag(k, n))),
-      "Vault discovery",
-    ],
+    [[], "Daily mix"],
     [items(base), "Your wardrobe"],
   ] as const;
   const options = Object.fromEntries(

@@ -2037,31 +2037,6 @@ textarea {
   border-radius: 50%;
   border: 1px solid #ffffff50;
 }
-.checkFile {
-  background: #1c1c1f;
-  padding: clamp(16px, 3vw, 28px);
-  border-radius: 20px;
-  max-width: 670px;
-}
-.checkFile strong {
-  font-size: 20px;
-  letter-spacing: -0.04em;
-}
-.checkFile button {
-  margin: 12px 8px 5px 0;
-}
-.checkFile p {
-  font-size: 14px;
-  color: #c4c4cb;
-  margin-top: 9px;
-}
-.exportId {
-  font: 25px var(--display);
-  background: #28282c;
-  color: var(--y);
-  padding: 18px 10px;
-  overflow-wrap: anywhere;
-}
 @media (max-width: 500px) {
   .myCloset .items {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2071,11 +2046,6 @@ textarea {
     padding: 0 10px;
   }
 }
-.checkFile a {
-  color: var(--y);
-  font-weight: 750;
-}
-
 /* Collection and styling controls */
 .art { transition: opacity .16s ease }
 .mixer {

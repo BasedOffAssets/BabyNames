@@ -2,12 +2,10 @@
 const fs = require("node:fs"),
   path = require("node:path");
 const catalog = require("./catalog.json");
-const scanner = require("./scanner"),
-  clothing = require("./clothing"),
-  archive = require("./archive");
+const archive = require("./archive");
 const keys = new Set([
   ...Object.values(catalog).flatMap(Object.keys),
-  ...clothing.keys,
+  "top", "bottom", "sock", "footwear", "outerwear",
   "clothing_type",
   "is_tucked",
   "earring",
@@ -99,37 +97,11 @@ function studioState(avatar, store, revision) {
         })),
     [],
   );
-  const discovered = load("Discoveries", () => scanner.wardrobe(), {});
-  const proofs =
-    avatar.style === 5
-      ? load("Clothing", () => clothing.display(clothing.read()), {})
-      : {};
-  const badges = {};
-  for (const [tag, r] of Object.entries(proofs)) {
-    if (!r.preview && !r.saved && !r.worn) continue;
-    badges[tag] = [
-      r.preview && "Preview verified",
-      r.worn && "Previously worn",
-      r.saved && "Save confirmed",
-    ].filter(Boolean);
-    if (!r.starter && (r.preview || r.saved))
-      (discovered[r.key] ||= []).push(r.id);
-  }
-  const extra = {},
-    discoveries = {};
+  const extra = {};
   const worn = load("Worn history", () => store.seen(), {});
-  for (const source of [worn, discovered]) {
-    for (const [k, ids] of Object.entries(source)) {
-      if (!permitted(k) || !Array.isArray(ids)) continue;
-      if (source === discovered)
-        discoveries[k] = [...new Set(ids.filter((n) => valid(n) && n >= 0))];
-      extra[k] = [
-        ...new Set([
-          ...(extra[k] || []),
-          ...ids.filter((n) => valid(n) && n >= 0),
-        ]),
-      ];
-    }
+  for (const [k, ids] of Object.entries(worn || {})) {
+    if (permitted(k) && Array.isArray(ids))
+      extra[k] = [...new Set(ids.filter((n) => valid(n) && n >= 0))];
   }
   return {
     style,
@@ -141,8 +113,6 @@ function studioState(avatar, store, revision) {
     looks,
     history,
     extra,
-    discoveries,
-    badges,
     notices,
     catalog: catalog[style] || {},
   };

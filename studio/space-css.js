@@ -21,8 +21,17 @@ export const spaceCSS=`
 .lx-crop{position:relative;touch-action:none;width:fit-content;max-width:100%;margin:auto;overflow:hidden}.lx-crop img{display:block;max-width:100%;max-height:44dvh}.lx-crop i{position:absolute;border:2px solid #caff45;box-shadow:0 0 0 800px #0007;pointer-events:none}
 .lx-wheel{width:176px;aspect-ratio:1;margin:auto;border-radius:50%;cursor:crosshair;background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red)}
 .lx-float{position:fixed;z-index:12;bottom:23px;right:22px;display:flex;gap:6px;filter:drop-shadow(0 5px 12px #0003)}
-.lx-cover img{width:54px;height:64px;object-fit:contain}.lx-on .lx-found img[aria-busy=false]{animation:lx-reveal calc(.65s * var(--lx)) both}.lx-key .lx-float,body:has(dialog[open]) .lx-float{display:none}
+.lx-cover img{width:54px;height:64px;object-fit:contain}.lx-key .lx-float,body:has(dialog[open]) .lx-float{display:none}
 .tile button.lx-open{position:absolute;left:4px;top:5px;z-index:2;width:34px;min-height:34px;padding:0;font-size:16px;background:#15151bbb}
+.items .tile{container-type:inline-size;min-width:0}
+.tile .lx-open .inspect-label{display:none}
+@container (max-width:86px){
+ .items .tile button.lx-open{position:static;display:flex;width:100%;min-height:40px;border-radius:9px;background:#ffffff0d}
+ .tile button.lx-open svg{display:none}
+ .tile button.lx-open .inspect-label{display:inline;font-size:11px}
+ .items .tile button.fav{min-width:38px;min-height:38px}
+ .items .tile .pick strong,.items .tile .pick small{padding-inline:5px}
+}
 .lx-on .mast nav button{position:relative}.lx-tab{position:absolute;inset:auto 27% 1px;height:3px;background:currentColor;border-radius:6px}
 .lx-cue{position:fixed;z-index:2147483646;pointer-events:none;color:#ff426a;font-size:36px}.lx-cue.shutter{inset:0}.lx-cue i{display:block;height:50%;background:#16161b;animation:lx-snap var(--cue) both}.lx-cue i+i{transform-origin:bottom}.lx-cue i:first-child{transform-origin:top}
 .lx-cue:is(.develop,.archive){left:50%;top:50%;background:#f6f3ed;color:#17171c;padding:10px 10px 20px;border-radius:10px;text-align:center;font:bold 12px monospace;box-shadow:0 20px 80px #0008;animation:lx-develop var(--cue) both}.lx-cue.archive{animation-name:lx-away}.lx-cue img{width:180px;height:230px;display:block;background:#dfdbd4;object-fit:contain;margin-bottom:14px}

@@ -1,6 +1,6 @@
 # Locker
 
-A private single-user wardrobe, outfit studio and collection manager. Both / and /studio open the same application. Settings contains sync status, history, backup export, account connection and scanner controls.
+A private single-user wardrobe, outfit studio and collection manager. Both / and /studio open the same application. Settings contains sync status, history, backup export, and account connection.
 
 ## Run and verify
 
@@ -10,7 +10,7 @@ Set SITE_PASSWORD and a stable LOCKER_STORAGE_KEY in your host’s secret settin
 
 ## Data and recovery
 
-Use a single writer on the volume. The web service schedules monitoring and daily rotating checkpoints. Checkpoints include studio-collection.json and are read back after writing. They share the production volume and do not replace an independent backup. Keep private volume backups separately.
+Use a single writer on the volume. The web service schedules daily rotating checkpoints. Checkpoints include studio-collection.json and are read back after writing. They share the production volume and do not replace an independent backup. Keep private volume backups separately.
 
 Favourites, folders and cards sync per avatar style. Reload to fetch remote edits. Concurrent edits use a revision check and three-way merge. Cached pending changes retry on reconnect. Check Settings before clearing site data. A device draft is available from History after reload. Export JSON before switching domains. Imported fits can be tried on and saved individually.
 

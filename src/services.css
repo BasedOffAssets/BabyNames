@@ -21,12 +21,7 @@ main {
   padding: 18px 0;
 }
 .top-in,
-.top-in h1,
-nav,
-.chips,
-.pager,
-.name-row,
-.proofs {
+.top-in h1 {
   display: flex;
   gap: 12px;
   align-items: center;
@@ -80,22 +75,6 @@ a {
   font-weight: 700;
   text-underline-offset: 4px;
 }
-nav,
-.chips,
-.pager {
-  margin: 20px 0;
-}
-.chips a,
-nav a,
-.proofs span {
-  background: #262628;
-  border-radius: 24px;
-  padding: 9px 15px;
-  text-decoration: none;
-  color: white;
-  font-size: 14px;
-}
-a[aria-current="page"],
 button.primary {
   background: #ffea22;
   color: #111;
@@ -139,7 +118,6 @@ button {
 }
 .msg,
 details,
-.tile,
 article,
 li {
   padding: 18px;
@@ -151,39 +129,18 @@ li {
   color: #eee;
   border-left: 3px solid #ffea22;
 }
-.tiles,
-.pieceReport,
-.grid {
-  display: grid;
-  gap: 12px;
-  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
-}
 ul {
   list-style: none;
   padding: 0;
-}
-img {
-  display: block;
-  max-width: 100%;
-  height: 190px;
-  object-fit: contain;
-  margin: auto;
 }
 code,
 pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.name-row > * {
-  flex: 1;
-}
-.name-row select {
-  flex: 3;
-}
 form {
   max-width: 650px;
 }
-nav a:focus-visible,
 :focus-visible {
   outline: 3px solid #ffea22;
   outline-offset: 3px;
@@ -199,17 +156,9 @@ nav a:focus-visible,
   .top-in h1 {
     font-size: 19px;
   }
-  .tiles,
-  .pieceReport {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .tile,
   article {
     padding: 10px;
     font-size: 14px;
   }
-  .proofs span {
-    padding: 6px;
-    font-size: 12px;
-  }
+
 }

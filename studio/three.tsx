@@ -279,6 +279,76 @@ function Icon({ name, children, ...props }: any) {
     </button>
   );
 }
+// Separate from the draft, wardrobe import and account save paths.
+function SelfieTest(){
+  const [id,setId]=useState("35648012");
+  const [run,start]=useState(0);
+  const [result,report]=useState("");
+  const [images,showImages]=useState<string[]>([]);
+  const valid=/^[1-9]\d{0,9}$/.test(id)&&Number(id)<=2147483647;
+  useEffect(()=>{
+    if(!run||!valid)return;
+    let active=true;
+    const base=src(live.current);
+    const urls=[base,...["selfie","selfie_id"].map(field=>{
+      const url=new URL(base);
+      url.searchParams.set(field,id);
+      return url.href;
+    })];
+    const read=async(url:string)=>{
+      const image=new Image();
+      image.crossOrigin="anonymous";
+      image.src=url;
+      await image.decode();
+      const canvas=document.createElement("canvas");
+      canvas.width=image.naturalWidth;
+      canvas.height=image.naturalHeight;
+      const ctx=canvas.getContext("2d")!;
+      ctx.drawImage(image,0,0);
+      return {width:canvas.width,height:canvas.height,data:ctx.getImageData(0,0,canvas.width,canvas.height).data};
+    };
+    const timeout=setTimeout(()=>{
+      if(active){active=false;report("Comparison timed out. Try again.")}
+    },15000);
+    showImages(urls);
+    report("Comparing previews…");
+    Promise.allSettled(urls.map(read)).then(rows=>{
+      if(!active)return;
+      clearTimeout(timeout);
+      const original=rows[0];
+      if(original.status==="rejected")return report("Automatic comparison unavailable. Compare the previews visually.");
+      const ref=original.value;
+      report(rows.slice(1).map((row,i)=>{
+        const name=["selfie","selfie_id"][i];
+        if(row.status==="rejected")return name+" could not be compared.";
+        const next=row.value;
+        const changed=ref.width!==next.width||ref.height!==next.height||ref.data.some((v,j)=>v!==next.data[j]);
+        return name+(changed?" changed the preview.":" had no visible effect.");
+      }).join(" "));
+    });
+    return ()=>{active=false;clearTimeout(timeout)};
+  },[run,id,valid]);
+  return <details style={{padding:"16px",border:"1px solid currentColor",borderRadius:16,minWidth:0}}>
+    <summary style={{cursor:"pointer",fontWeight:800}}>Selfie ID test · Experimental</summary>
+    <p>Compare two possible selfie fields on your current avatar. This only tests the wardrobe renderer. Your Snapchat profile stays unchanged.</p>
+    <form className="row wrap" onSubmit={e=>{e.preventDefault();if(valid)start(n=>n+1)}}>
+      <input aria-label="Selfie ID" style={{minWidth:0,maxWidth:"100%"}} inputMode="numeric" maxLength={10} value={id}
+        onChange={e=>{setId(e.target.value.trim());start(0);showImages([]);report("")}}/>
+      <button className="hot" disabled={!valid||result==="Comparing previews…"}><Eye/>Test selfie</button>
+    </form>
+    {!valid&&<p>Enter a positive numeric ID up to 2147483647.</p>}
+    <div style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:6}}>
+    {images.map((url,i)=><figure key={run+"-"+i} style={{margin:"14px 0 0",textAlign:"center",minWidth:0}}>
+      <figcaption style={{fontSize:12}}>{["Current","selfie","selfie_id"][i]}</figcaption>
+      <div style={{overflow:"hidden",aspectRatio:"4/5",borderRadius:12,background:"#9ca5b62b"}}>
+        <img alt="Preview unavailable" src={url} style={{width:"100%",height:"100%",objectFit:"contain",transform:"scale(1.85)",transformOrigin:"50% 12%"}}/>
+      </div>
+    </figure>)}
+    </div>
+    <p role="status">{result}</p>
+  </details>
+}
+
 function Art({
   v,
   k = "",
@@ -1319,6 +1389,7 @@ tool === "Grading"
             </button>
           </form>
         </div>
+        <SelfieTest />
         <div className="line wrap vaultSearch">
           {query}
           <Switcher

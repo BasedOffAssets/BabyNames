@@ -2348,30 +2348,9 @@ html:has(.stage.expanded),html:has(dialog[open]){overflow:hidden}
 .bagPicker button,.bagPicker input {min-height:44px}
 .crop.bag .art {height:160%;top:-28%}
 
-#studio-root{isolation:isolate}
-.studioLights{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;background:linear-gradient(145deg,#080919,#11121e 41%,#070912 88%)}
-.studioLights i,.studioLights b,.studioLights:before{content:"";position:absolute;inset:-15%;pointer-events:none}
-.studioLights i{background:radial-gradient(ellipse 40% 58% at 89% 25%,#6842dd90,transparent),radial-gradient(ellipse 32% 64% at 14% 56%,#0072a577,transparent),radial-gradient(ellipse 35% 26% at 33% 10%,color-mix(in srgb,var(--beam) 25%,transparent),transparent)}
-.studioLights b{background:radial-gradient(#fff9 .7px,transparent 1.4px) 0 0/71px 83px,radial-gradient(#b6c3ff80 1px,transparent 1.7px) 0 0/127px 153px;opacity:.6}
-.studioLights:before{background:repeating-radial-gradient(ellipse at 38% 110%,transparent 0 28px,#769dff30 29px,transparent 30px 39px);mask-image:linear-gradient(110deg,#000,transparent 50%,#000)}
-.preview .stage,.stage.expanded{background:radial-gradient(ellipse at 50% 69%,color-mix(in srgb,var(--beam) 31%,#202350),transparent 54%),linear-gradient(#060a1b,#181640 58%,#333867 72%,#16162b 73%,#080817)}
-.stage .rig em,.stage .rig>i{display:none}
-.skyCurtain{position:absolute;inset:0 0 26%;overflow:hidden;pointer-events:none}
-.skyCurtain:before,.skyCurtain:after{content:"";position:absolute;inset:-32%;background:radial-gradient(#ffffffc7 .8px,transparent 1.4px) 0 0/49px 43px,radial-gradient(#fff9 .7px,transparent 1.5px) 0 0/83px 63px;transform:rotate(-13deg)}
-.skyCurtain:after{opacity:.38;transform:rotate(19deg) scale(.68)}
-.skyCurtain span{position:absolute;inset:-15% -30% 22%;border-radius:50%;box-shadow:0 3px 5px #dbfafa7d,0 11px 24px #68eafa9e,0 28px 55px #0e7dff8c;transform:rotate(-17deg);mix-blend-mode:screen}
-.skyCurtain span:nth-child(2){inset:0 -45% 15%;transform:rotate(18deg);box-shadow:0 1px 5px var(--beam),0 10px 32px var(--beam);opacity:.65}
-.skyCurtain span:nth-child(3){inset:-28% -35% 36%;transform:rotate(-24deg);box-shadow:0 1px 5px #ff96f5,0 15px 32px #e545ffad}
-.stage .rig:after{opacity:.5}
 @media(prefers-reduced-motion:no-preference){
- .lx-on:not(.lx-still) .studioLights i{animation:colourDrift 10s infinite alternate ease-in-out}
- .lx-on:not(.lx-still) .studioLights b{animation:riseStars 20s infinite linear alternate}
- .lx-on:not(.lx-still) .skyCurtain span{animation:northLights 6s ease-in-out infinite alternate}
- .lx-on:not(.lx-still) .skyCurtain span:nth-child(2){animation-duration:8s;animation-delay:-4s}
- .lx-on:not(.lx-still) .skyCurtain span:nth-child(3){animation-delay:-2.7s}
- .lx-on:not(.lx-still) .skyCurtain:before{animation:riseStars 15s linear alternate infinite}
- body:has(dialog[open]) :is(.studioLights i,.studioLights b,.skyCurtain span,.skyCurtain:before){animation-play-state:paused}
- @keyframes northLights{from{translate:-6% -13%;rotate:-8deg}to{translate:7% 15%;rotate:10deg}}
- @keyframes colourDrift{from{transform:translate3d(-6%,-7%,0) scale(1.04)}to{transform:translate3d(6%,8%,0) scale(1.13)}}
- @keyframes riseStars{to{translate:6% -10%}}
+  #studio-root{isolation:isolate}
+  .studioLights{position:fixed;inset:-12%;z-index:-1;pointer-events:none;opacity:.14;background:radial-gradient(ellipse at 20% 20%,var(--beam,#ccff47),transparent 39%),radial-gradient(ellipse at 76% 75%,#7662fc,transparent 44%);animation:studioAurora 19s ease-in-out infinite alternate}
+  body:has(dialog[open]) .studioLights{animation-play-state:paused}
+  @keyframes studioAurora{0%{transform:translate3d(-7%,-4%,0)}100%{transform:translate3d(9%,6%,0) scale(1.18)}}
 }

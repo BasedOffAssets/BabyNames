@@ -59,8 +59,8 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
   // Pack playback is explicitly started by the user. Keep its setting local to Locker.
   const motionKey="locker.editions.motion";
   let fullMotion=true;
-  try{fullMotion=(localStorage.getItem(motionKey)??(matchMedia("(prefers-reduced-motion: reduce)").matches||document.documentElement.dataset.speed==="low"?"gentle":"full"))!=="gentle"}catch{}
-  if(options.quiet)fullMotion=false;
+  // The dedicated pack switch owns foil animation, card tilt and swipe playback.
+  try{fullMotion=localStorage.getItem(motionKey)!=="gentle"}catch{}
   root.style.setProperty("--pace",String(options.pace??1));
   let opened = new Set(), persistent = true, audio, timer, page=options.destination||(album?"binder":"shelf"), set=0, index=0;
   function read(){
@@ -257,13 +257,13 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
     const pulling=drag?.active;
     let time=pulling?330:0,last=null,snapped=false,sounded=false;
     let awaiting=false;
-    timer=setTimeout(done,(drag?12500:7200)*Math.max(1,options.pace||1));
+    timer=setTimeout(done,drag?12500:7200);
     function frame(now){
       if(opening!==token)return;
       const dt=last===null?0:Math.min(now-last,60);
       last=now;
       if(drag?.active)time=330+990*drag.progress;
-      else time+=dt/(options.pace||1);
+      else time+=dt;
       const pull=Math.max(0,Math.min(1,(time-330)/990));
       const cut=drag?pull:Math.max(0,Math.min(1,pull+.017*Math.sin(pull*PI*8)*Math.sin(pull*PI)));
       const focus=smooth(0,400,time);
@@ -300,7 +300,7 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
           if(!manual||opening!==token)return;
           manual=false;last=null;pull.remove();
           stage.onpointerdown=stage.onpointermove=stage.onpointerup=stage.onpointercancel=null;
-          timer=setTimeout(done,5000*Math.max(1,options.pace||1));requestAnimationFrame(frame);
+          timer=setTimeout(done,5000);requestAnimationFrame(frame);
         };
         pull.onclick=resume;
         stage.onpointerdown=e=>{startY=e.clientY;stage.setPointerCapture(e.pointerId)};

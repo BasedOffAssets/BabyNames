@@ -1,4 +1,5 @@
 "use client";
+import { Coast } from "./coast";
 import { avatarPrints } from "./avatar-prints";
 import { openEditions } from "./editions";
 import { PackageOpen } from "lucide-react";
@@ -1044,6 +1045,7 @@ export default function Locker() {
         <div className="tools">
           <button onClick={() => packs()}><PackageOpen /> Packs</button>
         </div>
+        <Coast open={()=>packs()} />
         <div className="billboards">
           <section className="hero">
             <div className="dots" />

@@ -1,3 +1,4 @@
+import {plate,expose,finishCSS} from "./lustre";
 import {sets,groupOf,groups,slot,layers,formats,emblem,serial} from "./series";
 import {collectionRoom} from "./room";
 import { foilStock, drawFoil, smooth } from "./foil";
@@ -15,7 +16,7 @@ function printInfo(i,j){
   const rank=j<4?0:j<7?1:sets[i][5][j-7];
   const [title,mark,tint]=tiers[rank];
   const finish=j<7?"Matte":rank<2?"Reverse foil":rank===2?"Holo":rank>=8&&rank<=9?"Star foil":
-    rank===7||rank===10?"Gold etch":rank===5||rank===6?"Panorama":"Prism";
+    ["","","","Star prism","Silver etch","Full art","Etched art","Gold etch","","","Gold relief"][rank];
   return {rank,title,mark,tint,finish};
 }
 function inserts(i){
@@ -57,9 +58,9 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
   let flipped=false, busy=false;
   // Pack playback is explicitly started by the user. Keep its setting local to Locker.
   const motionKey="locker.editions.motion";
-  let fullMotion=true;
+  let fullMotion=!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   // The dedicated pack switch owns foil animation, card tilt and swipe playback.
-  try{fullMotion=localStorage.getItem(motionKey)!=="gentle"}catch{}
+  try{const stored=localStorage.getItem(motionKey);if(stored)fullMotion=stored==="full"}catch{}
   root.style.setProperty("--pace",String(options.pace??1));
   let opened = new Set(), persistent = true, audio, timer, page=options.destination||(album?"binder":"shelf"), set=0, index=0;
   function read(){
@@ -106,6 +107,9 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
   }
   dialog.oncancel=e=>{ e.preventDefault(); close(); };
   function fx(rip=false){
+    if(fullMotion&&options.vibrate&&(rip==="snap"||(!rip&&page==="card"&&index>=7&&index<=9))){
+      try{navigator.vibrate?.(rip==="snap"?16:[12,36,16])}catch{}
+    }
     if(!options.sound || !window.AudioContext) return;
     try {
       audio ||= new AudioContext();
@@ -172,10 +176,10 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
     }
     return stocks.get(i);
   }
-  function printShelf(obj){
+  function printShelf(obj,i=set){
     const sheet=obj.querySelector("canvas");
     if(!sheet?.getContext)return;
-    const stock=stockFor(set);
+    const stock=stockFor(i);
     if(!stock)return;
     const paint=()=>{
       if(!sheet.isConnected||!stock.art.naturalWidth)return;
@@ -201,7 +205,7 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
     const main=ui.querySelector("main");
     main.outerHTML=reveal();
     const scene=ui.querySelector("main");
-    scene.classList.add("opening");
+    scene.classList.add("opening");expose(scene);
     scene.insertAdjacentHTML("beforeend",`<aside><span role="status">Opening ${sets[set][0]}</span><button data-action="skip">Skip opening →</button></aside>`);
     ui.querySelector("section").style.cssText=theme(set);
     ui.querySelector('[data-action="back"]').textContent="← Locker";
@@ -239,7 +243,11 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
     if(!fullMotion){
       // A short, low-motion sequence keeps the seal break and the card reveal distinct.
       liner.style.display="none";
-      canvas.style.display="none";
+      if(stock?.art.naturalWidth){
+        canvas.width=800;canvas.height=1168;c.drawImage(stock.stock,0,0);
+        sleeve.classList.add("printed");
+        canvas.animate([{clipPath:"inset(0)"},{clipPath:"inset(100% 0 0)"}],{delay:590,duration:1150,fill:"both"});
+      }else canvas.style.display="none";
       timer=setTimeout(done,3000);
       tab.animate([{transform:"none"},{transform:"translateY(-65%)",opacity:0}],{duration:690,fill:"both"});
       paper.animate([{clipPath:"inset(8% 0 0)"},{clipPath:"inset(100% 0 0)"}],{delay:590,duration:1150,fill:"both",easing:"ease-in-out"}).finished.then(()=>{
@@ -277,6 +285,9 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
       const base=`translateY(${dy*(1-focus)+rect.height*.08*(focus-settle)}px) scale(${scale})`;
       const body=`${base} translate(${dir*(3*slide+26*release)}%,${3*settle+65*slide+88*release**2}%) rotate(${twist+dir*(6*slide+21*release**2)}deg)`;
       liner.style.transform=sleeve.style.transform=body;
+      sleeve.style.setProperty("--flash",String(smooth(0,.4,cut)*(1-smooth(1290,1680,time))));
+      sleeve.style.setProperty("--edge",dir===1?"left":"right");
+      sleeve.style.setProperty("--split",String(cut));
       liner.style.opacity=String(1-smooth(2200,2450,time));
       const deck=`${base} translate(${-dir*4*lift}%,${2.4*(1-settle)-17*lift}%) rotate(${twist-dir*4*lift}deg)`;
       stack.style.transform=deck+` translate(${4*slide}%,${slide}%) rotate(${4*slide}deg)`;
@@ -339,7 +350,7 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
   function shelf(){
     const name=sets[set][0];
     return `<main><div class="overline">${groups[groupOf[set]][0]} &nbsp; / &nbsp; Pack ${num(set)} of 76</div>
-      <div class="stage shelf">${[-1,1].map(d=>{const i=wrap(set+d);return `<button class="side s${d}" data-set="${i}" aria-label="View ${sets[i][0]}">${wrapper(i)}</button>`}).join("")}
+      <div class="stage shelf">${[-1,1].map(d=>{const i=wrap(set+d);return `<button class="side s${d}" data-set="${i}" aria-label="View ${sets[i][0]}">${wrapper(i)}<canvas class="sealed" width="800" height="1168"></canvas></button>`}).join("")}
       <div class="object"><div class="strip"></div><div class="seal"></div>${wrapper(set)}<canvas class="sealed" width="800" height="1168"></canvas>
       <button class="tear" data-action="open" aria-label="Tear foil">✂ ┄ ┄ ┄ ┄ ┄ ┄ ┄ ┄ ┄ ┄ →</button></div></div>
       <h1>${name}</h1><button class="link" data-action="contents">See all 10 accessories + 2 inserts →</button>
@@ -362,9 +373,8 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
           `<strong>L2.</strong><em>Fit DNA</em><span>${item(pair.hat)} + ${item(pair.glasses)}</span><code>${code}</code>`)+`</div>`;
     }
     const p=printInfo(set,index);
-    return `<div class="surface rank${p.rank} ${index>=7?"foil":""}"><div class="print"><b>LKR® <span>${serial(set*10+index)}/760</span></b>
-      <strong>${name}</strong><i></i><div class="cardPortrait">${room.portrait(set*10+index)}</div>
-      <div class="bottom"><em>${item(id)}</em><small>${slot(id)} #${id} &nbsp; / &nbsp; ${p.finish}</small></div></div></div>`;
+    const n=set*10+index;
+    return plate(n,p,item(id),room.portrait(n));
   }
   function reveal(){
     const [name,,,,ids]=sets[set], id=ids[index], k=slot(id), bonus=index>=10;
@@ -375,7 +385,7 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
       <div class="progress">${Array.from({length:12},(_,j)=>`<i class="${j<=index?"passed":""}"></i>`).join("")}</div>
       <div class="stage card tier${printInfo(set,Math.min(index,9)).rank} ${index>=7&&!bonus?"special":""}">
       ${index<11?`<div class="stack">${back()}</div>`:""}
-      ${index>=7&&!bonus?sparks(22):""}
+      ${index>=7&&!bonus?sparks(p.rank<2?6:p.rank<6?14:26)+(p.rank>=3?'<div class="halo"></div>':"")+(p.rank===10||p.rank===7?'<div class="halo"></div>':""):""}
       <div class="object"><div class="turn">${face()}${back()}</div></div></div>
       <h1>${p.title}</h1>
       <div class="descriptor">${bonus?index===10?"Three shades from the wrapper":"Paste into Studio → Fit DNA":`<span aria-hidden="true">${p.mark}</span> ${item(id)} · ${p.finish}`}</div>
@@ -396,13 +406,14 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
         <p>${page==="contents"?"Fixed set · 4 commons, 3 uncommons and 3 foils":"10 prints + 2 inserts · Select a print to revisit it"}</p>
         ${section(set,page)}
         <button class="primary" data-action="back">Back to packs</button></main>`);
-    ui.innerHTML=`<style>${css}${room.css}</style><section data-glow="${room.studio.theme()}" data-motion="${fullMotion?"full":"gentle"}" style="${theme(set)}">
+    ui.innerHTML=`<style>${css}${room.css}${finishCSS}</style><section data-glow="${room.studio.theme()}" data-motion="${fullMotion?"full":"gentle"}" style="${theme(set)}">
       <header><button data-action="back">${page==="shelf"?"← Locker":"← Packs"}</button><b>LKR® &nbsp; / &nbsp; EDITIONS</b>
       <button data-action="album">Binder ${opened.size*10}/760</button></header>${room.nav(page)}${content}</section>`;
+    expose(ui);
     if(extra)room.mount(page,set);
     dialog.scrollTop=0;
     const obj=ui.querySelector(".object");
-    if(obj){gestures(obj);if(page==="shelf")printShelf(obj)}
+    if(obj){gestures(obj);if(page==="shelf"){printShelf(obj);ui.querySelectorAll(".side").forEach(el=>printShelf(el,Number(el.dataset.set)))}}
     (ui.querySelector(".primary")||ui.querySelector("[data-action=back]")).focus({preventScroll:true});
   }
   function gestures(obj){
@@ -419,6 +430,7 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
       const b=obj.getBoundingClientRect(),x=(e.clientX-b.left)/b.width,y=(e.clientY-b.top)/b.height;
       obj.style.setProperty("--rx",(0.5-y)*15+"deg");
       obj.style.setProperty("--ry",(x-.5)*22+"deg");
+      obj.style.setProperty("--hotY",y*100+"%");
       obj.style.setProperty("--light",x*100+"%");
       if(origin==null)return;
       const dx=e.clientX-origin;

@@ -1,3 +1,4 @@
+import {plate} from "./lustre";
 import { lab } from "./lab";
 import { sets, groups, groupOf, slot, layers, serial, formats, emblem } from "./series";
 import { roomCSS } from "./room-design";
@@ -85,8 +86,8 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
  function tile(n,pos,spread=false){
    const [i,j]=keyOf(n),p=printInfo(i,j);
    if(!unlocked(n))return action("pack:"+i,'<span class="ghost">'+emblem(i)+'</span><small>#'+serial(n)+'</small>','class="pocket missing" aria-label="Find card '+serial(n)+' in '+sets[i][0]+'"');
-   return action("inspect:"+n,'<small>'+serial(n)+' &nbsp; '+(stars.has(n)?"♥":p.mark)+'</small>'+portrait(n)+'<b>'+cardName(n)+'</b>',
-     'class="pocket '+(selected===pos?"selected ":"")+(j>=7?"glint ":"")+'" data-pos="'+pos+'" style="'+accent(i)+';--tilt:'+((pos%5-2)*2)+'deg" aria-label="Inspect '+cardName(n)+' print '+serial(n)+'"');
+   return action("inspect:"+n,'<canvas width="160" height="234" aria-hidden="true" data-view="'+n+'"></canvas><small>'+serial(n)+' &nbsp; '+(stars.has(n)?"♥":p.mark)+'</small>'+portrait(n)+'<b>'+cardName(n)+'</b>',
+     'class="pocket '+(p.rank===7||p.rank===10?"gilt ":"")+(selected===pos?"selected ":"")+(j>=7?"glint ":"")+'" data-pos="'+pos+'" style="'+accent(i)+';--tilt:'+((pos%5-2)*2)+'deg" aria-label="Inspect '+cardName(n)+' print '+serial(n)+'"');
  }
  function filtered(){
    return order.filter(n=>(!favOnly||stars.has(n))&&(filter<0||groupOf[Math.floor(n/10)]===filter));
@@ -110,7 +111,7 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
    const [i,j]=keyOf(inspect),g=groupOf[i],p=printInfo(i,j);
    const ids=layers(i,j),enabled=options.canWear(ids),variant=options.variants?.(ids[0])||[];
    const pano=j>=4&&j<=6;
-   const faces='<div class="specimen rank'+p.rank+' '+(j>=7?"glint":"")+' type'+j+'" style="--offset:'+((j-4)*50)+'%"><small>'+groups[g][1]+' / '+serial(inspect)+'</small><strong>'+sets[i][0]+'</strong>'+portrait(inspect,angle)+'<div class="caption"><b>'+cardName(inspect)+'</b><small>'+p.mark+' '+p.title+'</small></div></div>';
+   const faces=plate(inspect,p,cardName(inspect),portrait(inspect,angle),true);
    return '<main class="room detail" style="'+accent(i)+'"><div class="roomTools">'+action("return","← Back")+action("star",stars.has(inspect)?"♥ Saved":"♡ Favourite",'aria-pressed="'+stars.has(inspect)+'"')+action("expand","Full screen")+action("grade","Grade / Create")+'</div>'+
     '<div class="inspectGrid"><div class="showCard"><div class="rotor">'+faces+'<div class="verso">'+emblem(i)+'<h2>'+groups[g][1]+'</h2><small>LOCKER / '+serial(inspect)+'</small></div></div></div>'+
     '<div class="specs"><small>'+title(inspect)+' / '+formats[j]+'</small><h1>'+cardName(inspect)+'</h1><p>'+p.title+' · '+p.finish+'</p>'+

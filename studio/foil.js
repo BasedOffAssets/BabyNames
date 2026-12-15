@@ -1,3 +1,4 @@
+import {landscape} from "./landscape";
 // Coordinates are local design units, with a 400 x 584 pouch.
 // The crimp and the front web share one torn boundary until the last fibre breaks.
 const clamp = x => Math.max(0,Math.min(1,x));
@@ -37,35 +38,29 @@ export function foilStock(set,number,svg){
     bg.addColorStop(0,ink);bg.addColorStop(.82,"#10111b");bg.addColorStop(1,"#080914");
     box(4,34,392,516,bg);
     c.save();c.beginPath();c.rect(4,34,392,516);c.clip();
-    for(let i=-500;i<900;i+=5){
-      c.strokeStyle="#ffffff0b";c.lineWidth=.8;c.beginPath();c.moveTo(0,i);c.lineTo(400,i-170);c.stroke();
-    }
-    c.save();c.transform(1,-.29,0,1,0,0);
-    for(let j=0;j<7;j++)box(0,297+j*22,400,17,ramp(c,0,285,0,450,[[0,accent],[1,ink+"00"]]));
-    c.restore();
-    c.strokeStyle="#fffc";c.lineWidth=1.2;
-    c.beginPath();c.ellipse(201,319,183,102,-.57,0,2*PI);c.stroke();
-    c.fillStyle=accent;
-    c.font="bold 16px monospace";
-    c.fillText("LKR®   /   EDITIONS",25,85);
-    c.fillText(String(number+1).padStart(2,"0")+" / 76",304,85);
-    c.save();c.translate(200,196);c.transform(1,0,-.14,1,0,0);c.textAlign="center";
-    type(name.toUpperCase(),0,5,105,ink);
-    type(name.toUpperCase(),0,0,105,accent);
-    c.restore();
+    landscape(c,number,0,accent,ink);
+    const steel=ramp(c,0,98,0,181,[[0,"#fff"],[.46,"#fff"],[.5,"#b5c5d6"],[.54,accent],[1,"white"]]);
+    c.textAlign="center";
+    type("L O C K E R     /     E D I T I O N S",200,80,13,"white","monospace");
+    c.save();c.translate(200,0);c.transform(1,0,-.16,1,0,0);
+    c.font="100px Anton, Impact, sans-serif";c.lineJoin="round";
+    const title=name.toUpperCase();
+    c.scale(318/c.measureText(title).width,1);
+    c.strokeStyle="#101227";c.lineWidth=9;c.strokeText(title,21,186);
+    c.strokeStyle=accent;c.lineWidth=2;c.strokeText(title,21,181);
+    c.fillStyle=steel;c.fillText(title,21,181);c.restore();
     if(art.naturalWidth){
-      c.save();c.translate(197,317);c.rotate(-.18);
-      c.shadowColor="#000a";c.shadowBlur=25;c.shadowOffsetY=18;
-      c.drawImage(art,-169,-148,338,296);c.restore();
+      c.save();c.translate(200,309);c.rotate(-.2);
+      c.shadowColor="#050622";c.shadowBlur=20;c.shadowOffsetY=16;
+      c.drawImage(art,-161,-141,322,282);c.restore();
     }
-    for(const [x,y,r] of [[327,201,24],[65,409,15]]){
-      polygon(c,[[x,y-r],[x+4,y-4],[x+r,y],[x+4,y+4],[x,y+r],[x-4,y+4],[x-r,y],[x-4,y-4]],"#fff");
+    for(const [x,y,r] of [[321,247,24],[74,361,18],[300,266,7],[93,378,6]]){
+      polygon(c,[[x,y-r],[x+3,y-3],[x+r*.72,y],[x+3,y+3],[x,y+r],[x-3,y+3],[x-r*.72,y],[x-3,y-3]],"#fff");
     }
-    box(28,435,344,1,"#fffb");
-    type(edition.toUpperCase(),27,490,40,"#fff");
-    type("10 ACCESSORIES  +  2 INSERTS",28,519,15,accent,"monospace");
-    let x=301;
-    while(x<372){const w=1+random()*3;box(x,459,w,58,"#fffd");x+=w+1+random()*2}
+    box(30,454,340,1,accent);
+    type(edition.toUpperCase(),200,496,38,"white");
+    type("10 PRINTS   +   2 INSERTS    /    "+String(number+1).padStart(2,"0"),200,525,15,accent,"monospace");
+    box(0,34,400,516,ramp(c,0,30,400,90,[[0,"#0005"],[.19,"#fff0"],[.24,"#fff4"],[.29,"#fff0"],[.57,"#0002"],[.73,"#fff0"],[.77,"#fff3"],[.8,"#fff0"],[1,"#0003"]]));
     c.restore();
     for(const y of [0,550]){
       for(let x=0;x<400;x+=4){

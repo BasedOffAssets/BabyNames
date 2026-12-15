@@ -1,5 +1,5 @@
 "use client";
-import {Themes,Poses} from "./identity";
+import {Themes} from "./identity";
 import { Showroom, tools as projects } from "./workshop";
 import { useEffect, useRef, useState } from "react";
 import { src, change, label, names } from "./model";
@@ -580,7 +580,6 @@ export function Space({
   function content() {
     switch (screen) {
       case "Themes":return <Themes/>;
-      case "Poses":return <Poses fit={s.v} pick={pickFit}/>;
       case "Commands":
         return (
           <>
@@ -593,7 +592,7 @@ export function Space({
               onChange={(e) => query(e.target.value)}
             />
             <div className="cmd8">
-              {Object.entries({Destinations:pages,Collection:["Packs","Binder","Grading","Awards","Favourites","Wanted","Museum"],Wardrobe:["Search","Colour","Compare","Lens","Versions"],Create:projects,Personalise:["Themes","Poses","Profile","Motion","Diagnostics","What's new"]}).map(([section,items])=>{
+              {Object.entries({Destinations:pages,Collection:["Packs","Binder","Grading","Awards","Favourites","Wanted","Museum"],Wardrobe:["Search","Colour","Compare","Lens","Versions"],Create:projects,Personalise:["Themes","Profile","Motion","Diagnostics","What's new"]}).map(([section,items])=>{
                 const found=items.filter(x=>(p.lens||x!=="Lens")&&labelPage(x).toLowerCase().includes(q.trim().toLowerCase()));
                 return found.length?<section key={section}><small>{section}</small>{buttons(found)}</section>:null
               })}

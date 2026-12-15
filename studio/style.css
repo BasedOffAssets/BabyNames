@@ -1751,8 +1751,7 @@ textarea {
     scroll-snap-align: center;
   }
 }
-.crop:has(.loading)::before,
-.model:has(.loading)::before {
+.crop:has(.loading)::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -2427,3 +2426,17 @@ label.search:focus-within{outline:2px solid var(--y)}
 html[data-finish]:not([data-finish=original]) :is(.lead7,.run7,.actions7,.work7,.sheet,.row7,.bench7,.work7 .row7) button:not([style],.jobs7 button,.art,.pick,.fav,.circle,.cta,.history){border-color:var(--rule8);border-radius:var(--edge8);font-family:var(--copy8);background-color:var(--tone8);color:var(--face8)}
 html[data-finish]:not([data-finish=original]) :is(.lead7 button:last-child,.run7 button[aria-pressed=true],.actions7 button:first-child,.work7 button[aria-pressed=true]){background:var(--y)!important;color:var(--accentInk)!important}
 html[data-finish=orbit] .lead7 b{color:#183675!important}
+.model,.model .figure,.model .art{user-select:none;-webkit-user-select:none;-webkit-user-drag:none}
+.model .figure,.model .art.loading{background:transparent!important}
+.tints9{border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:12px 0;font-size:13px}
+.tints9 summary{cursor:pointer;line-height:32px}.tints9 summary span{float:right}
+.tints9 i{display:inline-block;vertical-align:middle;border-radius:50%;width:21px;height:21px;border:1px solid #8888}
+.tints9 summary i{margin-left:-9px}
+.tints9 div{display:flex;align-items:center;flex-wrap:wrap;gap:5px;border-top:1px solid var(--line);padding:4px 0}
+.tints9 b{margin-right:auto}.tints9 button{display:flex;gap:5px;align-items:center;min-height:40px;padding:5px;border-radius:10px}
+.tints9 button[aria-pressed=true]{outline:2px solid var(--y)}
+html[data-finish] :is(.lead7,.actions7,.lx-row,.roomTools,.tools){flex-wrap:wrap}
+html[data-finish] :is(.lead7,.actions7,.lx-row,.sheet,.themes8,.pageTitle,.mast,.properties)>*{min-width:0;overflow-wrap:anywhere}
+html[data-finish] :is(.run7,.chips,.mast nav) button{flex-shrink:0;white-space:nowrap}
+html[data-finish] :is(.heroText,.daily) h1{font-family:Anton,Impact,sans-serif;font-weight:400;letter-spacing:-.025em}
+html[data-finish] .themes8 button{height:auto;min-height:148px;white-space:normal}

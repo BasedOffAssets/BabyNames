@@ -75,17 +75,14 @@ const dialSource = "'sha256-"+crypto.createHash("sha256").update(dialScript).dig
 const loginForm = (
   message, setup=false,
 ) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101011"><title>Unlock Locker · Private studio</title><style>${entryCSS}</style></head>
-<body class="checkpoint8"><main>
+<body class="watch9">${require("./optics")}<main>
 ${require("./editions").margins}
 <div class="spine" aria-hidden="true">LKR® / 03 <i></i> WARDROBE &nbsp; ✳ &nbsp; STUDIO &nbsp; ✳ &nbsp; COLLECTION</div>
-<div class="artwork"><div class="optics8" aria-hidden="true"><div class="legend8"><b><i></i> LKR　 /　 08</b><span>PRIVATE STUDIO</span></div>
-<div class="optic8"><div class="bezel8"><div class="glass8"><div class="iris8"></div></div></div><span></span></div>
-<div class="scan8"></div><div class="spec8"><b>ACCESS<br>CONTROL</b><span>OPTICAL EFFECT<br>NO CAMERA IN USE</span></div></div>
-<button type="button" class="switch8" aria-pressed="false">View locker artwork ↗</button><aside aria-label="Locker artwork" role="radiogroup">${require("./editions")()}${pass.stickers}</aside>
+<div class="artwork"><aside aria-label="Locker artwork" role="radiogroup">${require("./editions")()}${pass.stickers}</aside>
 ${pass.tray}</div>
 <form method="post" action="${setup?"/security/dial":"/login"}">
 <div class="brand">${entryArt}Locker <small>MEMBER ACCESS</small></div>
-<h1>${setup?"Set dial":"Unlock <br>Locker"}<span>.</span></h1>
+<h1>${setup?"Set dial":"Welcome <br>back"}<span>.</span></h1>
 ${message ? '<p role="alert" class="notice">' + esc(message) + "</p>" : setup?"<p>Choose three numbers from 00 to 49, then repeat. Sign-in also needs your authenticator or, if it’s off, your password.</p>":"<p>Sign in to open your wardrobe.</p>"}
 ${setup?"":pass.picker}
 <div id="combination" data-count="${setup?3:dial.size()}" data-factor="${security.factor()?"yes":"no"}" data-enabled="${dial.enabled()?"yes":"no"}" hidden>

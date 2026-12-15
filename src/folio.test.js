@@ -10,7 +10,7 @@ test("Binder pockets use the reveal plate for every print and layout", () => {
   const compiled = esbuild.buildSync({
     stdin: {
       contents: fs.readFileSync(path.join(dir, "editions.js"), "utf8") +
-        "\nexport {sets,slot,collectionRoom,plate,printInfo}",
+        "\nexport {sets,slot,collectionRoom,plate,printInfo}; export {scorePrint} from './lab'; export {packaging} from './atelier'",
       resolveDir: dir,
     },
     bundle: true, platform: "node", format: "cjs", write: false,
@@ -21,6 +21,27 @@ test("Binder pockets use the reveal plate for every print and layout", () => {
   const storage = {getItem:k=>k==="fixture.room"?JSON.stringify({slots}):null, setItem(){}};
   new Function("module","matchMedia","localStorage",compiled.outputFiles[0].text)(mod,media,storage);
   const {sets,slot,collectionRoom,plate,printInfo} = mod.exports;
+  const {packaging,scorePrint}=mod.exports;
+  for(const [type,size] of [2,6,9,36].entries()){
+ const seen=[]
+ const one=packaging((key,label)=>'['+key+']'+label,new Set,()=>{},()=>{})
+ one.handle("kind",type)
+ for(let n=0;n<Math.ceil(sets.length/size);n++){
+  assert(!one.view().includes('inventory9'))
+  one.handle("unbox")
+  const packs=[...one.view().matchAll(/\[pack:(\d+)\]/g)].map(m=>+m[1])
+  assert.equal(packs.length,Math.min(size,76-n*size))
+  seen.push(...packs)
+  one.handle("lot",1)
+ }
+ assert.deepEqual(seen,sets.map((_,i)=>i))
+}
+for(let i=0;i<10000;i++){
+ const v=String(i).padStart(4,"0").split("").map(n=>1+Number(n))
+ const score=scorePrint(v)
+ assert(score>=Math.min(...v)&&score<=Math.min(...v)+1&&score<=Math.max(...v))
+ assert.equal(score===10,i===9999)
+}
   const label=(key,id)=>key+id;
   const opened=new Set(sets.map((_,i)=>i));
   for(wide of [false,true]) for(slots of [4,6,9]){

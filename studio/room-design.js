@@ -184,9 +184,9 @@ section[data-glow="2"]:before{background:radial-gradient(ellipse at top left,var
 .case{position:relative;width:min(290px,70cqw,36dvh);aspect-ratio:.66;display:grid;grid-template-rows:21% 1fr 6%;gap:2%;padding:12px;transform-style:preserve-3d;border:2px solid #ffffffba;border-radius:15px;box-shadow:inset 0 0 0 4px #fff3,inset 0 0 18px #fff4,2px 3px #868897,4px 5px #464958,0 18px 24px #0009;background:linear-gradient(118deg,#ffffff14,#fff8 29%,#ffffff1c 40%,#fff2 54%,#fff7 70%,#fff1);background-size:200% 100%;background-position:center;user-select:none}
 .caseHead{display:grid;align-content:space-evenly;text-align:left;padding:3px 10px;background:#14141d;color:var(--metal);border:2px solid;border-radius:5px;transform:translateZ(3px);min-width:0}
 .caseHead strong,.lab .case small{font:bold clamp(9px,2.4cqw,11px) monospace;color:var(--metal);letter-spacing:.03em}
-.caseHead b,.case i,.mini b{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.caseHead b,.case .signed9,.mini b{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 .case .art{position:relative;inset:auto;transform:translateZ(4px);filter:none;border:4px double var(--metal);border-radius:9px;background:repeating-radial-gradient(ellipse at 25% 40%,transparent 0 14px,#ffffff14 15px 16px),radial-gradient(circle,color-mix(in srgb,var(--metal) 55%,#181925),#10111d);overflow:hidden}
-.case .portraitSlot{position:absolute;inset:0}.case i{position:absolute;bottom:2%;right:4%;font:italic 25px Georgia;color:white;text-shadow:0 2px 4px #000;max-width:90%}
+.case .portraitSlot{position:absolute;inset:0}.case .signed9{position:absolute;bottom:2%;right:4%;font:italic 25px Georgia;color:white;text-shadow:0 2px 4px #000;max-width:90%}
 .case:after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 26%,#fff3 38%,transparent 43%,transparent 76%,#fff2 81%,transparent);pointer-events:none;border-radius:inherit;transform:translateZ(6px)}
 .lab .mini{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(138px,100%),1fr));width:100%;gap:9px;margin:10px auto}
 .lab #results{width:100%}.lab .mini button,.reel button{display:grid;gap:6px;min-width:0;justify-self:center;width:100%;max-width:196px;border:1px solid var(--metal,#ffffff44);background:linear-gradient(145deg,#313442,#12131a);border-radius:10px;padding:10px 6px;font-size:12px}

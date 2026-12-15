@@ -1,6 +1,6 @@
 import { useEffect,useState } from "react";
 import { Art } from "./art";
-import { dna, type Fit } from "./model";
+import { src, dna, type Fit } from "./model";
 import { live } from "./account";
 
 const finishes=[
@@ -55,30 +55,63 @@ export function PoseArt({v,position,r}:{v:Fit;position:number;r?:number}){
  useImages();
  const exact=library.filter(x=>x.fit===dna(v)),pool=exact.length?exact:library.filter(x=>!x.fit);
  const cursor=seed+position;
- if(!pool.length)return <Art v={v} r={r??[7,0,1][cursor%3]} eager/>;
+ if(!pool.length)return <Editorial v={v} turn={r} index={cursor%8}/>;
  return <img className="art pose8" src={pool[cursor%pool.length].src} alt="Saved Snapchat pose" draggable={false}/>
 }
-export function Poses({fit,pick}:{fit:Fit;pick?:Fit}){
- const failed=useImages(),[status,note]=useState(""),[scope,choose]=useState(""),[busy,lock]=useState(false);
- async function add(files:File[]){
-  lock(true);
-  try{
-   for(const file of files){
-    if(library.length>=16)throw Error("The pose library holds 16 images.");
-    if(!/^image\/(png|webp|jpeg)$/.test(file.type)||file.size>8000000)throw Error("Choose a PNG, WebP or JPEG under 8 MB.");
-    const bitmap=await createImageBitmap(file),scale=Math.min(1,1200/Math.max(bitmap.width,bitmap.height));
-    const c=document.createElement("canvas");c.width=Math.max(1,Math.round(bitmap.width*scale));c.height=Math.max(1,Math.round(bitmap.height*scale));
-    c.getContext("2d")!.drawImage(bitmap,0,0,c.width,c.height);bitmap.close();
-    await storePose({id:crypto.randomUUID(),fit:scope,src:c.toDataURL("image/webp",.92)});
-   }
-   note("Saved on this device.");
-  }catch(e){note(e instanceof Error?e.message:"Could not save this image.")}finally{lock(false)}
- }
- return <><p>Share your pose from your Snapchat profile and save the image. A transparent image fits the cover best. These images stay in this browser.</p>
- <label>Use new images for<select value={scope} onChange={e=>choose(e.target.value)}><option value="">Any artwork and Made for you</option><option value={dna(fit)}>This outfit only</option>{pick&&<option value={dna(pick)}>Current Made for you look</option>}</select></label>
- <input disabled={busy||failed} aria-label="Add saved poses" type="file" multiple accept="image/png,image/webp,image/jpeg" onChange={e=>{add(Array.from(e.target.files||[]));e.target.value=""}}/>
- <p role="status">{failed?"Device storage unavailable":status}</p>
- <button onClick={refresh}>Shuffle photographs ↻</button>
- <p>Photos keep their original clothing. Try on uses the actual outfit. Without photos the avatar turns between viewing angles.</p>
- <div className="lx-grid">{library.map(x=><div key={x.id}><img src={x.src} alt="Your pose"/><small>{x.fit||"Any look"}</small><button onClick={()=>storePose(x.id).catch(()=>note("Removal failed"))}>Remove</button></div>)}</div></>
+
+// Work from the exact wardrobe render. Only articulate arms with a clear
+// transparent seam so long coats, bags and wide sleeves stay intact.
+function Editorial({v,turn,index}:{v:Fit;turn?:number;index:number}){
+ const rotation=turn??[0,7,0,1,0,6,0,2][index],url=src(v,rotation);
+ const [pose,setPose]=useState({key:"",url:""}),key=url+"#"+index;
+ useEffect(()=>{
+   if(rotation!==0)return;
+   const photo=new Image();photo.crossOrigin="anonymous";
+   photo.onload=()=>{
+    try{
+     const c=document.createElement("canvas"),w=c.width=photo.width,h=c.height=photo.height;
+     const g=c.getContext("2d")!;g.drawImage(photo,0,0);
+     const pixels=g.getImageData(0,0,w,h).data;
+     const solid=(x:number,y:number)=>pixels[4*(y*w+x)+3]>80;
+     let top=h,bottom=0;
+     for(let i=3;i<pixels.length;i+=4)if(pixels[i]>80){const y=Math.floor(i/4/w);top=Math.min(top,y);bottom=y}
+     const size=bottom-top;
+     if(size<120)return;
+     let changed=false;
+     for(const side of [-1,1]){
+       const angle=([[36,0],[0,57],[30,32],[65,18]][index>>1])[side===1?1:0];
+       if(!angle)continue;
+       const mid=Math.floor(w/2);
+       const seams:number[][]=[];
+       for(let y=Math.floor(top+size*.45);y<top+size*.72;y++){
+        let x=mid;
+        if(!solid(x,y))continue;
+        while(x>1&&x<w-2&&solid(x,y))x+=side;
+        const inner=x;
+        while(x>1&&x<w-2&&!solid(x,y))x+=side;
+        if(x<=1||x>=w-2||Math.abs(inner-mid)<size*.055)continue;
+        const start=x;
+        while(x>1&&x<w-2&&solid(x,y))x+=side;
+        if(Math.abs(x-start)>size*.095)continue;
+        seams.push([inner,y,x]);
+       }
+       if(seams.length<size*.07)continue;
+       const [x,y,outer]=seams[0],joint=(outer+x)/2,shoulder=Math.max(top+size*.39,y-size*.09);
+       const path=new Path2D();path.moveTo(x,shoulder);
+       for(const [u,t] of seams)path.lineTo(u,t);
+       const end=seams.at(-1)!;
+       path.lineTo(end[0],end[1]+size*.024);path.lineTo(side===1?w:0,end[1]+size*.024);
+       path.lineTo(side===1?w:0,shoulder);path.closePath();
+       g.save();g.clip(path);g.clearRect(0,shoulder+size*.025,w,h);g.restore();
+       g.save();g.translate(joint,shoulder+size*.025);g.rotate(-side*angle*Math.PI/180);
+       g.translate(-joint,-shoulder-size*.025);g.clip(path);g.drawImage(photo,0,0);g.restore();
+       changed=true;
+     }
+     if(changed)setPose({key,url:c.toDataURL()});
+    }catch{/* Restricted image origins retain the original preview. */}
+   };
+   photo.src=url;
+   return ()=>{photo.onload=null};
+ },[key]);
+ return pose.key===key?<img className="art" alt="" draggable={false} src={pose.url}/>:<Art v={v} r={rotation} eager/>;
 }

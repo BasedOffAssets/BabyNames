@@ -1,3 +1,12 @@
+import {plate} from "./lustre";
+import {reverseFace} from "./folio";
+const grades=["","Poor","Fair","Very good","Very good +","Excellent","Excellent +","Near mint","Near mint +","Mint","Gem mint"];
+const marks=["Centring","Corners","Edges","Surface"];
+const checks=["Compare border width along both axes on each side.","Zoom in on all four tips for rounding, soft points and whitening.","Check each cut for chips, fraying and colour loss.","Move the light to check for scratches, print lines or dimples."];
+export function scorePrint(values){
+ const mean=values.reduce((a,b)=>a+b,0)/4;
+ return Math.min(Math.round(mean),Math.min(...values)+1,values.every(x=>x===10)?10:9);
+}
 import {sets,serial,slot,layers,groupOf,groups,formats} from "./series";
 const frames=["Gold","Platinum","Obsidian","Crystal","Black Diamond","Rose Gold","Titanium","Carbon Fibre","Iridescent","Frosted Glass","Holographic Rainbow"],inks=["#ffd575","#cef1ff","#c19bf9","#cbffff","#a4adc4","#ffb59e","#aabdd6","#a1a9ac","#9bffee","#ebf9ff","#ff97ea"];
 const code=()=>"LKR-"+Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>n.toString(16).padStart(2,"0")).join("").toUpperCase();
@@ -89,6 +98,8 @@ export function lab({merge,ui,data,opened,stars,owned,options,storageKey,cardNam
  function begin(n){
    if(!opened.has(Math.floor(n/10)))return;
    current=n;draft={design:0,frame:0,grade:10,title:label(slot(id(n)),id(n)).slice(0,32),sign:"",code:code(),...cases[n]};
+   draft.marks=Array.isArray(draft.marks)&&draft.marks.length===4&&draft.marks.every(v=>Number.isInteger(v)&&v>0&&v<=10)?draft.marks.slice():Array(4).fill(draft.grade);
+   draft.grade=scorePrint(draft.marks);
    tab="Grade";go("lab");
  }
  function gallery(list){
@@ -96,15 +107,23 @@ export function lab({merge,ui,data,opened,stars,owned,options,storageKey,cardNam
  }
  function grade(){
   if(!draft)return "";
-  return `<div class="work"><div class="plinth bench"><div class="case" style="--metal:${inks[draft.frame]}"><div class="lid"></div><div class="caseHead"><strong>LOCKER / ${serial(current)}</strong><b></b><small>${draft.code}</small></div><div class="art">${portrait(current)}<i></i></div><small></small></div></div>
-  <div class="editor"><h2>${issue(current)} · #${id(current)}</h2><p>Personal edition · Decorative grading</p>
+  const i=Math.floor(current/10),j=current%10;
+  return `<div class="work"><div class="plinth bench"><div class="case" style="--metal:${inks[draft.frame]}"><div class="lid"></div><div class="caseHead"><strong>LOCKER / ${serial(current)}</strong><b></b><small>${draft.code}</small></div><div class="art stage9"><div class="card mount8 study9">${plate(current,printInfo(i,j),cardName(current),portrait(current))}${reverseFace(i,current,true)}</div><i class="signed9"></i></div><small></small></div></div>
+  <div class="editor"><h2>${issue(current)} · #${id(current)}</h2><div class="report9"><strong id="grade9"></strong><span>LOCKER　 /　 PERSONAL GRADE</span><small>${draft.code}</small></div>
+  <div class="roomTools">${button("reverse","Show back")+button("grid","Guides")+button("zoom","2.5× loupe")}</div>
+  <small id="hint9">Drag to turn · Enable the loupe to move across the print</small>
+  <div class="marks9">${marks.map((label,i)=>`<label>${label}<output>${draft.marks[i]}</output><input data-mark="${i}" type="range" min="1" max="10" step="1" value="${draft.marks[i]}"><small>${checks[i]}</small></label>`).join("")}</div>
+  <details class="rubric9"><summary>Inspection guide & scoring</summary>
+  <p>Start at 10 for a clean, evenly framed print. Use 9 for a tiny flaw, 7–8 for light wear, 5–6 for visible imperfections, 3–4 for repeated wear and 1–2 for major damage.</p>
+  <p>Compare the margins at the printed frame, ignoring deliberate artwork bleeds. Use 10 for up to 55/45 on the front and 75/25 on the back. Lower your centring score for larger differences.</p>
+  <p>Round the average to the nearest point, at most one above the lowest mark. All four must be perfect for a 10. This is your own digital assessment.</p></details>
   <label>Inspection light<input id="lamp" type="range" min="0" max="100" value="36"></label>
   <label>Elevation<input id="pitch" type="range" min="-30" max="30" value="0"></label>
   <label>Card template<select id="design">${["Orbit","Rose print","Blueprint"].map((x,i)=>`<option value="${i}" ${draft.design===i?"selected":""}>${x}</option>`).join("")}</select></label>
   <label>Engraving<input maxlength="32" id="engraving" value="${esc(draft.title)}"></label>
   <label>Signature<input maxlength="24" id="signature" value="${esc(draft.sign)}" placeholder="Optional initials"></label>
   <div class="roomTools">${frames.map((f,i)=>button("frame:"+i,f)).join("")}</div>
-  <label>Personal grade<select id="rating">${range(1,10).reverse().map(n=>`<option value="${n}" ${draft.grade===n?"selected":""}>${n} / 10</option>`).join("")}</select></label><label>Rotate case<input type="range" min="-72" max="72" value="0" id="spin"></label>
+  <label>Rotate case<input type="range" min="-72" max="72" value="0" id="spin"></label>
   <div class="roomTools">${button("save","Seal & display") +button("png","Export PNG")+button("inspect","Inspect print")}</div></div></div>`
  }
  function search(){
@@ -148,13 +167,18 @@ export function lab({merge,ui,data,opened,stars,owned,options,storageKey,cardNam
   ui.querySelectorAll('[data-lab^="frame:"]').forEach((b,i)=>b.setAttribute("aria-pressed",String(i===draft.frame)));
   q(".caseHead strong").textContent="LKR / "+serial(current)+" · "+draft.grade+"/10";
   q(".caseHead b").textContent=draft.title;
-  q(".case i").textContent=draft.sign;
+  q(".signed9").textContent=draft.sign;
+  q("#grade9").textContent=draft.grade+" · "+grades[draft.grade];
   q(".case>small").textContent=frames[draft.frame]+" / "+printInfo(Math.floor(current/10),current%10).title;
  }
  function mount(){
    if(tab==="Grade"){
     paint();
-    q("#rating").onchange=e=>{draft.grade=Number(e.target.value);paint()};
+    for(const input of ui.querySelectorAll("[data-mark]"))input.oninput=()=>{
+      draft.marks[Number(input.dataset.mark)]=Number(input.value);
+      input.parentElement.querySelector("output").textContent=input.value;
+      draft.grade=scorePrint(draft.marks);paint();
+    };
     q("#signature").oninput=e=>{draft.sign=e.target.value;paint()};
     q("#engraving").oninput=e=>{draft.title=e.target.value;paint()};
     const spin=q("#spin"),rotate=()=>{q(".case").style.transform="rotateY("+spin.value+"deg)";q(".case").style.backgroundPosition=(50+Number(spin.value)*.65)+"% 0"};
@@ -165,7 +189,13 @@ export function lab({merge,ui,data,opened,stars,owned,options,storageKey,cardNam
     spin.oninput=pitch.oninput=adjust;lamp.oninput=light;adjust();
     const base=q(".plinth");let start;
     base.onpointerdown=e=>{start=e.clientX-Number(spin.value)*2;base.setPointerCapture(e.pointerId)};
-    base.onpointermove=e=>{if(base.hasPointerCapture(e.pointerId)){spin.value=(e.clientX-start)/2;adjust()}};
+    base.onpointermove=e=>{
+      if(box.classList.contains("zoom")){
+        const r=q(".stage9").getBoundingClientRect(),pct=v=>Math.max(0,Math.min(100,v*100))+"%";
+        q(".study9").style.transformOrigin=pct((e.clientX-r.left)/r.width)+" "+pct((e.clientY-r.top)/r.height);
+        return;
+      }
+      if(base.hasPointerCapture(e.pointerId)){spin.value=(e.clientX-start)/2;adjust()}};
    }
    if(tab==="Find")q("#find").oninput=e=>{query=e.target.value;page=0;q("#results").innerHTML=search()};
    if(tab==="Compare"&&looks.length>=2){
@@ -179,6 +209,12 @@ export function lab({merge,ui,data,opened,stars,owned,options,storageKey,cardNam
   const refresh=()=>go("lab");
   if(op==="tab"){page=0;tab=arg;refresh()}
   if(op==="prev"||op==="next"){page+=op==="prev"?-1:1;refresh()}
+  if(["zoom","reverse","grid"].includes(op)){
+    const on=q(".case").classList.toggle(op==="reverse"?"rear9":op);btn.setAttribute("aria-pressed",String(on));
+    if(op==="reverse")btn.textContent=on?"Show front":"Show back";
+    if(op==="zoom")q("#hint9").textContent=on?"Move over the card to inspect details":"Drag to turn · Enable the loupe to move across the print";
+    return;
+  }
   if(op==="frame"){draft.frame=n;paint()}
   if(op==="grade")begin(n);
   if(op==="create"){if(!owned().length){msg("Open a pack to create your first edition.");return}tab="Choose";page=0;refresh()}
@@ -191,6 +227,7 @@ export function lab({merge,ui,data,opened,stars,owned,options,storageKey,cardNam
   }
   if(op==="save"){
    const box=q(".case"),serialBefore=draft.code;
+   box?.classList.remove("grid","zoom","rear9");
    if(box&&!options.quiet&&!matchMedia("(prefers-reduced-motion:reduce)").matches){
      box.classList.add("seal");
      box.closest(".work").querySelectorAll("button,input,select").forEach(el=>el.disabled=true);
@@ -199,7 +236,7 @@ export function lab({merge,ui,data,opened,stars,owned,options,storageKey,cardNam
      if(!box.isConnected||draft.code!==serialBefore)return;
      box.closest(".work").querySelectorAll("button,input,select").forEach(el=>el.disabled=false);
    }
-   cases[current]={...draft};if(!save())throw Error();tab="Showcase";page=Math.floor(owned().filter(n=>cases[n]).indexOf(current)/12);refresh();msg("Sealed · "+draft.code);
+   cases[current]={...draft,marks:draft.marks.slice()};if(!save())throw Error();tab="Showcase";page=Math.floor(owned().filter(n=>cases[n]).indexOf(current)/12);refresh();msg("Sealed · "+draft.code);
   }
   if(op==="png"){
     const i=Math.floor(current/10),j=current%10;

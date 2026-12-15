@@ -278,7 +278,9 @@ export default function Locker() {
   const [work, setWork] = useState(""),
     [initialArt, sendArt] = useState(""),
     [revision, bump] = useState(0),
-    [campaign, cycle] = useState(-1);
+    [campaign, selectCampaign] = useState(-1),
+    [shot, setShot] = useState(0);
+  function cycle(next:number){selectCampaign(next);setShot(0)}
   const launch = (name: string, photo = "") => {
     sendArt(photo);
     setWork(name);
@@ -367,6 +369,20 @@ export default function Locker() {
   useEffect(() => D(1), [day]);
   const index = (drop - 1) % picks.length,
     hero = picks[index];
+  const [cycling,play]=useState(()=>!matchMedia("(prefers-reduced-motion: reduce)").matches);
+  useEffect(()=>{
+    if(!cycling || page!=="Home" || work || modal || hub.screen)return;
+    const timer=setInterval(()=>{
+      if(document.hidden || document.querySelector('dialog[open],.lx-sheet') || document.activeElement?.matches('input,textarea,select'))return;
+      if(campaign<0){
+        deck.step(1);
+        if(deck.at+1>=deck.count)cycle(0);
+      }else if(shot<2)setShot(shot+1);
+      else cycle(campaign+1===campaigns.length?-1:campaign+1);
+      if(picks.length) D((index+1)%picks.length+1);
+    },5500);
+    return ()=>clearInterval(timer);
+  },[cycling,page,work,modal,hub.screen,campaign,shot,deck.at,deck.count,index,picks.length]);
   const fits = s.saved.length ? s.saved : presets;
   useEffect(() => {
     if (!wide) return;
@@ -864,7 +880,7 @@ export default function Locker() {
         </div>
         <div className="plinth" />
         <div
-          className="model"
+          className="model" onDragStart={e=>e.preventDefault()}
           onPointerUp={(e) => {
             const [x, y] = tapPoint.current;
             if (
@@ -1534,11 +1550,19 @@ export default function Locker() {
           </form>
         </div>
         {search}
+        {!q.trim() && <details className="tints9">
+          <summary>Layer colours · {slots.filter(k=>k.includes("_tone")).length}
+          <span>{slots.filter(k=>k.includes("_tone")).slice(0,7).map(k=><i key={k} style={{background:hex(v[k]??0)}}/>)}</span></summary>
+          {Array.from(new Set(slots.filter(k=>k.includes("_tone")).map(k=>k.split("_tone")[0]))).map(part=>
+          <div key={part}><b>{title(part)}</b>{slots.filter(k=>k.startsWith(part+"_tone")).map((k,i)=>
+            <button key={k} aria-label={title(k)} title={title(k)} aria-pressed={prop===k} onClick={()=>U(k)}>
+              <i style={{background:hex(v[k]??0)}}/>{locks.includes(k)?"🔒":i+1}</button>)}</div>)}
+        </details>}
         <div className="properties">
           {slots
             .filter(
               (k) =>
-                k !== "clothing_type" &&
+                k !== "clothing_type" && (q.trim() || !k.includes("_tone")) &&
                 (title(k) + " " + k + " " + v[k])
                   .toLowerCase()
                   .includes(q.toLowerCase()),
@@ -1694,7 +1718,7 @@ export default function Locker() {
           </button>
           <button onClick={() => hub.show("Search")}>Search</button>
           <button onClick={() => hub.show("Themes")}>Themes</button>
-          <button onClick={() => hub.show("Poses")}>Poses</button>
+
           <button onClick={() => hub.show("Commands")}>Tools ↗</button>
         </div>
         <div className="billboards">
@@ -1714,7 +1738,7 @@ export default function Locker() {
               <div className="micro">
                 <span className="bars" />
                 {scene
-                  ? "Campaign / 0" + (campaign + 1)
+                  ? "Campaign 0" + (campaign + 1) + " · " + (shot+1) + "/3"
                   : deck.edition
                     ? "Daily cover · " + deck.edition
                     : "Your avatar"}
@@ -1729,8 +1753,8 @@ export default function Locker() {
                 Edit my fit <ArrowUpRight />
               </button>
             </div>
-            <div className="portrait">
-              <PoseArt v={v} r={deck.override} position={deck.id} />
+            <div className="portrait" key={campaign+"-"+shot+"-"+deck.at}>
+              <PoseArt v={v} r={deck.override} position={scene?deck.count+campaign*3+shot:deck.id} />
             </div>
             <Sticker />
             <svg className="rays" viewBox="0 0 110 100">
@@ -1819,6 +1843,7 @@ export default function Locker() {
           {deck.colors.map((c,i)=><button key={i} aria-label={"Match outfit to "+c} style={{"--sample":c} as React.CSSProperties} onClick={()=>coordinate(parseInt(c.slice(1),16))}><i/>{c}</button>)}
         </div>
         <div className="run7">
+          <button aria-label={cycling?"Pause posters":"Play posters"} aria-pressed={cycling} onClick={()=>play(!cycling)}>{cycling?"Ⅱ Pause":"▷ Play"}</button>
           {["Daily art", ...campaigns.map((x) => x[0] + " " + x[1])].map(
             (n, i) => (
               <button
@@ -2490,7 +2515,7 @@ export default function Locker() {
         return (
           <>
             <h2>Locker settings</h2>
-            <div className="tools">{["Themes","Poses"].map(t=><button key={t} onClick={()=>{M("");hub.show(t)}}>{t}</button>)}</div>
+            <div className="tools">{["Themes"].map(t=><button key={t} onClick={()=>{M("");hub.show(t)}}>{t}</button>)}</div>
             <button
               onClick={() => {
                 M("");

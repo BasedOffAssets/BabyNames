@@ -5,18 +5,38 @@ export function reverseFace(i,n,inspect=false){
  <div class="coin"><div class="guilloche"></div><div class="die">LKR</div></div>
  <span>LOCKER　✦　${sets[i][0]}</span><span>${n==null?"COLLECTOR SERIES":serial(n)+"　/　760"}</span></div>`;
 }
+function relief(back,count){
+ const repeat=(n,draw)=>Array.from({length:n},(_,i)=>draw(i)).join("");
+ const scene=back?`
+ <circle cx="200" cy="231" r="91" stroke-dasharray="1 4" stroke-width="5"/>
+ <circle cx="200" cy="231" r="78"/>
+ <path fill="currentColor" d="M225 166 A70 70 0 1 0 263 258 A80 80 0 0 1 225 166"/>
+ ${repeat(6,i=>`<ellipse cx="200" cy="231" rx="139" ry="${29+i*6}" transform="rotate(-24 200 231)" opacity=".65"/>`)}
+ <circle cx="313" cy="167" r="7" fill="currentColor"/>
+ <text x="200" y="382" font-size="15" letter-spacing="6">NIGHTFALL</text>
+ <text x="200" y="411" font-size="12" letter-spacing="2">${count} / 760　PRINTS</text>
+ <path d="M138 452h124" stroke-width="21" stroke-dasharray="2 2 1 4 5 2 1 2"/>
+ <text x="200" y="485" font-size="10" letter-spacing="3">LKR　/　VOL. 01</text>`:`
+ ${repeat(72,i=>`<path d="M200 107v${i%6?16:30}" transform="rotate(${5*i} 200 243)"/>`)}
+ <circle cx="200" cy="243" r="92" stroke-dasharray="1 3"/>
+ <circle cx="200" cy="243" r="78" fill="currentColor"/>
+ ${repeat(18,i=>`<path d="M41 ${322+i*4}L115 ${247+i*6}L142 ${264+i*5}L209 ${198+i*6}L277 ${275+i*4}L300 ${249+i*6}L359 ${315+i*4}V393H41Z" fill="var(--leather)" stroke-width="1.6"/>`)}
+ <text x="200" y="446" font-size="49" font-weight="700" letter-spacing="3">LOCKER</text>
+ <text x="200" y="476" font-size="14" letter-spacing="6">FIRST LIGHT</text>`;
+ return `<svg class="relief9" viewBox="0 0 400 534" aria-hidden="true" fill="none" stroke="currentColor">
+ <rect x="35" y="35" width="330" height="464" rx="12"/><rect x="41" y="41" width="318" height="452" rx="9" stroke-dasharray="1 4"/>
+ <text x="200" y="79" font-size="11" letter-spacing="5">✦　ARCHIVE　01　✦</text>
+ ${scene}
+ </svg>`
+}
 export function jacket(side,colour,count,mark,action,progress){
  const back=side==="back";
  return `<main class="room bindPage portfolio">
  <div class="bookCase cover${colour} ${side}">
- <button class="board" data-room="${back?"end":"read"}" aria-label="${back?"Phoenix · Open last page":"Dragon · Open binder"}">
- <span class="jacketArt" aria-hidden="true"></span>
- <span class="spineFoil">LKR　✦　CELESTIAL　 /　 VOL. 01</span>
- <span class="foilStamp">${back?"火":"水"}</span>
- ${back?`<span class="colophon">L K R　✦　01<br><span class="codeBars"></span></span>`:
- `<span class="titleFoil">LOCKER</span><span class="volumeName">✦　CELESTIAL　✦</span>`}
+ <button class="board" data-room="${back?"end":"read"}" aria-label="${back?"Nightfall · Open last page":"First light · Open binder"}">
+ ${relief(back,count)}
  </button><div class="zip" aria-hidden="true"></div></div>
- <div class="bookMeta">${back?"Phoenix":"Dragon"}　 /　 ${count} of 760 prints</div>
+ <div class="bookMeta">${back?"Nightfall":"First light"}　 /　 ${count} of 760 prints</div>
  <div class="roomTools">${action(back?"end":"read",back?"Last page":"Open binder",'class="primary"')}${action("turnCover",back?"Front cover":"Back cover")}${action("custom","Design")}</div>
  ${mark!=null?action("resume","♢  Bookmark · "+serial(mark),'class="link"'):""}
  ${back?`<details class="bookIndex"><summary>Series index</summary><div class="volumes">${groups.map(([name,,size,ink],j)=>`<span style="--ink:${ink}">${name}<b>${progress(j)} / ${size}</b></span>`).join("")}</div></details>`:""}

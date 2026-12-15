@@ -71,12 +71,7 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
   document.body.append(dialog);
   const storageKey = "locker.editions.1."+style;
   let flipped=false, busy=false;
-  // Pack playback is explicitly started by the user. Keep its setting local to Locker.
-  const motionKey="locker.editions.motion";
-  let fullMotion=!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  // The dedicated pack switch owns foil animation, card tilt and swipe playback.
-  try{const stored=localStorage.getItem(motionKey);if(stored)fullMotion=stored==="full"}catch{}
-  if(options.quiet)fullMotion=false;
+  const fullMotion=true;
   root.style.setProperty("--pace",String(options.pace??1));
   let opened = new Set(), persistent = true, audio, timer, page=options.destination||(album?"binder":"shelf"), set=0, index=0;
   function read(){
@@ -256,23 +251,6 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
       tab.style.transform=`translate(${dir*55*release}%,${-280*release}%) rotate(${dir*(17*cut+23*release)}deg)`;
       tab.style.opacity=String(1-release);
     }
-    if(!fullMotion){
-      // A short, low-motion sequence keeps the seal break and the card reveal distinct.
-      liner.style.display="none";
-      if(stock?.art.naturalWidth){
-        canvas.width=800;canvas.height=1168;c.drawImage(stock.stock,0,0);
-        sleeve.classList.add("printed");
-        canvas.animate([{clipPath:"inset(0)"},{clipPath:"inset(100% 0 0)"}],{delay:590,duration:1150,fill:"both"});
-      }else canvas.style.display="none";
-      timer=setTimeout(done,3000);
-      tab.animate([{transform:"none"},{transform:"translateY(-65%)",opacity:0}],{duration:690,fill:"both"});
-      paper.animate([{clipPath:"inset(8% 0 0)"},{clipPath:"inset(100% 0 0)"}],{delay:590,duration:1150,fill:"both",easing:"ease-in-out"}).finished.then(()=>{
-        if(opening!==token)return;
-        turn.style.transform="none";
-        clearTimeout(timer);timer=setTimeout(done,240);
-      },()=>{});
-      return;
-    }
     const rect=stage.getBoundingClientRect();
     const dy=previous?previous.top+previous.height/2-rect.top-rect.height/2:0;
     const startScale=previous?previous.width/(rect.width*1.16):.9;
@@ -397,11 +375,7 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
       <button class="primary" data-action="open">${opened.has(set)?"Replay":"Open"} pack</button>
       <button data-set="${wrap(set+1)}" aria-label="Next pack">→</button></div>
       <small>Drag across the seam or tap to open</small>
-      <div class="motion-choice" role="group" aria-label="Opening animation">
-        <span>Animation</span>
-        <button data-action="motion" data-mode="full" aria-pressed="${fullMotion}">Full</button>
-        <button data-action="motion" data-mode="gentle" aria-pressed="${!fullMotion}">Gentle</button>
-      </div></main>`;
+      </main>`;
   }
   function face(){
     const [name,,,,ids]=sets[set], id=ids[index];
@@ -445,7 +419,7 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
         <p>${page==="contents"?"Fixed set · 4 commons, 3 uncommons and 3 foils":"10 prints + 2 inserts · Select a print to revisit it"}</p>
         ${section(set,page)}
         <button class="primary" data-action="back">Back to packs</button></main>`);
-    ui.innerHTML=`<style>${css}${room.css}${finishCSS}</style><section data-glow="${room.studio.theme()}" data-motion="${fullMotion?"full":"gentle"}" style="${theme(set)}">
+    ui.innerHTML=`<style>${css}${room.css}${finishCSS}</style><section data-glow="${room.studio.theme()}" data-motion="full" style="${theme(set)}">
       <header><button data-action="back">${page==="shelf"?"← Locker":"← Packs"}</button><b>LKR® &nbsp; / &nbsp; EDITIONS</b>
       <button data-action="album">Binder ${opened.size*10}/760</button></header>${room.nav(page)}${content}</section>`;
     expose(ui);
@@ -586,14 +560,6 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
     if(b.dataset.room||b.dataset.lab)room.studio.feedback();
     if(room.handle(b))return;
     if(a==="inspect"){room.inspectCard(set*10+index,"card");return}
-    if(a==="motion"){
-      fullMotion=b.dataset.mode==="full";
-      try{localStorage.setItem(motionKey,b.dataset.mode)}catch{}
-      ui.querySelector("section").dataset.motion=b.dataset.mode;
-      for(const choice of ui.querySelectorAll("[data-mode]"))
-        choice.setAttribute("aria-pressed",String(choice===b));
-      return;
-    }
     if(b.dataset.replay!=null){set=+b.dataset.replay;page="shelf";return open()}
     if(a==="back" && page==="shelf")return close();
     if(a==="open")return open();
@@ -708,10 +674,6 @@ h2{color:var(--acid);font-size:32px;margin-right:auto}
 .opening .turn{transform:rotateY(180deg)}
 .opening .liner,.opening .sleeve{position:absolute;inset:-8%;will-change:transform}
 .opening .liner:before{content:"";position:absolute;inset:8% 0 1%;background:linear-gradient(101deg,#43434a,#eee 9%,#777 17%,#282832 40%,#4c4d55 84%,#fff 97%,#32323c);clip-path:polygon(0 0,13% .5%,30% .15%,57% .6%,78% 0,100% .4%,100% 100%,0 100%)}
-.motion-choice{display:flex;align-items:center;justify-content:center;gap:5px;margin-top:12px;color:#c4c4cd;font-size:13px}
-.motion-choice span{margin-right:6px}
-.motion-choice button{padding:7px 14px;font-size:13px}
-.motion-choice [aria-pressed=true]{color:#101014;background:var(--acid);border-color:var(--acid)}
 .opening .sleeve{z-index:3}
 .opening .sleeve>.surface{clip-path:inset(8% 0 0)}
 .foil-tab{position:absolute;inset:0 0 92%;background:repeating-linear-gradient(90deg,#0003 0 1px,#fff5 1px 2px,transparent 2px 4px),linear-gradient(105deg,#555760,#fafaff,#8c929f,#fff,#747782);border-bottom:2px solid var(--acid)}

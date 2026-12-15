@@ -31,13 +31,16 @@ export function Coast({open}:{open:()=>void}){
    <img src={art} alt="A white pelican in a blue varsity jacket and bucket hat on a sunset waterfront"/>
    <div className="coast-copy">{copy}
     <div className="coast-cta">
-     <button type="button" onClick={open}>Open packs ↗</button>
+     <button type="button" onClick={open}>Open packs →</button>
      <button type="button" onClick={()=>setMode("poster")}>View poster</button>
     </div>
    </div>
   </div>
   <dialog className="coast-show" ref={stage} onClose={()=>setMode(null)} aria-label="Golden Hour at Pelican Bay">
    {mode&&<><img src={art} alt="Pelican Bay at sunset"/>
+    {mode==="intro"&&<svg className="coast-flock" aria-hidden="true" viewBox="0 0 230 82" fill="#271337">
+      <path d="M8 43Q24 34 41 46Q54 30 78 34Q56 37 42 53Q26 40 8 43M80 15Q93 11 105 19Q117 8 134 12Q117 13 106 24Q93 15 80 15M134 60Q149 55 163 65Q175 55 193 58Q177 59 163 70Q150 60 134 60"/>
+    </svg>}
     {mode==="intro"&&<div className="coast-copy">{copy}</div>}
     <div className="coast-foot">
      <span>LOCKER®　/　01　✦　PELICAN BAY</span>
@@ -68,6 +71,9 @@ dialog.coast-show{position:fixed;inset:0;width:100vw;height:100dvh;max-height:no
 .coast .coast-show .coast-title{font-size:min(14vw,24dvh)}
 .coast-foot{position:absolute;inset:auto 0 0;padding:32px 5% max(22px,env(safe-area-inset-bottom));background:linear-gradient(transparent,#130d2aca)}
 .coast-foot span{margin-right:auto}.coast-timer{position:absolute;bottom:0;left:0;height:5px;width:100%;background:linear-gradient(90deg,#ff9971,#ff86ba,#80fff0);transform-origin:left;animation:coastTime 3.5s linear}
+.coast-show .coast-flock{position:absolute;top:14%;left:31%;width:15%;pointer-events:none;opacity:.84}
+@media(prefers-reduced-motion:no-preference){.coast-show .coast-flock{animation:coastFlight 3.5s linear both}}
+@keyframes coastFlight{from{transform:translate(-18%,20%)}to{transform:translate(20%,-19%)}}
 @keyframes coastTime{from{transform:scaleX(0)}}
 @keyframes coastInk{from{opacity:0;translate:0 28px}to{opacity:1;translate:0 0}}
 @media(prefers-reduced-motion:no-preference){.coast-show .coast-copy>*{animation:coastInk .62s both}.coast-show .coast-title{animation-delay:.18s}.coast-show .coast-sign{animation-delay:.43s}}
@@ -79,6 +85,7 @@ dialog.coast-show{position:fixed;inset:0;width:100vw;height:100dvh;max-height:no
  .coast-board .coast-title{font-size:clamp(56px,16cqw,82px)}.coast button{font-size:12px;padding:0 14px}
 }
 @media(max-aspect-ratio:1/1){
+ .coast-show .coast-flock{top:18%;left:3%;width:27%}
  .coast-show>img{object-position:78% center}
  .coast .coast-show .coast-copy{justify-content:flex-end;padding-bottom:max(17dvh,112px);background:linear-gradient(10deg,#160931e6,transparent 68%)}
  .coast .coast-show .coast-title{font-size:min(21vw,14dvh)}.coast .coast-show .coast-sign{font-size:9vw}

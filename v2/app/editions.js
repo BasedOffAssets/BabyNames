@@ -69,7 +69,8 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
   const overflow = document.documentElement.style.overflow;
   document.documentElement.style.overflow="hidden";
   let fromDesk=false;
-  const room=collectionRoom({
+  options.sound=sound;
+  const room=collectionRoom({fx,catalog,
     ui,storageKey,opened,label,printInfo,options,stockFor,wear,close,render,
     readState:()=>({page,set,index}),
     changePage(view,i=set){page=view;set=i;render()},
@@ -97,7 +98,7 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
   }
   dialog.oncancel=e=>{ e.preventDefault(); close(); };
   function fx(rip=false){
-    if(!sound || !window.AudioContext) return;
+    if(!options.sound || !window.AudioContext) return;
     try {
       audio ||= new AudioContext();
       const ctx=audio, t=ctx.currentTime;
@@ -141,10 +142,16 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
     opening?.source?.stop();
     opening?.drag?.release();
     opening=null;
-    read(); opened.add(set);
+    read(); const fresh=!opened.has(set);opened.add(set);
     try{localStorage.setItem(storageKey,JSON.stringify([...opened]))}catch{persistent=false}
-    if(fromDesk){fromDesk=false;room.afterPull(set);return}
-    page="card";index=0;render();ui.querySelector(".object").classList.add("dealt");fx();
+    const completed=fresh&&room.studio.record(set);
+    if(fromDesk){fromDesk=false;room.afterPull(set)}
+    else{page="card";index=0;render();ui.querySelector(".object").classList.add("dealt");fx()}
+    if(completed){
+      const note=document.createElement("strong");note.className="victory";note.setAttribute("role","status");
+      note.textContent="✦ "+completed+" complete ✦";ui.querySelector("section").append(note);
+      setTimeout(()=>note.remove(),4100);
+    }
   }
 
   function cover(i){return i<4?illustration(sets[i][4][0],"pack"+i):emblem(i)}
@@ -177,7 +184,7 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
   function open(drag=null,manual=false){
     room.dispose();
     if(page!=="shelf")return;
-    if(sound && window.AudioContext)try{audio ||= new AudioContext();audio.resume().catch(()=>{})}catch{}
+    if(options.sound && window.AudioContext)try{audio ||= new AudioContext();audio.resume().catch(()=>{})}catch{}
     const previous=ui.querySelector(".shelf")?.getBoundingClientRect?.();
     page="tearing";index=0;
     const token=opening={drag};
@@ -472,7 +479,7 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
     },fullMotion?210:0);
   }
   dialog.onkeydown=e=>{
-    if(e.composedPath()[0]?.tagName==="SELECT")return;
+    if(["INPUT","SELECT"].includes(e.composedPath()[0]?.tagName))return;
     if(!["ArrowLeft","ArrowRight"].includes(e.key)||e.repeat||busy)return;
     e.preventDefault();
     const d=e.key==="ArrowRight"?1:-1;
@@ -488,6 +495,7 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
       if(a==="skip")finishOpening();
       return;
     }
+    if(b.dataset.room||b.dataset.lab)room.studio.feedback();
     if(room.handle(b))return;
     if(a==="inspect"){room.inspectCard(set*10+index,"card");return}
     if(a==="motion"){

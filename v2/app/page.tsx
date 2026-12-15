@@ -1010,7 +1010,7 @@ export default function Locker() {
     });
     openEditions({
       album,label,style:"preview",catalog:all,locks,sound:s.sound,
-      options,wear:options.wear,
+      options:{...options,toggle:(sound:boolean)=>next({sound}),},wear:options.wear,
     });
   }
   function home() {

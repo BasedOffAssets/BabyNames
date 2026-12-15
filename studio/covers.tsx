@@ -312,7 +312,7 @@ export function Wings({
             <br />
             {d.last}.
           </strong>
-          <PoseArt v={v} position={d.id} r={d.override} />
+          <PoseArt v={v} position={d.at} r={d.override} />
           <small>
             {d.edition ? "LKR / " + d.edition : "EDITION " + num(d.id + 1)}
           </small>

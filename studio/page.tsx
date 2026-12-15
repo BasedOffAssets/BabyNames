@@ -1753,8 +1753,8 @@ export default function Locker() {
                 Edit my fit <ArrowUpRight />
               </button>
             </div>
-            <div className="portrait" key={campaign+"-"+shot+"-"+deck.at}>
-              <PoseArt v={v} r={deck.override} position={scene?deck.count+campaign*3+shot:deck.id} />
+            <div className="portrait" data-shot={scene?shot:undefined}>
+              <PoseArt v={v} r={deck.override} position={scene?deck.count+campaign*3+shot:deck.at} />
             </div>
             <Sticker />
             <svg className="rays" viewBox="0 0 110 100">

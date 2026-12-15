@@ -2440,3 +2440,9 @@ html[data-finish] :is(.lead7,.actions7,.lx-row,.sheet,.themes8,.pageTitle,.mast,
 html[data-finish] :is(.run7,.chips,.mast nav) button{flex-shrink:0;white-space:nowrap}
 html[data-finish] :is(.heroText,.daily) h1{font-family:Anton,Impact,sans-serif;font-weight:400;letter-spacing:-.025em}
 html[data-finish] .themes8 button{height:auto;min-height:148px;white-space:normal}
+.hero:has(.scene7) .portrait[data-shot="1"] .art{height:144%;top:-4%}
+.hero:has(.scene7) .portrait[data-shot="2"] .art{height:97%;top:6%}
+@media(prefers-reduced-motion:no-preference){
+.hero:has(.scene7) .portrait[data-shot] .art{transition:height .72s ease,top .72s ease}
+}
+.model .figure .art.loading{opacity:1!important}

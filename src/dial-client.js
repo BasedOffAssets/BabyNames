@@ -405,7 +405,7 @@
       e.preventDefault();
       return;
     }
-    if (setup || reduced.matches || !window.fetch) return;
+    if (setup || !window.fetch) return;
     e.preventDefault();
     const body = new URLSearchParams(new FormData(form));
     document.body.classList.add("checkingPass");
@@ -418,6 +418,13 @@
     form.querySelector(".entryStatus")?.remove();
     submit.after(status);
     status.textContent = "Signing in…";
+    const portal = document.createElement("div");
+    portal.className="unlockScene";
+    portal.setAttribute("role","status");
+    portal.innerHTML='<div class="lockWheel" aria-hidden="true"><i></i><b>LKR</b></div><strong>Checking access</strong><small>LOCKER　 /　 PRIVATE STUDIO</small>';
+    document.body.append(portal);
+    const began=performance.now();
+
     try {
       const res = await fetch(form.action, {
         method: "POST",
@@ -448,18 +455,24 @@
         setTimeout(tick, 220);
         setTimeout(tick, 685);
       }
+      await new Promise(done=>setTimeout(done,reduced.matches ? 0 : Math.max(0,500-(performance.now()-began))));
+      portal.querySelector("strong").textContent="Unlocked";
+      portal.classList.add("granted");
       document.body.classList.add("opening");
       document.querySelector("main").inert = true;
       if (
         document.querySelector(".artwork aside").getBoundingClientRect().top < 0
       )
         window.scrollTo(0, 0);
-      await new Promise((done) => setTimeout(done, 1160));
+      await new Promise((done) => setTimeout(done, reduced.matches ? 350 : 1170));
       location.replace(destination);
     } catch {
+      document.body.classList.remove("opening");
+      document.querySelector("main").inert=false;
       status.textContent =
         "Could not finish signing in. Reload Locker to check your connection.";
     } finally {
+      if(!document.body.classList.contains("opening"))portal.remove();
       document.body.classList.remove("checkingPass");
       form.removeAttribute("aria-busy");
       if (!document.body.classList.contains("opening")) {
@@ -469,7 +482,14 @@
     }
   });
   window.addEventListener("pageshow", (e) => {
-    if (e.persisted) mode(enabled || setup);
+    if (e.persisted) {
+      document.querySelector(".unlockScene")?.remove();
+      document.body.classList.remove("checkingPass","opening");
+      document.querySelector("main").inert=false;
+      form.removeAttribute("aria-busy");
+      waiting=false;
+      mode(enabled || setup);
+    }
   });
   mode(enabled || setup);
 })();

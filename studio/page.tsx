@@ -870,6 +870,7 @@ export default function Locker() {
           </button>
         </div>
         <div className="rig" aria-hidden="true">
+          <div className="skyCurtain"><span /><span /><span /></div>
           <em>LKR</em>
           <i />
           <i />
@@ -2717,7 +2718,7 @@ export default function Locker() {
   return (
     <MotionConfig reducedMotion="user">
       <style>{qualityCss}</style>
-      {hub.pace > 0 && <div aria-hidden="true" className="studioLights" style={{"--beam":hub.p.colour} as React.CSSProperties} />}
+      <div aria-hidden="true" className="studioLights" style={{"--beam":hub.p.colour} as CSSProperties}><i /><b /></div>
       {peek.bubble}
       <header>
         <div className="wrap mast">

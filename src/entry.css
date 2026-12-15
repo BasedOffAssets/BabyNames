@@ -705,3 +705,53 @@ main h1 span{color:var(--key)}.brand small:before{content:"● ";color:var(--key
  @keyframes keySweep{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
  @keyframes readPass{from{top:1%}to{top:98%}}
 }
+
+/* Keep the lock centred even if the form or virtual keyboard has scrolled. */
+.unlockScene{
+ position:fixed;inset:0;z-index:999;display:flex;flex-direction:column;justify-content:center;align-items:center;
+ isolation:isolate;overflow:hidden;color:#fff;background:#090a0f;--steel:var(--key,#ffe528);
+}
+.unlockScene:before,.unlockScene:after{
+ content:"";position:absolute;top:0;bottom:0;width:50%;z-index:-1;
+ background:linear-gradient(100deg,#fff1,transparent 36%),repeating-linear-gradient(90deg,#ffffff05 0 1px,transparent 1px 5px),#10121a;
+}
+.unlockScene:before{left:0;border-right:1px solid var(--steel);box-shadow:5px 0 35px var(--steel)}
+.unlockScene:after{right:0;border-left:1px solid var(--steel)}
+.lockWheel{
+ position:relative;display:grid;place-items:center;width:clamp(110px,32vmin,206px);aspect-ratio:1;
+ border-radius:50%;background:#0d1019;color:var(--steel);box-shadow:inset 0 0 0 1px #fff7,0 0 0 6px #161927,0 0 0 7px #fff5,0 18px 40px #0009,0 0 90px color-mix(in srgb,currentColor 44%,transparent);
+}
+.lockWheel i{position:absolute;inset:5%;border-radius:50%;background:conic-gradient(transparent 0deg,currentColor 138deg,white 140deg,transparent 143deg),repeating-conic-gradient(#fff8 0deg 1deg,transparent 1deg 6deg);mask-image:radial-gradient(closest-side,transparent 77%,black 79%)}
+.lockWheel b{font:400 clamp(36px,10vmin,66px)/1 Anton,Impact,sans-serif;transform:skew(-11deg);letter-spacing:-.03em}
+.unlockScene strong,.unlockScene small{background:#10121a;padding:6px 18px}
+.unlockScene strong{margin-top:32px;font:400 clamp(28px,7vw,50px)/1.15 Anton,Impact,sans-serif;text-transform:uppercase}
+.unlockScene small{font:700 11px monospace;letter-spacing:.13em;color:#ced0d9}
+.unlockScene.granted{--steel:#c4ff76;background:radial-gradient(ellipse,#274432,#080e11 69%)}
+.unlockScene.granted strong{color:var(--steel)}
+@media(prefers-reduced-motion:no-preference){
+ .unlockScene{animation:enterLock .22s ease-out}
+ .lockWheel i{animation:scanRing .94s linear infinite}
+ .granted .lockWheel i{animation:engage .54s both}
+ .granted .lockWheel{animation:releaseRing 1.14s both}
+ .granted:before{animation:leftDoor .72s .39s cubic-bezier(.68,0,.18,1) both}
+ .granted:after{animation:rightDoor .72s .39s cubic-bezier(.68,0,.18,1) both}
+ .granted :is(strong,small){animation:fadePass .32s .68s both}
+ @keyframes scanRing{to{transform:rotate(1turn)}}
+ @keyframes engage{from{transform:rotate(-100deg)}75%{transform:rotate(10deg)}to{transform:rotate(0deg)}}
+ @keyframes releaseRing{30%{transform:scale(.91);opacity:1}65%{transform:scale(1.08);opacity:1}100%{transform:scale(1.6);opacity:0}}
+ @keyframes enterLock{from{opacity:0}}
+ @keyframes fadePass{to{opacity:0;transform:translateY(15px)}}
+ @keyframes leftDoor{to{transform:translateX(-105%)}}
+ @keyframes rightDoor{to{transform:translateX(105%)}}
+ body:not(.opening) main{animation:entryRise .65s cubic-bezier(.12,.75,.3,1)}
+ @keyframes entryRise{from{opacity:.35;translate:0 24px}}
+ .artwork aside .edition:checked+.print .door:after{pointer-events:none}
+ body:before{background:radial-gradient(ellipse at 15% 20%,#c8973359,transparent 44%),radial-gradient(ellipse at 79% 74%,#5353fc59,transparent 45%);animation-duration:6s}
+ body:not(.opening) main{background:radial-gradient(ellipse at 100% 0,#323053 0,transparent 46%),#141416}
+}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.dialMode):not(.opening) .artwork .door:after{background:linear-gradient(112deg,transparent 37%,#fff5 47%,#fffa 49%,#fff1 53%,transparent 59%) 120% 0/320% 100%,radial-gradient(ellipse at var(--glow,40%) 25%,#fff4,transparent 55%);animation:lockReflection 6s ease-in-out infinite}
+ body:not(.dialMode):not(.opening) .artwork .dial .wheel{animation:idleWheel 8s cubic-bezier(.72,.01,.18,1) infinite}
+ @keyframes idleWheel{0%,100%{rotate:0deg}22%,34%{rotate:107deg}56%,70%{rotate:-36deg}}
+ @keyframes lockReflection{0%,15%{background-position:120% 0,0 0}70%,100%{background-position:-20% 0,0 0}}
+}

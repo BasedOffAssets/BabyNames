@@ -7,34 +7,57 @@ export function reverseFace(i,n,inspect=false){
 }
 export function jacket(side,colour,count,mark,action,progress){
  const back=side==="back";
- return `<main class="room bindPage portfolio"><div class="bookCase cover${colour} ${side}">
- <button class="board" data-room="${back?"end":"read"}" aria-label="${back?"Open last page":"Open binder"}">
- <span class="bindLabel">L K R　 /　 ARCHIVE　 01</span>
- ${back?`<span class="indexTitle">Series index</span><span class="volumes">${groups.map(([name,,size,ink],j)=>`<span style="--ink:${ink}">${name}<b>${progress(j)} / ${size}</b></span>`).join("")}</span>`:
- `<span class="coin"><span class="guilloche"></span><span class="die">LKR</span></span>
- <span class="bookTitle">COLLECTION</span>`}
- <span class="bindTotal">${count} / 760　 PRINTS</span>
+ return `<main class="room bindPage portfolio">
+ <div class="bookCase cover${colour} ${side}">
+ <button class="board" data-room="${back?"end":"read"}" aria-label="${back?"Phoenix · Open last page":"Dragon · Open binder"}">
+ <span class="jacketArt" aria-hidden="true"></span>
+ <span class="spineFoil">LKR　✦　CELESTIAL　 /　 VOL. 01</span>
+ <span class="foilStamp">${back?"火":"水"}</span>
+ ${back?`<span class="colophon">L K R　✦　01<br><span class="codeBars"></span></span>`:
+ `<span class="titleFoil">LOCKER</span><span class="volumeName">✦　CELESTIAL　✦</span>`}
  </button><div class="zip" aria-hidden="true"></div></div>
+ <div class="bookMeta">${back?"Phoenix":"Dragon"}　 /　 ${count} of 760 prints</div>
  <div class="roomTools">${action(back?"end":"read",back?"Last page":"Open binder",'class="primary"')}${action("turnCover",back?"Front cover":"Back cover")}${action("custom","Design")}</div>
  ${mark!=null?action("resume","♢  Bookmark · "+serial(mark),'class="link"'):""}
+ ${back?`<details class="bookIndex"><summary>Series index</summary><div class="volumes">${groups.map(([name,,size,ink],j)=>`<span style="--ink:${ink}">${name}<b>${progress(j)} / ${size}</b></span>`).join("")}</div></details>`:""}
  </main>`;
 }
 export const folioCSS=`
 .room.portfolio .roomTools button{padding:10px 12px;font-size:14px}
 .room.portfolio .roomTools{flex-wrap:wrap}
-.bookCase{--leather:#292b35;position:relative;width:min(90%,47dvh,430px);aspect-ratio:.76;container-type:inline-size;isolation:isolate;perspective:1150px;touch-action:pan-y;filter:drop-shadow(0 24px 24px #0008)}
-.bookCase.cover1{--leather:#135373}.bookCase.cover2{--leather:#742443}.bookCase.cover3{--leather:#94672a}
-.bookCase.back{transform:rotate(1deg)}
-.bookCase .board{position:absolute;inset:0;width:100%;height:100%;padding:0;overflow:hidden;color:#fff4cc;border-radius:3cqw 6cqw 6cqw 3cqw;border:1px solid #ffffff42;background:linear-gradient(95deg,#fff2,#0005 6%,#fff2 7%,transparent 8% 90%,#0005),repeating-linear-gradient(40deg,#0003 0 1px,transparent 1px 3px),repeating-linear-gradient(-40deg,#fff1 0 1px,transparent 1px 4px),radial-gradient(ellipse at 53% 20%,var(--leather),#080912);box-shadow:inset 0 1px 6px #ffffff55,0 4px #090912,0 6px #888,0 10px #101018;transform-origin:left;touch-action:pan-y}
-.bookCase .board:before{content:"";position:absolute;inset:2.6%;border:1px dashed #f5dcb384;border-radius:3cqw;box-shadow:0 0 0 3px #0003}
-.bookCase .board:after,.imprint:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(114deg,transparent 41%,#ffeabb25 49%,transparent 57%) 120% 0/290% 100%}
+.portfolio{position:relative;isolation:isolate;gap:12px;background:radial-gradient(ellipse at 50% 42%,#174f70 0%,#0f2239 36%,#080b14 74%)}
+.portfolio:has(.back){background:radial-gradient(ellipse at 50% 42%,#973620,#38152b 38%,#0b0911 75%)}
+.portfolio:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(#ffe6a68c 1px,transparent 1.6px) 0 0/69px 97px,radial-gradient(#fff8 .7px,transparent 1.3px) 0 0/103px 57px;mask-image:linear-gradient(transparent,#000 36% 62%,transparent)}
+.bookCase{--leather:#161e31;--gold:#ffdfa1;position:relative;width:min(87%,49dvh,470px);aspect-ratio:.75;container-type:inline-size;isolation:isolate;perspective:1150px;touch-action:pan-y;filter:drop-shadow(0 21px 21px #0009)}
+.bookCase.cover1{--leather:#064e61;--gold:#aef9ff}.bookCase.cover2{--leather:#711731;--gold:#ffc7c7}.bookCase.cover3{--leather:#986529;--gold:#fff4b6}
+.bookCase .board{position:absolute;inset:0;width:100%;height:100%;padding:0;overflow:hidden;color:var(--gold);border-radius:2.8cqw 6cqw 6cqw 2.8cqw;border:1px solid #ffffff64;background:var(--leather);box-shadow:0 3px #090912,0 5px #887e6d,0 9px var(--leather),0 10px #fff4;transform-origin:left;touch-action:pan-y}
+.jacketArt{position:absolute;inset:0;background:linear-gradient(0deg,#050b1cf5,#050b1c75 17%,transparent 36%),url(/studio/celestial.webp) right center/200% 100%;box-shadow:inset 0 0 1.3cqw #000,inset 0 0 3px white}
+.back .jacketArt{background-position:0 0;transform:none}
+.bookCase.back .board{border-radius:6cqw 2.8cqw 2.8cqw 6cqw;transform-origin:right}
+.bookCase .board:before{content:"";position:absolute;inset:2.1%;border:1px dashed #fff4c6ac;border-radius:3cqw;z-index:1;box-shadow:0 0 0 2px #0003}
+.bookCase .board:after,.imprint:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(114deg,transparent 41%,#ffeabb36 49%,transparent 57%) 120% 0/290% 100%}
+.spineFoil{writing-mode:vertical-rl;position:absolute;left:0;top:0;height:100%;width:7%;display:grid;place-items:center;background:linear-gradient(90deg,#fff2,#0001 40%,#0009 88%,#fff4),var(--leather);border-right:1px solid currentColor;font:600 2.4cqw monospace;letter-spacing:.29em}
+.back .spineFoil{left:auto;right:0;transform:rotate(180deg)}
+.foilStamp{position:absolute;top:5%;left:11%;border:.55cqw double currentColor;border-radius:1cqw;background:#941d15;box-shadow:0 0 0 .45cqw #741510;font:bold 5cqw/1.45 serif;width:8cqw}
+.back .foilStamp{left:auto;right:11%}
+.titleFoil,.volumeName{position:absolute;left:7%;right:0;text-align:center}
+.titleFoil{bottom:10%;font:400 17cqw/1 Anton,Impact,sans-serif;transform:skew(-10deg);letter-spacing:.015em;color:transparent;background:linear-gradient(164deg,#c59241 27%,#fffce1 41%,var(--gold) 49%,#b07728 52%,#fffce4 62%);background-clip:text;filter:drop-shadow(0 .65cqw #251500) drop-shadow(0 0 1cqw #000)}
+.volumeName{bottom:5%;font:700 3.2cqw monospace;letter-spacing:.28em;text-shadow:0 1px 4px #000}
+.colophon{position:absolute;bottom:6%;left:7%;font:700 3.1cqw monospace;letter-spacing:.1em;text-shadow:0 2px 4px black}
+.codeBars{display:block;background:repeating-linear-gradient(90deg,currentColor 0 .6cqw,transparent .6cqw 1.2cqw,currentColor 1.2cqw 1.5cqw,transparent 1.5cqw 2cqw,currentColor 2cqw 3.1cqw,transparent 3.1cqw 3.6cqw);height:6cqw;margin-top:1.4cqw}
 .zip{position:absolute;right:-2%;top:9%;height:14%;width:5%;border-radius:1cqw;background:linear-gradient(90deg,#664115,#fff9d1,#a57439,#f2da89);box-shadow:1px 4px 5px #0009;pointer-events:none}
+.back .zip{right:auto;left:-2%}
 .zip:after{content:"";position:absolute;inset:35% 26% 9%;border-radius:1cqw;background:#161523}
-.bindLabel,.bindTotal,.bookTitle,.indexTitle,.volumes{position:absolute;left:10%;right:6%;text-align:center}
-.bindLabel,.bindTotal{top:10%;font:700 3.4cqw monospace;letter-spacing:.08em}.bindTotal{top:auto;bottom:9%}
-.bookTitle,.indexTitle,.die{font:400 10cqw/1 Anton,Impact,sans-serif;letter-spacing:.06em;color:transparent;background:linear-gradient(117deg,#c98e47,#fff9db 29%,#c18b44 38%,#fff8cb 60%,#daa558 90%);background-clip:text;filter:drop-shadow(0 2px 1px #000)}
-.bookTitle{bottom:19%}.indexTitle{top:18%}
-.volumes{top:30%;left:16%;right:12%;font:650 3.8cqw/1.9 "Manrope Variable",sans-serif}
+.bookMeta{margin-top:9px;color:#f4e4c8;font:700 12px monospace;text-transform:uppercase;letter-spacing:.12em}
+.bookIndex{width:min(340px,90%);padding:12px;font-size:14px}.bookIndex summary{cursor:pointer}
+.volumes{padding:10px 0;text-align:left;font:650 14px/2 "Manrope Variable",sans-serif}
+.die{font:400 10cqw/1 Anton,Impact,sans-serif;color:transparent;filter:drop-shadow(0 2px 1px #000)}
+@media(prefers-reduced-motion:no-preference){
+[data-motion=full] .portfolio:before{animation:celestialDust 19s linear infinite alternate}
+[data-motion=full] .bookCase.back{animation-name:phoenixTurn}
+}
+@keyframes celestialDust{to{background-position:40px -97px,-44px -57px}}
+@keyframes phoenixTurn{from{transform:rotateY(86deg);opacity:.25}}
 .volumes>span{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #fff2}
 .volumes b{color:var(--ink);font:600 3.7cqw monospace}
 .coin{position:absolute;inset:20% 13% auto 17%;aspect-ratio:1;display:grid;place-items:center;border:1px solid currentColor;border-radius:50%;box-shadow:0 0 0 1cqw #0005,0 0 0 1.3cqw currentColor,0 0 0 3cqw #ffffff12}

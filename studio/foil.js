@@ -15,33 +15,27 @@ function polygon(c,points,fill){
 }
 const chrome=[[0,"#494b55"],[.05,"#f2fcff"],[.12,"#9298a9"],[.24,"#fff"],[.31,"#acb0ba"],[.49,"#54596a"],[.61,"#e7ebf5"],[.7,"#fff"],[.79,"#858896"],[.95,"#f3f7ff"],[1,"#5f646b"]];
 
-// Paint the tube back to front, with a brushed metal reflection across its normal.
-function sculpture(c,n,accent,ink){
-  const lobes=[3,4,5,6,3,5,7][n%7],phase=n*2.39996;
-  const turns=lobes%2 && n%3!==2 ? 2 : 1;
-  const radius=turns===2?33:30-lobes;
-  const point=t=>{
-    const a=t*turns+phase-PI*.5,b=lobes*t;
-    const r=100+(turns===2?35:26+6*sin(phase))*cos(b);
-    return [200+1.09*r*cos(a),250+.88*r*sin(a),sin(b+phase*.2)];
-  };
-  const strip=document.createElement("canvas");strip.width=184;strip.height=18;
-  const pen=strip.getContext("2d");
-  if(!pen)return;
-  pen.fillStyle=ramp(pen,0,0,184,0,[[0,"#fff"],[.022,accent],[.07,"#080912"],[.17,ink],[.23,accent],[.32,"white"],[.38,"#bdd3ff"],[.44,ink],[.46,"#151527"],[.61,"#040511"],[.69,ink],[.73,accent],[.76,"#fff"],[.78,accent],[.92,ink],[.99,"#121328"],[1,"white"]]);
-  pen.fillRect(0,0,184,18);
-  const segments=[];
-  for(let j=0;j<900;j++){
-    const t=j*2*PI/900,[x,y,z]=point(t),[u,v]=point(t+.001);
-    const a=Math.atan2(v-y,u-x)-PI/2;
-    segments.push({x,y,z,a,w:radius*(1+.23*z+.14*cos(t*lobes*2))});
+// Cut a five-point badge and bevel each facet against the same foil ramp.
+function badge(c, n, accent, ink) {
+  const vertices = Array.from({length:10}, (_,i)=>{
+    const a=PI*i/5-PI/2, r=i%2?82:155;
+    return [cos(a)*r,sin(a)*r];
+  });
+  c.save();c.translate(196,268);c.rotate((n%7-3)*.065);
+  c.lineJoin="round";c.lineWidth=11;
+  c.shadowColor="#000a";c.shadowBlur=28;c.shadowOffsetY=24;
+  polygon(c, vertices,ink);c.strokeStyle="#101014";c.stroke();
+  c.shadowColor="transparent";c.shadowOffsetY=0;
+  c.strokeStyle=ramp(c,-140,-132,150,130,chrome);c.lineWidth=6;c.stroke();
+  for(let i=0;i<10;i++){
+    const a=vertices[i],b=vertices[(i+1)%10];
+    const g=ramp(c,0,0,a[0]*.9+b[0]*.22,a[1]*.9+b[1]*.22,
+      i%2?[[0,accent],[.3,"#fafafa"],[.46,"#818996"],[.63,ink],[.94,accent],[1,"#fff"]]:chrome);
+    polygon(c,[[0,0],a,b],g);
   }
-  segments.sort((a,b)=>a.z-b.z);
-  c.save();
-  for(const {x,y,z,a,w} of segments){
-    c.setTransform(2*cos(a),2*sin(a),-2*sin(a),2*cos(a),2*x,2*y);
-    c.drawImage(strip,-w,-4,w*2,8);
-    c.fillStyle="rgba(4,4,20,"+(.23*(1-z)) +")";c.fillRect(-w,-4,w*2,8);
+  for(const x of [-24,24]){
+    c.beginPath();c.ellipse(x,-3,10,33,.09,0,PI*2);c.fillStyle="#101010";c.fill();
+    c.strokeStyle="#ffffffaa";c.lineWidth=1.5;c.stroke();
   }
   c.restore();
 }
@@ -67,21 +61,17 @@ export function foilStock(set,number,svg){
     c.save();c.beginPath();c.rect(3,32,394,520);c.clip();
     const no=String(number+1).padStart(2,"0");
     const black="#080a13", pearl="#effbff";
-    const sky=c.createRadialGradient(193,252,0,201,254,246);
-    sky.addColorStop(0,accent);sky.addColorStop(.42,ink);sky.addColorStop(.83,"#131423");sky.addColorStop(1,black);
+    const sky=ramp(c,0,38,400,500,[[0,ink],[.55,accent],[.93,ink]]);
     box(0,30,400,526,sky);
-    c.save();c.translate(200,255);c.rotate(-.36);
-    for(let i=0;i<26;i++){
-      c.beginPath();c.ellipse(0,0,136+7*i,105+5*i,.018*i,0,2*PI);
-      c.strokeStyle=i%6?"#ffffff36":accent+"90";c.lineWidth=i%6?.65:1.4;c.stroke();
+    c.save();c.translate(195,238);c.rotate(-.46);
+    for(let i=-6;i<=6;i++){
+      c.globalAlpha=i%2?.64:.41;
+      c.fillStyle=i%2?ink:"#fff";c.font="76px Anton,Impact,sans-serif";
+      c.fillText((name.toUpperCase()+" · ").repeat(10),-620+((i+number)%5)*24,i*82);
     }
     c.restore();
-    for(let i=0;i<190;i++){
-      const w=random()**4*2+.4;
-      box(random()*400,90+random()*324,w,w,"#ffffffba");
-    }
-    // A different over/under chrome sculpture is projected for every edition.
-    sculpture(c,number,accent,ink);
+    box(0,36,400,81,"#101013");box(0,435,400,116,"#101013");
+    badge(c,number,accent,ink);
     for(const [x,y,r] of [[314,156,26],[65,326,17],[333,308,9]]){
       const halo=c.createRadialGradient(x,y,0,x,y,r);
       halo.addColorStop(0,"white");halo.addColorStop(1,"#ffffff00");
@@ -95,11 +85,11 @@ export function foilStock(set,number,svg){
       c.fillStyle=ink;c.fillText(word,0,3);c.fillStyle=fill;c.fillText(word,0,0);c.restore();
     };
     block("LOCKER",28,105,136,52,silver);
-    type("COLLECTOR SERIES",196,81,15,pearl,"monospace");
+    type("CHROME SERIES 03",196,81,15,pearl,"monospace");
     type("Nº "+no+"  /  76",233,103,16,accent,"monospace");
     box(28,116,344,1,"#ffffffaa");
     const metal=ramp(c,0,-92,0,5,[[0,pearl],[.28,accent],[.48,pearl],[.5,ink],[.65,accent],[1,pearl]]);
-    block(name.toUpperCase(),30,467,331,103,metal);
+    block(name.toUpperCase(),30,467,331,79,metal);
     box(31,478,338,2,accent);
     type(edition.toUpperCase(),32,508,25,pearl);
     type("10 PRINTS + 2 INSERTS",33,531,15,accent,"monospace");

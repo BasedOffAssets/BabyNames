@@ -1,3 +1,4 @@
+import {pressCSS} from "./press";
 import {reverseFace} from "./folio";
 import {plate,expose,finishCSS} from "./lustre";
 import {sets,groupOf,groups,slot,layers,formats,emblem,serial} from "./series";
@@ -71,7 +72,7 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
   document.body.append(dialog);
   const storageKey = "locker.editions.1."+style;
   let flipped=false, busy=false;
-  const fullMotion=true;
+  const fullMotion=!options.quiet;
   root.style.setProperty("--pace",String(options.pace??1));
   let opened = new Set(), persistent = true, audio, timer, page=options.destination||(album?"binder":"shelf"), set=0, index=0;
   function read(){
@@ -345,6 +346,7 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
       if(time>=3450){done();return}
       requestAnimationFrame(frame);
     }
+    if(!fullMotion) {done();return}
     frame(performance.now());
   }
   function section(i,kind){
@@ -401,7 +403,7 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
       ${index>=7&&!bonus?sparks(p.rank<2?6:p.rank<6?14:26)+(p.rank>=3?'<div class="halo"></div>':"")+(p.rank===10||p.rank===7?'<div class="halo"></div>':""):""}
       <div class="object"><div class="turn">${face()}${back(true)}</div></div></div>
       <h1>${p.title}</h1>
-      <div class="descriptor">${bonus?index===10?"Three shades from the wrapper":"Paste into Studio → Fit DNA":`<span aria-hidden="true">${p.mark}</span> ${item(id)} · ${p.finish}`}</div>
+      <div class="descriptor">${bonus?index===10?"Three shades from the wrapper":"Paste into Looks → Import appearance":`<span aria-hidden="true">${p.mark}</span> ${item(id)} · ${p.finish}`}</div>
       <div class="actions">
       <button data-action="prev" aria-label="Previous card" ${index===0?"disabled":""}>←</button>
       ${bonus?`<button data-action="copy">${index===10?"Copy colours":"Copy code"}</button>`:`<button data-action="wear" ${preview?"":"disabled"}>Try on</button>`}
@@ -419,8 +421,8 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
         <p>${page==="contents"?"Fixed set · 4 commons, 3 uncommons and 3 foils":"10 prints + 2 inserts · Select a print to revisit it"}</p>
         ${section(set,page)}
         <button class="primary" data-action="back">Back to packs</button></main>`);
-    ui.innerHTML=`<style>${css}${room.css}${finishCSS}</style><section data-glow="${room.studio.theme()}" data-motion="full" style="${theme(set)}">
-      <header><button data-action="back">${page==="shelf"?"← Locker":"← Packs"}</button><b>LKR® &nbsp; / &nbsp; EDITIONS</b>
+    ui.innerHTML=`<style>${css}${room.css}${finishCSS}${pressCSS}</style><section data-glow="${room.studio.theme()}" data-motion="${fullMotion?"full":"gentle"}" style="${theme(set)}">
+      <header><button data-action="back">${page==="shelf"?"← Locker":"← Packs"}</button><b>LOCKER &nbsp; / &nbsp; 03</b>
       <button data-action="album">Binder ${opened.size*10}/760</button></header>${room.nav(page)}${content}</section>`;
     expose(ui);
     if(extra)room.mount(page,set);

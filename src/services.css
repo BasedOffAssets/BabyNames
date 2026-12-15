@@ -3,11 +3,11 @@
 }
 body {
   margin: 0;
-  background: #101011;
+  background: #111113;
   color: #fafafa;
   color-scheme: dark;
   font:
-    500 16px/1.5 system-ui,
+    500 16px/1.5 Manrope,
     sans-serif;
   overflow-wrap: anywhere;
 }
@@ -29,7 +29,7 @@ main {
 }
 .top-in h1 {
   margin: 0;
-  font: bold italic 26px system-ui;
+  font: bold italic 26px Manrope;
   letter-spacing: -1px;
   text-transform: uppercase;
 }
@@ -37,7 +37,7 @@ main {
 h1 span,
 .serviceMark,
 a {
-  color: #ffea22;
+  color: #ff6b38;
 }
 .brand,
 .sub,
@@ -76,7 +76,7 @@ a {
   text-underline-offset: 4px;
 }
 button.primary {
-  background: #ffea22;
+  background: #ff6b38;
   color: #111;
 }
 a:hover,
@@ -121,13 +121,13 @@ details,
 article,
 li {
   padding: 18px;
-  border-radius: 18px;
+  border-radius: 11px;
   background: #1c1c1f;
   margin: 10px 0;
 }
 .msg {
   color: #eee;
-  border-left: 3px solid #ffea22;
+  border-left: 3px solid #ff6b38;
 }
 ul {
   list-style: none;
@@ -142,7 +142,7 @@ form {
   max-width: 650px;
 }
 :focus-visible {
-  outline: 3px solid #ffea22;
+  outline: 3px solid #ff6b38;
   outline-offset: 3px;
 }
 @media (max-width: 600px) {
@@ -160,5 +160,69 @@ form {
     padding: 10px;
     font-size: 14px;
   }
-
+}
+header {
+  background: #111113;
+}
+.top-in {
+  justify-content: space-between;
+}
+.word {
+  font:
+    800 29px Manrope,
+    sans-serif;
+  color: white;
+  text-decoration: none;
+  letter-spacing: -1.8px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.word svg {
+  width: 34px;
+}
+.word sup,
+.top-in > span {
+  color: #ff7038;
+  font: bold 11px monospace;
+  letter-spacing: 1px;
+}
+.narrow {
+  max-width: 540px;
+  padding: 48px 0 90px;
+}
+.narrow h1,
+h2 {
+  font:
+    800 clamp(32px, 5vw, 52px)/1.1 Manrope,
+    sans-serif;
+  text-transform: none;
+  max-width: none;
+  letter-spacing: -0.055em;
+}
+button,
+input,
+select,
+textarea {
+  border-radius: 10px;
+  border-color: #3e3e41;
+  background: #202023;
+}
+button:hover {
+  background: #363638;
+  text-decoration: none;
+}
+article,
+details,
+li {
+  background: #19191b;
+  border: 1px solid #303033;
+}
+@media (max-width: 480px) {
+  .top-in > span {
+    display: none;
+  }
+  button {
+    white-space: normal;
+  }
 }

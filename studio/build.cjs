@@ -36,7 +36,7 @@ const css =
     )
     .join("\n") +
   read("node_modules/tailwindcss/preflight.css") +
-  read("studio/style.css").replace(/^@(import|source).*$/gm, "");
+  read("studio/three.css").replace(/^@(import|source).*$/gm, "");
 fs.writeFileSync(dir + "/app.css", css);
 esbuild.buildSync({
   entryPoints: ["studio/prints-entry.js"],

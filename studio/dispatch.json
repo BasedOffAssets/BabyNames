@@ -1,0 +1,617 @@
+[
+  {
+    "k": "outfit",
+    "id": 1018066,
+    "name": "Snowman"
+  },
+  {
+    "k": "outfit",
+    "id": 927623,
+    "name": "Santa"
+  },
+  {
+    "k": "outfit",
+    "id": 927624,
+    "name": "Elf"
+  },
+  {
+    "k": "outfit",
+    "id": 927625,
+    "name": "Christmas Tree"
+  },
+  {
+    "k": "outfit",
+    "id": 1018136,
+    "name": "Fire Fighter"
+  },
+  {
+    "k": "outfit",
+    "id": 1018128,
+    "name": "Police Officer"
+  },
+  {
+    "k": "outfit",
+    "id": 1018138,
+    "name": "Chef"
+  },
+  {
+    "k": "outfit",
+    "id": 1018134,
+    "name": "Army Green"
+  },
+  {
+    "k": "outfit",
+    "id": 1018135,
+    "name": "Army Brown"
+  },
+  {
+    "k": "outfit",
+    "id": 1018124,
+    "name": "Baking"
+  },
+  {
+    "k": "outfit",
+    "id": 1018224,
+    "name": "Blue Bunny"
+  },
+  {
+    "k": "outfit",
+    "id": 1018223,
+    "name": "White Bunny"
+  },
+  {
+    "k": "outfit",
+    "id": 1018225,
+    "name": "Light Purple Bunny"
+  },
+  {
+    "k": "outfit",
+    "id": 1010232,
+    "name": "White Unicorn"
+  },
+  {
+    "k": "outfit",
+    "id": 1010233,
+    "name": "Blue Unicorn"
+  },
+  {
+    "k": "outfit",
+    "id": 1010234,
+    "name": "Green Dragon"
+  },
+  {
+    "k": "outfit",
+    "id": 1010235,
+    "name": "Red Dragon"
+  },
+  {
+    "k": "outfit",
+    "id": 1010239,
+    "name": "Pink Cupcake W/Cherry"
+  },
+  {
+    "k": "outfit",
+    "id": 1010237,
+    "name": "Dark Cupcake"
+  },
+  {
+    "k": "outfit",
+    "id": 1018230,
+    "name": "Brown Dog"
+  },
+  {
+    "k": "outfit",
+    "id": 1018231,
+    "name": "White Dog"
+  },
+  {
+    "k": "outfit",
+    "id": 1018232,
+    "name": "Orange Cat"
+  },
+  {
+    "k": "outfit",
+    "id": 1018233,
+    "name": "Black Cat"
+  },
+  {
+    "k": "outfit",
+    "id": 3000078,
+    "name": "Superhero 1"
+  },
+  {
+    "k": "outfit",
+    "id": 3000080,
+    "name": "Superhero 2"
+  },
+  {
+    "k": "outfit",
+    "id": 3000076,
+    "name": "Superhero 3"
+  },
+  {
+    "k": "outfit",
+    "id": 3000074,
+    "name": "Superhero 4"
+  },
+  {
+    "k": "outfit",
+    "id": 3000070,
+    "name": "Superhero 5"
+  },
+  {
+    "k": "outfit",
+    "id": 3000072,
+    "name": "Superhero 6"
+  },
+  {
+    "k": "outfit",
+    "id": 3000050,
+    "name": "Gymnastics 1"
+  },
+  {
+    "k": "outfit",
+    "id": 3000054,
+    "name": "Gymnastics 2"
+  },
+  {
+    "k": "outfit",
+    "id": 3000052,
+    "name": "Gymnastics 3"
+  },
+  {
+    "k": "outfit",
+    "id": 3000064,
+    "name": "Red Devil"
+  },
+  {
+    "k": "outfit",
+    "id": 3000066,
+    "name": "Black Devil"
+  },
+  {
+    "k": "outfit",
+    "id": 3000068,
+    "name": "Silver Devil"
+  },
+  {
+    "k": "outfit",
+    "id": 906120,
+    "name": "Servant"
+  },
+  {
+    "k": "outfit",
+    "id": 3000010,
+    "name": "Evil Red"
+  },
+  {
+    "k": "outfit",
+    "id": 3000012,
+    "name": "White Angel"
+  },
+  {
+    "k": "outfit",
+    "id": 3000008,
+    "name": "Evil Black"
+  },
+  {
+    "k": "outfit",
+    "id": 904531,
+    "name": "Skeleton Onesie"
+  },
+  {
+    "k": "outfit",
+    "id": 1018806,
+    "name": "Night Vision Suit"
+  },
+  {
+    "k": "outfit",
+    "id": 1018013,
+    "name": "Pirate"
+  },
+  {
+    "k": "outfit",
+    "id": 3000024,
+    "name": "Clown Outfit 1"
+  },
+  {
+    "k": "outfit",
+    "id": 3000020,
+    "name": "Clown Outfit 2"
+  },
+  {
+    "k": "outfit",
+    "id": 3000022,
+    "name": "Clown Outfit 3"
+  },
+  {
+    "k": "outfit",
+    "id": 1018800,
+    "name": "Jack-o'-Lantern"
+  },
+  {
+    "k": "outfit",
+    "id": 1018012,
+    "name": "Haunted House"
+  },
+  {
+    "k": "outfit",
+    "id": 1018802,
+    "name": "Pumpkin"
+  },
+  {
+    "k": "outfit",
+    "id": 1018794,
+    "name": "Silver Robot"
+  },
+  {
+    "k": "outfit",
+    "id": 1018014,
+    "name": "Women’s Cat Outfit"
+  },
+  {
+    "k": "outfit",
+    "id": 1018792,
+    "name": "Brown Robot"
+  },
+  {
+    "k": "outfit",
+    "id": 3000006,
+    "name": "Women’s White Angel"
+  },
+  {
+    "k": "outfit",
+    "id": 3000004,
+    "name": "Women’s Evil Red"
+  },
+  {
+    "k": "outfit",
+    "id": 3000002,
+    "name": "Women’s Evil Black"
+  },
+  {
+    "k": "outfit",
+    "id": 3000030,
+    "name": "Fairy 1"
+  },
+  {
+    "k": "outfit",
+    "id": 3000026,
+    "name": "Fairy 2"
+  },
+  {
+    "k": "outfit",
+    "id": 3000032,
+    "name": "Fairy 3"
+  },
+  {
+    "k": "outfit",
+    "id": 3000036,
+    "name": "Witch Outfit 1"
+  },
+  {
+    "k": "outfit",
+    "id": 3000040,
+    "name": "Witch Outfit 2"
+  },
+  {
+    "k": "outfit",
+    "id": 3000034,
+    "name": "Witch Outfit 3"
+  },
+  {
+    "k": "outfit",
+    "id": 3000038,
+    "name": "Witch Outfit 4"
+  },
+  {
+    "k": "outfit",
+    "id": 1018796,
+    "name": "Blue Sea outfit"
+  },
+  {
+    "k": "outfit",
+    "id": 1018798,
+    "name": "Green Sea Outfit"
+  },
+  {
+    "k": "outfit",
+    "id": 3000014,
+    "name": "Black Ballet Outfit"
+  },
+  {
+    "k": "outfit",
+    "id": 3000016,
+    "name": "Light Pink Ballet Outfit"
+  },
+  {
+    "k": "outfit",
+    "id": 3000018,
+    "name": "White Ballet Outfit"
+  },
+  {
+    "k": "outfit",
+    "id": 906119,
+    "name": "Zombie Outfit (Removed)"
+  },
+  {
+    "k": "outfit",
+    "id": 906123,
+    "name": "Devil Outfit (Removed)"
+  },
+  {
+    "k": "hat",
+    "id": 8598,
+    "name": "Black Backwards Cap"
+  },
+  {
+    "k": "hat",
+    "id": 8659,
+    "name": "Green Bitmoji Cap"
+  },
+  {
+    "k": "hat",
+    "id": 2982,
+    "name": "2021 New Year's Hat"
+  },
+  {
+    "k": "hat",
+    "id": 8692,
+    "name": "2022 New Year's Hat"
+  },
+  {
+    "k": "hat",
+    "id": 10095185,
+    "name": "2026 New Year's Hat"
+  },
+  {
+    "k": "hat",
+    "id": 2776,
+    "name": "Crown"
+  },
+  {
+    "k": "hat",
+    "id": 8651,
+    "name": "Crown"
+  },
+  {
+    "k": "hat",
+    "id": 8690,
+    "name": "Unreleased Reindeer Antlers"
+  },
+  {
+    "k": "hat",
+    "id": 8650,
+    "name": "Unreleased Devil Horns / Devil Horns"
+  },
+  {
+    "k": "hat",
+    "id": 8687,
+    "name": "Unreleased Santa Hat"
+  },
+  {
+    "k": "hat",
+    "id": 2517,
+    "name": "Santa Hat"
+  },
+  {
+    "k": "hat",
+    "id": 8689,
+    "name": "Christmas Tree Hat"
+  },
+  {
+    "k": "hat",
+    "id": 8682,
+    "name": "Short Bunny Ears"
+  },
+  {
+    "k": "hat",
+    "id": 10091270,
+    "name": "Long Bunny Ears"
+  },
+  {
+    "k": "hat",
+    "id": 8607,
+    "name": "Cowboy Hat"
+  },
+  {
+    "k": "hat",
+    "id": 8683,
+    "name": "Pumpkin Hat"
+  },
+  {
+    "k": "hat",
+    "id": 8680,
+    "name": "Cat Ears"
+  },
+  {
+    "k": "hat",
+    "id": 8681,
+    "name": "Dog Ears"
+  },
+  {
+    "k": "hat",
+    "id": 8684,
+    "name": "Seashell Hat"
+  },
+  {
+    "k": "hat",
+    "id": 8686,
+    "name": "Robot Hat"
+  },
+  {
+    "k": "hat",
+    "id": 8679,
+    "name": "Party Hat"
+  },
+  {
+    "k": "hat",
+    "id": 8649,
+    "name": "Angle Ring"
+  },
+  {
+    "k": "glasses",
+    "id": 2460,
+    "name": "Black Shades"
+  },
+  {
+    "k": "glasses",
+    "id": 2456,
+    "name": "Black Shades W/ Gold"
+  },
+  {
+    "k": "glasses",
+    "id": 2441,
+    "name": "Illusion Glasses"
+  },
+  {
+    "k": "glasses",
+    "id": 2442,
+    "name": "Goofy mask"
+  },
+  {
+    "k": "glasses",
+    "id": 2972,
+    "name": "Nightvison Goggles"
+  },
+  {
+    "k": "glasses",
+    "id": 2444,
+    "name": "Black Face Mask"
+  },
+  {
+    "k": "glasses",
+    "id": 2415,
+    "name": "Heart Glasses"
+  },
+  {
+    "k": "glasses",
+    "id": 2450,
+    "name": "Black Eye Patch"
+  },
+  {
+    "k": "glasses",
+    "id": 2414,
+    "name": "Sky Diving Goggles"
+  },
+  {
+    "k": "top",
+    "id": 1219,
+    "name": "Tie Dye Shirt 1"
+  },
+  {
+    "k": "top",
+    "id": 1220,
+    "name": "Tie Dye Shirt 2"
+  },
+  {
+    "k": "top",
+    "id": 1221,
+    "name": "Tie Dye Shirt 3"
+  },
+  {
+    "k": "top",
+    "id": 2652,
+    "name": "I'm Off Your Mami!"
+  },
+  {
+    "k": "top",
+    "id": 2655,
+    "name": "Edge Text"
+  },
+  {
+    "k": "top",
+    "id": 1030,
+    "name": "Shirt With Square Hole"
+  },
+  {
+    "k": "top",
+    "id": 10000489,
+    "name": "Starbucks Shirt (May not work)"
+  },
+  {
+    "k": "top",
+    "id": 10095520,
+    "name": "Team USA Turtle Neck Top"
+  },
+  {
+    "k": "top",
+    "id": 10095518,
+    "name": "Team USA Polo Top"
+  },
+  {
+    "k": "top",
+    "id": 10095592,
+    "name": "Team USA Grey Shirt"
+  },
+  {
+    "k": "top",
+    "id": 10093036,
+    "name": "I Heart Myself"
+  },
+  {
+    "k": "top",
+    "id": 793,
+    "name": "Cool Tie Dye Shirt"
+  },
+  {
+    "k": "footwear",
+    "id": 574,
+    "name": "Jordans 1"
+  },
+  {
+    "k": "footwear",
+    "id": 576,
+    "name": "Jordans 2"
+  },
+  {
+    "k": "footwear",
+    "id": 580,
+    "name": "Jordans 3"
+  },
+  {
+    "k": "footwear",
+    "id": 582,
+    "name": "Jordans 4"
+  },
+  {
+    "k": "footwear",
+    "id": 10000504,
+    "name": "Grimace Shoes X Mcdonalds / Elf Shoes"
+  },
+  {
+    "k": "footwear",
+    "id": 10001710,
+    "name": "Yellow Crocs"
+  },
+  {
+    "k": "footwear",
+    "id": 10091004,
+    "name": "Cat Slippers"
+  },
+  {
+    "k": "footwear",
+    "id": 10091005,
+    "name": "Pumpkin Slippers"
+  },
+  {
+    "k": "footwear",
+    "id": 10092488,
+    "name": "Sheep Slippers"
+  },
+  {
+    "k": "footwear",
+    "id": 10092489,
+    "name": "Pig Slippers"
+  },
+  {
+    "k": "footwear",
+    "id": 10092272,
+    "name": "Black Slides"
+  },
+  {
+    "k": "footwear",
+    "id": 10092491,
+    "name": "Black Slippers"
+  }
+]

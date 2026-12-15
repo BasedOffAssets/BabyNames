@@ -33,8 +33,7 @@ api.saveAvatar = async (payload) => {
   return {};
 };
 const site = require("./web"),
-  archive = require("./archive"),
-  scanner = require("./scanner");
+  archive = require("./archive");
 test("signed-in account, private assets, named fits, stale drafts, write confirmation and logout", async (t) => {
   const server = site.startWeb({
     port: 0,
@@ -61,14 +60,26 @@ test("signed-in account, private assets, named fits, stale drafts, write confirm
     });
   assert.equal((await get("/studio/app.js")).status, 401);
   assert.ok(!(await (await get("/studio")).text()).includes("account-view"));
+  const home = await get("/");
+  const form = await home.text();
+  assert.match(form, /name="start"/);
+  assert.match(form, /src="\/star.webp"/);
+  const js = form.match(/<script>([\s\S]*?)<\/script>/)[1];
+  const digest = crypto.createHash("sha256").update(js).digest("base64");
+  assert.ok(
+    home.headers
+      .get("content-security-policy")
+      .includes("'sha256-" + digest + "'"),
+  );
+  assert.equal(
+    (await get("/star.webp")).headers.get("content-type"),
+    "image/webp",
+  );
+  assert.equal((await get("/studio/prints.js")).status, 401);
   const login = await post("/login", { password: "test-only" });
   headers.cookie = login.headers.get("set-cookie").split(";")[0];
   assert.equal(login.headers.get("location"), "/studio");
-  scanner.save({
-    rows: [{ key: "hat", id: 36666, source: "Public" }],
-    logs: [],
-    paused: true,
-  });
+  store.addSeen({ hat: 36666 });
   store.saveLooks([
     {
       id: "test",
@@ -152,6 +163,16 @@ test("signed-in account, private assets, named fits, stale drafts, write confirm
   });
   assert.equal(partial.status, 409);
   assert.match((await partial.json()).error, /top .*304.*61/);
+  const face = await (await get("/studio")).text();
+  const latest = JSON.parse(face.match(/id="account-view">([^<]+)/)[1]);
+  const tone = await post("/studio/apply", {
+    _base: latest.base,
+    reviewed: "yes",
+    changes: JSON.stringify({ pupil_tone: 0xff4a87 }),
+  });
+  assert.equal(tone.status, 200);
+  assert.equal(avatar.option_ids.pupil_tone, 16730759);
+  assert.equal(avatar.option_ids.hat, 2776);
   unavailable = true;
   assert.equal((await get("/studio")).status, 503);
   await post("/logout", {});

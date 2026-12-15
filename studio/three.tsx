@@ -1,0 +1,2046 @@
+import { useState, useEffect, useRef, useMemo, type ReactNode } from "react";
+import {
+  Shirt,
+  ScanFace,
+  Hash,
+  GalleryHorizontalEnd,
+  Layers,
+  ArrowRight,
+  ArrowUpRight,
+  Lock,
+  LockOpen,
+  Heart,
+  Check,
+  Search,
+  X,
+  Undo2,
+  Redo2,
+  Settings2,
+  Shuffle,
+  Camera,
+  RotateCcw,
+  RotateCw,
+  ZoomIn,
+  ZoomOut,
+  SplitSquareHorizontal,
+  BookmarkPlus,
+  ChevronDown,
+  Expand,
+  Download,
+  Trash2,
+  Plus,
+  Palette,
+  Eye,
+  LoaderCircle,
+} from "lucide-react";
+import {
+  catalog,
+  initial,
+  type Store,
+  type Fit,
+  type Look,
+  clean,
+  change,
+  match,
+  canon,
+  src,
+  hex,
+  names,
+  label,
+  tag,
+  parts,
+  slots,
+  bagIds,
+  presets,
+  resolveLook,
+  dna,
+} from "./model";
+import { live, csrf, request, delta } from "./account";
+import { Swatches } from "./swatches";
+import { hydrate, useSync } from "./sync";
+import { avatarPrints } from "./avatar-prints";
+import { choicesFor } from "./palette";
+import codes from "./dispatch.json";
+import archive from "./archive.json";
+import { inspect as inspectCloset, type Piece } from "./closet";
+const key = "locker2.studio.settings." + live.style;
+let loading: Promise<any> | undefined;
+function loadPrints() {
+  if (!loading)
+    loading = new Promise((resolve, reject) => {
+      const el = document.createElement("script");
+      el.src = "/studio/prints.js";
+      el.onload = () => resolve((window as any).LockerPrints);
+      el.onerror = () => {
+        loading = undefined;
+        el.remove();
+        reject(Error("Could not load binder"));
+      };
+      document.head.append(el);
+    });
+  return loading;
+}
+function localState() {
+  try {
+    const readLocal = (name: string, fallback: any) => {
+      const raw = localStorage.getItem(name);
+      if (!raw) return fallback;
+      try {
+        return JSON.parse(raw) ?? fallback;
+      } catch {
+        return fallback;
+      }
+    };
+    const local = readLocal(key, {});
+    // Only adopt the old shared cache for the first avatar style that opens it.
+    const owner = "locker2.legacyStyle";
+    if (!localStorage.getItem(owner)) localStorage.setItem(owner, live.style);
+    const get = (name: string) =>
+      readLocal(
+        key + "." + name,
+        localStorage.getItem(owner) === live.style
+          ? readLocal("locker2." + name, [])
+          : [],
+      );
+    const stars = get("favourites"),
+      folders = get("folders"),
+      recent = get("recent");
+    const previous = get("plusCards");
+    const loaded = {
+      ...initial,
+      sound: !!local.sound,
+      locks: Array.isArray(local.locks)
+        ? local.locks.filter((k: unknown) => typeof k === "string")
+        : [],
+      events: Array.isArray(local.events)
+        ? local.events.filter(Number.isFinite)
+        : [],
+      stars: Array.isArray(stars)
+        ? stars.filter((t) => typeof t === "string")
+        : [],
+      recent: Array.isArray(recent)
+        ? recent.filter((t) => typeof t === "string")
+        : [],
+      folders: Object.fromEntries(
+        Array.isArray(folders)
+          ? folders
+              .filter(
+                (f) => typeof f?.name === "string" && Array.isArray(f.ids),
+              )
+              .map((f) => [
+                f.name,
+                f.ids.filter((t: unknown) => typeof t === "string"),
+              ])
+          : [],
+      ),
+      cards: Array.isArray(local.cards)
+        ? local.cards.filter((c: any) => c?.v && typeof c.name === "string")
+        : (Array.isArray(previous) ? previous : [])
+            .filter((l: any) => l?.style === live.style && l.values)
+            .map((l: any) => ({
+              name: l.name || "My card",
+              color: "#ffea22",
+              v: clean(l.values),
+            })),
+    };
+    try {
+      const draft = JSON.parse(localStorage.getItem(key + ".draft") || "null");
+      if (draft && canon(draft.v) !== canon(live.current))
+        loaded.history = [
+          { name: "Last device draft", v: clean(draft.v), color: "#ffea22" },
+        ];
+    } catch {}
+    return hydrate(loaded);
+  } catch {
+    return hydrate(initial);
+  }
+}
+const pages = ["Wardrobe", "Face studio", "Code index", "Looks", "Card room"];
+const routes = ["wardrobe", "studio", "vault", "looks", "collection"];
+const icons = [Shirt, ScanFace, Hash, GalleryHorizontalEnd, Layers];
+const wardrobes = [
+  "hat",
+  "outfit",
+  "glasses",
+  "top",
+  "outerwear",
+  "bottom",
+  "footwear",
+  "sock",
+  "bag",
+  "hair",
+];
+const titles: Record<string, string> = {
+  ...names,
+  pupil_tone: "Eye colour",
+  skin_tone: "Skin",
+  hair_treatment_tone: "Highlights",
+  brow_tone: "Brows",
+  hair_tone: "Hair colour",
+  lipstick_tone: "Lipstick",
+  eyeshadow_tone: "Eyeshadow",
+  blush_tone: "Blush",
+  beard_tone: "Beard colour",
+  eye: "Eye shape",
+  brow: "Brow shape",
+  is_tucked: "Tucked shirt",
+};
+const title = (k: string) =>
+  titles[k] || k.replaceAll("_", " ").replace(/^./, (x) => x.toUpperCase());
+const faces = [
+  ...new Set([
+    "pupil_tone",
+    "eye",
+    "eye_size",
+    "eye_spacing",
+    "eyelash",
+    "eye_details",
+    "eyeshadow_tone",
+    "hair_tone",
+    "hair_treatment_tone",
+    "skin_tone",
+    "lipstick_tone",
+    "blush_tone",
+    "beard_tone",
+    "brow_tone",
+    ...Object.keys(catalog),
+  ]),
+].filter((k) => !wardrobes.includes(k) && catalog[k]?.length);
+const lookup = new Map(codes.map((row) => [tag(row.k, row.id), row.name]));
+const archived = new Map(
+  archive.map((row) => [
+    tag(row.category, row.id),
+    row.collection + " · " + row.title,
+  ]),
+);
+const removed = (k: string, n: number) =>
+  lookup.get(tag(k, n))?.includes("(Removed)");
+const itemName = (k: string, n: number) =>
+  lookup.get(tag(k, n)) || archived.get(tag(k, n)) || label(k, n);
+const readPage = () =>
+  Math.max(0, routes.indexOf(location.hash.slice(1).toLowerCase()));
+const tone = (k: string) => /_tone\d*$/.test(k);
+const toggle = (a: string[], id: string) =>
+  a.includes(id) ? a.filter((x) => x !== id) : [id, ...a];
+const root = (k: string) => k.split("_tone")[0];
+function download(blob: Blob, name: string) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+function colours(n: number) {
+  return hex(n).toUpperCase();
+}
+function Icon({ name, children, ...props }: any) {
+  return (
+    <button type="button" title={name} aria-label={name} {...props}>
+      {children}
+    </button>
+  );
+}
+function Art({
+  v,
+  k = "",
+  r = 0,
+  priority = false,
+}: {
+  v: Fit;
+  k?: string;
+  r?: number;
+  priority?: boolean;
+}) {
+  const [failed, fail] = useState(""),
+    [reload, bump] = useState(0);
+  const url = src(v, r);
+  const [scale, y] =
+    k === "hat"
+      ? [197, 18]
+      : k === "hair"
+        ? [204, 20]
+        : k === "glasses" || (faces.includes(k) && k !== "body")
+          ? [245, 22]
+          : k === "top" || k === "outerwear" || k === "bag"
+            ? [166, 47]
+            : k === "footwear" || k === "sock"
+              ? [206, 84]
+              : k === "bottom"
+                ? [164, 70]
+                : [80, 50];
+  return failed === url ? (
+    <span className="fail">Preview unavailable</span>
+  ) : (
+    <img
+      alt=""
+      referrerPolicy="no-referrer"
+      draggable={false}
+      key={reload}
+      loading={priority ? "eager" : "lazy"}
+      decoding="async"
+      style={{ width: scale + "%", transform: "translate(-50%,-" + y + "%)" }}
+      src={url}
+      onLoad={(e) => {
+        e.currentTarget.dataset.ready = "yes";
+      }}
+      onError={() => (reload < 1 ? bump(1) : fail(url))}
+    />
+  );
+}
+function Modal({
+  name,
+  close,
+  children,
+}: {
+  name: string;
+  close: () => void;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const el = ref.current!;
+    el.showModal();
+    return () => el.close();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      onCancel={(e) => {
+        e.preventDefault();
+        close();
+      }}
+      onClick={(e) => {
+        if (e.target === ref.current) close();
+      }}
+      aria-label={name}
+    >
+      <div className="sheet">
+        <div className="line">
+          <h2>{name}</h2>
+          <Icon name="Close" onClick={close}>
+            <X />
+          </Icon>
+        </div>
+        {children}
+      </div>
+    </dialog>
+  );
+}
+function Colour({ value, on }: { value?: number; on: (n: number) => void }) {
+  const [h, H] = useState(colours(Math.max(0, value ?? 0))),
+    [d, D] = useState(String(Math.max(0, value ?? 0)));
+  const valid =
+    /^#?[a-f0-9]{6}$/i.test(h) && /^\d{1,8}$/.test(d) && +d <= 16777215;
+  function edit(a: string, isHex: boolean) {
+    const n = isHex ? parseInt(a.replace("#", ""), 16) : Number(a);
+    if (isHex) {
+      H(a);
+      D(/^#?[a-f0-9]{6}$/i.test(a) ? String(n) : "");
+    } else {
+      D(a);
+      H(/^\d{1,8}$/.test(a) && n <= 16777215 ? colours(n) : "");
+    }
+  }
+  return (
+    <form
+      className="tint"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (valid) on(+d);
+      }}
+    >
+      <input
+        type="color"
+        aria-label="Colour picker"
+        value={valid ? hex(+d) : "#000000"}
+        onChange={(e) => edit(e.target.value, true)}
+      />
+      <label>
+        Hex
+        <input
+          value={h}
+          maxLength={7}
+          onChange={(e) => edit(e.target.value, true)}
+        />
+      </label>
+      <label>
+        Decimal
+        <input
+          inputMode="numeric"
+          value={d}
+          maxLength={8}
+          onChange={(e) => edit(e.target.value, false)}
+        />
+      </label>
+      <button className="hot" disabled={!valid}>
+        Try colour
+      </button>
+      {!valid && (
+        <small>Enter six hex digits or a decimal from 0 to 16777215.</small>
+      )}
+    </form>
+  );
+}
+function Switcher({
+  items,
+  value,
+  on,
+}: {
+  items: string[];
+  value: string;
+  on: (i: string) => void;
+}) {
+  const el = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const row = el.current,
+      active = row?.querySelector<HTMLElement>("[aria-pressed=true]");
+    if (row && active) {
+      const left =
+        active.getBoundingClientRect().left - row.getBoundingClientRect().left;
+      if (left < 0 || left + active.offsetWidth > row.clientWidth - 6)
+        row.scrollLeft += left - (row.clientWidth - active.offsetWidth) / 2;
+    }
+  }, [value]);
+  return (
+    <div className="strip" ref={el}>
+      {items.map((i) => (
+        <button
+          key={i}
+          aria-pressed={i === value}
+          onClick={(e) => {
+            on(i);
+          }}
+        >
+          {title(i)}
+        </button>
+      ))}
+    </div>
+  );
+}
+export default function Locker() {
+  const [s, set] = useState<Store>(localState),
+    [pg, P] = useState(readPage),
+    [category, C] = useState(readPage() === 1 ? "pupil_tone" : "hat");
+  const [q, Q] = useState(""),
+    [filter, F] = useState("All"),
+    [limit, L] = useState(20),
+    [rotation, R] = useState(0),
+    [zoom, Z] = useState(false);
+  const [dialog, show] = useState(""),
+    [message, M] = useState(""),
+    [busy, B] = useState(false),
+    [err, E] = useState("");
+  const [back, U] = useState<Fit[]>([]),
+    [ahead, A] = useState<Fit[]>([]),
+    [peek, T] = useState<Fit | null>(null);
+  const [detail, I] = useState<[string, number]>(["hat", 2776]),
+    [idKey, K] = useState("hat"),
+    [id, N] = useState(""),
+    [channel, H] = useState("hat_tone1");
+  const [focus, J] = useState("Saved"),
+    [refKey, V] = useState("nosering_septum"),
+    [testId, Y] = useState(""),
+    [testTone, W] = useState(14027008);
+  const [imports, loadItems] = useState<Piece[]>([]),
+    [mini, shrink] = useState(false);
+  useEffect(() => {
+    const node = document.querySelector(".stage");
+    if (!node || !window.IntersectionObserver) {
+      shrink(false);
+      return;
+    }
+    const obs = new IntersectionObserver(
+      ([entry]) => shrink(!entry.isIntersecting),
+      { rootMargin: "-64px 0px 0px 0px" },
+    );
+    obs.observe(node);
+    return () => obs.disconnect();
+  }, [pg]);
+  const [history, G] = useState<{ text: string; fit: Fit }[]>([]),
+    [raw, D] = useState(""),
+    [room, O] = useState(0);
+  const pendingPack = useRef(false),
+    timer = useRef(0),
+    drag = useRef<number | null>(null),
+    sync = useSync(s, true, set);
+  const next = (data: Partial<Store>) => set((prev) => ({ ...prev, ...data }));
+  const v = s.v,
+    locks = s.locks,
+    diff = Object.entries(delta(v)),
+    face = pg === 1,
+    k = category;
+  const [dk, dn] = detail,
+    detailFit = change(v, dk, dn);
+  const collection = useMemo(() => {
+    const output: Record<string, number[]> = {};
+    for (const x of [
+      ...new Set([...wardrobes, ...faces, ...Object.keys(s.extra)]),
+    ]) {
+      output[x] = [
+        ...new Set([
+          ...(live.version === 5
+            ? codes.filter((r) => r.k === x).map((r) => r.id)
+            : []),
+          ...(s.extra[x] || []),
+          ...(catalog[x] || []),
+          ...[...s.stars, ...Object.values(s.folders).flat()]
+            .filter((t) => t.startsWith(x + ":"))
+            .map((t) => +t.split(":")[1]),
+          ...(x === "bag" ? bagIds(s) : []),
+          ...(live.current[x] != null ? [live.current[x]] : []),
+          ...s.recent
+            .filter((t) => t.startsWith(x + ":"))
+            .map((t) => Number(t.split(":")[1])),
+        ]),
+      ].filter((n) => Number.isInteger(n) && !removed(x, n));
+    }
+    return output;
+  }, [s.recent, s.extra, s.stars, s.saved, s.cards, s.folders, s.v.bag]);
+  const all = collection;
+  const worn = new Set([
+    ...Object.entries(live.extra).flatMap(([key, ids]) =>
+      ids.map((n) => tag(key, n)),
+    ),
+    ...[live.current, ...live.history.map((l) => l.v)].flatMap((f) =>
+      Object.entries(f).map(([x, n]) => tag(x, n)),
+    ),
+  ]);
+  const locked = (x: string) => locks.includes(x) || locks.includes(root(x));
+  function toast(str: string) {
+    M(str);
+    clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => M(""), 3800);
+  }
+  function close() {
+    if (!busy) {
+      show("");
+      E("");
+      T(null);
+      loadItems([]);
+    }
+  }
+  function select(x: string) {
+    C(x);
+    F("All");
+    Q("");
+    L(20);
+    T(null);
+  }
+  function go(page: string, x?: string) {
+    const j = pages.indexOf(page);
+    P(j);
+    select(x || (j === 1 ? "pupil_tone" : "hat"));
+    Z(false);
+    R(0);
+    if (readPage() !== j) window.history.pushState(null, "", "#" + routes[j]);
+    window.scrollTo(0, 0);
+  }
+  useEffect(() => {
+    const fn = () => {
+      P(readPage());
+      select(readPage() === 1 ? "pupil_tone" : "hat");
+      R(0);
+      Z(false);
+    };
+    window.addEventListener("hashchange", fn);
+    if (live.saved) toast("Bitmoji confirmed your changes.");
+    else if (s.history.length)
+      toast("Previous draft available in Looks → History.");
+    return () => window.removeEventListener("hashchange", fn);
+  }, []);
+  useEffect(() => {
+    try {
+      const save = (suffix: string, data: any) =>
+        localStorage.setItem(key + suffix, JSON.stringify(data));
+      save("", { cards: s.cards, sound: s.sound, locks, events: s.events });
+      save(".favourites", s.stars);
+      save(".recent", s.recent);
+      save(
+        ".folders",
+        Object.entries(s.folders).map(([name, ids]) => ({ name, ids })),
+      );
+      if (diff.length) save(".draft", { v });
+      else if (back.length || live.saved)
+        localStorage.removeItem(key + ".draft");
+    } catch {
+      toast("Device storage unavailable. Export a copy in Looks.");
+    }
+  }, [s]);
+  function apply(fit: Fit, item?: string) {
+    if (canon(fit) === canon(v)) {
+      toast(
+        item && v[item.split(":")[0]] === Number(item.split(":")[1])
+          ? "Already equipped."
+          : "No change. Check the layer locks.",
+      );
+      return;
+    }
+    if (
+      locks.some((x) =>
+        Object.keys({ ...fit, ...v }).some(
+          (y) => (x === y || root(y) === x) && v[y] !== fit[y],
+        ),
+      )
+    ) {
+      toast("Unlock the affected layers first.");
+      return;
+    }
+    U([v, ...back].slice(0, 60));
+    A([]);
+    T(null);
+    next({
+      v: fit,
+      ...(item
+        ? {
+            recent: [item, ...s.recent.filter((t) => t !== item)].slice(0, 100),
+          }
+        : {}),
+    });
+    const key =
+      Object.keys({ ...fit, ...v }).find(
+        (t) => fit[t] !== v[t] && t !== "clothing_type",
+      ) || "outfit";
+    G(
+      [
+        {
+          text: item
+            ? itemName(item.split(":")[0], +item.split(":")[1])
+            : title(key) +
+              " · " +
+              (tone(key) && fit[key] != null ? colours(fit[key]) : dna(fit)),
+          fit,
+        },
+        ...history,
+      ].slice(0, 40),
+    );
+  }
+  function equip(x: string, n: number) {
+    if (removed(x, n)) return;
+    const fit = change(v, x, n, locks);
+    apply(fit, tag(x, n));
+  }
+  function inspect(x: string, n: number) {
+    I([x, n]);
+    H(x + "_tone1");
+    show("Item study");
+  }
+  function spin(n: number) {
+    R((o) => (o + 8 + n) % 8);
+  }
+  async function task(op: () => Promise<void>) {
+    if (busy) return;
+    B(true);
+    E("");
+    try {
+      await op();
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "Please try again";
+      if (dialog) E(msg);
+      else toast(msg);
+    } finally {
+      B(false);
+    }
+  }
+  async function packs(album = false, tool = "") {
+    if (pendingPack.current) return;
+    pendingPack.current = true;
+    let lib;
+    try {
+      lib = await loadPrints();
+    } catch {
+      toast("Could not load the binder. Check your connection and try again.");
+      return;
+    } finally {
+      pendingPack.current = false;
+    }
+    if (!lib) return toast("Reload Locker to open the binder.");
+    const { openEditions } = lib;
+    const options = avatarPrints({
+      current: v,
+      notes: ([field, id]: [string, number]) =>
+        worn.has(tag(field, id))
+          ? "Recorded on this avatar"
+          : lookup.has(tag(field, id))
+            ? "Listed in the imported code index"
+            : undefined,
+      looks: s.saved,
+      catalog: all,
+      locks,
+      src,
+      change,
+      colors: (k: string, id: number) =>
+        choicesFor(live.gender, live.version, k, id),
+      photo: async (fit: Fit, r: number) =>
+        (await request("photo", fit, { rotation: String(r) })).blob(),
+      apply(fit: Fit, k: string, id: number) {
+        apply(fit, tag(k, id));
+        go("Wardrobe", k);
+      },
+    });
+    openEditions({
+      album,
+      label,
+      style: live.style,
+      catalog: all,
+      locks,
+      sound: s.sound,
+      options: {
+        ...options,
+        destination:
+          tool === "Grading" ? "lab" : tool === "Awards" ? "awards" : undefined,
+        grading: tool === "Grading",
+        pace: 1,
+        quiet: matchMedia("(prefers-reduced-motion:reduce)").matches,
+        vibrate: false,
+        toggle: (sound: boolean) => next({ sound }),
+        cloud: async (revision?: number, data?: string, restore?: number) => {
+          const res = await fetch("/studio/editions", {
+            method: "POST",
+            body: new URLSearchParams({
+              _csrf: csrf,
+              style: live.style,
+              ...(restore ? { restore: String(restore) } : {}),
+              ...(data ? { data, revision: String(revision) } : {}),
+            }),
+          });
+          if (!res.ok) throw Error(res.status === 409 ? "conflict" : "backup");
+          return res.json();
+        },
+      },
+      wear: options.wear,
+    });
+  }
+  const fields = wardrobes.concat(
+    faces.filter((x) => !tone(x)),
+    [
+      "earring",
+      "necklace",
+      "watch",
+      "bracelet",
+      "ring",
+      "belt",
+      "accessory",
+      "is_tucked",
+    ],
+  );
+  const found = (x: string, n: number) =>
+    [
+      itemName(x, n),
+      label(x, n),
+      title(x),
+      n,
+      archived.get(tag(x, n)),
+      tone(x) ? hex(n) : "",
+    ]
+      .join(" ")
+      .toLowerCase()
+      .includes(
+        q
+          .trim()
+          .toLowerCase()
+          .replace(/^#(?=\d+$)/, ""),
+      );
+  const ids = (
+    filter === "Recent"
+      ? s.recent
+          .filter((t) => t.startsWith(k + ":"))
+          .map((t) => Number(t.split(":")[1]))
+          .filter((n) => !removed(k, n))
+      : all[k] || []
+  ).filter(
+    (n) =>
+      found(k, n) &&
+      (filter === "All" ||
+        (filter === "Favourites" && s.stars.includes(tag(k, n))) ||
+        (filter === "Worn" && worn.has(tag(k, n))) ||
+        (filter === "Imported" && lookup.has(tag(k, n))) ||
+        (filter === "Recent" && s.recent.includes(tag(k, n))) ||
+        s.folders[filter.slice(2)]?.includes(tag(k, n))),
+  );
+  const fav = (x: string, n: number) => (
+    <Icon
+      className="heart"
+      name={s.stars.includes(tag(x, n)) ? "Unfavourite" : "Favourite"}
+      aria-pressed={s.stars.includes(tag(x, n))}
+      onClick={() => next({ stars: toggle(s.stars, tag(x, n)) })}
+    >
+      <Heart size={16} />
+    </Icon>
+  );
+  function tile(x: string, n: number) {
+    const active = v[x] === n,
+      dead = removed(x, n),
+      name = itemName(x, n);
+    return (
+      <article className={"tile" + (active ? " active" : "")} key={tag(x, n)}>
+        <button
+          className="product"
+          aria-pressed={active}
+          aria-label={"Try " + name + " " + n}
+          disabled={!!dead}
+          onClick={() => equip(x, n)}
+        >
+          <span className="shot">
+            {dead ? (
+              <small>Removed</small>
+            ) : n < 0 ? (
+              <X />
+            ) : (
+              <Art v={change(v, x, n)} k={x} />
+            )}
+          </span>
+          <span className="description">
+            <strong>{name}</strong>
+            <small>
+              {active ? "Equipped · " : ""}#{n}
+            </small>
+          </span>
+        </button>
+        {!dead && fav(x, n)}
+        <Icon
+          name={"Inspect " + name + " " + n}
+          className="magnify"
+          onClick={() => inspect(x, n)}
+        >
+          <Expand size={15} />
+        </Icon>
+        {active && <Check className="tick" size={18} />}
+      </article>
+    );
+  }
+  const query = (
+    <label className="search">
+      <Search size={17} />
+      <input
+        type="search"
+        placeholder="Search name or ID"
+        value={q}
+        onChange={(e) => {
+          Q(e.target.value);
+          L(20);
+        }}
+      />
+    </label>
+  );
+  const more = (count: number) => (
+    <>
+      {!count ? (
+        <p className="empty">
+          No matches. Try another filter or enter an ID in Code index.
+        </p>
+      ) : limit < count ? (
+        <button className="wide" onClick={() => L(limit + 24)}>
+          Show more · {count - limit} left
+        </button>
+      ) : null}
+    </>
+  );
+  const stage = () => {
+    const enlarged = (face && k !== "body") !== zoom;
+    return (
+      <section className={"stage scene" + room} aria-label="Your avatar">
+        <div className="sweep" />
+        <div className="orbit" />
+        <div className="plate" />
+        <div className="floor" />
+        <div className="line stageTitle">
+          <b>
+            <i />
+            {peek ? "COMPARING" : diff.length ? "DRAFT" : "ON BITMOJI"}
+          </b>
+          <div className="row">
+            <Icon
+              name="Undo"
+              disabled={!back.length}
+              onClick={() => {
+                A([v, ...ahead]);
+                next({ v: back[0] });
+                U(back.slice(1));
+                T(null);
+              }}
+            >
+              <Undo2 />
+            </Icon>
+            <Icon
+              name="Redo"
+              disabled={!ahead.length}
+              onClick={() => {
+                U([v, ...back]);
+                next({ v: ahead[0] });
+                A(ahead.slice(1));
+                T(null);
+              }}
+            >
+              <Redo2 />
+            </Icon>
+          </div>
+        </div>
+        <div
+          className={"model" + (enlarged ? " closeup" : "")}
+          onPointerDown={(e) => {
+            drag.current = e.clientX;
+            e.currentTarget.setPointerCapture(e.pointerId);
+          }}
+          onPointerMove={(e) => {
+            if (
+              drag.current !== null &&
+              Math.abs(e.clientX - drag.current) > 46
+            ) {
+              spin(e.clientX > drag.current ? 1 : -1);
+              drag.current = e.clientX;
+            }
+          }}
+          onLostPointerCapture={() => (drag.current = null)}
+          onPointerUp={() => (drag.current = null)}
+          onPointerCancel={() => (drag.current = null)}
+        >
+          <Art v={peek || v} r={rotation} priority />
+        </div>
+        <div className="tools">
+          <Icon name="Change lighting" onClick={() => O((room + 1) % 3)}>
+            <Palette />
+          </Icon>
+          <Icon
+            name={enlarged ? "Zoom out" : "Zoom in"}
+            onClick={() => Z(!zoom)}
+          >
+            {enlarged ? <ZoomOut /> : <ZoomIn />}
+          </Icon>
+          <Icon
+            name="Compare with Bitmoji"
+            aria-pressed={!!peek}
+            onClick={() => T(peek ? null : live.current)}
+          >
+            <SplitSquareHorizontal />
+          </Icon>
+          <Icon
+            name="Download preview"
+            disabled={busy}
+            onClick={() =>
+              task(async () =>
+                download(
+                  await (
+                    await request("photo", peek || v, {
+                      rotation: String(rotation),
+                    })
+                  ).blob(),
+                  "Locker-" + dna(peek || v) + ".png",
+                ),
+              )
+            }
+          >
+            <Camera />
+          </Icon>
+        </div>
+        <div className="turn">
+          <Icon name="Rotate left" onClick={() => spin(-1)}>
+            <RotateCcw />
+          </Icon>
+          <span>{rotation * 45}°</span>
+          <Icon name="Rotate right" onClick={() => spin(1)}>
+            <RotateCw />
+          </Icon>
+        </div>
+        <div className="stageActions">
+          <button onClick={() => show("Save look")}>
+            <BookmarkPlus /> Save look
+          </button>
+          <button onClick={() => show("Equipped IDs")}>
+            <ScanFace />
+            Inspect
+          </button>
+        </div>
+      </section>
+    );
+  };
+  const lockButton = (x: string) => (
+    <Icon
+      name={locked(x) ? "Unlock " + title(x) : "Lock " + title(x)}
+      aria-pressed={locked(x)}
+      onClick={() =>
+        next({ locks: toggle(locks, locks.includes(root(x)) ? root(x) : x) })
+      }
+    >
+      {locked(x) ? <Lock /> : <LockOpen />}
+    </Icon>
+  );
+  function studio() {
+    return (
+      <div className="edit">
+        {stage()}
+        {mini && (
+          <button
+            className="floatPreview"
+            aria-label="Return to avatar"
+            onClick={() => window.scrollTo(0, 0)}
+          >
+            <span className="shot">
+              <Art v={peek || v} k={face ? "glasses" : ""} />
+            </span>
+          </button>
+        )}
+        <section className="panel">
+          <div className="line">
+            <h1>{pages[pg]}</h1>
+            <div className="row">
+              {lockButton(k)}
+              <Icon
+                name={"Shuffle " + title(k)}
+                disabled={locked(k) || !ids.some((n) => n !== v[k])}
+                onClick={() => {
+                  const pool = ids.filter((n) => n !== v[k]);
+                  equip(k, pool[Math.floor(Math.random() * pool.length)]);
+                }}
+              >
+                <Shuffle />
+              </Icon>
+              {face ? (
+                <button onClick={() => show("Piercing lab")}>Piercings</button>
+              ) : slots.some((t) => tone(t) && root(t) === k) ? (
+                <Icon
+                  name="Edit colour channels"
+                  onClick={() => {
+                    H(k === "hair" ? "hair_tone" : k + "_tone1");
+                    show("Colour channels");
+                  }}
+                >
+                  <Palette />
+                </Icon>
+              ) : null}
+            </div>
+          </div>
+          <div className="rail">
+            <Switcher items={face ? faces : wardrobes} value={k} on={select} />
+            <select
+              aria-label="All categories"
+              value={k}
+              onChange={(e) => select(e.target.value)}
+            >
+              {(face ? faces : wardrobes).map((x) => (
+                <option key={x} value={x}>
+                  {title(x)}
+                </option>
+              ))}
+            </select>
+            <ChevronDown />
+          </div>
+          {tone(k) ? (
+            <div className="tintBox">
+              <div className="line">
+                <h3>{title(k)}</h3>
+                <small>{k}</small>
+              </div>
+              <Colour key={k + v[k]} value={v[k]} on={(n) => equip(k, n)} />
+              <p>
+                Try a custom colour or choose a catalogue swatch. Check the
+                preview before saving.
+              </p>
+              {k === "pupil_tone" && (
+                <div className="row wrap">
+                  {[5639732, 16730759, 65535, 0xb78745].map((n) => (
+                    <button key={n} onClick={() => equip(k, n)}>
+                      <i className="dot" style={{ background: hex(n) }} />
+                      {colours(n)}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : null}
+          <div className="line filters">
+            {query}
+            <select
+              aria-label="Filter results"
+              value={filter}
+              onChange={(e) => {
+                F(e.target.value);
+                L(20);
+              }}
+            >
+              {[
+                "All",
+                "Favourites",
+                "Worn",
+                "Recent",
+                "Imported",
+                ...Object.keys(s.folders).map((n) => "✦ " + n),
+              ].map((x) => (
+                <option key={x} value={x}>
+                  {x === "All" ? "All items" : x}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="line sub">
+            <span>
+              {title(k)} <em>{ids.length}</em>
+            </span>
+            {v[k] != null && (
+              <button
+                onClick={() =>
+                  tone(k) ? show("Equipped IDs") : inspect(k, v[k])
+                }
+              >
+                Current {tone(k) ? colours(v[k]) : "#" + v[k]}{" "}
+                <ArrowUpRight size={15} />
+              </button>
+            )}
+          </div>
+          <div className={tone(k) ? "colours" : "grid"} key={k}>
+            {ids.slice(0, limit).map((n) =>
+              tone(k) ? (
+                <button
+                  key={n}
+                  aria-pressed={v[k] === n}
+                  onClick={() => equip(k, n)}
+                >
+                  <i style={{ background: n < 0 ? "transparent" : hex(n) }} />
+                  {n < 0 ? "None" : colours(n)}
+                </button>
+              ) : (
+                tile(k, n)
+              ),
+            )}
+          </div>
+          {more(ids.length)}
+        </section>
+      </div>
+    );
+  }
+  const codeRows = codes.filter(
+    (r) => (filter === "All" || r.k === filter) && found(r.k, r.id),
+  );
+  function vault() {
+    const valid =
+      /^\d+$/.test(id) &&
+      Number(id) <=
+        (idKey === "bag"
+          ? 2147483647
+          : Math.max(16777215, ...(all[idKey] || [])));
+    return (
+      <section>
+        <div className="line">
+          <h1>Code index</h1>
+          <small>{codes.length} imported</small>
+        </div>
+        <p>
+          Names from your code list. Preview and save support vary by avatar.
+          Two retired IDs are listed for reference.
+        </p>
+        <div className="row wrap">
+          <button onClick={() => show("Wardrobe file")}>
+            Load wardrobe JSON
+          </button>
+          <button
+            onClick={() => {
+              D("");
+              show("Import appearance");
+            }}
+          >
+            Import L2 code
+          </button>
+        </div>
+        <form
+          className="codeForm"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (valid) inspect(idKey, +id);
+          }}
+        >
+          <select
+            aria-label="ID category"
+            value={idKey}
+            onChange={(e) => K(e.target.value)}
+          >
+            {fields.map((x) => (
+              <option key={x} value={x}>
+                {title(x)}
+              </option>
+            ))}
+          </select>
+          <input
+            aria-label="Item ID"
+            placeholder="Enter item ID"
+            inputMode="numeric"
+            value={id}
+            onChange={(e) => N(e.target.value.trim())}
+          />
+          <button className="hot" disabled={!valid}>
+            <Eye />
+            Preview ID
+          </button>
+        </form>
+        <div className="line wrap">
+          {query}
+          <Switcher
+            items={["All", "hat", "outfit", "top", "footwear", "glasses"]}
+            value={filter}
+            on={(x) => {
+              F(x);
+              L(20);
+            }}
+          />
+        </div>
+        <div className="grid index">
+          {codeRows.slice(0, limit).map((r) => tile(r.k, r.id))}
+        </div>
+        {more(codeRows.length)}
+      </section>
+    );
+  }
+  function looks() {
+    const groups: Record<string, Look[]> = {
+      Saved: s.saved,
+      History: [
+        ...history.map((row) => ({ name: row.text, v: row.fit, color: "" })),
+        ...s.history,
+        ...live.history,
+      ],
+      Presets: presets,
+      Cards: s.cards,
+    };
+    const list = groups[focus];
+    return (
+      <section>
+        <div className="line">
+          <h1>Looks</h1>
+          <div className="row">
+            <Icon
+              name="Import appearance"
+              onClick={() => show("Import appearance")}
+            >
+              <Plus />
+            </Icon>
+            <Icon
+              name="Export appearance"
+              onClick={() =>
+                download(
+                  new Blob([JSON.stringify({ style: live.style, v })], {
+                    type: "application/json",
+                  }),
+                  "Look-" + dna(v) + ".json",
+                )
+              }
+            >
+              <Download />
+            </Icon>
+            <button className="hot" onClick={() => show("Save look")}>
+              Save look
+            </button>
+          </div>
+        </div>
+        <Switcher
+          items={[...Object.keys(groups), "Favourites"]}
+          value={focus}
+          on={(x) => {
+            J(x);
+            L(20);
+          }}
+        />
+        <p>
+          {focus === "History"
+            ? "Recent edits in this session, device drafts and account backups."
+            : focus === "Cards"
+              ? "Personal portrait cards. Open the Card room for your binder."
+              : focus === "Favourites"
+                ? sync.status
+                : "Select a look to stage it in the wardrobe."}
+        </p>
+        {list ? (
+          <div className="grid gallery">
+            {list.map((look, i) => (
+              <article
+                key={i}
+                className={focus === "Cards" ? "mini" : ""}
+                style={{ "--ink": look.color || "#ff632f" } as any}
+              >
+                <div className="shot">
+                  <Art v={look.v} />
+                </div>
+                <div className="line">
+                  <b>{look.name}</b>
+                  <small>{dna(look.v).slice(0, 4)}</small>
+                </div>
+                <div className="row">
+                  <button
+                    onClick={() => {
+                      apply(resolveLook(v, look.v));
+                      go("Wardrobe");
+                    }}
+                  >
+                    Try look
+                  </button>
+                  <Icon
+                    name="Compare looks"
+                    onClick={() => {
+                      T(look.v);
+                      show("Compare looks");
+                    }}
+                  >
+                    <SplitSquareHorizontal />
+                  </Icon>
+                  {(focus === "Saved" || focus === "Cards") && (
+                    <Icon
+                      name="Remove look"
+                      onClick={() => {
+                        if (confirm("Remove " + look.name + "?"))
+                          task(async () => {
+                            if (focus === "Saved") {
+                              if (look.id)
+                                await request("remove", v, { id: look.id });
+                              next({
+                                saved: s.saved.filter((l) => l !== look),
+                              });
+                            } else
+                              next({
+                                cards: s.cards.filter((l) => l !== look),
+                              });
+                          });
+                      }}
+                    >
+                      <Trash2 />
+                    </Icon>
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <div className="grid index">
+            {s.stars.slice(0, limit).map((x) => {
+              const [c, n] = x.split(":");
+              return tile(c, +n);
+            })}
+          </div>
+        )}
+        {!list && more(s.stars.length)}
+        {list && !list.length && (
+          <button className="wide" onClick={() => J("Presets")}>
+            Explore studio presets <ArrowRight />
+          </button>
+        )}
+      </section>
+    );
+  }
+  function roomPage() {
+    return (
+      <section className="room">
+        <div className="cover">
+          <img src="/star.webp" alt="Chrome Star in flight" />
+          <div>
+            <span className="kicker">LOCKER PRINTS / VOL. 03</span>
+            <h1>Card room</h1>
+            <p>
+              76 fixed sets. Ten prints per pack. Collect the pieces and try
+              them on your avatar.
+            </p>
+            <div className="row wrap">
+              <button onClick={() => packs()}>
+                Open packs <ArrowRight />
+              </button>
+              <button onClick={() => packs(true)}>My binder</button>
+            </div>
+          </div>
+        </div>
+        <div className="stands">
+          {["Portrait press", "Grading desk", "Awards"].map((x, i) => (
+            <button
+              key={x}
+              onClick={() =>
+                i
+                  ? packs(false, i === 1 ? "Grading" : "Awards")
+                  : show("Portrait press")
+              }
+            >
+              <div className={"mock m" + i}>
+                {i === 0 ? (
+                  <div className="shot">
+                    <Art v={v} />
+                  </div>
+                ) : i === 1 ? (
+                  <b>10</b>
+                ) : (
+                  <img src="/studio/mark.svg" alt="" />
+                )}
+              </div>
+              <span>
+                {x}
+                <ArrowUpRight />
+              </span>
+            </button>
+          ))}
+        </div>
+        {!!live.prints?.length && (
+          <>
+            <h2 className="posterTitle">Daily prints</h2>
+            <p>
+              Download a poster or try its lead colour on your unlocked
+              clothing.
+            </p>
+            <div className="posters">
+              {live.prints.map((print) => (
+                <article key={print.date}>
+                  <a download href={"/studio/prints/" + print.date + ".png"}>
+                    <img
+                      loading="lazy"
+                      src={"/studio/prints/" + print.date + ".png"}
+                      alt={print.first + " " + print.last}
+                    />
+                    <span className="line">
+                      {print.date} <Download />
+                    </span>
+                  </a>
+                  <button
+                    className="wide"
+                    onClick={() => {
+                      apply(
+                        match(v, parseInt(print.colors[0].slice(1), 16), locks),
+                      );
+                      go("Wardrobe", "top");
+                      R(print.view);
+                    }}
+                  >
+                    <i
+                      className="dot"
+                      style={{ background: print.colors[0] }}
+                    />
+                    Try palette
+                  </button>
+                </article>
+              ))}
+            </div>
+          </>
+        )}
+      </section>
+    );
+  }
+  const ringKeys = [
+    "nosering_septum",
+    "nosering_nostrilL",
+    "nosering_nostrilR",
+    "tonguering_mid",
+    ...["L", "R"].flatMap((side) =>
+      [1, 2].map((n) => "mouthring_bottomRing" + n + side),
+    ),
+    ...["L", "R"].flatMap((side) =>
+      ["A", "B", "C"].flatMap((pos) =>
+        ["Top", "Bottom"].map((end) => "browring" + side + "_" + pos + end),
+      ),
+    ),
+  ];
+  function panel() {
+    const subject = dialog === "Colour channels" ? k : dk;
+    const channels = slots.filter((t) => tone(t) && root(t) === subject);
+    const inkKey = channels.includes(channel) ? channel : channels[0];
+    function list(rows: [string, number][]) {
+      return (
+        <div className="audit">
+          {rows.map(([x, n]) => (
+            <div className="line" key={x}>
+              <b>{title(x)}</b>
+              <span>
+                {tone(x) && n >= 0 && (
+                  <i className="dot" style={{ background: hex(n) }} />
+                )}
+                {dialog === "Review changes" &&
+                  (live.current[x] ?? "—") + " → "}
+                {n}
+                {tone(x) && n >= 0 ? " · " + colours(n) : ""}
+              </span>
+            </div>
+          ))}
+        </div>
+      );
+    }
+    switch (dialog) {
+      case "Wardrobe file":
+        return (
+          <>
+            <p>
+              Choose JSON containing an explicit Closet or Wardrobe list. The
+              file stays in this tab. Only IDs you choose to save go to your
+              collection.
+            </p>
+            <input
+              type="file"
+              aria-label="Wardrobe JSON"
+              accept=".json"
+              onChange={async (e) => {
+                const f = e.target.files?.[0];
+                if (!f) return;
+                E("");
+                loadItems([]);
+                try {
+                  if (f.size > 8388608) throw Error();
+                  const rows = inspectCloset(await f.text()).items.filter(
+                    (row) => !removed(row.key, row.id),
+                  );
+                  if (!rows.length)
+                    return E("No explicit wardrobe entries found.");
+                  loadItems(rows);
+                } catch {
+                  E("Choose valid wardrobe JSON up to 8 MB.");
+                }
+              }}
+            />
+            {imports.length > 0 && (
+              <>
+                <p>
+                  {imports.length} distinct pieces or colourways. Select a row
+                  to preview.
+                </p>
+                <button
+                  className="wide hot"
+                  onClick={() => {
+                    const saved = [
+                      ...new Set([
+                        ...(s.folders["File imports"] || []),
+                        ...imports.map((i) => tag(i.key, i.id)),
+                      ]),
+                    ];
+                    if (saved.length > 1200)
+                      return E("Choose a smaller file to save as a folder.");
+                    next({ folders: { ...s.folders, "File imports": saved } });
+                    toast("Choose File imports in the wardrobe filter.");
+                    close();
+                  }}
+                >
+                  Save IDs to folder
+                </button>
+                {imports.slice(0, limit).map(({ key, id, tones }, i) => (
+                  <button
+                    className="wide"
+                    key={i}
+                    onClick={() => {
+                      const fit = change(v, key, id, locks);
+                      if (fit[key] !== id || locked(key))
+                        return E("Check layer locks.");
+                      apply({ ...fit, ...tones }, tag(key, id));
+                      go("Wardrobe", key);
+                      close();
+                    }}
+                  >
+                    {title(key)} #{id}{" "}
+                    {Object.values(tones as Fit)
+                      .slice(0, 4)
+                      .map((n, j) => (
+                        <i
+                          key={j}
+                          className="dot"
+                          style={{ background: hex(n) }}
+                        />
+                      ))}
+                  </button>
+                ))}
+                {more(imports.length)}
+              </>
+            )}
+          </>
+        );
+      case "Studio settings":
+        return (
+          <>
+            <p>{sync.status}</p>
+            <button className="wide" onClick={() => sync.again()}>
+              Sync favourites and cards
+            </button>
+            <a className="wide" href="/security">
+              Sign-in & security <ArrowUpRight />
+            </a>
+            <a className="wide" href="/connection">
+              Account connection <ArrowUpRight />
+            </a>
+            <div className="line">
+              <span>Card sounds</span>
+              <button
+                aria-pressed={s.sound}
+                onClick={() => next({ sound: !s.sound })}
+              >
+                {s.sound ? "On" : "Off"}
+              </button>
+            </div>
+            <button className="wide" onClick={() => next({ locks: [] })}>
+              Unlock all layers ({locks.length})
+            </button>
+            <form method="post" action="/logout">
+              <input type="hidden" name="_csrf" value={csrf} />
+              <button className="wide">Sign out</button>
+            </form>
+          </>
+        );
+      case "Review changes":
+        return (
+          <>
+            <div className="compare">
+              {[live.current, v].map((f, i) => (
+                <div key={i}>
+                  <div className="shot">
+                    <Art v={f} />
+                  </div>
+                  <p>{i ? "Draft" : "Bitmoji"}</p>
+                </div>
+              ))}
+            </div>
+            <p>
+              This updates your connected Bitmoji. Custom colours and imported
+              IDs may be ignored. Locker checks the returned values after
+              saving.
+            </p>
+            {list(diff)}
+            <button
+              className="hot wide"
+              disabled={busy || !diff.length}
+              onClick={() =>
+                task(async () => {
+                  await request("apply", v, { reviewed: "yes" });
+                  try {
+                    localStorage.removeItem(key + ".draft");
+                  } catch {}
+                  location.reload();
+                })
+              }
+            >
+              Apply to Bitmoji <ArrowRight />
+            </button>
+            <button
+              className="wide"
+              disabled={busy}
+              onClick={() => {
+                U([v, ...back]);
+                A([]);
+                next({ v: live.current });
+                close();
+              }}
+            >
+              Reset draft
+            </button>
+          </>
+        );
+      case "Equipped IDs":
+        return (
+          <>
+            {list(Object.entries(v))}
+            <button
+              className="wide"
+              onClick={() => {
+                D("L2." + btoa(JSON.stringify(v)));
+                show("Import appearance");
+              }}
+            >
+              View appearance code
+            </button>
+          </>
+        );
+      case "Compare looks":
+        return (
+          peek && (
+            <>
+              <div className="compare">
+                {[v, peek].map((f, i) => (
+                  <div key={i}>
+                    <div className="shot">
+                      <Art v={f} />
+                    </div>
+                    <p>{i ? "Saved look" : "Draft"}</p>
+                  </div>
+                ))}
+              </div>
+              {list(Object.entries(peek as Fit).filter(([x, n]) => v[x] !== n))}
+              <button
+                className="wide hot"
+                onClick={() => {
+                  apply(resolveLook(v, peek));
+                  close();
+                  go("Wardrobe");
+                }}
+              >
+                Try this look
+              </button>
+            </>
+          )
+        );
+      case "Import appearance":
+        return (
+          <>
+            <p>
+              Paste a Locker appearance code, an L2 pack code or look JSON. Only
+              supported numeric properties will be staged.
+            </p>
+            <textarea
+              aria-label="Appearance code"
+              rows={6}
+              value={raw}
+              maxLength={16000}
+              onChange={(e) => D(e.target.value)}
+            />
+            <input
+              type="file"
+              aria-label="Upload appearance"
+              accept=".json"
+              onChange={async (e) => {
+                const f = e.target.files?.[0];
+                if (f && f.size < 16000) D(await f.text());
+                else E("Choose a JSON file smaller than 16 KB.");
+              }}
+            />
+            <button
+              className="wide hot"
+              onClick={() => {
+                try {
+                  const code = raw.trim();
+                  const obj = JSON.parse(
+                    code.startsWith("L2.") ? atob(code.slice(3)) : code,
+                  );
+                  if (obj.style && obj.style !== live.style)
+                    return E("Different avatar style");
+                  const data = clean(obj.v || obj);
+                  apply(resolveLook(v, data));
+                  close();
+                  go("Wardrobe");
+                } catch {
+                  E("Check your appearance code.");
+                }
+              }}
+            >
+              Preview look
+            </button>
+          </>
+        );
+      case "Save look":
+      case "Portrait press": {
+        const card = dialog === "Portrait press";
+        return (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const form = new FormData(e.currentTarget);
+              const name = String(form.get("name")).trim() || "My look",
+                color = String(form.get("color") || "#ff6229");
+              task(async () => {
+                if (card) {
+                  if (
+                    s.cards.some(
+                      (c) => canon(c.v) === canon(v) && c.color === color,
+                    )
+                  )
+                    throw Error("This portrait is already in Looks.");
+                  next({ cards: [{ name, v, color }, ...s.cards] });
+                  J("Cards");
+                } else {
+                  const { id } = await (
+                    await request("fit", v, { name })
+                  ).json();
+                  next({ saved: [{ id, name, v, color }, ...s.saved] });
+                  J("Saved");
+                }
+                show("");
+                toast(card ? "Portrait saved to Looks" : "Saved to Looks");
+                if (card) go("Looks");
+              });
+            }}
+          >
+            <div className={"print " + (card ? "mini" : "")}>
+              <div className="shot">
+                <Art v={v} />
+              </div>
+              <b>LOCKER / {dna(v)}</b>
+            </div>
+            <input
+              required
+              placeholder={card ? "Portrait title" : "Name your look"}
+              aria-label="Name"
+              name="name"
+              maxLength={40}
+            />
+            {card && (
+              <label className="line">
+                Foil colour
+                <input
+                  name="color"
+                  type="color"
+                  defaultValue="#ff6a31"
+                  onChange={(e) =>
+                    e.currentTarget.form
+                      ?.querySelector<HTMLElement>(".print")
+                      ?.style.setProperty("--ink", e.target.value)
+                  }
+                />
+              </label>
+            )}
+            <button className="wide hot" disabled={busy}>
+              {card ? "Print to Looks" : "Save to Looks"}
+            </button>
+          </form>
+        );
+      }
+      case "Piercing lab": {
+        const valid = /^\d{1,8}$/.test(testId) && +testId <= 16777215;
+        return (
+          <>
+            <p>
+              Preview only. These fields appear in the builder screenshot. A
+              renderer may ignore an ID or colour. They stay out of your draft.
+            </p>
+            <div className="shot detail">
+              <Art
+                k="glasses"
+                v={
+                  valid
+                    ? { ...v, [refKey]: +testId, [refKey + "_tone1"]: testTone }
+                    : v
+                }
+              />
+            </div>
+            <select
+              aria-label="Piercing position"
+              value={refKey}
+              onChange={(e) => V(e.target.value)}
+            >
+              {ringKeys.map((x) => (
+                <option key={x}>{x}</option>
+              ))}
+            </select>
+            <input
+              placeholder="Piercing ID"
+              aria-label="Piercing ID"
+              inputMode="numeric"
+              value={testId}
+              onChange={(e) => Y(e.target.value)}
+            />
+            <Colour key={testTone} value={testTone} on={W} />
+          </>
+        );
+      }
+      case "Item study":
+      case "Colour channels": {
+        const lens = dialog === "Item study",
+          fit = lens ? detailFit : v;
+        const blocked = locked(subject) || !!removed(dk, dn);
+        return (
+          <>
+            {lens && (
+              <>
+                <div className="line">
+                  <h3>{itemName(dk, dn)}</h3>
+                  {fav(dk, dn)}
+                </div>
+                <p>
+                  {title(dk)} · #{dn} ·{" "}
+                  {worn.has(tag(dk, dn))
+                    ? "Previously worn"
+                    : lookup.has(tag(dk, dn))
+                      ? "Imported label · unverified"
+                      : "Check preview"}
+                </p>
+                {dn === 10000504 && (
+                  <p>Two names in your list use this same shoe ID.</p>
+                )}
+              </>
+            )}
+            {(!lens || !removed(dk, dn)) && (
+              <>
+                <div className="shot detail">
+                  <Art
+                    v={fit}
+                    k={subject === "outfit" ? "" : subject}
+                    priority
+                  />
+                </div>
+                {lens && (
+                  <button
+                    className="wide hot"
+                    disabled={blocked}
+                    onClick={() => {
+                      equip(dk, dn);
+                      close();
+                      go(
+                        faces.includes(dk) ? "Face studio" : "Wardrobe",
+                        wardrobes.includes(dk) || faces.includes(dk)
+                          ? dk
+                          : "hat",
+                      );
+                    }}
+                  >
+                    {blocked ? "Locked" : "Try in wardrobe"}
+                    <ArrowRight />
+                  </button>
+                )}
+                <Swatches
+                  k={subject}
+                  v={fit}
+                  locks={locks}
+                  previous={back[0]}
+                  saved={s.saved}
+                  apply={(f, item) => {
+                    if (locked(subject)) return E("Unlock the layer first.");
+                    apply(f, item);
+                    close();
+                  }}
+                />
+                {channels.length > 0 &&
+                  (!parts.includes(subject) ||
+                    fit.outfit == null ||
+                    fit.outfit < 0) && (
+                    <>
+                      <p>
+                        Custom channels are experimental. Some items ignore
+                        them.
+                      </p>
+                      <select
+                        aria-label="Colour channel"
+                        value={inkKey}
+                        onChange={(e) => H(e.target.value)}
+                      >
+                        {channels.map((t) => (
+                          <option key={t}>{t}</option>
+                        ))}
+                      </select>
+                      <Colour
+                        key={inkKey + fit[inkKey]}
+                        value={fit[inkKey]}
+                        on={(n) => {
+                          if (locked(subject) || locked(inkKey))
+                            return E("Unlock the layer first.");
+                          apply({ ...fit, [inkKey]: n });
+                          close();
+                        }}
+                      />
+                      <button
+                        className="wide"
+                        onClick={() => {
+                          apply(match(fit, fit[inkKey] ?? 0xff6622, locks));
+                          close();
+                        }}
+                      >
+                        Match clothing to this tone
+                      </button>
+                    </>
+                  )}
+                {lens && (
+                  <>
+                    <form
+                      className="line"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const name = String(
+                          new FormData(e.currentTarget).get("folder"),
+                        ).trim();
+                        if (!name || name in Object.prototype) return;
+                        next({
+                          folders: {
+                            ...s.folders,
+                            [name]: [
+                              ...new Set([
+                                ...(s.folders[name] || []),
+                                tag(dk, dn),
+                              ]),
+                            ],
+                          },
+                        });
+                        close();
+                        toast("Added to " + name);
+                      }}
+                    >
+                      <input
+                        name="folder"
+                        placeholder="Folder name"
+                        maxLength={35}
+                        required
+                      />
+                      <button>Add to folder</button>
+                    </form>
+                    <div className="row wrap">
+                      {Object.keys(s.folders).map((x) => (
+                        <button
+                          key={x}
+                          aria-pressed={s.folders[x].includes(tag(dk, dn))}
+                          onClick={() =>
+                            next({
+                              folders: {
+                                ...s.folders,
+                                [x]: toggle(s.folders[x], tag(dk, dn)),
+                              },
+                            })
+                          }
+                        >
+                          {x}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </>
+            )}
+          </>
+        );
+      }
+    }
+  }
+  return (
+    <>
+      <header className="top">
+        <div className="shell line">
+          <button className="brand" onClick={() => go("Wardrobe")}>
+            <img src="/studio/mark.svg" width={35} alt="" />
+            Locker<sup>3.0</sup>
+          </button>
+          <nav>
+            {pages.map((name, i) => {
+              const Glyph = icons[i];
+              return (
+                <button
+                  key={i}
+                  aria-current={pg === i ? "page" : undefined}
+                  onClick={() => go(name)}
+                >
+                  <Glyph />
+                  {name}
+                </button>
+              );
+            })}
+          </nav>
+          <div className="row">
+            <Icon
+              name="Studio settings"
+              onClick={() => show("Studio settings")}
+            >
+              <Settings2 />
+            </Icon>
+            <button
+              className="hot review"
+              disabled={!diff.length}
+              onClick={() => show("Review changes")}
+            >
+              {diff.length ? "Review · " + diff.length : "In sync"}
+              {diff.length ? <ArrowRight /> : <Check />}
+            </button>
+          </div>
+        </div>
+      </header>
+      <main className="shell" key={pg}>
+        {live.notices?.map((n) => (
+          <p key={n}>{n}</p>
+        ))}
+        {pg < 2
+          ? studio()
+          : pg === 2
+            ? vault()
+            : pg === 3
+              ? looks()
+              : roomPage()}
+      </main>
+      {dialog && (
+        <Modal name={dialog} close={close}>
+          {panel()}
+          {busy && <LoaderCircle className="loading" />}
+          {err && <p role="alert">{err}</p>}
+        </Modal>
+      )}
+      {message && (
+        <div className="toast" role="status">
+          {message}
+        </div>
+      )}
+    </>
+  );
+}

@@ -57,3 +57,36 @@ export function unique(rows: Piece[]) {
   }
   return [...result.values()];
 }
+
+// Only read explicit wardrobe arrays. Never walk chats, orders or profile data.
+export function inspect(raw: string) {
+  if (raw.length > 8 * 1024 * 1024) throw Error("Choose a file under 8 MB.");
+  const doc = JSON.parse(raw);
+  if (!doc || typeof doc !== "object")
+    throw Error("Choose a wardrobe JSON file.");
+  const usage = number(
+    doc["Bitmoji Usage History"]?.["Number of outfits saved"],
+  );
+  const rows: Piece[] = [];
+  for (const group of [doc, doc.Bitmoji, doc.bitmoji]) {
+    if (!group || typeof group !== "object") continue;
+    for (const key of ["Closet", "closet", "Wardrobe", "wardrobe"]) {
+      if (!Array.isArray(group[key])) continue;
+      for (const item of group[key]) {
+        if (!item || typeof item !== "object") continue;
+        if (item.option_ids && typeof item.option_ids === "object")
+          rows.push(...fromFit(item.option_ids));
+        const field =
+          typeof item.category === "string" ? item.category.toLowerCase() : "";
+        const id = number(item.itemId);
+        if (pieces.includes(field) && valid(id))
+          rows.push({ key: field, id, tones: {} });
+        if (rows.length > 10000) throw Error("Choose a smaller wardrobe.");
+      }
+    }
+  }
+  return {
+    count: Number.isSafeInteger(usage) && usage >= 0 ? usage : null,
+    items: unique(rows),
+  };
+}

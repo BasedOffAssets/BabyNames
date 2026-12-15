@@ -59,7 +59,7 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
   // Pack playback is explicitly started by the user. Keep its setting local to Locker.
   const motionKey="locker.editions.motion";
   let fullMotion=true;
-  try{fullMotion=localStorage.getItem(motionKey)!=="gentle"}catch{}
+  try{fullMotion=(localStorage.getItem(motionKey)??(matchMedia("(prefers-reduced-motion: reduce)").matches||document.documentElement.dataset.speed==="low"?"gentle":"full"))!=="gentle"}catch{}
   let opened = new Set(), persistent = true, audio, timer, page=album?"binder":"shelf", set=0, index=0;
   function read(){
     try { for(const n of JSON.parse(localStorage.getItem(storageKey)||"[]")) if(Number.isInteger(n) && sets[n]) opened.add(n); }
@@ -85,7 +85,10 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
     const status=ui.querySelector(".detail [role=status]");
     if(status)status.textContent="Avatar preview unavailable · Showing the series emblem";
   },true);
-  function close(){
+  const onBack=()=>close();
+  window.addEventListener("popstate",onBack);
+  function close(navigating=false){
+    window.removeEventListener("popstate",onBack);
     room.dispose();
     busy=true;
     opening?.drag?.release();
@@ -95,6 +98,10 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
     audio?.close().catch(()=>{});
     dialog.close();
     dialog.remove();
+    if(history.state?.lockerSheet){
+      if(navigating)history.replaceState({...history.state,lockerSheet:false},"",location.href);
+      else history.back();
+    }
   }
   dialog.oncancel=e=>{ e.preventDefault(); close(); };
   function fx(rip=false){
@@ -135,7 +142,7 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
   const sparks=(count)=>`<div class="sparks" aria-hidden="true">${Array.from({length:count},(_,n)=>`<i style="--a:${n*360/count}deg;--d:${(n*71)%210}ms;--r:${95+n%5*9}%"></i>`).join("")}</div>`;
 
 
-  let opening=null;
+  let opening=null,openedAt=0;
   function finishOpening(){
     if(page!=="tearing"||busy)return;
     clearTimeout(timer);
@@ -186,7 +193,7 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
     if(page!=="shelf")return;
     if(options.sound && window.AudioContext)try{audio ||= new AudioContext();audio.resume().catch(()=>{})}catch{}
     const previous=ui.querySelector(".shelf")?.getBoundingClientRect?.();
-    page="tearing";index=0;
+    openedAt=performance.now();page="tearing";index=0;
     const token=opening={drag};
     ui.querySelector("nav")?.remove();
     const done=()=>{if(opening===token)finishOpening()};
@@ -492,7 +499,7 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
     const a=b.dataset.action;
     if(page==="tearing"){
       if(a==="back")close();
-      if(a==="skip")finishOpening();
+      if(a==="skip"&&performance.now()-openedAt>380)finishOpening();
       return;
     }
     if(b.dataset.room||b.dataset.lab)room.studio.feedback();
@@ -511,7 +518,7 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
     if(a==="open")return open();
     if(a==="flip")return flip();
     if(a==="next"||a==="prev")return advance(a==="next"?1:-1);
-    if(a==="wear"){close();wear(layers(set,index));return}
+    if(a==="wear"){close(true);wear(layers(set,index));return}
     if(a==="copy"){
       const {palette,code}=inserts(set), status=ui.querySelector('[role="status"]');
       try{await navigator.clipboard.writeText(index===10?palette.join(" "):code);status.textContent="Copied"}
@@ -524,6 +531,7 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
     else {if(b.dataset.set!=null)set=+b.dataset.set;page="shelf";index=0}
     render();
   });
+  history.pushState({...history.state,lockerSheet:true},"",location.href);
   dialog.showModal();render();
 }
 const css=`

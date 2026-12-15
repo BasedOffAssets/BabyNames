@@ -194,6 +194,7 @@ export default function Locker() {
   const timer = useRef<any>(0),
     audio = useRef<AudioContext | null>(null),
     file = useRef<HTMLInputElement>(null);
+  const [term,find]=useState("");
   const quality=useQuality(page);
   const recoveryKey="locker.recovery.2." + "preview";
   const [trash,bin]=useState<{when:number;fit?:Look;item?:string}[]>([]);
@@ -1075,7 +1076,7 @@ export default function Locker() {
         </div>
         <div className="tools">
           <button onClick={()=>quality.shortcut==="Packs"?packs():go(quality.shortcut)}>★ {quality.shortcut}</button>
-          <button onClick={()=>{go("Vault");F("All");requestAnimationFrame(()=>{const input=document.querySelector<HTMLInputElement>(".vault-search input,main input[type=search],main input[placeholder*=Search]");input?.focus()})}}>Search</button>
+          <button onClick={()=>M("findAll")}>Search</button>
           <button onClick={() => packs()}><PackageOpen /> Packs</button>
         </div>
         <div className="billboards">
@@ -1535,6 +1536,13 @@ export default function Locker() {
   }
   function dialog() {
     switch (modal) {
+      case "findAll":{
+        const query=term.trim().toLowerCase().replace("#","");
+        const found=Object.entries(all).flatMap(([k,ids])=>ids.filter(n=>n>=0&&(!query||String(n).includes(query)||label(k,n).toLowerCase().includes(query))).map(n=>tag(k,n)));
+        const results=query?found:[...new Set([...s.recent.filter(t=>found.includes(t)),...found])];
+        return <><h2>Search Locker</h2><input autoFocus type="search" aria-label="Search all items" placeholder="Name or ID" value={term} onChange={e=>find(e.target.value)}/>
+        <p>{query?found.length+" matches":"Recently viewed and catalogue"}</p><div className="tools">{results.slice(0,24).map(t=>{const [k,n]=t.split(":");return <button key={t} onClick={()=>{M("");C(k);choose(k,+n);go("Wardrobe")}}>{label(k,+n)} · #{n}</button>})}</div></>
+      }
       case "save":
       case "folder":
         return (
@@ -1753,7 +1761,7 @@ export default function Locker() {
         return (
           <>
             <h2>Locker settings</h2>
-            {quality.preferences}
+            <div className="tools"><button onClick={()=>M("findAll")}>Search Locker</button></div>{quality.preferences}
             <Health status={"Preview · device only"} styleID={"preview"} reset={()=>{hide([]);discovery.repair();toast("Index checked")}}/>
             <details className="rescue"><summary>Recovery · last 7 days ({trash.length})</summary>
              {!trash.length&&<p>Removed fits and favourites appear here on this device.</p>}

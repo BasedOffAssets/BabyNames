@@ -82,7 +82,7 @@ export function mountDesk(canvas,stock,set){
    });
    const a=gl.getUniformLocation(program,"angle"),r=gl.getUniformLocation(program,"aspect");
    draw=()=>{
-     const scale=Math.min(devicePixelRatio||1,2);
+     const scale=Math.min(devicePixelRatio||1,document.documentElement.dataset.speed==="low"?1:document.documentElement.dataset.speed==="ultra"?3:2);
      const w=Math.max(1,Math.round(canvas.clientWidth*scale)),h=Math.max(1,Math.round(canvas.clientHeight*scale));
      if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
      gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);

@@ -22,7 +22,7 @@ function clean(payload) {
     cases: {},
     dates: {},
   };
-  for (const k of ["cover", "mat", "sleeve"])
+  for (const k of ["cover", "sleeve"])
     if ([0, 1, 2, 3].includes(r[k])) room[k] = r[k];
   if ([4, 6, 9].includes(r.slots)) room.slots = r.slots;
   for (const [n, v] of Object.entries(r.cases || {})) {

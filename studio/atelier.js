@@ -1,49 +1,4 @@
-import {sets,emblem} from "./series";
-
-export function daybook(set,opened,action){
- const recent=[...opened].reverse().filter(i=>i!==set).slice(0,3);
- const title=recent.length?"Recently opened":"Up next";
- if(!recent.length)recent.push(...[1,2,3].map(i=>(set+i)%sets.length));
- return `<div class="register"><label>Prints filed <b>${opened.size*10} / ${sets.length*10}</b>
- <progress max="${sets.length}" value="${opened.size}"></progress></label>
- <small>${title}</small><div class="queue">
- ${recent.map(i=>action("benchPack:"+i,emblem(i)+sets[i][0],'style="--tone:'+sets[i][2]+'"')).join("")}</div></div>`
-}
-
 export const atelierCSS=`
-section .room.workbench{display:grid;grid-template-columns:minmax(0,1fr) minmax(305px,36%);min-height:0;align-items:center;gap:clamp(12px,3cqw,36px);padding-block:clamp(12px,4dvh,56px)}
-.workbench .rack,.workbench .station,.register{display:grid;gap:12px;min-width:0}
-.workbench .roomTools{display:grid;grid-template-columns:44px auto 44px;justify-content:stretch}
-.workbench .roomTools b{font-size:clamp(14px,2cqw,21px);text-align:center}
-.workbench .mat{height:clamp(240px,100dvh - 265px,620px)}
-.workbench .mat0{background:radial-gradient(ellipse,#ffffff0d,#0007),url(/studio/circuit.svg) center/cover}
-.station{position:relative;background:#171719;border:1px solid #ffffff26;border-radius:22px;padding:20px;text-align:left}
-.station small,.register label{font:700 11px monospace;text-transform:uppercase;letter-spacing:.1em;color:#ddd}
-.station .tools,.queue{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
-.station button{border-radius:12px;border:1px solid #fff2;background:#29292b;color:white;font-size:14px;min-height:44px;padding:8px}
-.station button.primary,.station .tray{grid-column:1/-1;text-align:center}
-.station button.primary{min-height:50px;font-size:16px}
-.station .tray{padding:9px}
-.register{margin-top:5px}
-.register b{float:right;color:#ffeb1a}
-.register progress{display:block;width:100%;height:7px;accent-color:#ffeb1a;margin:9px 0}
-.queue{grid-template-columns:repeat(3,minmax(0,1fr))}
-.queue button{font-size:12px;background:linear-gradient(145deg,color-mix(in srgb,var(--tone) 24%,#141414),#212121);overflow-wrap:anywhere}
-.queue button:hover{border-color:var(--tone)}
-.queue svg{display:block;margin:0 auto 6px;width:38px;color:var(--tone)}
-@container(max-width:740px){
- section .room.workbench{grid-template-columns:minmax(0,1fr);gap:8px;padding:8px 12px 18px}
- .workbench .station,.workbench .rack,.register{gap:6px}
- .workbench .station{padding:10px}
- .workbench .mat,.workbench .mat:has(.spread){height:clamp(148px,100dvh - 530px,390px)}
- .workbench .spread{grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));inset:5%}
- .workbench .spread .pocket:last-child{grid-column:auto}
- .station button,.station button.primary{min-height:41px;font-size:13px}
- .register progress{margin:4px 0}
- .queue button{padding:5px;font-size:11px}
- .queue svg{display:inline-block;width:20px;margin:0 3px 0 0;vertical-align:middle}
-}
-@media(max-height:680px){.station>small,.queue svg{display:none}.workbench .station{padding:8px;gap:6px}.station .tools{gap:4px}.register{margin-top:0}}
 .case.zoom .study9{transform:scale(2.5)}
 .case.grid .study9:after{content:"";position:absolute;inset:5%;border:1px dashed #afffff;z-index:4;background:linear-gradient(90deg,transparent 49.7%,#fff8 50%,transparent 50.3%),linear-gradient(transparent 49.7%,#fff8 50%,transparent 50.3%);pointer-events:none}
 .case .signed9{z-index:3}
@@ -60,5 +15,36 @@ section .room.workbench{display:grid;grid-template-columns:minmax(0,1fr) minmax(
 @container(max-width:680px){.lab .work{grid-template-columns:minmax(0,1fr)}.lab .bench{position:relative;top:0}.lab .marks9 label{font-size:12px}}
 .case.zoom .stage9{cursor:crosshair}
 @container(max-width:680px){.lab .work .bench{position:sticky;top:0;z-index:5;background-color:#14151b}.lab .work .bench .case{width:clamp(129px,21dvh,215px)}}
+@media(max-height:590px){.lab .work .bench{position:relative}}
+.lab .work{align-items:start;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.lab .work .bench{position:sticky;top:12px;background:radial-gradient(ellipse at var(--beam) 0%,#60686e,#27292d 48%,#131414 95%);isolation:isolate;overflow:hidden;min-width:0;padding:32px 0 44px;border:1px solid #ffffff30;border-radius:22px}
+.lab .bench:before{background:linear-gradient(110deg,#313438,#929699,#24262b);width:76%;height:6%;bottom:5%;box-shadow:0 5px 0 #191a1b,0 7px 0 #ffef58,0 22px 30px black}
+.lab .work .bench .case,.lab .mini .slabMini{display:block;position:relative;aspect-ratio:1605/2715;isolation:isolate;padding:0;border:0;background:transparent;box-shadow:var(--depth,2px) 3px 1px #becbd2aa,var(--depth,2px) 6px 2px #879ba6aa,0 16px 28px #0009;border-radius:4.5%/2.8%;container-type:inline-size}
+.lab .work .bench .case{width:min(78%,40dvh,370px)}
+.lab .mini .slabMini{width:min(96%,212px);margin:auto}
+.lab .mini .loose9{position:relative;display:block;aspect-ratio:63/88;width:min(95%,170px);margin:auto}
+.lab .mini .loose9,.lab .window9{border-radius:4%/3%;overflow:hidden}
+.lab .window9{position:absolute;inset:27.624% 10.748% 7.55% 10.717%;background:#141619}
+.lab .case .shellArt,.lab .mini .shellArt{display:block;position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;object-fit:fill;transform:none;pointer-events:none;filter:none}
+.lab .case .lid{border:1px solid #ffffff80}
+.lab .case:after{z-index:4;background:linear-gradient(112deg,transparent 24%,#fff2 29%,transparent 34%),radial-gradient(ellipse at var(--lamp) 0%,#ffffff49,transparent 50%);mix-blend-mode:screen}
+.lab .study9{position:absolute;inset:0;width:100%;height:100%;margin:0;container-type:inline-size;pointer-events:none;transition:transform .25s}
+.lab .study9 .verso{display:none;transform:none}
+.lab .case.rear9 .study9 .verso{display:flex}
+.lab .case.rear9 :is(.surface,.signed9){display:none}
+.lab .case[data-design="1"] .study9 .paper{background:linear-gradient(120deg,#90234c,#ffd0cf,#85214b)}
+.lab .case[data-design="2"] .study9 .paper{background:repeating-linear-gradient(90deg,#fff2 0 1px,transparent 1px 8px),#134689}
+.lab .case .signed9{font-size:7cqw;max-width:90%;overflow:hidden}
+.lab .mini button{white-space:normal;display:grid;align-content:start;gap:9px;min-width:0;padding:12px 6px}
+.lab .mini .study9 .portraitSlot img{max-height:none}
+.lab .mini button>b{font-size:12px;display:block}
+.lab .work .marks9 label{background:#1c1d20;border-color:#ffffff20}
+.lab .work .editor input{accent-color:#ffeb1a}
+@container(max-width:680px){
+.lab .work{grid-template-columns:minmax(0,1fr);gap:14px}
+.lab .work .bench{top:0;padding:10px 0 19px;z-index:5}
+.lab .work .bench .case{width:clamp(147px,22dvh,235px)}
+.lab .lab8 .mini{gap:7px}
+}
 @media(max-height:590px){.lab .work .bench{position:relative}}
 `;

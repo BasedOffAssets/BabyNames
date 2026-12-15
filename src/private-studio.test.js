@@ -76,7 +76,7 @@ test("signed-in account, private assets, named fits, stale drafts, write confirm
     "image/svg+xml",
   );
   assert.equal((await get("/studio/prints.js")).status, 401);
-  const artPaths = ["/studio/circuit.svg", "/studio/mark.svg"];
+  const artPaths = ["/studio/suite.webp","/studio/terrace.webp","/studio/circuit.svg", "/studio/mark.svg"];
   for (const path of artPaths) assert.equal((await get(path)).status, 401);
   const login = await post("/login", { password: "test-only" });
   headers.cookie = login.headers.get("set-cookie").split(";")[0];
@@ -84,10 +84,10 @@ test("signed-in account, private assets, named fits, stale drafts, write confirm
   for (const path of artPaths) {
     const image = await get(path);
     assert.equal(image.status, 200);
-    assert.equal(image.headers.get("content-type"), "image/svg+xml");
+    assert.equal(image.headers.get("content-type"), path.endsWith(".webp")?"image/webp":"image/svg+xml");
     assert.match(image.headers.get("cache-control"), /private/);
     const bytes = Buffer.from(await image.arrayBuffer());
-    assert.match(bytes.toString(), /<svg/);
+    if(path.endsWith(".webp"))assert.equal(bytes.toString("ascii",8,12),"WEBP");else assert.match(bytes.toString(), /<svg/);
   }
   store.addSeen({ hat: 36666 });
   store.saveLooks([

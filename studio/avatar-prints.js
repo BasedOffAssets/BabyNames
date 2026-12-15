@@ -1,3 +1,4 @@
+import {encapsulate} from "./slab";
 // Avatar rendering stays on the same path as the existing wardrobe.
 // The active fit, account data and render URLs are never saved to the binder.
 export function avatarPrints({current,looks,catalog,locks,src,change,photo,colors,apply,notes}){
@@ -48,7 +49,7 @@ export function avatarPrints({current,looks,catalog,locks,src,change,photo,color
      const blob=await photo(v,r);
      const img=new Image(),url=URL.createObjectURL(blob);
      try{img.src=url;await img.decode()}finally{URL.revokeObjectURL(url)}
-     const canvas=document.createElement("canvas");const scale=seal?2:1;canvas.width=1500*scale;canvas.height=2100*scale;
+     const canvas=document.createElement("canvas");const scale=1;canvas.width=1500*scale;canvas.height=2100*scale;
      const c=canvas.getContext("2d");c.scale(scale,scale);
      const [name,code,light,dark]=set;
      const g=c.createRadialGradient(750,940,60,750,980,1200);
@@ -64,17 +65,10 @@ export function avatarPrints({current,looks,catalog,locks,src,change,photo,color
      c.restore();c.textAlign="center";c.fillStyle="#fff";c.font="92px Anton, Impact, sans-serif";c.fillText(rarity.toUpperCase(),750,1875,1350);
      c.font="bold 43px monospace";c.fillStyle=light;c.fillText(format.toUpperCase()+"  /  "+ids.map(([k,n])=>k.toUpperCase()+" "+n).join(" + "),750,1995,1320);
      if(seal){
-       const rim=c.createLinearGradient(0,0,1500,2100);
-       const stops=seal.frame===10?["#ff95c5","#ffe292","#84ffda","#71beff","#d699ff"]:seal.frame===8?["#8fffd2","#daaaff","#ffffcb","#95efff"]:[seal.ink,"#ffffff","#383d4b",seal.ink,"#ffffff",seal.ink];
-       stops.forEach((col,n)=>rim.addColorStop(n/(stops.length-1),col));
-       c.strokeStyle=rim;c.lineWidth=38;c.strokeRect(19,19,1462,2062);
-       c.fillStyle="#101117";c.fillRect(38,38,1424,205);c.fillRect(38,1765,1424,296);
-       c.fillStyle=seal.ink;c.font="bold 58px monospace";c.fillText(seal.title,750,120,1310);
-       c.font="bold 38px monospace";c.fillText(seal.metal+" "+seal.grade+"/10 / "+seal.code+" / "+serial,750,195,1320);
-       c.font="italic 96px Georgia";c.fillText(seal.sign,750,1895,1300);
-       c.font="bold 44px monospace";c.fillText("LOCKER   /   "+rarity+"   /   "+format,750,1995,1290);
+       c.fillStyle="#fff";c.font="italic 80px Georgia";c.shadowBlur=10;c.shadowColor="#000";c.fillText(seal.sign,750,1680,1300);
      }
-     const png=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));
+     const output=seal?await encapsulate(canvas,seal,serial,name):canvas;
+     const png=await new Promise(resolve=>output.toBlob(resolve,"image/png"));
      if(!png)throw Error("PNG");
      const a=document.createElement("a");a.download="Locker-"+serial+".png";a.href=URL.createObjectURL(png);document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
    }

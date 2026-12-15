@@ -1,3 +1,4 @@
+import {holder} from "./slab";
 import {plate} from "./lustre";
 import {reverseFace} from "./folio";
 const grades=["","Poor","Fair","Very good","Very good +","Excellent","Excellent +","Near mint","Near mint +","Mint","Gem mint"];
@@ -46,34 +47,39 @@ if(typeof window!=="undefined"){
  if(document.body)start();else document.addEventListener("DOMContentLoaded",start);
 }
 export function lab({merge,ui,data,opened,stars,owned,options,storageKey,cardName,portrait,go,save,printInfo,changePage,inspectCard,close,fx,catalog,label}){
+ const stored=k=>{try{return localStorage.getItem(k)}catch{return null}};
  const p=prefs(),cases=data.cases||={},dates=data.dates||{};
  data.cases=cases;data.dates=dates;
  let current=0,draft,tab=options.grading?"Choose":"Showcase",a=0,b=1,remote,query="",page=0;
  const looks=options.looks||[];
  const msg=t=>{const el=ui.querySelector(".lab output");if(el)el.textContent=t};
- const local=()=>JSON.stringify({packs:[...opened],room:JSON.parse(localStorage.getItem(storageKey+".room")||"{}")});
+ const local=()=>{
+   const packs=JSON.parse(localStorage.getItem(storageKey)||"[]");
+   if(!Array.isArray(packs)||!packs.length)throw Error("Storage unavailable");
+   return JSON.stringify({packs,room:JSON.parse(localStorage.getItem(storageKey+".room")||"{}")});
+ };
  const frame=n=>cases[n]?.frame??0;
  const autoKey=storageKey+".auto",revKey=autoKey+".revision";
- let expected=0;try{expected=Number(localStorage.getItem(revKey))}catch{}
+ let expected=0;try{expected=Number(stored(revKey))}catch{}
  let backupTimer,writing=false,dirty=false;
  function queue(){
-   if(!options.cloud||!opened.size||!expected||!localStorage.getItem(revKey))return;
+   if(!options.cloud||!opened.size||!expected||!stored(revKey))return;
    dirty=true;
    clearTimeout(backupTimer);
    backupTimer=setTimeout(sync,1200);
  }
  async function sync(){
    if(writing||!dirty)return;
-   const rev=expected;if(!rev||!localStorage.getItem(revKey))return;
+   const rev=expected;if(!rev||!stored(revKey))return;
    dirty=false;writing=true;
    try{
      const copy=await options.cloud(rev,local());
-     if(localStorage.getItem(revKey)===String(rev))localStorage.setItem(revKey,String(copy.revision));
+     if(stored(revKey)===String(rev))localStorage.setItem(revKey,String(copy.revision));
      expected=copy.revision;remote=copy;localStorage.setItem(autoKey,"Binder backed up · "+new Date().toLocaleString());
    }catch(err){
-     if(err.message==="conflict")localStorage.removeItem(revKey);
+     if(err.message==="conflict"&&stored(revKey)===String(rev))localStorage.removeItem(revKey);
      const reason=err.message==="conflict"?"Cloud changed · merge before saving":"Backup pending · check connection and save again";
-     localStorage.setItem(autoKey,reason);msg(reason);
+     try{localStorage.setItem(autoKey,reason)}catch{}msg(reason);
    }finally{writing=false;if(dirty)queue()}
  }
  const artPrefix="locker.offline.thumb.";
@@ -130,15 +136,32 @@ export function lab({merge,ui,data,opened,stars,owned,options,storageKey,cardNam
      const a=document.createElement("a");a.download=draft.code+".png";a.href=URL.createObjectURL(blob);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)
    })
  }
+ function shell(n,d){
+   return holder({...d,ink:inks[d.frame],metal:frames[d.frame]},serial(n),issue(n))
+ }
+ function print(n,large=false){
+   const i=Math.floor(n/10);
+   const face=plate(n,printInfo(i,n%10),cardName(n),portrait(n));
+   const art=large?face:face.replace('width="800" height="1168"','width="320" height="467"');
+   return '<div class="card mount8 study9" style="--acid:'+sets[i][2]+';--deep:'+sets[i][3]+'">'+art+reverseFace(i,n,true)+'</div>'
+ }
  function gallery(list){
-  return '<div class="mini">'+list.slice(0,12).map(n=>`<button data-lab="grade:${n}" style="--metal:${cases[n]?inks[frame(n)]:"#687284"}"><small>${serial(n)} ${stars.has(n)?"♥":""}</small>${portrait(n)}${cases[n]?"<em>"+cases[n].grade+" / 10 · "+frames[frame(n)]+"</em>":""}<b>${cases[n]?esc(cases[n].title):cardName(n)}</b></button>`).join("")+"</div>";
+  return '<div class="mini">'+list.slice(0,12).map(n=>{
+   const d=cases[n];
+   return `<button data-lab="grade:${n}" style="--metal:${d?inks[frame(n)]:"#687284"}">
+    ${d?`<span class="slabMini"><img class="shellArt" alt="" src="${shell(n,d)}"><span class="window9">${print(n)}</span></span><em>${d.grade} / 10 · ${frames[frame(n)]}</em>`:`<small>${serial(n)} ${stars.has(n)?"♥":""}</small><span class="loose9">${print(n)}</span>`}
+    <b>${d?esc(d.title):cardName(n)}</b></button>`
+  }).join("")+"</div>";
  }
  function grade(){
   if(!draft)return "";
   const i=Math.floor(current/10),j=current%10;
-  return `<div class="work"><div class="plinth bench"><div class="case" style="--metal:${inks[draft.frame]}"><div class="lid"></div><div class="caseHead"><strong>LOCKER / ${serial(current)}</strong><b></b><small>${draft.code}</small></div><div class="art stage9"><div class="card mount8 study9">${plate(current,printInfo(i,j),cardName(current),portrait(current))}${reverseFace(i,current,true)}</div><i class="signed9"></i></div><small></small></div></div>
+  return `<div class="work"><div class="plinth bench"><div class="case" style="--metal:${inks[draft.frame]}">
+  <img class="shellArt" alt="Locker personal grade"><div class="lid"></div>
+  <div class="stage9 window9">${print(current,true)}<i class="signed9"></i></div>
+  </div></div>
   <div class="editor"><h2>${issue(current)} · #${id(current)}</h2><div class="report9"><strong id="grade9"></strong><span>LOCKER　 /　 PERSONAL GRADE</span><small>${draft.code}</small></div>
-  <div class="roomTools">${button("sweep","Sweep light")+button("reverse","Show back")+button("grid","Guides")+button("zoom","2.5× loupe")}</div>
+  <div class="roomTools">${button("expand","Enlarge")+button("sweep","Sweep light")+button("reverse","Show back")+button("grid","Guides")+button("zoom","2.5× loupe")}</div>
   <small id="hint9">Drag to turn · Enable the loupe to move across the print</small>
   <div class="marks9">${marks.map((label,i)=>`<label>${label}<output>${draft.marks[i]}</output><input data-mark="${i}" type="range" min="1" max="10" step="1" value="${draft.marks[i]}"><small>${checks[i]}</small></label>`).join("")}</div>
   <details class="rubric9"><summary>Inspection guide & scoring</summary>
@@ -164,7 +187,7 @@ export function lab({merge,ui,data,opened,stars,owned,options,storageKey,cardNam
  }
  function view(){
   if(tab==="Grade")return grade();
-  if(tab==="Choose")return "<p>Pick a print to customise</p>"+gallery(owned().slice(page*12))+'<div class="roomTools">'+(page?button("prev","Previous"):"")+(owned().length>(page+1)*12?button("next","Next"):"")+"</div>";
+  if(tab==="Choose")return !owned().length?'<p>Open a pack to start grading your prints.</p><div class="roomTools">'+button("packs","Browse packs")+"</div>":"<p>Pick a print to customise</p>"+gallery(owned().slice(page*12))+'<div class="roomTools">'+(page?button("prev","Previous"):"")+(owned().length>(page+1)*12?button("next","Next"):"")+"</div>";
   if(tab==="Find")return `<label>Find an item by ID or name<input type="search" id="find" placeholder="e.g. 2546" value="${esc(query)}"></label><div id="results">${search()}</div>`;
   if(tab==="Compare"){
    const select=(key,n)=>`<select id="${key}" aria-label="Outfit ${key}">${looks.map((_,i)=>`<option value="${i}" ${n===i?"selected":""}>${i?esc(options.names[i-1]||"Fit "+i):"Current"}</option>`).join("")}</select>`;
@@ -174,17 +197,17 @@ export function lab({merge,ui,data,opened,stars,owned,options,storageKey,cardNam
   if(tab==="Settings"){
     return `<h2>Atmosphere</h2><div class="roomTools">${["Classic","Hologram","Seasonal"].map((t,i)=>button("theme:"+i,(i===(p.theme||0)?"✓ ":"")+t)).join("")}</div><div class="roomTools">${button("cursor","Cursor "+(p.cursor?"on":"off"))+button("buzz","Haptics "+(p.buzz?"on":"off"))+button("sound","Sound "+(options.sound?"on":"off"))}</div>
     ${options.cloud?`<h2>Take Locker with you</h2><p>Offline keeps print details and small previews of cards viewed in the binder on this device, even after logout. Turn off to erase them.</p><div class="roomTools">${button("install","Install app")+button("offline",p.offline?"Remove offline list":"Enable offline list")}</div>
-    <h2>Encrypted collection backup</h2><p>Includes opened packs, binder, favourites and personal cases for this avatar style. Save once to enable automatic backups on this device. Daily snapshots kept for seven days.</p><div class="roomTools">${button("check","Check backup")}${remote?button("upload","Save to cloud")+(remote.revision?button("restore","Merge into device"):""):""}</div><p>${remote?.revision?remote.packs.length+" packs · "+new Date(remote.updated).toLocaleString():""}</p><p>${esc(localStorage.getItem(autoKey)||"Automatic backups off")}</p><div class="roomTools">${localStorage.getItem(revKey)?button("stopBackup","Pause automatic backups"):""}${(remote?.history||[]).map(x=>button("past:"+x.revision,"Merge "+new Date(x.updated).toLocaleDateString()+" · "+x.count+" packs")).join("")}</div>`:"<p>Installation and backup are available in private Locker.</p>"}`;
+    <h2>Encrypted collection backup</h2><p>Includes opened packs, binder, favourites and personal cases for this avatar style. Save once to enable automatic backups on this device. Daily snapshots kept for seven days.</p><div class="roomTools">${button("check","Check backup")}${remote?button("upload","Save to cloud")+(remote.revision?button("restore","Merge into device"):""):""}</div><p>${remote?.revision?remote.packs.length+" packs · "+new Date(remote.updated).toLocaleString():""}</p><p>${esc(stored(autoKey)||"Automatic backups off")}</p><div class="roomTools">${stored(revKey)?button("stopBackup","Pause automatic backups"):""}${(remote?.history||[]).map(x=>button("past:"+x.revision,"Merge "+new Date(x.updated).toLocaleDateString()+" · "+x.count+" packs")).join("")}</div>`:"<p>Installation and backup are available in private Locker.</p>"}`;
   }
   const saved=owned().filter(n=>cases[n]),recent=Object.keys(dates).map(Number).filter(i=>opened.has(i)).sort((i,j)=>dates[j]-dates[i]).slice(0,3);
   const fav=owned().filter(n=>stars.has(n));
-  return `<div class="bench8"><div><small>Personal editions</small><h2>Make your mark</h2><p>${saved.length} sealed　 /　 ${owned().length} collected　 /　 ${fav.length} loved</p><div class="roomTools">${button("create","Grade a print")+button("binder","All prints")}</div></div><div class="sample8" aria-hidden="true">${owned().length?portrait(saved[0]??owned()[0]):"LKR"}</div></div>
+  return `<div class="bench8"><div><small>Personal editions</small><h2>Make your mark</h2><p>${saved.length} sealed　 /　 ${owned().length} collected　 /　 ${fav.length} loved</p><div class="roomTools">${button("create","Grade a print")+button("binder","All prints")}</div></div>${saved.length?`<div class="sample8 featureSlab" aria-hidden="true"><img class="shellArt" alt="" src="${shell(saved[0],cases[saved[0]])}"><div class="window9">${print(saved[0])}</div></div>`:`<div class="sample8" aria-hidden="true">${owned().length?print(owned()[0]):"LKR"}</div>`}</div>
   <h2>Display cabinet · ${saved.length}</h2>${saved.length?'<div class="cabinet">'+gallery(saved.slice(page*12))+'</div>'+"<div class=roomTools>"+(page?button("prev","Previous"):"")+(saved.length>(page+1)*12?button("next","Next"):"")+"</div>":"<p>Choose a collected print to create a signed edition.</p>"}
   <h2>Favourites</h2><div class="reel">${fav.length?fav.map(n=>`<button data-lab="inspect:${n}">${portrait(n)}${cardName(n)}</button>`).join(""):"<p>Tap the heart on a print to add it here.</p>"}</div>
   <h2>Recently discovered</h2>${recent.length?recent.map(i=>`<p>${sets[i][0]} · ${new Date(dates[i]).toLocaleDateString()}</p>`+gallery(range(i*10,10))).join(""):gallery(owned().slice(-6))+"<p>Discovery dates start with your next new pack.</p>"}`
  }
  function pane(){
-  return `<main class="room lab lab8" data-panel="${esc(tab)}"><small>LKR　 /　 EDITION WORKSHOP</small><h1>${tab==="Grade"?"Grading Studio":tab==="Showcase"?"Collector Lab":tab}</h1><div class="roomTools">${["Showcase","Find","Compare","Settings"].map(t=>button("tab:"+t,(tab===t?"✓ ":"")+t)).join("")}</div><output role="status"></output>${view()}</main>`;
+  return `<main class="room lab lab8" data-panel="${esc(tab)}"><small>LKR　 /　 EDITION WORKSHOP</small><h1>${tab==="Grade"?"Grading Studio":tab==="Showcase"?"Collector Lab":tab}</h1><div class="roomTools">${["Choose","Showcase","Find","Compare","Settings"].map(t=>button("tab:"+t,(tab===t?"✓ ":"")+(t==="Choose"?"Grade":t))).join("")}</div><output role="status"></output>${view()}</main>`;
  }
 
  const q=s=>ui.querySelector(".lab "+s);
@@ -193,11 +216,11 @@ export function lab({merge,ui,data,opened,stars,owned,options,storageKey,cardNam
   box.style.setProperty("--metal",inks[draft.frame]);
   box.dataset.frame=String(draft.frame);box.dataset.design=String(draft.design||0);
   ui.querySelectorAll('[data-lab^="frame:"]').forEach((b,i)=>b.setAttribute("aria-pressed",String(i===draft.frame)));
-  q(".caseHead strong").textContent="LKR / "+serial(current)+" · "+draft.grade+"/10";
-  q(".caseHead b").textContent=draft.title;
+  q(".case .shellArt").src=shell(current,draft);
+  q(".case .shellArt").alt="Locker personal grade "+draft.grade+" / 10 · "+draft.title;
+  q(".report9 span").textContent="PERSONAL GRADE · "+frames[draft.frame].toUpperCase();
   q(".signed9").textContent=draft.sign;
   q("#grade9").textContent=draft.grade+" · "+grades[draft.grade];
-  q(".case>small").textContent=frames[draft.frame]+" / "+printInfo(Math.floor(current/10),current%10).title;
  }
  function mount(){
    if(tab==="Grade"){
@@ -209,7 +232,7 @@ export function lab({merge,ui,data,opened,stars,owned,options,storageKey,cardNam
     };
     q("#signature").oninput=e=>{draft.sign=e.target.value;paint()};
     q("#engraving").oninput=e=>{draft.title=e.target.value;paint()};
-    const spin=q("#spin"),rotate=()=>{q(".case").style.transform="rotateY("+spin.value+"deg)";q(".case").style.backgroundPosition=(50+Number(spin.value)*.65)+"% 0"};
+    const spin=q("#spin"),rotate=()=>{q(".case").style.transform="rotateY("+spin.value+"deg)";q(".case").style.setProperty("--depth",(-Number(spin.value)*.075)+"px")};
     const pitch=q("#pitch"),lamp=q("#lamp"),box=q(".case");
     const light=()=>{box.style.setProperty("--lamp",Math.min(115,Math.max(-15,+lamp.value-Number(spin.value)*.7))+"%");q(".bench").style.setProperty("--beam",lamp.value+"%")};
     const adjust=()=>{rotate();box.style.transform+=" rotateX("+pitch.value+"deg)";light()};
@@ -244,10 +267,18 @@ export function lab({merge,ui,data,opened,stars,owned,options,storageKey,cardNam
     return;
   }
   if(op==="certificate"){certificate();return}
+  if(op==="expand"){
+    const bench=q(".bench");
+    const big=bench.classList.toggle("expanded");
+    btn.textContent=big?"Fit to screen":"Enlarge";
+    btn.setAttribute("aria-pressed",String(big));
+    bench.scrollIntoView({block:"center"});return
+  }
   if(op==="sweep"){
+    if(btn.dataset.running)return;btn.dataset.running="1";
     const lamp=q("#lamp"),start=performance.now(),from=+lamp.value;
     if(options.quiet||matchMedia("(prefers-reduced-motion:reduce)").matches){
-      lamp.value=from>=50?12:88;lamp.oninput();return
+      lamp.value=from>=50?12:88;lamp.oninput();delete btn.dataset.running;return
     }
     btn.disabled=true;
     function move(t){
@@ -255,13 +286,14 @@ export function lab({merge,ui,data,opened,stars,owned,options,storageKey,cardNam
       const f=Math.min(1,(t-start)/2200);
       lamp.value=f<.25?from*(1-f*4):f<.75?(f-.25)*200:100+(from-100)*(f-.75)*4;
       lamp.oninput();
-      if(f<1)requestAnimationFrame(move);else btn.disabled=false
+      if(f<1)requestAnimationFrame(move);else {delete btn.dataset.running;btn.disabled=false}
     }
     requestAnimationFrame(move);return
   }
   if(op==="frame"){draft.frame=n;paint()}
   if(op==="grade")begin(n);
   if(op==="create"){if(!owned().length){msg("Open a pack to create your first edition.");return}tab="Choose";page=0;refresh()}
+  if(op==="packs")go("shelf");
   if(op==="binder")go("binder");
   if(op==="inspect")inspectCard(arg==null?current:n,"lab");
   if(op==="try"){
@@ -280,7 +312,18 @@ export function lab({merge,ui,data,opened,stars,owned,options,storageKey,cardNam
      if(!box.isConnected||draft.code!==serialBefore)return;
      box.closest(".work").querySelectorAll("button,input,select").forEach(el=>el.disabled=false);
    }
-   cases[current]={...draft,marks:draft.marks.slice()};if(!save())throw Error();tab="Showcase";page=Math.floor(owned().filter(n=>cases[n]).indexOf(current)/12);refresh();msg("Sealed · "+draft.code);
+   try{
+     if(!JSON.parse(localStorage.getItem(storageKey)||"[]").includes(Math.floor(current/10))){
+       msg("Save the pack on this device before sealing a print.");return
+     }
+   }catch{msg("Pack storage unavailable. Check your browser storage.");return}
+   const previous=cases[current];
+   cases[current]={...draft,marks:draft.marks.slice()};
+   if(!save()){
+     if(previous)cases[current]=previous;else delete cases[current];
+     box?.classList.remove("seal");msg("Could not seal this print. Check storage or reopen the binder.");return
+   }
+   tab="Showcase";page=Math.floor(owned().filter(n=>cases[n]).indexOf(current)/12);refresh();msg("Sealed · "+draft.code);
   }
   if(op==="png"){
     const i=Math.floor(current/10),j=current%10;
@@ -296,6 +339,7 @@ export function lab({merge,ui,data,opened,stars,owned,options,storageKey,cardNam
   if(op==="upload"){
     if(writing)return msg("Backup in progress. Try again shortly.");
     clearTimeout(backupTimer);dirty=false;
+    if(!opened.size)return msg("Open a pack before backing up.");
     if(!save(false))throw Error();const snapshot=JSON.parse(local());
     if(!snapshot.packs.length)return msg("Open a pack before backing up.");
     if(remote.revision&&remote.packs.some(i=>!opened.has(i)))return msg("Merge missing cloud packs first.");
@@ -304,14 +348,21 @@ export function lab({merge,ui,data,opened,stars,owned,options,storageKey,cardNam
   }
   if(op==="restore"||op==="past"){
    const copy=op==="past"?await options.cloud(undefined,undefined,n):remote;
+   const original=localStorage.getItem(storageKey);
+   const existing=JSON.parse(original||"[]");
+   if(existing.some(i=>!opened.has(i)))return msg("Another window added packs. Reopen the card room to merge.");
    const empty=!opened.size,other=copy.room;
    for(const i of copy.packs)opened.add(i);
    for(const i of other.stars)stars.add(i);
    Object.assign(cases,{...other.cases,...cases});Object.assign(dates,{...other.dates,...dates});
    if(empty)Object.assign(data,other,{cases,dates});
    merge(other,empty);
-   if(!save(false))throw Error();
    localStorage.setItem(storageKey,JSON.stringify([...opened]));
+   if(!save(false)){
+     if(original===null)localStorage.removeItem(storageKey);else localStorage.setItem(storageKey,original);
+     opened.clear();existing.forEach(i=>opened.add(i));
+     throw Error()
+   }
    refresh();msg("Merged into the device. Existing local cases kept.");
   }
   if(op==="install"){

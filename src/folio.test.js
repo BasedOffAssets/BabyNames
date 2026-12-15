@@ -10,7 +10,7 @@ test("Binder pockets use the reveal plate for every print and layout", () => {
   const compiled = esbuild.buildSync({
     stdin: {
       contents: fs.readFileSync(path.join(dir, "editions.js"), "utf8") +
-        "\nexport {sets,slot,collectionRoom,plate,printInfo}; export {scorePrint} from './lab'",
+        "\nexport {sets,slot,collectionRoom,plate,printInfo}; export {scorePrint} from './lab'; export {holder} from './slab'",
       resolveDir: dir,
     },
     bundle: true, platform: "node", format: "cjs", write: false,
@@ -21,7 +21,19 @@ test("Binder pockets use the reveal plate for every print and layout", () => {
   const storage = {getItem:k=>k==="fixture.room"?JSON.stringify({slots}):null, setItem(){}};
   new Function("module","matchMedia","localStorage",compiled.outputFiles[0].text)(mod,media,storage);
   const {sets,slot,collectionRoom,plate,printInfo} = mod.exports;
-  const {scorePrint}=mod.exports;
+  const {scorePrint,holder}=mod.exports;
+  const labelArt=decodeURIComponent(holder({title:"A < B & C",grade:10,metal:"Gold",code:"LKR-001",ink:"#ffbb00"},"001","Apex"));
+  assert.match(labelArt,/viewBox="0 0 802.5 1357.5"/);
+  assert.match(labelArt,/PERSONAL GRADE/);
+  assert.match(labelArt,/GEM MINT/);
+  assert.ok(!labelArt.includes("A < B"));
+  const stale=collectionRoom({opened:new Set([0]),storageKey:"fixture",ui:{querySelector:()=>null},options:{},label:String,printInfo,render(){},readState:()=>({page:"binder",set:0})});
+  let writes=0;
+  storage.setItem=()=>{writes++};
+  slots=6;
+  stale.handle({dataset:{room:"slots"}});
+  assert.equal(writes,0,"A stale room must not overwrite another window’s binder");
+  slots=4;
 for(let i=0;i<10000;i++){
  const v=String(i).padStart(4,"0").split("").map(n=>1+Number(n))
  const score=scorePrint(v)
@@ -35,10 +47,7 @@ for(let i=0;i<10000;i++){
       opened,storageKey:"fixture",ui:{querySelector:()=>null},options:{image:()=>""},
       label,printInfo,render(){},readState:()=>({page:"binder",set:0}),
     });
-    const desk=room.pane("desk",0);
-    for (const action of ["open","rotate","contents","manual","mat","benchPack:75"])
-      assert.ok(desk.includes('data-room="'+action+'"'));
-    assert.equal((room.nav("desk").match(/data-room="nav:/g)||[]).length,6);
+    assert.deepEqual([...room.nav("binder").matchAll(/data-room="nav:(\w+)"/g)].map(m=>m[1]),["shelf","series","binder","awards","lab"]);
     room.handle({dataset:{room:"read"}});
     let n=0;
     const perPage=slots*(wide?2:1);

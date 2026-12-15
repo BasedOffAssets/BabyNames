@@ -1,11 +1,10 @@
-import {daybook,atelierCSS} from "./atelier";
+import {atelierCSS} from "./atelier";
 import {museumCSS} from "./museum";
 import {reverseFace,jacket,folioCSS} from "./folio";
 import {plate} from "./lustre";
 import { lab } from "./lab";
 import { sets, groups, groupOf, slot, layers, serial, formats, emblem } from "./series";
 import { roomCSS } from "./room-design";
-import { mountDesk } from "./table";
 
 const total=sets.length*10;
 const defaultOrder=Array.from({length:total},(_,i)=>i);
@@ -16,15 +15,14 @@ const action=(what,caption,extra="")=>'<button data-room="'+what+'" '+extra+'>'+
 const valid=n=>Number.isInteger(n)&&n>=0&&n<total;
 const keyOf=n=>[Math.floor(n/10),n%10];
 const covers=["Graphite","Lagoon","Bordeaux","Champagne"];
-const mats=["Carbon","Walnut","Glacier","Velvet"];
 const skins=["Classic","Ice","Sunset","Aurora"];
 const tints=["#c7f565","#72ddff","#ff948e","#ebbaff"];
-const navNames={shelf:"Packs",series:"Series",binder:"Binder",desk:"Desk",awards:"Awards",lab:"Lab"};
+const navNames={shelf:"Packs",series:"Series",binder:"Binder",awards:"Awards",lab:"Grading"};
 
-export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,options,changePage,openPack,stockFor,wear,close,render,readState}){
+export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,options,changePage,wear,close,render,readState}){
  const key=storageKey+".room";
- let data={},persist=true;
- try{data=JSON.parse(localStorage.getItem(key)||"{}")||{}}catch{persist=false}
+ let data={},persist=true,lastRoom,unreadable=false;
+ try{lastRoom=localStorage.getItem(key);data=JSON.parse(lastRoom||"{}");if(!data||typeof data!=="object"||Array.isArray(data))throw Error()}catch{data={};unreadable=true;persist=false}
  const list=k=>Array.isArray(data[k])?data[k].filter(valid):[];
  let order=list("order");
  if(typeof data!=="object"||Array.isArray(data))data={};
@@ -33,7 +31,7 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
  const unlocked=n=>opened.has(Math.floor(n/10));
  let cover="front",onlyOwned=false;
  let page=0,selected=null,arrange=false,favOnly=false,filter=-1,inspect=0,origin="shelf",yaw=0,zoom=1,angle=0;
- let turn=0,cleanup,hideClick=false,deck=false,themeTab="cover",manual=false;
+ let turn=0,cleanup,hideClick=false,themeTab="cover";
  const owned=()=>defaultOrder.filter(unlocked);
  const get=(k)=>Number.isInteger(data[k])&&data[k]>=0&&data[k]<=3?data[k]:0;
  const studio=lab({merge(other,empty){
@@ -41,7 +39,17 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
     other.viewed.forEach(n=>viewed.add(n));
    },ui,data,opened,stars,owned,options,storageKey,cardName,portrait,go,save,printInfo,changePage,inspectCard,close,fx,catalog,label});
  function save(sync=true){
-   try{localStorage.setItem(key,JSON.stringify({...data,order,stars:[...stars],viewed:[...viewed]}));studio.snapshot();if(sync)studio.queue();return true}
+   try{
+     if(unreadable)return false;
+     if(localStorage.getItem(key)!==lastRoom){
+       persist=false;
+       const main=ui.querySelector(".room");
+       if(main&&!main.querySelector(".conflict"))main.insertAdjacentHTML("afterbegin",'<p class="conflict" role="alert">Binder changed in another window. Reopen the card room before editing.</p>');
+       return false;
+     }
+     delete data.mat;
+     const json=JSON.stringify({...data,order,stars:[...stars],viewed:[...viewed]});
+     localStorage.setItem(key,json);lastRoom=json;try{studio.snapshot()}catch{const out=ui.querySelector(".lab output");if(out)out.textContent="Binder saved. Offline preview storage is full."}if(sync)studio.queue();return true}
    catch{persist=false;return false}
  }
  function progress(g){return [...opened].filter(i=>groupOf[i]===g).length}
@@ -56,11 +64,11 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
    });
    return [
     ["First page",all.length>=9?1:0,1,"Lagoon cover","Collect nine prints"],
-    ["Curator",stars.size,3,"Glacier mat","Favourite three cards"],
+    ["Curator",stars.size,3,"Curator medal","Favourite three cards"],
     ["Triptych",Math.max(0,...[...opened].map(i=>[4,5,6].filter(j=>viewed.has(i*10+j)).length)),3,"Ice sleeves","Inspect a complete panorama"],
     ["Stylist",styled?1:0,1,"Sunset sleeves","Wear a hat and glasses from one series together"],
     ["Archivist",distinct.size,100,"Bordeaux cover","Catalogue 100 different items"],
-    ["Headliner",[...hats].filter(id=>distinct.has(id)).length,hats.size,"Velvet mat","Collect all hat IDs"],
+    ["Headliner",[...hats].filter(id=>distinct.has(id)).length,hats.size,"Headliner medal","Collect all hat IDs"],
     ["Complete set",series,1,"Aurora sleeves","Finish one series"],
     ["All editions",series,groups.length,"Champagne cover","Finish all nine series"]
    ];
@@ -91,7 +99,7 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
    const path=imageFor(n,r);
    return '<span class="portraitSlot">'+emblem(Math.floor(n/10))+(path?'<img data-print="'+n+'" '+(studio.offline()?'crossorigin="anonymous" ':'')+'draggable="false" loading="lazy" decoding="async" alt="" src="'+escape(path)+'">':'')+'</span>';
  }
- function tile(n,pos,spread=false){
+ function tile(n,pos){
    const [i,j]=keyOf(n),p=printInfo(i,j);
    if(!unlocked(n))return action("pack:"+i,'<span class="ghost">'+emblem(i)+'</span><small>#'+serial(n)+'</small>','class="pocket missing" aria-label="Find card '+serial(n)+' in '+sets[i][0]+'"');
    const print=plate(n,p,cardName(n),portrait(n)).replace('width="800" height="1168"','width="320" height="467"');
@@ -141,32 +149,13 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
  }
  function awards(){
    const achievementsNow=achievements();
-   const choices={cover:covers,mat:mats,sleeve:skins};
-   const needed={cover:[-1,0,4,7],mat:[-1,-1,1,5],sleeve:[-1,2,3,6]};
+   const choices={cover:covers,sleeve:skins};
+   const needed={cover:[-1,0,4,7],sleeve:[-1,2,3,6]};
    const has=k=>k===-1||achievementsNow[k][1]>=achievementsNow[k][2];
    return '<main class="room awards8">'+hero("Personal collection","Awards",achievementsNow.filter((_,i)=>has(i)).length+' of 8 earned · Saved on this device')+
-    '<div class="roomTools">'+Object.keys(choices).map(k=>action("theme:"+k,k==="cover"?"Covers":k==="mat"?"Playmats":"Sleeves",'aria-pressed="'+(themeTab===k)+'"')).join("")+'</div>'+
+    '<div class="roomTools">'+Object.keys(choices).map(k=>action("theme:"+k,k==="cover"?"Covers":"Sleeves",'aria-pressed="'+(themeTab===k)+'"')).join("")+'</div>'+
     '<div class="roomTools">'+choices[themeTab].map((name,i)=>action("pick:"+i,name+(has(needed[themeTab][i])?"":" · Locked"),'aria-pressed="'+(get(themeTab)===i)+'" '+(has(needed[themeTab][i])?"":"disabled"))).join("")+'</div>'+
     '<div class="badges medals8">'+achievementsNow.map(([name,n,max,reward,desc],i)=>'<article class="'+(n>=max?"won":"")+'" style="--prize:'+groups[i][3]+'"><div class="medal8" aria-hidden="true">'+emblem(groups[i][6])+'</div><small>'+(n>=max?"✓ Earned":n+" / "+max)+'</small><h2>'+name+'</h2><p>'+desc+'</p><progress max="'+max+'" value="'+n+'"></progress><b>'+reward+'</b></article>').join("")+'</div></main>';
- }
- function desk(set){
-   const [name,,, ,ids]=sets[set];
-   const surface=deck
-     ? '<div class="spread">'+ids.map((_,j)=>tile(set*10+j,j,true)).join("")+'</div>'
-     : '<canvas class="table" aria-label="Drag to rotate the pack"></canvas><div class="deskFallback" hidden>'+emblem(set)+'</div>';
-   const controls=deck
-     ? action("packView","Pack view",'class="primary"')+action("nav:binder","Binder")+'<div class="tray">Drop a card here to pin it</div>'
-     : action("open",opened.has(set)?"Replay pack":"Open pack · 10 prints",'class="primary"')+
-       action("rotate","Turn over")+action("manual",manual?"Manual pull":"Auto pull",'aria-pressed="'+manual+'"')+
-       (opened.has(set)?action("spread","Spread cards"):"");
-   return `<main class="room workbench" style="${accent(set)}">
-     <div class="rack"><div class="roomTools">
-       ${action("packPrev","←",'aria-label="Previous pack"')}<b>${groups[groupOf[set]][0]} / ${name}</b>${action("packNext","→",'aria-label="Next pack"')}
-     </div><div class="mat mat${get("mat")}">${surface}</div></div>
-     <div class="station"><small>Collector’s desk　/　${String(set+1).padStart(2,"0")}</small>
-       <div class="tools">${controls}${action("contents","View contents")}${action("mat","Playmat")}</div>
-       ${daybook(set,opened,action)}
-     </div></main>`;
  }
  function pane(name,set){
    if(name==="lab")return studio.pane();
@@ -175,15 +164,14 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
    if(name==="binder")return binder();
    if(name==="inspect")return details();
    if(name==="awards")return awards();
-   if(name==="desk")return desk(set);
    if(name==="panorama"){
      const start=Math.floor(inspect/10)*10+4;
      return '<main class="room">'+hero("Three-print panorama",title(inspect),"Select any panel to inspect it.")+'<div class="panels" style="'+accent(Math.floor(inspect/10))+'">'+[0,1,2].map(n=>action("inspect:"+(start+n),portrait(start+n)+'<small>'+serial(start+n)+'</small>')).join("")+'</div>'+action('return','← Back')+'</main>';
    }
    return "";
  }
- let color=-1,rotator=null;
- function dispose(){cleanup?.();cleanup=null;rotator=null}
+ let color=-1;
+ function dispose(){cleanup?.();cleanup=null}
  function go(view){turn=0;selected=null;changePage(view)}
  function unseal(where){
    const board=ui.querySelector(".bookCase");
@@ -257,11 +245,8 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
        root.querySelector(".no8").hidden=volumes.some(v=>!v.hidden);
      };
    }
-   if(name==="lab"){studio.mount();return}
    if(!persist)root.insertAdjacentHTML("afterbegin",'<p role="alert">Storage unavailable. Changes last for this session.</p>');
-   if(name==="desk"&&!deck){
-     rotator=mountDesk(root.querySelector("canvas"),stockFor(set),sets[set]);cleanup=()=>rotator?.dispose();return;
-   }
+   if(name==="lab"){studio.mount();return}
    if(name==="inspect"){
      const stage=root.querySelector(".showCard"),points=new Map();
      let distance=0;
@@ -281,8 +266,8 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
      stage.ondblclick=()=>{zoom=zoom===1?1.55:1;spin()};
      spin();return;
    }
-   if(name!=="binder"&&!(name==="desk"&&deck))return;
-   const surface=root.querySelector(".binding,.spread,.bookCase");
+   if(name!=="binder")return;
+   const surface=root.querySelector(".binding,.bookCase");
    if(!surface)return;
    root.querySelectorAll("select").forEach(el=>el.onchange=()=>{
      if(el.dataset.book==="page"){turn=+el.value>page?1:-1;page=+el.value}
@@ -294,10 +279,10 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
      if(!e.isPrimary)return;
      const el=e.target.closest("[data-pos]");
      start={x:e.clientX,y:e.clientY,el};
-     if(el&&(arrange||name==="desk"))el.setPointerCapture(e.pointerId);
+     if(el&&arrange)el.setPointerCapture(e.pointerId);
    };
    surface.onpointermove=e=>{
-     if(!start||!start.el||(!arrange&&name==="binder"))return;
+     if(!start||!start.el||!arrange)return;
      const dx=e.clientX-start.x,dy=e.clientY-start.y;
      if(!drag&&Math.hypot(dx,dy)<7)return;
      drag=start.el;drag.style.zIndex="10";drag.style.transform="translate("+dx+"px,"+dy+"px) scale(1.07)";
@@ -313,15 +298,12 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
        if(name==="binder"){
          const dest=target?.closest("[data-pos]");
          if(dest)swap(+moved.dataset.pos,+dest.dataset.pos);
-       }else if(target?.closest(".tray")){
-         const n=+moved.dataset.room.split(":")[1];
-         order.splice(order.indexOf(n),1);order.unshift(n);save();cover="";page=0;filter=-1;favOnly=false;go("binder");
        }
      }else if((cover||!arrange)&&name==="binder"&&Math.abs(dx)>52&&Math.abs(dx)>Math.abs(dy)){
        hideClick=true;setTimeout(()=>hideClick=false,180);flipPage(dx<0?1:-1);
      }
    };
-   surface.style.touchAction=arrange||name==="desk"?"none":"pan-y";
+   surface.style.touchAction=arrange?"none":"pan-y";
  }
  function handle(b){
    if(studio.handle(b))return true;
@@ -329,7 +311,6 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
    const {page:name,set}=readState();
    const [act,arg]=b.dataset.room.split(":"),v=Number(arg);
    if(hideClick){hideClick=false;return true}
-   if(act==="benchPack"){deck=false;changePage("desk",v);return true}
    if(["read","end","resume"].includes(act)){unseal(act);return true}
    if(["turnCover","front","backCover"].includes(act)){
      cover=act==="front"||act==="turnCover"&&cover==="back"?"front":"back";render();return true;
@@ -338,21 +319,15 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
    if(act==="mark"){
      const ids=filtered().slice(page*span(),(page+1)*span());
      if(ids.includes(bookmark()))delete data.bookmark;else data.bookmark=ids[0];
-     save(false);render();return true;
+     save();render();return true;
    }
    if(act==="slots"){const first=page*span();data.slots=capacity()===9?4:capacity()===4?6:9;page=Math.floor(first/span());save();render()}
    if(act==="grade")studio.begin(inspect);
-   if(act==="nav"){if(arg==="desk")deck=false;go(arg)}
+   if(act==="nav"){go(arg)}
    if(act==="pack")changePage("shelf",v);
-   if(act==="packPrev"||act==="packNext"){deck=false;changePage("desk",(set+(act==="packPrev"?-1:1)+sets.length)%sets.length)}
-   if(act==="contents")go("contents");
-   if(act==="open")openPack(manual);
-   if(act==="rotate")rotator?.flip();
-   if(act==="manual"){manual=!manual;b.textContent=manual?"Manual pull":"Auto pull";b.setAttribute("aria-pressed",String(manual))}
-   if(act==="spread"||act==="packView"){deck=act==="spread";render()}
-   if(act==="mat"||act==="custom"){themeTab=act==="mat"?"mat":"cover";go("awards")}
+   if(act==="custom"){themeTab="cover";go("awards")}
    if(act==="theme"){themeTab=arg;render()}
-   if(act==="pick"){data[themeTab]=v;save();go(themeTab==="mat"?"desk":"binder")}
+   if(act==="pick"){data[themeTab]=v;save();go("binder")}
    if(act==="inspect"){
      if(name==="binder"&&arrange){
        if(selected==null){selected=+b.dataset.pos;render()}
@@ -389,8 +364,5 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
    }
    return true;
  }
- function afterPull(i){
-   deck=true;changePage("desk",i);
- }
- return {studio,nav,pane,mount,handle,dispose,inspectCard,afterPull,flipPage,css:roomCSS+folioCSS+museumCSS+atelierCSS,portrait};
+ return {studio,nav,pane,mount,handle,dispose,inspectCard,flipPage,css:roomCSS+folioCSS+museumCSS+atelierCSS,portrait};
 }

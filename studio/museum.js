@@ -2,13 +2,13 @@ export const museumCSS=`
 .room .binding .leaves{background:repeating-linear-gradient(112deg,#fff1 0 1px,transparent 1px 3px),linear-gradient(110deg,#233a5a,#0b172c 33%,#374d70 70%,#09142b);gap:3px;padding:5px;aspect-ratio:.71}
 .room .binding.slots6 .leaves{aspect-ratio:.49}
 .room .binding .leaves:after{z-index:4;opacity:.65;background:linear-gradient(108deg,#eaffff21,transparent 14%,#fff0 38%,#fff2 42%,#fff0 48%,transparent 75%,#e1edff14 94%,transparent)}
-.room .binding .pocket,.room .binding .emptySlip,.room .spread .sleeve8{container-type:size;border-radius:3px;padding:0;overflow:hidden;background:linear-gradient(109deg,#ffffff0c,#0002),#0a1627;border:1px solid #91969866;box-shadow:inset 1px 2px 3px #08090cba,0 1px 0 #ffffff45;isolation:isolate;transform:none}
+.room .binding .pocket,.room .binding .emptySlip{container-type:size;border-radius:3px;padding:0;overflow:hidden;background:linear-gradient(109deg,#ffffff0c,#0002),#0a1627;border:1px solid #91969866;box-shadow:inset 1px 2px 3px #08090cba,0 1px 0 #ffffff45;isolation:isolate;transform:none}
 .room .sleeve8 .mount8{position:absolute;left:50%;top:51%;translate:-50% -50%;rotate:calc(.21 * var(--tilt));width:min(93cqw,63cqh);aspect-ratio:400/584;container-type:inline-size;pointer-events:none;filter:drop-shadow(1px 2px 2px #000a)}
 .room .mount8 .surface.plate{position:absolute;inset:0;border-radius:6% / 4%;overflow:hidden;container-type:inline-size}
 .room .mount8 .plate canvas{z-index:auto;mask-image:none}
 .room .mount8 .plate .portraitSlot{z-index:1}
-.room .binding .pocket:after,.room .binding .emptySlip:after,.room .spread .sleeve8:after{content:"";position:absolute;inset:0;z-index:4;pointer-events:none;mix-blend-mode:normal;background:linear-gradient(101deg,#fffc 0,#fff1 1.2%,transparent 3%,transparent 95%,#ffffff24 99%,#fff4),linear-gradient(131deg,#fff1 4%,transparent 18% 61%,#dbf4ff18 71%,transparent 74%),linear-gradient(#ffffff27,transparent 8%,transparent 93%,#e4efff1c);border-bottom:2px dotted #eff6ff52;box-shadow:inset 0 -2px 2px #080c1255}
-.room .binding .pocket:not(.missing):before,.room .spread .sleeve8:before{content:"";position:absolute;z-index:5;inset:1% 1% auto;width:auto;height:5%;border:0;border-top:1px solid #fff9;border-radius:50%;background:linear-gradient(#b4c1cf59,#ffffff02);box-shadow:0 -1px 1px #0009;pointer-events:none}
+.room .binding .pocket:after,.room .binding .emptySlip:after{content:"";position:absolute;inset:0;z-index:4;pointer-events:none;mix-blend-mode:normal;background:linear-gradient(101deg,#fffc 0,#fff1 1.2%,transparent 3%,transparent 95%,#ffffff24 99%,#fff4),linear-gradient(131deg,#fff1 4%,transparent 18% 61%,#dbf4ff18 71%,transparent 74%),linear-gradient(#ffffff27,transparent 8%,transparent 93%,#e4efff1c);border-bottom:2px dotted #eff6ff52;box-shadow:inset 0 -2px 2px #080c1255}
+.room .binding .pocket:not(.missing):before{content:"";position:absolute;z-index:5;inset:1% 1% auto;width:auto;height:5%;border:0;border-top:1px solid #fff9;border-radius:50%;background:linear-gradient(#b4c1cf59,#ffffff02);box-shadow:0 -1px 1px #0009;pointer-events:none}
 .room .sleeve8 .tab8{position:absolute;top:0;right:6%;color:#141417;background:var(--sleeve);z-index:6;padding:2px 4px;font-size:11px}
 .room .binding .pocket.selected{outline:3px solid var(--sleeve)}
 .room .binding .missing{color:#b9c0c8}.room .binding .ghost{opacity:.1}
@@ -44,14 +44,14 @@ export const museumCSS=`
 
 section:has(.room[data-finish]:not([data-finish=original])) :is(nav button,header button,.roomTools button,.index8 button,.bindHead button,.lab input,.room select,.lab .mini button){border-radius:var(--edge8,14px);font-family:var(--copy8,system-ui);border-color:var(--rule8,#fff2)}
 section:has(.room[data-finish]:not([data-finish=original])) :is(nav button[aria-pressed=true],.roomTools button[aria-pressed=true],.index8 button[aria-pressed=true]){color:var(--accentInk,#161616);background:var(--signal,#ccff55)}
-section:has(.room[data-finish]:not([data-finish=original]):not(.bindPage,.detail,.desk)){background:var(--sky8,none),var(--bg,#101115);color:var(--face8,#fff)}
+section:has(.room[data-finish]:not([data-finish=original]):not(.bindPage,.detail)){background:var(--sky8,none),var(--bg,#101115);color:var(--face8,#fff)}
 .room[data-finish]:not([data-finish=original]) :is(.vol8,.medals8 article,.bench8,.mini button){color:white;border-radius:var(--edge8,14px);box-shadow:var(--depth8,none)}
 .room[data-finish=mint] :is(h1,h2){font-family:Georgia,serif;letter-spacing:-.04em}
 .room[data-finish=heat] :is(h1,h2){font-style:italic}
 .room[data-finish=orbit] :is(h1,h2){font-family:system-ui;font-weight:850;letter-spacing:-.05em}
 section:has(.room[data-finish=orbit]) :is(header,nav){background:#172541;color:white}
-.room[data-finish=orbit]:not(.bindPage,.detail,.desk) :is(.roomHeading p,.roomHeading small){color:#23314f}
-.room[data-finish=orbit]:not(.bindPage,.detail,.desk) :is(.roomTools,.index8,.bindHead,.work,.cabinet,.reel,.mini,.samples){background:#1e2d49;border-radius:18px;color:white;padding:8px}
+.room[data-finish=orbit]:not(.bindPage,.detail) :is(.roomHeading p,.roomHeading small){color:#23314f}
+.room[data-finish=orbit]:not(.bindPage,.detail) :is(.roomTools,.index8,.bindHead,.work,.cabinet,.reel,.mini,.samples){background:#1e2d49;border-radius:18px;color:white;padding:8px}
 .room[data-finish=orbit].lab8>h2{color:#15244b}
 .room[data-finish=orbit].lab8>small,.room[data-finish=orbit].lab8>p,.room[data-finish=orbit].lab8>label,.room[data-finish=orbit].lab8>output{color:#243558}
 .room[data-finish=orbit] .index8 button{color:white}

@@ -76,19 +76,22 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
   root.style.setProperty("--pace",String(options.pace??1));
   let opened = new Set(), persistent = true, audio, timer, page=options.destination||(album?"binder":"shelf"), set=0, index=0;
   function read(){
-    try { for(const n of JSON.parse(localStorage.getItem(storageKey)||"[]")) if(Number.isInteger(n) && sets[n]) opened.add(n); }
+    try {
+      const saved=JSON.parse(localStorage.getItem(storageKey)||"[]");
+      if(!Array.isArray(saved)||saved.some(n=>!Number.isInteger(n)||!sets[n]))throw Error("Unreadable pack list");
+      for(const n of saved)opened.add(n);
+      persistent=true;
+    }
     catch { persistent=false; }
   }
   read();
   const overflow = document.documentElement.style.overflow;
   document.documentElement.style.overflow="hidden";
-  let fromDesk=false;
   options.sound=sound;
   const room=collectionRoom({fx,catalog,
-    ui,storageKey,opened,label,printInfo,options,stockFor,wear,close,render,
+    ui,storageKey,opened,label,printInfo,options,wear,close,render,
     readState:()=>({page,set,index}),
     changePage(view,i=set){page=view;set=i;render()},
-    openPack(manual){fromDesk=true;page="shelf";open(null,manual)}
   });
   ui.addEventListener("load",e=>{
     if(e.target.matches?.(".portraitSlot img"))e.target.parentElement.classList.add("loaded");
@@ -167,10 +170,9 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
     opening?.drag?.release();
     opening=null;
     read(); const fresh=!opened.has(set);opened.add(set);
-    try{localStorage.setItem(storageKey,JSON.stringify([...opened]))}catch{persistent=false}
-    const completed=fresh&&room.studio.record(set);
-    if(fromDesk){fromDesk=false;room.afterPull(set)}
-    else{page="card";index=0;render();ui.querySelector(".object").classList.add("dealt");fx()}
+    try{if(persistent)localStorage.setItem(storageKey,JSON.stringify([...opened]))}catch{persistent=false}
+    const completed=persistent&&fresh&&room.studio.record(set);
+    page="card";index=0;render();ui.querySelector(".object").classList.add("dealt");fx()
     if(completed){
       const note=document.createElement("strong");note.className="victory";note.setAttribute("role","status");
       note.textContent="✦ "+completed+" complete ✦";ui.querySelector("section").append(note);
@@ -206,7 +208,7 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
     if(stock.ready)paint();
     else stock.art.addEventListener("load",paint,{once:true});
   }
-  function open(drag=null,manual=false){
+  function open(drag=null){
     room.dispose();
     if(page!=="shelf")return;
     if(options.sound && window.AudioContext)try{audio ||= new AudioContext();audio.resume().catch(()=>{})}catch{}
@@ -269,7 +271,6 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
     const dir=drag?(drag.reverse?-1:1):sequence==="swing"?-1:1;
     const pulling=drag?.active;
     let time=pulling?330:0,last=null,snapped=false,sounded=false;
-    let awaiting=false;
     timer=setTimeout(done,drag?12500:7200);
     function frame(now){
       if(opening!==token)return;
@@ -318,32 +319,6 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
       else sleeve.hidden=true;
       const phase=time<1320?"Tearing foil":flip===0?"Lifting cards":"Turning first card";
       if(status.textContent!==phase)status.textContent=phase;
-      if(manual&&!awaiting&&time>=1520){
-        awaiting=true;clearTimeout(timer);
-        status.textContent="Pull the cards up";
-        const pull=document.createElement("button");
-        pull.textContent="Lift stack ↑";scene.querySelector("aside").prepend(pull);
-        stage.style.pointerEvents="auto";stage.style.touchAction="none";stage.style.cursor="grab";
-        let startY;
-        const resume=()=>{
-          if(!manual||opening!==token)return;
-          manual=false;last=null;pull.remove();
-          stage.onpointerdown=stage.onpointermove=stage.onpointerup=stage.onpointercancel=null;
-          timer=setTimeout(done,5000);requestAnimationFrame(frame);
-        };
-        pull.onclick=resume;
-        stage.onpointerdown=e=>{startY=e.clientY;stage.setPointerCapture(e.pointerId)};
-        stage.onpointermove=e=>{
-          if(startY==null||!manual)return;
-          const amount=Math.max(0,Math.min(1,(startY-e.clientY)/(rect.height*.42)));
-          const shift="translateY("+(-amount*34)+"%) ";
-          stack.style.transform=shift+deck;front.style.transform=shift+deck;
-          sleeve.style.transform=liner.style.transform="translateY("+(amount*28)+"%) "+body;
-          if(amount>=.94){time=2160;resume()}
-        };
-        stage.onpointercancel=stage.onpointerup=resume;
-        return;
-      }
       if(time>=3450){done();return}
       requestAnimationFrame(frame);
     }
@@ -425,6 +400,7 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
     ui.innerHTML=`<style>${css}${room.css}${finishCSS}${pressCSS}</style><section data-glow="${room.studio.theme()}" data-motion="${fullMotion?"full":"gentle"}" style="${theme(set)}">
       <header><button data-action="back">${page==="shelf"?"← Locker":"← Packs"}</button><b><img src="/studio/mark.svg" alt="">LOCKER</b>
       <button data-action="album">Binder ${opened.size*10}/760</button></header>${room.nav(page)}${content}</section>`;
+    if(!persistent)ui.querySelector("main")?.insertAdjacentHTML("afterbegin",'<p role="alert">Pack storage unavailable. New prints are temporary until you can save on this device.</p>');
     expose(ui);
     if(extra)room.mount(page,set);
     dialog.scrollTop=0;

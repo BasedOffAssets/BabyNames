@@ -4,14 +4,6 @@ section[data-glow]{
  --ice:#ffeb1a;--blue:#797979;--line:#ffeb1a35;--ink:#101010;
  background:linear-gradient(#0b0b0be6,#101010b8 50%,#090909eb 90%),url(/studio/circuit.svg) center 68%/cover,#0e0e0e
 }
-section[data-glow]:has(.workbench){background:radial-gradient(ellipse at 28% 45%,#2d2d25,#101011 65%)}
-@media(max-height:640px) and (max-width:440px){
- section:has(.workbench)>nav{grid-template-columns:repeat(6,minmax(0,1fr));gap:0;padding:2px}
- section:has(.workbench)>nav button{padding:3px;font-size:11px}
- section .room.workbench{padding-top:3px;gap:4px}
- .workbench .rack{gap:3px}
- .workbench .mat,.workbench .mat:has(.spread){height:clamp(125px,100dvh - 440px,188px)}
-}
 section>header,section>nav{background:#101010dc;border-color:var(--line);backdrop-filter:blur(15px)}
 section>header b{color:#f9f9f9;font:800 italic 18px "Manrope Variable",sans-serif;letter-spacing:-.06em;display:flex;gap:7px;align-items:center}
 section>header b:before{content:none}
@@ -63,5 +55,28 @@ section .bookCase .board:hover{background:var(--leather)}
 .lab .mini em{display:block;font:700 11px monospace;color:var(--metal);white-space:normal}
 .lab .caseHead{background:linear-gradient(115deg,#111,#383838,#111);text-shadow:1px 2px #000}
 .lab .report9{background:repeating-linear-gradient(110deg,#fff1 0 1px,transparent 1px 5px),#161719}
+section[data-glow]:has(.lab){background:radial-gradient(ellipse at 32% 30%,#242729,#101011 65%)}
+.lab .sample8.featureSlab{border:none;aspect-ratio:1605/2715;background:none}
+.lab .sample8 .shellArt{position:absolute;inset:0;width:100%;height:100%}
+.lab[data-panel=Grade]>small,.lab[data-panel=Grade]>h1,.lab output:empty{display:none}
+section .lab[data-panel=Grade]{padding-top:10px;gap:10px}
+.lab .work .bench{padding:18px 0 30px}
+.lab .work .bench .case{width:min(78%,clamp(205px,59dvh - 143px,378px))}
+.lab .work .bench.expanded{position:relative;top:auto}
+.lab .work .bench.expanded .case{width:min(94%,48dvh,458px)}
+.lab .work .editor h2{margin:0;font:700 16px "Manrope Variable",sans-serif}
+.lab .work .editor .marks9 label{text-transform:none;letter-spacing:normal}
+.lab .mini .study9 .portraitSlot{height:auto}
+@container(max-width:680px){
+ section .lab .work .bench:not(.expanded) .case{width:clamp(142px,22dvh,221px)}
+ .lab .work .bench{padding:9px 0 18px}
+ .lab .editor{gap:9px}
+ .lab .work .roomTools{gap:4px}
+ .lab .work .roomTools button{padding:7px;font-size:12px}
+}
+@container(max-width:440px){
+ section>nav{grid-template-columns:repeat(5,minmax(0,1fr));padding-inline:3px;gap:0}
+ section>nav button{padding:4px;font-size:12px}
+}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 `;

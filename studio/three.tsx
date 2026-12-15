@@ -796,9 +796,7 @@ export default function Locker() {
       options: {
         ...options,
         destination:
-          tool === "Desk"
-            ? "desk"
-            : tool === "Grading"
+tool === "Grading"
               ? "lab"
               : tool === "Awards"
                 ? "awards"
@@ -954,7 +952,7 @@ export default function Locker() {
   const stage = () => {
     const enlarged = (face && k !== "body") !== zoom;
     return (
-      <section className={"stage scene" + room} aria-label="Your avatar">
+      <section className={"stage scene" + room + (face ? " faceSet" : " wardrobeSet")} aria-label="Your avatar">
         <div className="location" aria-hidden="true" />
         <div className="glow" aria-hidden="true" />
         <div className="floor" aria-hidden="true" />
@@ -1522,16 +1520,13 @@ export default function Locker() {
   function roomPage() {
     return (
       <section className="room workspace">
-        <div className="clubDesk">
+        <div className="collectionHero">
           <img src="/club.svg" alt="" />
           <div>
             <span className="kicker">Card room　 /　 76 sets</span>
-            <h1>Collector’s desk</h1>
+            <h1>Card room</h1>
             <div className="row wrap">
-              <button onClick={() => packs(false, "Desk")}>
-                Go to desk <ArrowRight />
-              </button>
-              <button onClick={() => packs()}>Packs</button>
+              <button onClick={() => packs()}>Open packs <ArrowRight/></button>
               <button onClick={() => packs(true)}>
                 <BookOpen /> My binder
               </button>
@@ -1539,7 +1534,7 @@ export default function Locker() {
           </div>
         </div>
         <div className="stands">
-          {["Portrait press", "Grading desk", "Awards"].map((x, i) => (
+          {["Portrait press", "Grading studio", "Awards"].map((x, i) => (
             <button
               key={x}
               onClick={() =>

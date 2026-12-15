@@ -102,16 +102,6 @@ button.pocket,.room .pocket:hover{display:flex;flex-direction:column;justify-con
 .panels{display:grid;grid-template-columns:repeat(3,1fr);width:min(100%,820px);background-size:100% 100%;border-radius:16px;overflow:hidden}
 .panels button{height:min(46dvh,46cqw);border-radius:0;background:none;padding:0;display:flex;flex-direction:column}
 .panels .portraitSlot{width:100%;height:80%}
-.mat{width:min(100%,850px);height:clamp(300px,54dvh,630px);border-radius:26px;position:relative;isolation:isolate;box-shadow:0 22px 40px #0007,inset 0 0 25px #0007;background:repeating-linear-gradient(45deg,#ffffff08 0 2px,#0001 2px 4px),radial-gradient(#3b424c,#181923)}
-.mat:before{content:"";position:absolute;inset:10px;pointer-events:none;border:2px dashed #fff3;border-radius:20px}
-.mat1{background:repeating-linear-gradient(87deg,#0002 0 1px,transparent 2px 8px),linear-gradient(30deg,#381f17,#805133,#372319)}
-.mat2{background:radial-gradient(#298497,#11304c)}.mat3{background:radial-gradient(#a64563,#330f29)}
-.table{width:100%;height:100%;touch-action:none;cursor:grab;filter:drop-shadow(8px 20px 13px #0009)}
-.deskFallback{position:absolute;inset:15%;color:var(--acid)}
-.deskFallback svg{height:100%}
-.spread{position:absolute;inset:8% 5%;display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(2,1fr);gap:9px;align-content:center;touch-action:none}
-.spread .pocket{transform:rotate(var(--tilt));overflow:hidden}
-.tray{border:1px dashed var(--acid);color:var(--acid);border-radius:14px;padding:16px;margin-top:3px;width:min(100%,500px)}
 .room button:disabled{opacity:.48}
 @container(max-width:850px){.library,.badges{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @container(max-width:650px){
@@ -127,10 +117,6 @@ button.pocket,.room .pocket:hover{display:flex;flex-direction:column;justify-con
  .specs{text-align:center}.specs h1{font-size:30px;margin-top:4px}
  .specs .roomTools,.ids,.swatchRow{justify-content:center;margin-top:7px}
  .specs .micro{margin:6px 0}.specs small{font-size:11px}
- .workbench .roomTools{width:100%}.workbench b{font-size:13px}
- .mat:has(.spread){height:max(480px,60dvh)}
- .spread{grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(4,1fr);inset:5%;gap:4px}
- .spread .pocket:last-child{grid-column:2}
  .shelf{--w:min(28dvh,53cqw)}.reveal .stage{--w:min(29dvh,52cqw)}
  .room select{max-width:118px}.roomHeading h1{font-size:35px}
  .opening aside{font-size:12px}
@@ -202,7 +188,7 @@ section[data-glow="2"]:before{background:radial-gradient(ellipse at top left,var
 
 nav button,.roomTools button,header button{min-height:44px;min-width:44px;touch-action:manipulation}
 @container(max-width:440px){nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:4px 8px}nav button{font-size:13px}.room{padding-bottom:calc(42px + env(safe-area-inset-bottom))}}
-@media(max-height:530px){nav{display:flex;overflow-x:auto;justify-content:flex-start;flex-wrap:nowrap}.room .mat{height:68dvh;min-height:205px}.lab .case{width:180px}.opening aside{bottom:6px}}
+@media(max-height:530px){nav{display:flex;overflow-x:auto;justify-content:flex-start;flex-wrap:nowrap}.lab .case{width:180px}.opening aside{bottom:6px}}
 .slots4 .leaves{grid-template:repeat(2,1fr)/repeat(2,minmax(0,1fr))}.slots6 .leaves{grid-template:repeat(3,1fr)/repeat(2,minmax(0,1fr))}
 .bench{--beam:36%;background:radial-gradient(ellipse at var(--beam) 10%,#cccfff50,transparent 56%),repeating-linear-gradient(0deg,#fff1 0 1px,transparent 1px 32px),repeating-linear-gradient(90deg,#fff1 0 1px,transparent 1px 32px),#0c0e14;border:1px solid #ffffff29;border-radius:22px}
 .case{--lamp:36%;border-color:var(--metal);box-shadow:inset 0 0 0 4px #fff3,inset 0 0 21px var(--metal),2px 3px #878996,5px 7px #414456,0 23px 35px #000b}

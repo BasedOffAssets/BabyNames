@@ -702,7 +702,7 @@ nav button[aria-current] svg {
       transparent 80%,
       #0e0e106e
     ),
-    url(/studio/circuit.svg) center 68% / cover;
+    url(/studio/suite.webp) center/100% 100%;
   transition: filter 0.9s;
 }
 .scene1 .location {
@@ -910,7 +910,7 @@ nav button[aria-current] svg {
 .consoleBox {
   background:
     linear-gradient(100deg, #19191b 15%, #1c1c1ef5 52%, #19191b33),
-    url(/studio/circuit.svg) 68% 46% / cover;
+    repeating-linear-gradient(125deg,#202225 0 13px,#414048 14px 15px);
   display: grid;
   grid-template-columns: 1fr 1.15fr;
   gap: 32px;
@@ -961,7 +961,7 @@ nav button[aria-current] svg {
   inset: 0;
   background:
     linear-gradient(90deg, #171719 8%, #171719ce 36%, #17171902 81%),
-    url(/studio/circuit.svg) 59% 66% / cover;
+    url(/studio/terrace.webp) center/cover;
   z-index: -2;
 }
 .runway h2 {
@@ -1021,7 +1021,7 @@ nav button[aria-current] svg {
 .gallery .shot {
   background:
     linear-gradient(140deg, #08080a2b, #14141660),
-    url(/studio/circuit.svg) center 70% / cover;
+    radial-gradient(ellipse at 52% 40%,#70647e,#272331 72%);
 }
 .gallery .row {
   gap: 5px;
@@ -1761,7 +1761,7 @@ body:has(dialog[open]) {
     padding: 20px;
     background:
       linear-gradient(95deg, #121214 15%, #18181ad1 52%, #14141655),
-      url(/studio/circuit.svg) 62% 50% / cover;
+      repeating-linear-gradient(125deg,#202225 0 13px,#414048 14px 15px);
   }
   .codeForm {
     padding: 0;
@@ -1997,7 +1997,9 @@ button.hot,.strip button,.switcher button{border-radius:40px}
 .description small{color:#bbb}
 .tile.active .product{box-shadow:inset 0 0 0 2px var(--ice)}
 .stage{background:#19191b;border:0}
-.location{background:linear-gradient(#1113,#1110 60%,#111b),url(/studio/circuit.svg) center 65%/cover;filter:none}
+.stage.faceSet .location{background:radial-gradient(ellipse at 50% 48%,#fdf4de 0%,#edbcb8 32%,#9d8ce7 58%,#382853 79%,#18131e 95%)}
+.wardrobeSet .glow{opacity:.24}
+.wardrobeSet .floor{bottom:19%}
 .stage .glow{background:radial-gradient(ellipse,#ffed493d,transparent 70%)}
 .stage .floor{filter:hue-rotate(195deg)}
 @media(min-width:821px){
@@ -2120,31 +2122,31 @@ button.hot,.strip button,.switcher button{border-radius:40px}
  .rotateClub:hover svg{transition:rotate .6s;rotate:135deg}
 }
 
-.clubDesk{
+.collectionHero{
  position:relative;isolation:isolate;overflow:hidden;border-radius:26px;margin:18px 0;
  background:repeating-linear-gradient(120deg,transparent 0 24px,#00000009 24px 26px),linear-gradient(105deg,#ffed26 40%,#ffc815);
  color:#121212;padding:clamp(24px,4vw,56px)
 }
-.clubDesk img{position:absolute;z-index:-1;width:40%;right:1%;top:4%;transform:rotate(8deg)}
-.clubDesk h1{color:inherit;font:400 clamp(46px,6.6vw,102px)/1.1 Anton,sans-serif;text-transform:uppercase;letter-spacing:-.04em;transform:skew(-6deg);margin:15px 0 24px}
-.clubDesk .kicker{color:inherit}
-.clubDesk button{background:#141414;color:white}
-.clubDesk button:hover{background:#383838}
-.clubDesk button:first-child{background:white;color:#111}
+.collectionHero img{position:absolute;z-index:-1;width:40%;right:1%;top:4%;transform:rotate(8deg)}
+.collectionHero h1{color:inherit;font:400 clamp(46px,6.6vw,102px)/1.1 Anton,sans-serif;text-transform:uppercase;letter-spacing:-.04em;transform:skew(-6deg);margin:15px 0 24px}
+.collectionHero .kicker{color:inherit}
+.collectionHero button{background:#141414;color:white}
+.collectionHero button:hover{background:#383838}
+.collectionHero button:first-child{background:white;color:#111}
 @media(max-width:850px){
- .clubDesk{padding:18px}
- .clubDesk h1{font-size:clamp(36px,8vw,60px);width:55%;margin:10px 0 16px}
- .clubDesk img{width:48%;right:-3%;top:7%}
- .clubDesk .row{gap:5px}
- .clubDesk button{padding:10px;font-size:13px}
- .clubDesk button svg{width:15px}
+ .collectionHero{padding:18px}
+ .collectionHero h1{font-size:clamp(36px,8vw,60px);width:55%;margin:10px 0 16px}
+ .collectionHero img{width:48%;right:-3%;top:7%}
+ .collectionHero .row{gap:5px}
+ .collectionHero button{padding:10px;font-size:13px}
+ .collectionHero button svg{width:15px}
  .room .stands{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
  .room .stands button{flex-direction:column;gap:8px;padding:12px 4px;min-height:0;border-radius:16px}
  .room .stands button span{font-size:12px;justify-content:center}
  .room .stands button span svg{display:none}
  .room .stands .mock{width:42px}
 }
-@media(max-width:405px){.clubDesk button svg{display:none}.clubDesk button{padding-inline:8px}}
+@media(max-width:405px){.collectionHero button svg{display:none}.collectionHero button{padding-inline:8px}}
 
 /* Motor Club creative tools */
 .raceCover.variant1:not(.customFront) .shot{left:-3%;right:auto}
@@ -2183,7 +2185,7 @@ dialog:has(.fitting) .sheet{max-width:1080px;margin:auto}
 .sheet :is(.workroom,.mirrors,.backupHub,.passKit) :is(input,select){width:100%;height:44px;border:1px solid #ffffff28;background:#242426;color:white;border-radius:11px;min-width:0;padding:8px;font-size:16px;accent-color:#ffeb1a}
 .sheet .toolsGrid input[type=range]{padding:0}
 .mirrors{margin:14px 0}
-.mirrors .shot{border-radius:18px;background:url(/studio/circuit.svg) center/cover;height:clamp(235px,48svh,560px);display:block}
+.mirrors .shot{border-radius:18px;background:radial-gradient(ellipse at 50% 40%,#a6b9cb,#3d4855 68%,#13171f 69%);height:clamp(235px,48svh,560px);display:block}
 .mirrors .shot img{height:90%;width:auto!important;max-width:100%;object-fit:contain}
 .mirrors.lighting1 .shot{background:radial-gradient(#fff1a5,#ff975e 66%,#752f36)}
 .mirrors.lighting2 .shot{background:radial-gradient(#8ffef2,#4c5da7 75%,#251737)}
@@ -2230,3 +2232,11 @@ dialog:has(.fitting) .sheet{max-width:1080px;margin:auto}
 .raceCover.Summer:not(.customFront){box-shadow:inset 0 -26px 68px #ff643e66}
 .raceCover.Autumn:not(.customFront){box-shadow:inset 0 0 0 5px #ffb068aa}
 .raceCover.weekend>b{background:#111;color:#ffeb1a;padding:5px 10px;transform:rotate(-4deg)}
+@media(max-width:420px){
+ .book>.line{align-items:stretch;flex-direction:column;gap:12px}
+ .book>.line>div:first-child{display:grid;grid-template-columns:1fr auto;align-items:center}
+ .book>.line>div:first-child .kicker{grid-column:1/-1}
+ .book>.line>div:first-child button{font-size:12px;padding:8px 12px}
+ .book>.line .row button.hot{flex:1}
+ .runway{margin-top:16px}
+}

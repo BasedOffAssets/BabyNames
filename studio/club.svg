@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 600">
+<svg xmlns="http://www.w3.org/2000/svg" width="660" height="600" viewBox="0 0 660 600">
 <defs>
 <linearGradient id="visor" x2=".15" y2="1"><stop stop-color="#130c33"/><stop offset=".34" stop-color="#4928a4"/><stop offset=".58" stop-color="#ff4884"/><stop offset=".62" stop-color="#ffaf5c"/><stop offset=".7" stop-color="#381145"/><stop offset="1" stop-color="#0a0911"/></linearGradient>
 <linearGradient id="metal" x2=".3" y2="1"><stop stop-color="white"/><stop offset=".3" stop-color="#858894"/><stop offset=".45" stop-color="#f6ffff"/><stop offset=".51" stop-color="#33364a"/><stop offset="1" stop-color="#eef6ff"/></linearGradient>

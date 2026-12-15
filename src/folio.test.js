@@ -10,7 +10,7 @@ test("Binder pockets use the reveal plate for every print and layout", () => {
   const compiled = esbuild.buildSync({
     stdin: {
       contents: fs.readFileSync(path.join(dir, "editions.js"), "utf8") +
-        "\nexport {sets,slot,collectionRoom,plate,printInfo}; export {scorePrint} from './lab'; export {packaging} from './atelier'",
+        "\nexport {sets,slot,collectionRoom,plate,printInfo}; export {scorePrint} from './lab'",
       resolveDir: dir,
     },
     bundle: true, platform: "node", format: "cjs", write: false,
@@ -21,21 +21,7 @@ test("Binder pockets use the reveal plate for every print and layout", () => {
   const storage = {getItem:k=>k==="fixture.room"?JSON.stringify({slots}):null, setItem(){}};
   new Function("module","matchMedia","localStorage",compiled.outputFiles[0].text)(mod,media,storage);
   const {sets,slot,collectionRoom,plate,printInfo} = mod.exports;
-  const {packaging,scorePrint}=mod.exports;
-  for(const [type,size] of [2,6,9,36].entries()){
- const seen=[]
- const one=packaging((key,label)=>'['+key+']'+label,new Set,()=>{},()=>{})
- one.handle("kind",type)
- for(let n=0;n<Math.ceil(sets.length/size);n++){
-  assert(!one.view().includes('inventory9'))
-  one.handle("unbox")
-  const packs=[...one.view().matchAll(/\[pack:(\d+)\]/g)].map(m=>+m[1])
-  assert.equal(packs.length,Math.min(size,76-n*size))
-  seen.push(...packs)
-  one.handle("lot",1)
- }
- assert.deepEqual(seen,sets.map((_,i)=>i))
-}
+  const {scorePrint}=mod.exports;
 for(let i=0;i<10000;i++){
  const v=String(i).padStart(4,"0").split("").map(n=>1+Number(n))
  const score=scorePrint(v)
@@ -49,6 +35,10 @@ for(let i=0;i<10000;i++){
       opened,storageKey:"fixture",ui:{querySelector:()=>null},options:{image:()=>""},
       label,printInfo,render(){},readState:()=>({page:"binder",set:0}),
     });
+    const desk=room.pane("desk",0);
+    for (const action of ["open","rotate","contents","manual","mat","benchPack:75"])
+      assert.ok(desk.includes('data-room="'+action+'"'));
+    assert.equal((room.nav("desk").match(/data-room="nav:/g)||[]).length,6);
     room.handle({dataset:{room:"read"}});
     let n=0;
     const perPage=slots*(wide?2:1);

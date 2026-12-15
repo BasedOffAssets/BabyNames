@@ -47,9 +47,7 @@ for (const [file, name, type] of [
   ["dist/app.js", "app.js", "text/javascript"],
   ["dist/prints.js", "prints.js", "text/javascript"],
   ["dist/app.css", "app.css", "text/css"],
-  ["celestial.webp", "celestial.webp", "image/webp"],
-  ["roof.webp","roof.webp","image/webp"],
-  ["airtime.webp","airtime.webp","image/webp"],
+  ["circuit.svg","circuit.svg","image/svg+xml"],
   ["mark.svg", "mark.svg", "image/svg+xml"],
 ]) {
   try {
@@ -58,7 +56,7 @@ for (const [file, name, type] of [
     if (e.code !== "ENOENT") throw e;
   }
 }
-const available = ["app.js","prints.js","app.css","mark.svg"].every(name => assets["/studio/"+name]);
+const available = ["app.js","prints.js","app.css","mark.svg","circuit.svg"].every(name => assets["/studio/"+name]);
 function studioState(avatar, store, revision) {
   const style = avatar.gender + "-" + avatar.style;
   const current = filter(avatar.option_ids);

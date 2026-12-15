@@ -702,7 +702,7 @@ nav button[aria-current] svg {
       transparent 80%,
       #0e0e106e
     ),
-    url(/studio/roof.webp) center 68% / cover;
+    url(/studio/circuit.svg) center 68% / cover;
   transition: filter 0.9s;
 }
 .scene1 .location {
@@ -895,8 +895,7 @@ nav button[aria-current] svg {
   padding: clamp(26px, 4.5vh, 65px) 1vw 72px;
 }
 .consoleBox,
-.runway,
-.cover {
+.runway {
   position: relative;
   overflow: hidden;
   isolation: isolate;
@@ -911,7 +910,7 @@ nav button[aria-current] svg {
 .consoleBox {
   background:
     linear-gradient(100deg, #19191b 15%, #1c1c1ef5 52%, #19191b33),
-    url(/afterhours.webp) 68% 46% / cover;
+    url(/studio/circuit.svg) 68% 46% / cover;
   display: grid;
   grid-template-columns: 1fr 1.15fr;
   gap: 32px;
@@ -953,18 +952,16 @@ nav button[aria-current] svg {
   grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
   gap: 16px;
 }
-.runway,
-.cover {
+.runway {
   background: #1f1f21;
 }
-.runway:before,
-.cover:before {
+.runway:before {
   content: "";
   position: absolute;
   inset: 0;
   background:
     linear-gradient(90deg, #171719 8%, #171719ce 36%, #17171902 81%),
-    url(/studio/roof.webp) 59% 66% / cover;
+    url(/studio/circuit.svg) 59% 66% / cover;
   z-index: -2;
 }
 .runway h2 {
@@ -1024,7 +1021,7 @@ nav button[aria-current] svg {
 .gallery .shot {
   background:
     linear-gradient(140deg, #08080a2b, #14141660),
-    url(/studio/roof.webp) center 70% / cover;
+    url(/studio/circuit.svg) center 70% / cover;
 }
 .gallery .row {
   gap: 5px;
@@ -1094,56 +1091,6 @@ nav button[aria-current] svg {
   margin-top: 8px;
   color: white;
 }
-.cover {
-  margin-top: 0;
-  min-height: clamp(400px, 54svh, 660px);
-  display: flex;
-  align-items: center;
-  padding: 5%;
-  background: #121214;
-}
-.cover:before {
-  filter: brightness(0.66);
-}
-.poster {
-  position: absolute;
-  z-index: -1;
-  inset: 0 0 0 27%;
-  mask-image: linear-gradient(90deg, transparent, #000 42%);
-}
-.poster img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 50% 24%;
-  animation: focusPoster 0.8s ease-out;
-}
-.cover .copy {
-  max-width: 48%;
-}
-.cover h1 {
-  font:
-    400 clamp(57px, 7.2vw, 120px)/1.18 Anton,
-    sans-serif;
-  text-transform: uppercase;
-  letter-spacing: -0.02em;
-  margin: 18px 0;
-  transform: skew(-7deg);
-  text-shadow: 0 3px 19px #0003;
-}
-.cover p {
-  max-width: 370px;
-  font-size: 16px;
-  color: #e2e2e4;
-}
-.cover .row {
-  margin-top: 28px;
-}
-.cover button {
-  min-height: 50px;
-  padding-inline: 20px;
-}
-.deskTitle,
 .posterTitle {
   margin: 36px 0 18px;
 }
@@ -1548,9 +1495,6 @@ body:has(dialog[open]) {
   .description strong {
     font-size: 12px;
   }
-  .cover .copy {
-    max-width: 57%;
-  }
   .stands {
     gap: 9px;
   }
@@ -1817,7 +1761,7 @@ body:has(dialog[open]) {
     padding: 20px;
     background:
       linear-gradient(95deg, #121214 15%, #18181ad1 52%, #14141655),
-      url(/afterhours.webp) 62% 50% / cover;
+      url(/studio/circuit.svg) 62% 50% / cover;
   }
   .codeForm {
     padding: 0;
@@ -1830,35 +1774,6 @@ body:has(dialog[open]) {
   }
   .vaultSearch .strip {
     width: 100%;
-  }
-  .cover {
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    padding: 0;
-  }
-  .cover .copy {
-    padding: 0 22px 24px;
-    max-width: none;
-    margin-top: -40px;
-  }
-  .cover .poster {
-    position: static;
-    height: clamp(240px, 37svh, 325px);
-    mask-image: linear-gradient(#000 70%, transparent);
-  }
-  .cover h1 {
-    font-size: clamp(50px, 11vw, 76px);
-    margin: 12px 0;
-  }
-  .cover .row {
-    gap: 8px;
-    margin-top: 20px;
-  }
-  .cover button {
-    min-height: 46px;
-    padding-inline: 14px;
   }
   .stands {
     grid-template-columns: 1fr;
@@ -2028,8 +1943,7 @@ body:has(dialog[open]) {
   .panel > .line:first-child > .row {
     gap: 3px;
   }
-  .consoleBox,
-  .cover .copy {
+  .consoleBox {
     padding-inline: 14px;
   }
   .consoleBox button {
@@ -2083,7 +1997,7 @@ button.hot,.strip button,.switcher button{border-radius:40px}
 .description small{color:#bbb}
 .tile.active .product{box-shadow:inset 0 0 0 2px var(--ice)}
 .stage{background:#19191b;border:0}
-.location{background:linear-gradient(#1113,#1110 60%,#111b),url(/studio/roof.webp) center 65%/cover;filter:grayscale(1) sepia(.7)}
+.location{background:linear-gradient(#1113,#1110 60%,#111b),url(/studio/circuit.svg) center 65%/cover;filter:none}
 .stage .glow{background:radial-gradient(ellipse,#ffed493d,transparent 70%)}
 .stage .floor{filter:hue-rotate(195deg)}
 @media(min-width:821px){
@@ -2205,3 +2119,29 @@ button.hot,.strip button,.switcher button{border-radius:40px}
  .garage button:hover img{scale:1.05}
  .rotateClub:hover svg{transition:rotate .6s;rotate:135deg}
 }
+
+.clubDesk{
+ position:relative;isolation:isolate;overflow:hidden;border-radius:26px;margin:18px 0;
+ background:repeating-linear-gradient(120deg,transparent 0 24px,#00000009 24px 26px),linear-gradient(105deg,#ffed26 40%,#ffc815);
+ color:#121212;padding:clamp(24px,4vw,56px)
+}
+.clubDesk img{position:absolute;z-index:-1;width:40%;right:1%;top:4%;transform:rotate(8deg)}
+.clubDesk h1{color:inherit;font:400 clamp(46px,6.6vw,102px)/1.1 Anton,sans-serif;text-transform:uppercase;letter-spacing:-.04em;transform:skew(-6deg);margin:15px 0 24px}
+.clubDesk .kicker{color:inherit}
+.clubDesk button{background:#141414;color:white}
+.clubDesk button:hover{background:#383838}
+.clubDesk button:first-child{background:white;color:#111}
+@media(max-width:850px){
+ .clubDesk{padding:18px}
+ .clubDesk h1{font-size:clamp(36px,8vw,60px);width:55%;margin:10px 0 16px}
+ .clubDesk img{width:48%;right:-3%;top:7%}
+ .clubDesk .row{gap:5px}
+ .clubDesk button{padding:10px;font-size:13px}
+ .clubDesk button svg{width:15px}
+ .room .stands{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ .room .stands button{flex-direction:column;gap:8px;padding:12px 4px;min-height:0;border-radius:16px}
+ .room .stands button span{font-size:12px;justify-content:center}
+ .room .stands button span svg{display:none}
+ .room .stands .mock{width:42px}
+}
+@media(max-width:405px){.clubDesk button svg{display:none}.clubDesk button{padding-inline:8px}}

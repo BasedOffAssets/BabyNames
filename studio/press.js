@@ -1,39 +1,47 @@
 // The print colours travel with a set. Navigation stays legible across all sets.
 export const pressCSS=`
 section[data-glow]{
- --ice:#8befff;--blue:#169bdc;--line:#b2dfff35;--ink:#071122;
- background:linear-gradient(#040b19e6,#071022b8 50%,#030915eb 90%),url(/studio/roof.webp) center 68%/cover,#070d20
+ --ice:#ffeb1a;--blue:#797979;--line:#ffeb1a35;--ink:#101010;
+ background:linear-gradient(#0b0b0be6,#101010b8 50%,#090909eb 90%),url(/studio/circuit.svg) center 68%/cover,#0e0e0e
 }
-section>header,section>nav{background:#071123dc;border-color:var(--line);backdrop-filter:blur(15px)}
-section>header b{color:#f5faff;font:800 italic 18px "Manrope Variable",sans-serif;letter-spacing:-.06em;display:flex;gap:7px;align-items:center}
+section[data-glow]:has(.workbench){background:radial-gradient(ellipse at 28% 45%,#2d2d25,#101011 65%)}
+@media(max-height:640px) and (max-width:440px){
+ section:has(.workbench)>nav{grid-template-columns:repeat(6,minmax(0,1fr));gap:0;padding:2px}
+ section:has(.workbench)>nav button{padding:3px;font-size:11px}
+ section .room.workbench{padding-top:3px;gap:4px}
+ .workbench .rack{gap:3px}
+ .workbench .mat,.workbench .mat:has(.spread){height:clamp(125px,100dvh - 440px,188px)}
+}
+section>header,section>nav{background:#101010dc;border-color:var(--line);backdrop-filter:blur(15px)}
+section>header b{color:#f9f9f9;font:800 italic 18px "Manrope Variable",sans-serif;letter-spacing:-.06em;display:flex;gap:7px;align-items:center}
 section>header b:before{content:none}
 section>header b img{width:31px}
 section :is(header button,.roomTools button,.actions button,button.primary,.bindHead button,.room select,.issues button,nav button){border-radius:13px;border-color:var(--line);font-weight:700}
-section :is(header button,.roomTools button,.actions button,.bindHead button,.room select,.issues button){background:#142341}
-section>nav button{color:#adbfdf}
-section>nav button[aria-pressed=true],section .room button[aria-pressed=true]{background:#12314b;color:var(--ice);box-shadow:inset 0 0 0 1px #83eaff38}
-section button.primary,section .opening aside button:first-child,section .actions button.primary{background:linear-gradient(120deg,#a4faff,#64cfff);color:#071021;border:none;box-shadow:0 4px 18px #6ed4ff20}
-section button.primary:enabled:hover{background:#b3faff}
+section :is(header button,.roomTools button,.actions button,.bindHead button,.room select,.issues button){background:#232323}
+section>nav button{color:#bebebe}
+section>nav button[aria-pressed=true],section .room button[aria-pressed=true]{background:#2b2b2b;color:var(--ice);box-shadow:inset 0 0 0 1px #ffeb1a38}
+section button.primary,section .opening aside button:first-child,section .actions button.primary{background:linear-gradient(120deg,#ffeb1a,#ffeb1a);color:#0f0f0f;border:none;box-shadow:0 4px 18px #ffeb1a20}
+section button.primary:enabled:hover{background:#ffeb1a}
 section :is(.roomHeading small,.room h2,.overline,.bookMeta,.volume small){color:var(--ice)}
 section :is(.roomHeading h1,.shelf+h1,.reveal h1,.lab h1,.room h2){font-family:"Manrope Variable",sans-serif;font-weight:800;letter-spacing:-.055em;text-transform:none}
-section .shelf:before,section .stage:before{background:radial-gradient(ellipse,#4ea1ff47,transparent 65%);transform:none}
-section .portfolio,section .portfolio:has(.back){background:radial-gradient(ellipse at 50% 44%,#459aff35,transparent 63%)}
-section .portfolio:before{background:linear-gradient(108deg,transparent,#a4ebff14,transparent)}
+section .shelf:before,section .stage:before{background:radial-gradient(ellipse,#95959547,transparent 65%);transform:none}
+section .portfolio,section .portfolio:has(.back){background:radial-gradient(ellipse at 50% 44%,#8e8e8e35,transparent 63%)}
+section .portfolio:before{background:linear-gradient(108deg,transparent,#ffeb1a14,transparent)}
 section .bookCase .board:hover{background:var(--leather)}
-.bookCase .board:before{border-color:#c6ecff99}
-.bookCase .zip{background:linear-gradient(90deg,#3a537c,#eff9ff,#7196ce,#daf7ff)}
-.bookCase .board>.nightCover,.bookCase .board>.rear{
- position:absolute;inset:3.5% 4% 3.5% 9%;border-radius:2.4cqw;overflow:hidden;display:flex;flex-direction:column;align-items:center;color:white;box-shadow:0 0 0 .36cqw #a0cefb,inset 0 0 1.6cqw #0006
+.bookCase .board:before{border-color:#e2e2e299}
+.bookCase .zip{background:linear-gradient(90deg,#515151,#f6f6f6,#939393,#eeeeee)}
+.bookCase .board>.clubCover,.bookCase .board>.rear{
+ position:absolute;inset:3.5% 4% 3.5% 9%;border-radius:2.4cqw;overflow:hidden;display:flex;flex-direction:column;align-items:center;color:white;box-shadow:0 0 0 .36cqw #ffeb1a,inset 0 0 1.6cqw #0006
 }
-.bookCase .board>.nightCover{justify-content:flex-end;padding-bottom:5cqw;background:linear-gradient(transparent 44%,#09152d35 61%,#050e22fa 96%),url(/studio/airtime.webp) center/cover}
-.nightCover span{font:400 21cqw/1.1 Anton,Impact,sans-serif;letter-spacing:-.035em;transform:skew(-11deg);background:linear-gradient(#ffffff,#c2d1ff 48%,#72caff 49%,#edfcff 83%);background-clip:text;color:transparent;filter:drop-shadow(0 .75cqw .6cqw #000)}
-.board .nightCover small,.board .rear small,.board .rear b{font:700 3cqw monospace;letter-spacing:.16em;color:var(--gold);text-shadow:0 .4cqw .5cqw #04142d}
-.bookCase .board>.rear{inset:3.5% 9% 3.5% 4%;padding:10% 3%;justify-content:space-between;background:linear-gradient(#030a21ad,transparent 58%,#03112ff2 90%),url(/studio/roof.webp) center/cover}
-.rear .stamp{width:68%;aspect-ratio:1;background:linear-gradient(40deg,var(--gold),#fff 43%,#71beee 48%,#eee 56%,var(--gold));mask:url(/studio/mark.svg) center/contain no-repeat}
+.bookCase .board>.clubCover{justify-content:flex-end;padding-bottom:5cqw;background:linear-gradient(transparent 59%,#131313 59%),url(/club.svg) center 22%/98% auto no-repeat,repeating-linear-gradient(125deg,#0000 0 9px,#0001 9px 11px),#ffeb1a}
+.clubCover span{font:400 20cqw/1.15 Anton,Impact,sans-serif;letter-spacing:-.035em;transform:skew(-10deg);color:#ffeb1a}
+.board .clubCover small,.board .rear small,.board .rear b{font:700 3cqw monospace;letter-spacing:.16em;color:#ffeb1a;text-shadow:0 .4cqw .5cqw #121212}
+.bookCase .board>.rear{inset:3.5% 9% 3.5% 4%;padding:10% 3%;justify-content:space-between;background:linear-gradient(#0b0b0bad,transparent 58%,#111111f2 90%),url(/studio/circuit.svg) center/cover}
+.rear .stamp{width:68%;aspect-ratio:1;background:url(/studio/mark.svg) center/contain no-repeat}
 .rear i{width:46%;height:6%;background:repeating-linear-gradient(90deg,white 0 1px,transparent 1px 3px,white 3px 7px,transparent 7px 9px)}
-.card .reverse.imprint,.room .verso.imprint{border:.9cqw solid #e3edff;background:linear-gradient(#05112be8,#08234955 60%,#071021ec),url(/studio/roof.webp) center/cover;color:#adf3ff}
-.imprint .die{width:64%;aspect-ratio:54/44;background:linear-gradient(125deg,#fff 20%,var(--acid) 33%,#fff 41%,#899ade 56%,#fff 59%,#8dffff);mask:url(/studio/mark.svg) center/contain no-repeat;transform:none}
-.imprint .coin{background:#061535d6;box-shadow:0 0 0 1cqw #081938,0 0 0 1.35cqw white,0 0 0 3cqw #88d6ff22,0 0 12cqw #61c9ff44}
+.card .reverse.imprint,.room .verso.imprint{border:.9cqw solid #ececec;background:linear-gradient(#111111e8,#20202055 60%,#0f0f0fec),url(/studio/circuit.svg) center/cover;color:#ffeb1a}
+.imprint .die{width:64%;aspect-ratio:54/44;background:url(/studio/mark.svg) center/contain no-repeat;transform:none}
+.imprint .coin{background:#151515d6;box-shadow:0 0 0 1cqw #181818,0 0 0 1.35cqw white,0 0 0 3cqw #ffeb1a22,0 0 12cqw #ffeb1a44}
 .imprint>span{font-size:3.55cqw;color:white}
 .plate .paper{inset:1.65cqw;border-radius:3.4cqw;background:linear-gradient(148deg,#073353,#06122b 30%,#0d1e39)}
 .plate.framed .scenePrint{inset:11% 2% 27%;border-radius:2cqw 2cqw 7cqw 2cqw;box-shadow:0 0 0 .3cqw #b9ecff93}

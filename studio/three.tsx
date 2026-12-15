@@ -759,7 +759,7 @@ export default function Locker() {
       options: {
         ...options,
         destination:
-          tool === "Grading" ? "lab" : tool === "Awards" ? "awards" : undefined,
+          tool === "Desk" ? "desk" : tool === "Grading" ? "lab" : tool === "Awards" ? "awards" : undefined,
         grading: tool === "Grading",
         pace: 1,
         quiet: matchMedia("(prefers-reduced-motion:reduce)").matches,
@@ -1459,29 +1459,18 @@ export default function Locker() {
   function roomPage() {
     return (
       <section className="room workspace">
-        <div className="cover">
-          <div className="poster" aria-hidden="true">
-            <img src="/studio/airtime.webp" alt="" fetchPriority="high" />
-          </div>
-          <div className="copy">
-            <span className="kicker">Motor Club · Series 03</span>
-            <h1>Card room</h1>
-            <p>
-              76 sets. 760 prints. Open a pack and try on the pieces from each
-              card.
-            </p>
+        <div className="clubDesk">
+          <img src="/club.svg" alt="" />
+          <div>
+            <span className="kicker">Card room　 /　 76 sets</span>
+            <h1>Collector’s desk</h1>
             <div className="row wrap">
-              <button className="hot" onClick={() => packs()}>
-                Open packs <ArrowRight />
-              </button>
-              <button onClick={() => packs(true)}>
-                <BookOpen />
-                My binder
-              </button>
+              <button onClick={() => packs(false,"Desk")}>Go to desk <ArrowRight /></button>
+              <button onClick={() => packs()}>Packs</button>
+              <button onClick={() => packs(true)}><BookOpen /> My binder</button>
             </div>
           </div>
         </div>
-        <h2 className="deskTitle">Collector’s desk</h2>
         <div className="stands">
           {["Portrait press", "Grading desk", "Awards"].map((x, i) => (
             <button

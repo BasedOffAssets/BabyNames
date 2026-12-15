@@ -7,17 +7,17 @@ export function reverseFace(i,n,inspect=false){
 }
 function relief(back,count){
   return back
-   ? '<div class="rear"><small>LOCKER　/　AFTER HOURS</small><div class="stamp"></div><b>'+count+' / 760</b><i></i></div>'
-   : '<div class="nightCover"><span>LOCKER</span><small>AFTER HOURS　/　VOL. 03</small></div>';
+   ? '<div class="rear"><small>LOCKER　/　MOTOR CLUB</small><div class="stamp"></div><b>'+count+' / 760</b><i></i></div>'
+   : '<div class="clubCover"><span>LOCKER</span><small>MOTOR CLUB　/　VOL. 03</small></div>';
 }
 export function jacket(side,colour,count,mark,action,progress){
  const back=side==="back";
  return `<main class="room bindPage portfolio">
  <div class="bookCase cover${colour} ${side}">
- <button class="board" data-room="${back?"end":"read"}" aria-label="${back?"Skyline · Open last page":"Air time · Open binder"}">
+ <button class="board" data-room="${back?"end":"read"}" aria-label="${back?"Carbon · Open last page":"Fast Lane · Open binder"}">
  ${relief(back,count)}<div class="spineFoil">LOCKER　/　SERIES 03</div>
  </button><div class="zip" aria-hidden="true"></div></div>
- <div class="bookMeta">${back?"Skyline":"Air time"}　 /　 ${count} of 760 prints</div>
+ <div class="bookMeta">${back?"Carbon":"Fast Lane"}　 /　 ${count} of 760 prints</div>
  <div class="roomTools">${action(back?"end":"read",back?"Last page":"Open binder",'class="primary"')}${action("turnCover",back?"Front cover":"Back cover")}${action("custom","Design")}</div>
  ${mark!=null?action("resume","♢  Bookmark · "+serial(mark),'class="link"'):""}
  ${back?`<details class="bookIndex"><summary>Series index</summary><div class="volumes">${groups.map(([name,,size,ink],j)=>`<span style="--ink:${ink}">${name}<b>${progress(j)} / ${size}</b></span>`).join("")}</div></details>`:""}
@@ -32,8 +32,6 @@ export const folioCSS=`
 .bookCase{--leather:#161e31;--gold:#94e5ff;position:relative;width:min(87%,49dvh,470px);aspect-ratio:.75;container-type:inline-size;isolation:isolate;perspective:1150px;touch-action:pan-y;filter:drop-shadow(0 21px 21px #0009)}
 .bookCase.cover1{--leather:#064e61;--gold:#aef9ff}.bookCase.cover2{--leather:#711731;--gold:#ffc7c7}.bookCase.cover3{--leather:#986529;--gold:#fff4b6}
 .bookCase .board{position:absolute;inset:0;width:100%;height:100%;padding:0;overflow:hidden;color:var(--gold);border-radius:2.8cqw 6cqw 6cqw 2.8cqw;border:1px solid #ffffff64;background:var(--leather);box-shadow:0 3px #090912,0 5px #887e6d,0 9px var(--leather),0 10px #fff4;transform-origin:left;touch-action:pan-y}
-.jacketArt{position:absolute;inset:0;background:linear-gradient(0deg,#050b1cf5,#050b1c75 17%,transparent 36%),url(/studio/celestial.webp) right center/200% 100%;box-shadow:inset 0 0 1.3cqw #000,inset 0 0 3px white}
-.back .jacketArt{background-position:0 0;transform:none}
 .bookCase.back .board{border-radius:6cqw 2.8cqw 2.8cqw 6cqw;transform-origin:right}
 .bookCase .board:before{content:"";position:absolute;inset:2.1%;border:1px dashed #fff4c6ac;border-radius:3cqw;z-index:1;box-shadow:0 0 0 2px #0003}
 .bookCase .board:after,.imprint:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(114deg,transparent 41%,#ffeabb36 49%,transparent 57%) 120% 0/290% 100%}
@@ -54,10 +52,10 @@ export const folioCSS=`
 .volumes{padding:10px 0;text-align:left;font:650 14px/2 "Manrope Variable",sans-serif}
 .die{font:400 10cqw/1 Anton,Impact,sans-serif;color:transparent;filter:drop-shadow(0 2px 1px #000)}
 @media(prefers-reduced-motion:no-preference){
-[data-motion=full] .portfolio:before{animation:celestialDust 19s linear infinite alternate}
+[data-motion=full] .portfolio:before{animation:lightSweep 19s linear infinite alternate}
 [data-motion=full] .bookCase.back{animation-name:phoenixTurn}
 }
-@keyframes celestialDust{to{background-position:40px -97px,-44px -57px}}
+@keyframes lightSweep{to{background-position:40px -97px,-44px -57px}}
 @keyframes phoenixTurn{from{transform:rotateY(86deg);opacity:.25}}
 .volumes>span{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #fff2}
 .volumes b{color:var(--ink);font:600 3.7cqw monospace}

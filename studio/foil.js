@@ -39,11 +39,14 @@ export function foilStock(set,number){
     const black="#080a13", pearl="#effbff";
     const ice="#8df4ff";
     box(0,30,400,526,ramp(c,0,32,400,550,[[0,black],[.5,ink],[1,black]]));
-    if(art.naturalWidth && style!==3){
+    if(art.naturalWidth && (style===0||style===2)){
+      box(0,32,400,520,style===0?"#ffeb1a":accent);
+      c.drawImage(art,8,86,384,349);
+    } else if(art.naturalWidth && style===1){
       // Each print gets a stable crop and a secondary screen in its own ink.
       const width=Math.min(art.naturalWidth,art.naturalHeight*400/520);
       const height=width*520/400;
-      const x=(art.naturalWidth-width)*(style===1?.97:.5);
+      const x=(art.naturalWidth-width)*.5;
       c.drawImage(art,x,(art.naturalHeight-height)/2,width,height,0,32,400,520);
     }
     box(0,32,400,520,ramp(c,0,32,0,552,[[0,"#050c24eb"],[.26,"#050c2400"],[.49,"#050c2400"],[.77,"#040b20d9"],[1,black]]));
@@ -60,7 +63,7 @@ export function foilStock(set,number){
         box(0,-129,2,i%6?7:16,i%6?"#84c7de":accent);c.restore();
       }
       c.shadowColor=ink;c.shadowBlur=36;
-      c.drawImage(art,105,178,190,155);c.restore();
+      c.drawImage(art,115,170,170,170);c.restore();
     }
     for(let j=0;j<3;j++){
       const x=36+j*15;
@@ -120,7 +123,7 @@ export function foilStock(set,number){
   print();
   const sheet={stock,art,ready:false};
   art.onload=()=>{print();sheet.ready=true};
-  art.src=["/studio/airtime.webp","/afterhours.webp","/studio/roof.webp","/studio/mark.svg"][style];
+  art.src=["/club.svg","/studio/circuit.svg","/club.svg","/studio/mark.svg"][style];
   return sheet;
 }
 

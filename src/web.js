@@ -73,14 +73,13 @@ const dialScript = fs.readFileSync(path.join(__dirname,"dial-client.js"),"utf8")
 const dialSource = "'sha256-"+crypto.createHash("sha256").update(dialScript).digest("base64")+"'";
 
 const club = fs.readFileSync(path.join(__dirname,"../studio/club.svg"));
-const nightScene = fs.readFileSync(path.join(__dirname,"../studio/afterhours.webp"));
 const loginForm = (message, setup=false) => {
   const icon=(path,size=20)=>'<svg aria-hidden="true" viewBox="0 0 24 24" width="'+size+'" height="'+size+'" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>';
   const lock=icon("M7 10V7a5 5 0 0 1 10 0v3M5 10h14v11H5zM12 15v2");
   const wheel=icon("M12 3a9 9 0 1 0 .001 0M12 9a3 3 0 1 0 .001 0M12 3v2M21 12h-2M5 12H3M12 21v-2");
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101011"><link rel="icon" href="/sign.svg"><link rel="preload" as="image" href="/afterhours.webp"><title>Locker · Studio access</title><style>${entryCSS}</style></head>
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101011"><link rel="icon" href="/sign.svg"><title>Locker · Studio access</title><style>${entryCSS}</style></head>
 <body>
-<div class="artwork" aria-hidden="true"><aside><img src="/afterhours.webp" alt="" fetchpriority="high"></aside><canvas></canvas></div>
+<div class="artwork" aria-hidden="true"><aside></aside><canvas></canvas></div>
 <main>
 <div class="mast"><div class="brand">${entryArt}LOCKER</div>
 <div class="sceneControls">
@@ -542,8 +541,6 @@ function startWeb({ password, port, state, persist, store }) {
     if (req.method === "GET" && path === "/sign.svg")
       return send(res,200,entryArt,{"Content-Type":"image/svg+xml","Cache-Control":"public, max-age=86400"});
     if (req.method === "GET" && path === "/club.svg") return send(res,200,club,{"Content-Type":"image/svg+xml","Cache-Control":"public, max-age=3600"});
-    if (req.method === "GET" && path === "/afterhours.webp")
-      return send(res,200,nightScene,{"Content-Type":"image/webp","Cache-Control":"public, max-age=86400"});
     if (req.method === "GET" && path === "/login")
       return send(res, 303, "", { Location: "/" });
     if (req.method === "GET" && ["/", "/studio"].includes(path)) {

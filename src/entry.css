@@ -18,7 +18,6 @@ body {
 }
 .artwork,
 .artwork aside,
-.artwork img,
 .artwork canvas,
 .artwork:after,
 .artwork aside:before,
@@ -34,11 +33,6 @@ body {
   overflow: hidden;
   isolation: isolate;
   background: linear-gradient(115deg, #080f24, #172e61);
-}
-.artwork img {
-  object-fit: cover;
-  object-position: 70% 48%;
-  z-index: -1;
 }
 .artwork aside {
   animation: scenein 1.3s cubic-bezier(0.21, 0.72, 0.3, 1) both;
@@ -604,9 +598,6 @@ time {
     height: max(335px, 54svh);
     position: absolute;
   }
-  .artwork img {
-    object-position: 86% 56%;
-  }
   .artwork:after {
     background: linear-gradient(
       0deg,
@@ -701,7 +692,7 @@ body.still *:before {
 }
 :root{--aqua:#ffeb1a;--frost:#c5c5c4;background:#101011}
 .artwork{background:#101011;height:100%;position:fixed}
-.artwork img{filter:grayscale(1);opacity:.18}
+ .artwork aside{background:repeating-linear-gradient(128deg,#ffffff06 0 2px,transparent 2px 8px),linear-gradient(128deg,transparent 24%,#ffeb1a15 24% 26%,transparent 26% 27%,#ffeb1a0a 27% 35%,transparent 35%)}
 .artwork:after{background:linear-gradient(100deg,#10101077,#101010e8),radial-gradient(#fff1 1px,transparent 1px) 0 0/18px 18px}
 .artwork canvas{opacity:.45}
 main{max-width:1760px;margin:auto;padding:26px 5vw;gap:24px}

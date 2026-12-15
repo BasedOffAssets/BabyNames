@@ -1,4 +1,4 @@
-import {packaging,daybook,atelierCSS} from "./atelier";
+import {daybook,atelierCSS} from "./atelier";
 import {museumCSS} from "./museum";
 import {reverseFace,jacket,folioCSS} from "./folio";
 import {plate} from "./lustre";
@@ -19,10 +19,9 @@ const covers=["Graphite","Lagoon","Bordeaux","Champagne"];
 const mats=["Carbon","Walnut","Glacier","Velvet"];
 const skins=["Classic","Ice","Sunset","Aurora"];
 const tints=["#c7f565","#72ddff","#ff948e","#ebbaff"];
-const navNames={shelf:"Packs",boxes:"Boxes",series:"Series",binder:"Binder",desk:"Desk",awards:"Awards",lab:"Lab"};
+const navNames={shelf:"Packs",series:"Series",binder:"Binder",desk:"Desk",awards:"Awards",lab:"Lab"};
 
 export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,options,changePage,openPack,stockFor,wear,close,render,readState}){
- const boxes=packaging(action,opened,render,changePage);
  const key=storageKey+".room";
  let data={},persist=true;
  try{data=JSON.parse(localStorage.getItem(key)||"{}")||{}}catch{persist=false}
@@ -152,13 +151,24 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
  }
  function desk(set){
    const [name,,, ,ids]=sets[set];
-   return '<main class="room workbench" style="'+accent(set)+'"><div class="roomTools">'+action("packPrev","←",'aria-label="Previous pack"')+'<b>'+groups[groupOf[set]][0]+' / '+name+'</b>'+action("packNext","→",'aria-label="Next pack"')+'</div>'+
-    '<div class="mat mat'+get("mat")+'">'+(deck?'<div class="spread">'+ids.map((_,j)=>tile(set*10+j,j,true)).join("")+'</div>':'<canvas class="table" aria-label="Drag to rotate the pack"></canvas><div class="deskFallback" hidden>'+emblem(set)+'</div>')+'</div>'+
-    '<div class="roomTools">'+action("mat","Playmat")+(deck?action("packView","Pack view")+action("nav:binder","Binder"):action("rotate","Turn over")+action("manual",manual?"Manual pull":"Auto pull",'aria-pressed="'+manual+'"')+action("open",opened.has(set)?"Replay":"Open",'class="primary"'))+
-    '</div><div class="roomTools">'+action("contents","View contents")+(opened.has(set)&&!deck?action("spread","Spread cards"):"")+'</div><p>'+ (deck?"Drag a card to the binder tray or tap to inspect.":"Drag to turn the pack · Opening adds all 10 prints to your binder.")+'</p>'+(deck?'<div class="tray">↓ Binder tray · Drop here to pin at the front</div>':'')+daybook(set,opened,stars,action)+'</main>';
+   const surface=deck
+     ? '<div class="spread">'+ids.map((_,j)=>tile(set*10+j,j,true)).join("")+'</div>'
+     : '<canvas class="table" aria-label="Drag to rotate the pack"></canvas><div class="deskFallback" hidden>'+emblem(set)+'</div>';
+   const controls=deck
+     ? action("packView","Pack view",'class="primary"')+action("nav:binder","Binder")+'<div class="tray">Drop a card here to pin it</div>'
+     : action("open",opened.has(set)?"Replay pack":"Open pack · 10 prints",'class="primary"')+
+       action("rotate","Turn over")+action("manual",manual?"Manual pull":"Auto pull",'aria-pressed="'+manual+'"')+
+       (opened.has(set)?action("spread","Spread cards"):"");
+   return `<main class="room workbench" style="${accent(set)}">
+     <div class="rack"><div class="roomTools">
+       ${action("packPrev","←",'aria-label="Previous pack"')}<b>${groups[groupOf[set]][0]} / ${name}</b>${action("packNext","→",'aria-label="Next pack"')}
+     </div><div class="mat mat${get("mat")}">${surface}</div></div>
+     <div class="station"><small>Collector’s desk　/　${String(set+1).padStart(2,"0")}</small>
+       <div class="tools">${controls}${action("contents","View contents")}${action("mat","Playmat")}</div>
+       ${daybook(set,opened,action)}
+     </div></main>`;
  }
  function pane(name,set){
-   if(name==="boxes")return boxes.view();
    if(name==="lab")return studio.pane();
    
    if(name==="series")return series();
@@ -319,8 +329,7 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
    const {page:name,set}=readState();
    const [act,arg]=b.dataset.room.split(":"),v=Number(arg);
    if(hideClick){hideClick=false;return true}
-   if(act==="benchPack")deck=false;
-   if(boxes.handle(act,v))return true;
+   if(act==="benchPack"){deck=false;changePage("desk",v);return true}
    if(["read","end","resume"].includes(act)){unseal(act);return true}
    if(["turnCover","front","backCover"].includes(act)){
      cover=act==="front"||act==="turnCover"&&cover==="back"?"front":"back";render();return true;

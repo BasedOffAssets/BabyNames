@@ -1,4 +1,5 @@
 "use client"
+import {createPortal} from "react-dom"
 import dynamic from "next/dynamic"
 import {useState,useEffect} from "react"
 import skins from "./skins"
@@ -7,14 +8,16 @@ const sleep=n=>new Promise(r=>setTimeout(r,n))
 export default function Proof(){
  const [status,out]=useState("loading"),[sample,set]=useState(false)
  useEffect(()=>{if(location.search)set(true);else out("testing")},[])
+ const [root,mount]=useState(null)
  async function check(e){
  const frame=e.target,w=frame.contentWindow,d=w.document,issues={},counts={}
+ mount(d.body)
  for(let i=0;i<100&&!d.querySelector(".lead7");i++)await sleep(120)
  if(!d.querySelector(".lead7"))return out(d.body.innerText.slice(0,250)||"no app")
  await d.fonts.ready
  let n=0
  for(const tab of ["home","wardrobe","studio","vault","collection"]){
- w.location.hash=tab;await sleep(500)
+ location.hash=tab;await sleep(500)
  for(const size of [360,390,768,1280,1680]){
  frame.width=size;frame.style.width=size+"px"
  for(const theme of ["original","orbit","mint","heat","flash"]){
@@ -37,5 +40,5 @@ export default function Proof(){
  }
  }
  }
- return sample?<><style>{skins+" *{animation:none!important;transition:none!important}"}</style><Locker/></>:<><pre style={{whiteSpace:"pre-wrap"}}>{status}</pre>{status!=="loading"&&<iframe title="sample" src="/proof?sample=1" height="850" width="1280" style={{maxWidth:"none",border:0}} onLoad={check}/>}</>
+ return sample?<><style>{skins+" *{animation:none!important;transition:none!important}"}</style><Locker/></>:<><pre style={{whiteSpace:"pre-wrap"}}>{status}</pre>{status!=="loading"&&<iframe title="sample" height="850" width="1280" style={{maxWidth:"none",border:0}} onLoad={check}/>} {root&&createPortal(<><style>{skins+" *{animation:none!important;transition:none!important;box-sizing:border-box}body{margin:0}"}</style><Locker/></>,root)}</>
 }

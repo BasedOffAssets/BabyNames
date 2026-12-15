@@ -2,6 +2,7 @@ import type { Fit } from "./model";
 export const pieces = [
   "hat",
   "glasses",
+  "bag",
   "outfit",
   "top",
   "outerwear",
@@ -26,7 +27,7 @@ export function fromFit(v: Fit, date?: string): Piece[] {
       !valid(id) ||
       (v.outfit > 0 &&
         v.clothing_type !== 1 &&
-        !["hat", "glasses", "outfit"].includes(key)) ||
+        !["hat", "glasses", "bag", "outfit"].includes(key)) ||
       (key === "outfit" && v.clothing_type === 1)
     )
       continue;

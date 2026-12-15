@@ -2340,3 +2340,10 @@ html:has(.stage.expanded),html:has(dialog[open]){overflow:hidden}
 .zones7{display:flex;align-items:center;justify-content:space-between;color:#bbb;font-size:12px;gap:5px;margin:8px 0}
 .zones7 button{color:#ffec24;min-height:38px}
 @media(max-width:420px){.zones7{font-size:11px}.work7 .undo7 small{font-size:9px}.actions7 .mini7{margin-left:auto}}
+
+.bagPicker {display:grid;gap:12px;margin:12px 0;padding:14px;border-radius:18px;background:var(--card)}
+.bagPicker .row,.bagPicker form {display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.bagPicker input {flex:1;min-width:90px;width:110px;font-size:16px;background:#101011;border:1px solid #ffffff38;border-radius:14px;padding:10px 12px}
+.bagPicker p {font-size:13px;color:#c4c4cb;line-height:1.5}
+.bagPicker button,.bagPicker input {min-height:44px}
+.crop.bag .art {height:160%;top:-28%}

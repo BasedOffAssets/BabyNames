@@ -109,6 +109,7 @@ import {
   parts,
   catalog,
   names,
+  bagIds,
   slots,
   title,
   label,
@@ -344,7 +345,7 @@ export default function Locker() {
       Object.fromEntries(
         Object.entries(catalog).map(([k, a]) => [
           k,
-          [
+          k === "bag" ? bagIds(s) : [
             ...new Set([
               ...(s.extra[k] || []),
               ...a,
@@ -352,7 +353,7 @@ export default function Locker() {
           ],
         ]),
       ) as typeof catalog,
-    [s.extra],
+    [s.extra, s.saved, s.cards, s.folders, s.recent, s.stars, v.bag],
   );
   const peek = usePeek(
     v,
@@ -1292,7 +1293,7 @@ export default function Locker() {
               ? "Tap a heart on an item to save it here."
               : filter === "Folders"
                 ? "Select a folder and add pieces from the catalogue."
-                : "No matching items."}
+                : cat === "bag" && !all.bag.length && !vault ? "No bags saved yet." : "No matching items."}
           </p>
         )}
         {ids.length > limit && (
@@ -1400,6 +1401,29 @@ export default function Locker() {
                   {zoom > 1.1 ? "Full look" : "Focus layer"}
                 </button>
               </div>
+              {cat === "bag" && (
+                <section className="bagPicker">
+                  <div className="row">
+                    <strong>{v.bag > 0 ? "Bag #" + v.bag : "No bag equipped"}</strong>
+                    {v.bag > 0 && <button className="round" disabled={locks.includes("bag")}
+                      onClick={() => choose("bag", -1)}>Remove bag <X /></button>}
+                  </div>
+                  <form onSubmit={e => {
+                    e.preventDefault();
+                    const id = Number(new FormData(e.currentTarget).get("bag"));
+                    if (!Number.isSafeInteger(id) || id < 1 || id > 2147483647) return;
+                    choose("bag", id);
+                    Q(""); L(12); selectColour("Any colour");
+                    e.currentTarget.reset();
+                  }}>
+                    <input name="bag" aria-label="Bag ID" placeholder="Bag ID" type="number"
+                      inputMode="numeric" min="1" max="2147483647" required disabled={locks.includes("bag")} />
+                    <button className="round" disabled={locks.includes("bag")}>Try on</button>
+                  </form>
+                  <p>{locks.includes("bag") ? "Unlock this layer below to change your bag." :
+                    "Bags from worn and saved looks appear here. Try a known ID to preview it, then tap the heart to keep it."}</p>
+                </section>
+              )}
               {cat === "top" && v.outerwear >= 0 && (
                 <button
                   className="peek"
@@ -1523,7 +1547,7 @@ export default function Locker() {
               aria-label="Layer ID"
               type="number"
               min="-1"
-              max="16777215"
+              max={field === "bag" ? 2147483647 : 16777215}
               required
               defaultValue={v[field] ?? ""}
               placeholder="Item ID"

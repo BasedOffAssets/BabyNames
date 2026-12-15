@@ -7,7 +7,7 @@ const path = require("node:path");
 const bundle = esbuild.buildSync({
   stdin: {
     contents:
-      'export * from "./daily";export * from "./model";export * from "./sync";export {delta} from "./account"',
+      'export {fromFit} from "./closet";export * from "./daily";export * from "./model";export * from "./sync";export {delta} from "./account"',
     resolveDir: path.resolve(__dirname, "../studio"),
   },
   platform: "node",
@@ -128,4 +128,19 @@ test("Backups stay with the matching style and raw catalogue dumps are ignored",
   assert.deepEqual(importData(data, store).stars, ["top:61"]);
   assert.throws(() => importData({...data, style:"2-5"},store), /Different avatar/);
   assert.throws(() => importData({rows:[{category:"top",id:123}]}, store), /No compatible/);
+});
+
+test("Bags appear once, work over full outfits and respect layer locks", () => {
+  const {bagIds, change, fromFit, src} = api.exports;
+  const fit = {outfit:123, clothing_type:3, bag:45};
+  const saved = [{v:fit}];
+  assert.deepEqual(bagIds({...store, saved, extra:{bag:[45,-1,12]}, stars:["bag:30"]}),[45,12,30]);
+  assert.ok(fromFit(fit).some(row => row.key === "bag" && row.id === 45));
+  assert.equal(change(fit,"bag",12,["bag"]),fit);
+  const next = change(fit,"bag",12);
+  assert.equal(next.outfit,123);
+  assert.equal(new URL(src(next)).searchParams.get("bag"),"12");
+  const removed = change(next,"bag",-1);
+  assert.equal(removed.bag,-1);
+  assert.equal(new URL(src(removed)).searchParams.has("bag"),false);
 });

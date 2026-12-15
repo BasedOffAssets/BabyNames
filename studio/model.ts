@@ -31,6 +31,7 @@ export const presets: Look[] = looks.map((l) => ({
 export const names: Record<string, string> = {
   hat: "Hats",
   top: "Shirts",
+  bag: "Bags",
   outerwear: "Jackets",
   bottom: "Bottoms",
   footwear: "Shoes",
@@ -101,7 +102,7 @@ export const slots = [
 export const title = (key: string) =>
   names[key] || key.replaceAll("_", " ").replace(/^./, (t) => t.toUpperCase());
 export const label = (k: string, id: number) =>
-  id === -1 ? "None" : refs[k]?.[id] || title(k) + " #" + id;
+  id === -1 ? "None" : refs[k]?.[id] || (k === "bag" ? "Bag" : title(k)) + " #" + id;
 export const hex = (n: number) =>
   "#" + (n & 0xffffff).toString(16).padStart(6, "0");
 export const tag = (k: string, id: number) => k + ":" + id;
@@ -113,7 +114,7 @@ export function clean(v: unknown): Fit {
       slots.includes(k) &&
       Number.isSafeInteger(n) &&
       n >= -1 &&
-      n <= Math.max(16777215, ...(catalog[k] || [])),
+      n <= (k === "bag" ? 2147483647 : Math.max(16777215, ...(catalog[k] || []))),
   );
   if (!rows.length) throw Error("No supported items");
   return Object.fromEntries(rows);
@@ -130,7 +131,7 @@ export function dna(v: Fit) {
 }
 export function src(v: Fit, r = 0) {
   const ids = { ...v };
-  for (const k of ["outerwear", "sock", "outfit"])
+  for (const k of ["outerwear", "sock", "outfit", "bag"])
     if (ids[k] === -1) delete ids[k];
   return (
     "https://preview.bitmoji.com/avatar-builder-v3/preview/body?scale=1&gender=" +
@@ -218,6 +219,15 @@ export type Store = {
   locks: string[];
   sound: boolean;
 };
+export function bagIds(s: Store) {
+  const ids = [
+    s.v.bag, live.current.bag, ...(s.extra.bag || []), ...catalog.bag,
+    ...[...s.saved, ...s.cards, ...(live.history || [])].map(l => l.v.bag),
+    ...[...s.stars, ...s.recent, ...Object.values(s.folders).flat()]
+      .filter(t => /^bag:\d+$/.test(t)).map(t => Number(t.slice(4))),
+  ];
+  return [...new Set(ids.filter(id => Number.isSafeInteger(id) && id > 0 && id <= 2147483647))];
+}
 export const initial: Store = {
   v: live.current,
   stars: [],

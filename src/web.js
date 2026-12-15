@@ -30,7 +30,7 @@ const previewUrl = ({ gender, style, option_ids }) => {
   const ids = Object.entries(option_ids).filter(
     ([k, v]) =>
       Number.isInteger(v) &&
-      !(v === -1 && ["outfit", "outerwear", "sock"].includes(k)),
+      !(v === -1 && ["outfit", "outerwear", "sock", "bag"].includes(k)),
   );
   return `${PREVIEW}/avatar-builder-v3/preview/body?${new URLSearchParams([["scale", 2], ["gender", gender], ["style", style], ["rotation", 0], ...ids])}`;
 };

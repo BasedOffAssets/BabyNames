@@ -1,4 +1,5 @@
 "use client";
+import {Health,WindowTile,useQuality,qualityCss} from "./quality";
 import { useDiscovery, DiscoveryPanel } from "./discovery-panel";
 import { avatarPrints } from "./avatar-prints";
 import { openEditions } from "./editions";
@@ -136,6 +137,7 @@ function Dialog({
   children: ReactNode;
   close: () => void;
 }) {
+  const slideY=useRef<number|null>(null);
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current!;
@@ -150,7 +152,7 @@ function Dialog({
         if (e.target === ref.current) close();
       }}
     >
-      <div className="sheet">
+      <div className="sheet" onTouchStart={e=>{slideY.current=e.touches.length===1&&e.currentTarget.scrollTop===0&&e.touches[0].clientY-e.currentTarget.getBoundingClientRect().top<55?e.touches[0].clientY:null}} onTouchEnd={e=>{if(slideY.current!==null&&e.changedTouches[0].clientY-slideY.current>100)close();slideY.current=null}}>
         <button className="circle close" aria-label="Close" onClick={close}>
           <X />
         </button>
@@ -192,6 +194,22 @@ export default function Locker() {
   const timer = useRef<any>(0),
     audio = useRef<AudioContext | null>(null),
     file = useRef<HTMLInputElement>(null);
+  const quality=useQuality(page);
+  const recoveryKey="locker.recovery.2." + "preview";
+  const [trash,bin]=useState<{when:number;fit?:Look;item?:string}[]>([]);
+  const tap=useRef({id:"",time:0});
+  useEffect(()=>{try{const saved=JSON.parse(localStorage.getItem(recoveryKey)||"[]");if(Array.isArray(saved))bin(saved.filter(r=>r?.when>Date.now()-604800000))}catch{}},[recoveryKey]);
+  function keep(row:{fit?:Look;item?:string}){
+   const copy=[{...row,when:Date.now()},...trash].filter(r=>r.when>Date.now()-604800000).slice(0,60);
+   bin(copy);try{localStorage.setItem(recoveryKey,JSON.stringify(copy))}catch{toast("Recovery is only available in this session")}
+  }
+  async function recover(l:Look){
+   if(s.saved.some(a=>canon(a.v)===canon(l.v)))return toast("Already saved");
+   try{
+    const id=undefined;
+    set(o=>({...o,saved:[{...l,id},...o.saved]}));toast("Fit restored")
+   }catch{toast("Restore failed. Your recovery copy is still available.")}
+  }
   const v = s.v,
     locks = s.locks,
     hero = presets[drop],
@@ -222,6 +240,7 @@ export default function Locker() {
     timer.current = setTimeout(() => T(""), 3300);
   }
   function go(p: string) {
+    if(p==="Vault"&&page!=="Vault")F("All");
     location.hash = p.toLowerCase();
     P(p);
     Q("");
@@ -340,12 +359,13 @@ export default function Locker() {
     next({
       locks: locks.includes(k) ? locks.filter((a) => a !== k) : [...locks, k],
     });
-  const star = (id: string) =>
+  const star = (id: string) => {
+    if(s.stars.includes(id))keep({item:id});
     next({
       stars: s.stars.includes(id)
         ? s.stars.filter((t) => t !== id)
         : [id, ...s.stars],
-    });
+    });};
   function save(card = false) {
     const field = card ? "cards" : "saved";
     if (
@@ -600,6 +620,7 @@ export default function Locker() {
     });
     return (
       <>
+        <div className="quality-controls">{quality.controls}<button onClick={()=>{F("All");Q("");G("");L(12);hide([]);}}>Reset filters</button></div>
         <div className="row small">
           <span>{ids.length} items</span>
           {!vault ? (
@@ -644,7 +665,7 @@ export default function Locker() {
               tone = k.includes("_tone"),
               on = group && group.includes(t);
             return (
-              <div className={"tile " + (active ? "on" : "")} key={t}>
+              <WindowTile selected={active} key={t}>
                 <button
                   className="pick"
                   draggable={!vault}
@@ -652,6 +673,11 @@ export default function Locker() {
                     e.dataTransfer.setData("application/x-locker", t)
                   }
                   onClick={() => {
+                    if(!vault){
+                      const now=performance.now();
+                      if(tap.current.id===t&&now-tap.current.time<320){tap.current.time=0;star(t);return}
+                      tap.current={id:t,time:now}
+                    }
                     choose(k, id);
                     if (vault) go("Wardrobe");
                   }}
@@ -709,7 +735,7 @@ export default function Locker() {
                     {folder}
                   </button>
                 )}
-              </div>
+              </WindowTile>
             );
           })}
         </div>
@@ -719,7 +745,7 @@ export default function Locker() {
               ? "Tap a heart on an item to save it here."
               : filter === "Folders"
                 ? "Select a folder and add pieces from the catalogue."
-                : "No matching items."}
+                : filter==="Discoveries"?"No discoveries match yet. Start Discovery or reset filters.":"No matching items."}
           </p>
         )}
         {ids.length > limit && (
@@ -986,7 +1012,7 @@ export default function Locker() {
                   aria-label="Remove saved fit"
                   onClick={() => {
                     if (confirm("Remove this saved fit from this browser?"))
-                      next({ saved: s.saved.filter((a) => a !== l) });
+                      {keep({fit:l});next({ saved: s.saved.filter((a) => a !== l) });}
                   }}
                 >
                   <Trash2 />
@@ -1048,6 +1074,8 @@ export default function Locker() {
           </button>
         </div>
         <div className="tools">
+          <button onClick={()=>quality.shortcut==="Packs"?packs():go(quality.shortcut)}>★ {quality.shortcut}</button>
+          <button onClick={()=>{go("Vault");F("All");requestAnimationFrame(()=>{const input=document.querySelector<HTMLInputElement>(".vault-search input,main input[type=search],main input[placeholder*=Search]");input?.focus()})}}>Search</button>
           <button onClick={() => packs()}><PackageOpen /> Packs</button>
         </div>
         <div className="billboards">
@@ -1491,11 +1519,17 @@ export default function Locker() {
         bad.push(t);
       }
     }
-    hide(bad);
+    const failed:string[]=[];
+    await Promise.all(bad.map(async t=>{
+      const [k,n]=t.split(":");
+      try{const retry=new Image();retry.src=src(change(v,k,+n));await retry.decode()}catch{failed.push(t)}
+    }));
+    bad.splice(0,bad.length,...failed);
+    hide([]);
     I(false);
     toast(
       bad.length
-        ? bad.length + " unavailable previews hidden for this visit."
+        ? bad.length + " previews still unavailable. Items kept."
         : "No unavailable previews found.",
     );
   }
@@ -1718,7 +1752,13 @@ export default function Locker() {
       default:
         return (
           <>
-            <h2>Locker 2.0</h2>
+            <h2>Locker settings</h2>
+            {quality.preferences}
+            <Health status={"Preview · device only"} styleID={"preview"} reset={()=>{hide([]);discovery.repair();toast("Index checked")}}/>
+            <details className="rescue"><summary>Recovery · last 7 days ({trash.length})</summary>
+             {!trash.length&&<p>Removed fits and favourites appear here on this device.</p>}
+             <div className="tools">{trash.map((r,i)=>r.fit?<button key={i} onClick={()=>recover(r.fit!)}>Restore {r.fit.name}</button>:r.item?<button key={i} disabled={s.stars.includes(r.item)} onClick={()=>star(r.item!)}>Restore ♥ {r.item}</button>:null)}</div>
+            </details>
             <p>Preview workspace · Style 5</p>
             <p>
               Changes stay in this browser. Previews send cosmetic IDs to
@@ -1802,6 +1842,8 @@ export default function Locker() {
   }
   return (
     <MotionConfig reducedMotion="user">
+      <style>{qualityCss}</style>
+      {page!=="Vault"&&["running","paused"].includes(discovery.phase)&&<button className="scan-track" onClick={()=>go("Vault")}>Discovery · {discovery.phase} {discovery.stats.checked}/{discovery.stats.total}</button>}
       <header>
         <div className="wrap mast">
           <button className="brand" onClick={() => go("Home")}>
@@ -1815,7 +1857,7 @@ export default function Locker() {
                 <button
                   key={n}
                   aria-current={page === n ? "page" : undefined}
-                  onClick={() => go(n)}
+                  onClick={() => quality.navigate(n,go)}
                 >
                   <Icon />
                   {n}

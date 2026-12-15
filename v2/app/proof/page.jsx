@@ -40,5 +40,5 @@ export default function Proof(){
  }
  }
  }
- return sample?<><style>{skins+" *{animation:none!important;transition:none!important}"}</style><Locker/></>:<><pre style={{whiteSpace:"pre-wrap"}}>{status}</pre>{status!=="loading"&&<iframe title="sample" height="850" width="1280" style={{maxWidth:"none",border:0}} onLoad={check}/>} {root&&createPortal(<><style>{skins+" *{animation:none!important;transition:none!important;box-sizing:border-box}body{margin:0}"}</style><Locker/></>,root)}</>
+ return sample?<><style>{skins+" *{animation:none!important;transition:none!important}"}</style><Locker/></>:<><pre style={{whiteSpace:"pre-wrap"}}>{status}</pre>{status!=="loading"&&<iframe title="sample" height="850" width="1280" style={{maxWidth:"none",border:0}} ref={el=>{if(el&&!el.dataset.ran){el.dataset.ran="1";setTimeout(()=>check({target:el}),100)}}}/>} {root&&createPortal(<><style>{skins+" *{animation:none!important;transition:none!important;box-sizing:border-box}body{margin:0}"}</style><Locker/></>,root)}</>
 }

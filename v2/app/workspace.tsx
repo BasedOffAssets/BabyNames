@@ -79,19 +79,28 @@ export function Space({hub:h,page,s,next,all,scan,go,packs,choose,restore,openSa
  const [q,query]=useState(""),[limit,more]=useState(24),[left,first]=useState(""),[right,second]=useState(""),[selected,select]=useState<string[]>([]);
  const [paint,tint]=useState("#5588cc"),[cat,category]=useState("hat"),[matches,rank]=useState<string[]>([]),[busy,working]=useState(false),[info,notify]=useState("");
  const [crop,cut]=useState([0,0,1,1]),[shot,photo]=useState(""),[cfg,adjust]=useState({title:"LOCKER",x:50,y:55,scale:94,color:"#7356ab"}),[rot,turn]=useState(0);
+ const [offsetForNext,advance]=useState(0);
  const [folder,group]=useState(""),[wipe,slide]=useState(50),[timeline,point]=useState(0);
  const ref=useRef<HTMLImageElement>(null),focal=useRef<HTMLImageElement>(null),token=useRef(0),start=useRef([0,0]);
  const keys=Object.keys(names).filter(k=>all[k]?.length);
  const items=(k:string):string[]=>(all[k]||[]).filter((id:number)=>id>=0).map((id:number)=>k+":"+id);
  const url=(t:string)=>{if(!t)return src(s.v);const [k,n]=t.split(":");return src(change(s.v,k,+n))};
+ useEffect(()=>{
+  const route=()=>{if(location.hash==="#whats-new")show("What's new");else show((before:string)=>before==="What's new"?"":before)};
+  route();window.addEventListener("hashchange",route);return ()=>window.removeEventListener("hashchange",route)
+ },[]);
+ function leaveNews(){
+  if(location.hash==="#whats-new")history.replaceState(history.state,"",location.pathname+location.search+"#"+page.toLowerCase())
+ }
  function open(name:string){
-  query("");more(24);notify("");rank([]);select([]);token.current++;working(false);
+  if(name==="What's new")location.hash="whats-new";else leaveNews();
+  query("");more(24);advance(0);notify("");rank([]);select([]);token.current++;working(false);
   if(["Packs","Binder","Awards","Grading"].includes(name)){show("");packs(name==="Binder",name);return}
   if(pages.includes(name)||name==="Scan"){show("");go(name==="Scan"?"Vault":name);return}
   if(name==="Save fit"){show("");openSave();return}
   show(name);
  }
- useEffect(()=>{query("");more(24);notify("");rank([]);working(false);token.current++;
+ useEffect(()=>{query("");more(24);advance(0);notify("");rank([]);working(false);token.current++;
   if(screen==="Inspect"&&piece){
    const el=focal.current,o=h.origin.current;
    if(el&&o&&h.pace&& !matchMedia("(prefers-reduced-motion: reduce)").matches)requestAnimationFrame(()=>{
@@ -101,7 +110,7 @@ export function Space({hub:h,page,s,next,all,scan,go,packs,choose,restore,openSa
   }
  },[screen,piece]);
  
- const keydown=(t:string)=>{if(q.trim())patch({history:[q.trim(),...p.history.filter((v:string)=>v!==q.trim())].slice(0,12)});inspect(t)};
+ const keydown=(t:string)=>{h.origin.current=document.activeElement?.getBoundingClientRect()||null;if(q.trim())patch({history:[q.trim(),...p.history.filter((v:string)=>v!==q.trim())].slice(0,12)});inspect(t,document.activeElement||undefined)};
  function rows(list:string[],onClick?:(t:string)=>void){
   const results=list.filter(t=>!q||(t+" "+caption(t)).toLowerCase().includes(q.toLowerCase().replace("#","")));
   return <><div className="lx-grid">{results.slice(0,limit||24).map(t=><button key={t} aria-pressed={selected.includes(t)} onClick={e=>onClick?onClick(t):inspect(t,e.currentTarget)}><img loading="lazy" alt="" src={url(t)}/><span>{caption(t)}</span></button>)}</div>{!results.length&&<p>No pieces to show here yet.</p>}{results.length>(limit||24)&&<button onClick={()=>more(limit+24)}>Next 24</button>}</>
@@ -129,11 +138,11 @@ export function Space({hub:h,page,s,next,all,scan,go,packs,choose,restore,openSa
    if(seq!==token.current)return;
    rank(scores.sort((a,b)=>a.score-b.score).slice(0,6).map(x=>x.t));
    notify(scores.length?"Compared "+scores.length+" previews · Approximate visual matches, not verified IDs.":"No readable previews. Try another category or a clearer screenshot.");
-   more(offset+18<pool.length?offset+18:0)
+   advance(offset+18<pool.length?offset+18:0)
   }catch{notify("This image could not be read. Try another source.")}
   finally{if(seq===token.current)working(false)}
  }
- const test=(kind:string)=><><div className="lx-row"><button disabled={busy||kind==="Lens"&&!shot} onClick={()=>find(kind)}>Find matches</button>{info&&limit>0&&!busy&&<button onClick={()=>find(kind,limit)}>Compare next 18</button>}</div>{matches.length>0&&rows(matches)}</>;
+ const test=(kind:string)=><><div className="lx-row"><button disabled={busy||kind==="Lens"&&!shot} onClick={()=>find(kind)}>Find matches</button>{info&&offsetForNext>0&&!busy&&<button onClick={()=>find(kind,offsetForNext)}>Compare next 18</button>}</div>{matches.length>0&&rows(matches)}</>;
  const bookmark=(t:string)=><button onClick={()=>patch({wish:p.wish.includes(t)?p.wish.filter((x:string)=>x!==t):[t,...p.wish]})}>{p.wish.includes(t)?"★ Wanted":"☆ Add to Wanted"}</button>;
  const labelPage=(x:string)=>x==="Vault"?"Discover":x;
  const buttons=(list:string[])=><div className="lx-row">{list.filter(x=>p.lens||x!=="Lens").map(n=><button className={n==="Favourites"?"fav-link":""} key={n} onClick={()=>open(n)}>{labelPage(n)}</button>)}</div>;
@@ -149,6 +158,12 @@ export function Space({hub:h,page,s,next,all,scan,go,packs,choose,restore,openSa
    if(scan.phase==="done"&&running.current){
     running.current=false;patch({notice:"Discovery finished · "+scan.stats.count+" new · "+scan.history[0]?.date});
     if(p.enabled)cue("notice",0,s.sound,p.buzz,p.tone,"");
+    if(p.alerts&&document.hidden&&"Notification" in window&&Notification.permission==="granted"){
+     const body="Scan finished · "+scan.stats.count+" new items";
+     const fallback=()=>{try{new Notification("Locker",{body,tag:"locker-scan"})}catch{}};
+     if("serviceWorker" in navigator)navigator.serviceWorker.getRegistration().then(r=>r?r.showNotification("Locker",{body,tag:"locker-scan"}):fallback()).catch(fallback);
+     else fallback();
+    }
    }
  },[scan.phase]);
  function content(){
@@ -183,11 +198,17 @@ export function Space({hub:h,page,s,next,all,scan,go,packs,choose,restore,openSa
     {past?<><label>Scan {timeline+1}<input type="range" min="0" max={scan.history.length-1} value={timeline} onChange={e=>point(+e.target.value)}/></label><h3>{past.date}</h3><p>{past.unique} unique · {past.count} new</p></>:<p>Run Discovery to begin your timeline.</p>}{past?.sample&&<h3>From this scan · up to 24 items</h3>}{rows(past?.sample||recent)}</>;
    case "Profile":return <><div className="lx-profile" style={{backgroundColor:p.colour}}>{p.banner}</div><input aria-label="Banner title" maxLength={22} value={p.banner} onChange={e=>patch({banner:e.target.value})}/><input aria-label="Banner colour" type="color" value={p.colour} onChange={e=>patch({colour:e.target.value})}/>{notes("Collection")}</>;
    case "Diagnostics":return <><p>{h.fps} FPS at startup · {h.errors.length} events this session</p>{h.errors.map((e:string,i:number)=><p key={i}>{e}</p>)}<button onClick={()=>navigator.clipboard.writeText([h.fps+" FPS",...h.errors].join("\n")).then(()=>notify("Copied locally")).catch(()=>notify("Clipboard unavailable"))}>Copy report</button></>;
-   case "What's new":return <><h3>06 / Make it yours</h3><p>Inspect a piece with ↗. Compare two previews, pin a wish, or build a cover. Swipe two fingers across the wardrobe controls for undo or redo.</p><p>In Collection, choose Grading to light, tilt and seal a card. Your notes, wishes and appearance settings stay in this browser.</p>{buttons(["Motion","Grading","Profile","Commands"])}</>;
+   case "What's new":return <><h3>Grading Studio</h3><p>Choose from 11 finishes, move the inspection light and seal your favourite cards. In the binder, switch between four, six and nine pockets.</p><h3>Discover</h3><p>Search by dominant colour or compare a screenshot against known pieces in Lens. Your discovery timeline keeps samples from recent scans.</p><h3>Make it yours</h3><p>Inspect a piece with ↗. Compare two previews, pin a wish, or build a cover. Swipe two fingers across the wardrobe controls for undo or redo.</p><p>In Collection, choose Grading to light, tilt and seal a card. Your notes, wishes and appearance settings stay in this browser.</p>{buttons(["Motion","Grading","Profile","Commands"])}</>;
    case "Motion":return <><div className="lx-row">{presets.map((name,i)=><button key={name} aria-pressed={p.mode===i} onClick={()=>patch({mode:i})}>{name}</button>)}</div>
    <label>Speed · {p.speed}×<input type="range" min=".6" max="2" step=".1" value={p.speed} onChange={e=>patch({speed:+e.target.value})}/></label>
    <div className="lx-row"><button aria-pressed={s.sound} onClick={()=>next({sound:!s.sound})}>Sound {s.sound?"on":"off"}</button><button aria-pressed={p.buzz} onClick={()=>{patch({buzz:!p.buzz});if(!p.buzz)navigator.vibrate?.(15)}}>Vibration {p.buzz?"on":"off"}</button></div>
-   <label>Notification tone<select value={p.tone} onChange={e=>patch({tone:+e.target.value})}><option value="0">Low</option><option value="1">Bell</option><option value="2">Bright</option></select></label>
+   <button aria-pressed={!!p.alerts} onClick={async()=>{
+     if(p.alerts){patch({alerts:false});return}
+     if(!("Notification" in window))return notify("Browser alerts unavailable. Results stay in Locker.");
+     try{if(await Notification.requestPermission()==="granted")patch({alerts:true});else notify("Notifications are off in browser settings.")}catch{notify("Alerts unavailable here.")}
+    }}>Background scan alerts · {p.alerts?"On":"Off"}</button>
+    <p>Keep this tab open while a scan runs. Results stay visible in Locker until dismissed.</p>
+    <label>Notification tone<select value={p.tone} onChange={e=>patch({tone:+e.target.value})}><option value="0">Low</option><option value="1">Bell</option><option value="2">Bright</option></select></label>
    <div className="lx-row"><button aria-pressed={p.hand} onClick={()=>patch({hand:!p.hand})}>One-handed mode</button><button aria-pressed={p.lens} onClick={()=>patch({lens:!p.lens})}>Experimental Lens</button>
    <button onClick={()=>{patch({enabled:!p.enabled});show("")}}>{p.enabled?"Use classic interface":"Use Locker 6"}</button></div></>;
   }
@@ -201,6 +222,6 @@ export function Space({hub:h,page,s,next,all,scan,go,packs,choose,restore,openSa
  {page==="Home"&&recent.length>0&&<details><summary>Recently discovered · {recent.length}</summary>{rows(recent.slice(0,3))}</details>}
  </div>
  <div className="lx-float">{page==="Wardrobe"&&p.hand&&<><button onClick={()=>travel(true)}>Undo</button><button onClick={()=>travel(false)}>Redo</button></>}<button onClick={()=>open(fab[page]||"Commands")}>{fab[page]||"Commands"} ↗</button></div></>}
- {screen&&<Sheet full={screen==="Inspect"} close={()=>show("")}><h2>{screen}</h2>{!h.persist&&<p>Storage full · Changes are temporary</p>}<div role="status">{info}</div>{content()}<div className="lx-row">{screen!=="Commands"&&<button onClick={()=>open("Commands")}>All tools</button>}<button onClick={()=>open("Motion")}>Motion & interface</button></div></Sheet>}
+ {screen&&<Sheet full={screen==="Inspect"} close={()=>{leaveNews();show("")}}><h2>{screen}</h2>{!h.persist&&<p>Storage full · Changes are temporary</p>}<div role="status">{info}</div>{content()}<div className="lx-row">{screen!=="Commands"&&<button onClick={()=>open("Commands")}>All tools</button>}<button onClick={()=>open("Motion")}>Motion & interface</button></div></Sheet>}
  </>
 }

@@ -164,6 +164,10 @@ header{padding-top:max(8px,env(safe-area-inset-top))}
 .shelf~.motion-choice{margin-bottom:env(safe-area-inset-bottom)}
 @container(max-width:500px){.opening aside{gap:5px;flex-wrap:wrap}.opening aside button{padding:10px}.opening aside span{font-size:10px}.reveal .row .link{padding:9px 10px}.album .entry span{width:60%}.room .extras{font-size:11px}}
 [data-motion=gentle] :is(.room *, .room *:after, .room *:before, .stage *:after, .stage *:before){animation:none!important}
+section[data-glow="1"]:before,section[data-glow="2"]:before{content:"";position:fixed;inset:0;z-index:8;pointer-events:none;opacity:.14;background:linear-gradient(120deg,#35fff2,transparent 35%,#ff76ff,transparent 70%,#c3ff55);background-size:250% 100%}
+section[data-glow="2"]:before{background:radial-gradient(ellipse at top left,var(--weather,#70daff),transparent 70%),radial-gradient(ellipse at bottom right,var(--weather,#70daff),transparent 60%)}
+@media(prefers-reduced-motion:no-preference){section[data-glow="1"][data-motion=full]:before{animation:glowSweep 9s infinite alternate}}
+@keyframes glowSweep{to{background-position:100% 0}}
 .lab{width:min(980px,100%);margin:auto;justify-content:flex-start;padding:26px 14px 90px;gap:14px}
 .lab>*{max-width:100%}.lab h1{font:clamp(34px,8cqw,68px)/1.1 Anton,Impact,sans-serif;text-transform:uppercase;letter-spacing:0;margin:0}
 .lab h2{font:700 18px/1.4 Arial,sans-serif;margin:15px 0 0}

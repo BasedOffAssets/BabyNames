@@ -33,8 +33,8 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
  const get=(k)=>Number.isInteger(data[k])&&data[k]>=0&&data[k]<=3?data[k]:0;
  const studio=lab({ui,data,opened,stars,owned,options,storageKey,cardName,portrait,go,save,printInfo,changePage,inspectCard,close,fx,catalog,label});
  function save(){
-   try{localStorage.setItem(key,JSON.stringify({...data,order,stars:[...stars],viewed:[...viewed]}));studio.snapshot()}
-   catch{persist=false}
+   try{localStorage.setItem(key,JSON.stringify({...data,order,stars:[...stars],viewed:[...viewed]}));studio.snapshot();return true}
+   catch{persist=false;return false}
  }
  function progress(g){return [...opened].filter(i=>groupOf[i]===g).length}
  function achievements(){

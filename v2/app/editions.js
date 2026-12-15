@@ -388,7 +388,7 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
         <p>${page==="contents"?"Fixed set · 4 commons, 3 uncommons and 3 foils":"10 prints + 2 inserts · Select a print to revisit it"}</p>
         ${section(set,page)}
         <button class="primary" data-action="back">Back to packs</button></main>`);
-    ui.innerHTML=`<style>${css}${room.css}</style><section data-motion="${fullMotion?"full":"gentle"}" style="${theme(set)}">
+    ui.innerHTML=`<style>${css}${room.css}</style><section data-glow="${room.studio.theme()}" data-motion="${fullMotion?"full":"gentle"}" style="${theme(set)}">
       <header><button data-action="back">${page==="shelf"?"← Locker":"← Packs"}</button><b>LKR® &nbsp; / &nbsp; EDITIONS</b>
       <button data-action="album">Binder ${opened.size*10}/760</button></header>${room.nav(page)}${content}</section>`;
     if(extra)room.mount(page,set);

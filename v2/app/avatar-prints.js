@@ -61,7 +61,7 @@ export function avatarPrints({current,looks,catalog,locks,src,change,photo,color
        c.strokeStyle=seal.ink;c.lineWidth=38;c.strokeRect(19,19,1462,2062);
        c.fillStyle="#101117";c.fillRect(38,38,1424,205);c.fillRect(38,1765,1424,296);
        c.fillStyle=seal.ink;c.font="bold 58px monospace";c.fillText(seal.title,750,120,1310);
-       c.font="bold 38px monospace";c.fillText(seal.metal+" / "+seal.code+" / "+serial,750,195,1320);
+       c.font="bold 38px monospace";c.fillText(seal.metal+" "+seal.grade+"/10 / "+seal.code+" / "+serial,750,195,1320);
        c.font="italic 96px Georgia";c.fillText(seal.sign,750,1895,1300);
        c.font="bold 44px monospace";c.fillText("LOCKER   /   "+rarity+"   /   "+format,750,1995,1290);
      }

@@ -3,6 +3,19 @@ import {sets,groupOf,groups,slot,layers,formats,emblem,serial} from "./series";
 import {collectionRoom} from "./room";
 import { foilStock, drawFoil, smooth } from "./foil";
 const PI=Math.PI;
+let queue=[],previousTrack;
+function nextOpening(){
+  if(!queue.length){
+    queue=["fan","orbit","swing","lift"];
+    for(let k=queue.length-1;k>0;k--){
+      const j=Math.floor(Math.random()*(k+1));
+      [queue[k],queue[j]]=[queue[j],queue[k]];
+    }
+    if(queue[3]===previousTrack)[queue[3],queue[0]]=[queue[0],queue[3]];
+  }
+  previousTrack=queue.pop();
+  return previousTrack;
+}
 // Fixed editorial checklists. Rarity is a print designation, never a probability.
 // Last three cards are foil. A palette and an L2 accessory code follow the ten pieces.
 const tiers = [
@@ -260,7 +273,16 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
     const rect=stage.getBoundingClientRect();
     const dy=previous?previous.top+previous.height/2-rect.top-rect.height/2:0;
     const startScale=previous?previous.width/(rect.width*1.16):.9;
-    const dir=drag?.reverse?-1:1;
+    // Shuffle choreography only. No item, rarity or collection state depends on this.
+    const sequence=nextOpening();
+    stage.dataset.sequence=sequence;
+    const fan=sequence==="fan"?[-1,1].map(sign=>{
+      const card=document.createElement("div");
+      card.className="fanLeaf";card.innerHTML=back();
+      stage.insertBefore(card,front);
+      return {card,sign};
+    }):[];
+    const dir=drag?(drag.reverse?-1:1):sequence==="swing"?-1:1;
     const pulling=drag?.active;
     let time=pulling?330:0,last=null,snapped=false,sounded=false;
     let awaiting=false;
@@ -283,7 +305,11 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
       const twist=-4+focus*2.4+tug+1.6*settle;
       const scale=startScale+(1-startScale)*focus+.045*(focus-slide);
       const base=`translateY(${dy*(1-focus)+rect.height*.08*(focus-settle)}px) scale(${scale})`;
-      const body=`${base} translate(${dir*(3*slide+26*release)}%,${3*settle+65*slide+88*release**2}%) rotate(${twist+dir*(6*slide+21*release**2)}deg)`;
+      // All tracks start at the same tear line and end precisely on the live card.
+      const travel=smooth(1770,3390,time),arc=Math.sin(PI*travel);
+      const swing=sequence==="swing",stagger=sequence==="fan",roll=sequence==="orbit";
+      const throwX=swing?56:roll?-36:26;
+      const body=`${base} translate(${dir*(3*slide+throwX*release)}%,${3*settle+65*slide+88*release**2}%) rotate(${twist+dir*(6*slide+(roll?-42:swing?51:21)*release**2)}deg)`;
       liner.style.transform=sleeve.style.transform=body;
       sleeve.style.setProperty("--flash",String(smooth(0,.4,cut)*(1-smooth(1290,1680,time))));
       sleeve.style.setProperty("--edge",dir===1?"left":"right");
@@ -291,13 +317,20 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
       liner.style.opacity=String(1-smooth(2200,2450,time));
       const deck=`${base} translate(${-dir*4*lift}%,${2.4*(1-settle)-17*lift}%) rotate(${twist-dir*4*lift}deg)`;
       stack.style.transform=deck+` translate(${4*slide}%,${slide}%) rotate(${4*slide}deg)`;
-      front.style.transform=deck+` translateX(${-dir*5*Math.sin(PI*smooth(2680,3410,time))}%)`;
-      turn.style.transform=`rotateY(${dir*180*(1-smooth(2680,3410,time))}deg)`;
+      for(const {card,sign} of fan){
+        card.style.transform=deck+` translate(${sign*21*arc}%,${4*arc}%) rotate(${sign*19*arc}deg)`;
+        card.style.opacity=String(smooth(0,.28,travel)*(1-smooth(.71,1,travel)));
+      }
+      const flip=smooth(roll?2160:swing?2430:2680,3410,time);
+      const offset=swing?-22*arc:roll?13*Math.sin(2*PI*travel)*arc:-5*Math.sin(PI*flip);
+      const spin=roll?360*travel:swing?-18*arc:0;
+      front.style.transform=deck+` translate(${dir*offset}%,${(stagger?-11:roll?-7:0)*arc}%) rotate(${dir*spin}deg) scale(${1+arc*(roll ? .09 : stagger ? .04 : 0)})`;
+      turn.style.transform=swing?`rotateX(${dir*180*(1-flip)}deg) rotateZ(${180*(1-flip)}deg)`:`rotateY(${dir*180*(1-flip)}deg)`;
       if(time>=330&&!sounded){sounded=true;fx(true)}
       if(time>=1320&&!snapped){snapped=true;fx("snap")}
       if(time<=2730)drawWrapper(time,cut,dir);
       else sleeve.hidden=true;
-      const phase=time<1320?"Tearing foil":time<2680?"Lifting cards":"Turning first card";
+      const phase=time<1320?"Tearing foil":flip===0?"Lifting cards":"Turning first card";
       if(status.textContent!==phase)status.textContent=phase;
       if(manual&&!awaiting&&time>=1520){
         awaiting=true;clearTimeout(timer);
@@ -630,6 +663,9 @@ h2{color:var(--acid);font-size:32px;margin-right:auto}
 .opening aside{display:flex;position:absolute;inset:auto 0 6%;align-items:center;justify-content:center;gap:18px;color:#ddd;font-size:14px;z-index:8}
 .opening aside span{letter-spacing:.1em;text-transform:uppercase;font:700 12px monospace}
 .opening .stage{pointer-events:none}
+.fanLeaf{position:absolute;inset:0;opacity:0;transform-origin:50% 90%;pointer-events:none}
+.opening [data-sequence=orbit]:before{animation:orbitLight 3.45s both}
+@keyframes orbitLight{0%,46%,100%{opacity:.35}73%{opacity:1;transform:scale(1.28);filter:hue-rotate(85deg)}}
 .opening .object,.card .object.dealt:not(.away):not(.returning){animation:none}
 .opening .object{perspective:1000px}
 .opening .object,.opening .turn{transition:none}

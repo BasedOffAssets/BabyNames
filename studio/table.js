@@ -22,14 +22,29 @@ export function mountDesk(canvas,stock,set){
  const rear=document.createElement("canvas");rear.width=800;rear.height=1168;
  const c=rear.getContext("2d");
  if(c){
-   c.fillStyle="#c2c6d0";c.fillRect(0,0,800,1168);
-   c.fillStyle="#13141d";c.fillRect(10,70,780,1028);
-   c.fillStyle=set[2];c.font="116px Anton, Impact, sans-serif";c.fillText("LKR®",60,260);
-   c.font="bold 32px monospace";c.fillText(set[0].toUpperCase()+" / "+set[1].toUpperCase(),60,348);
-   c.fillStyle="#eee";c.font="26px monospace";
-   ["10 ACCESSORY PRINTS","03 FOIL FINISHES","02 COLOUR & DNA INSERTS","", "LOCKER EDITIONS   /   4.1", "PERSONAL COLLECTION"].forEach((s,i)=>c.fillText(s,60,440+i*52));
-   for(let i=60;i<716;i+=9)c.fillRect(i,881,(i%7)+1,133);
-   c.fillStyle="#ffffff25";c.fillRect(565,70,61,1028);
+   if(stock)c.drawImage(stock.stock,0,0);
+   else{c.fillStyle="#bbc1ca";c.fillRect(0,0,800,1168)}
+   const foil=c.createLinearGradient(0,0,800,0);
+   ["#090911","#464655","#0c0e1a","#141420","#080913","#343444","#10121a"].forEach((v,i)=>foil.addColorStop([0,.035,.07,.38,.86,.97,1][i],v));
+   c.fillStyle=foil;c.fillRect(6,68,788,1032);
+   c.fillStyle=set[2];c.font="112px Anton, Impact, sans-serif";c.fillText("LOCKER",58,227);
+   c.fillRect(59,259,470,4);
+   c.fillStyle="#fff";c.font="58px Anton, Impact, sans-serif";c.fillText(set[0].toUpperCase(),60,348);
+   c.font="bold 26px monospace";c.fillText(set[1].toUpperCase(),60,394);
+   c.font="23px monospace";
+   ["COLLECTOR SERIES","", "10   ACCESSORY PRINTS","     INCLUDES 3 FOILS","02   COLOUR + DNA INSERTS"].forEach((s,i)=>c.fillText(s,60,514+i*44));
+   c.fillStyle=set[2];c.fillRect(60,751,470,2);
+   c.fillStyle="#eee";c.fillText("FIXED EDITION   /   LKR",60,801);
+   c.fillRect(60,855,470,168);c.fillStyle="#080913";
+   for(let i=80;i<516;i+=9)c.fillRect(i,874,(i%7)+1,131);
+   const seal=c.createLinearGradient(556,0,668,0);
+   ["#030409","#ffffff77","#35323d","#9898a5","#131420","#030409"].forEach((v,i)=>seal.addColorStop([0,.07,.13,.84,.88,1][i],v));
+   c.fillStyle=seal;c.fillRect(556,68,112,1032);
+   for(let i=70;i<1098;i+=7){c.fillStyle="#0005";c.fillRect(572,i,74,3)}
+   c.save();c.translate(712,134);c.rotate(Math.PI/2);
+   c.fillStyle=set[2];c.font="bold 23px monospace";
+   c.fillText("L O C K E R    /    "+set[0].toUpperCase()+"    /    P E R S O N A L   E D I T I O N",0,0);
+   c.restore();
  }
  const fallback=()=>{
    canvas.hidden=true;

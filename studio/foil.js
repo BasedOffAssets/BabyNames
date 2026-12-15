@@ -1,4 +1,3 @@
-import {landscape} from "./landscape";
 // Coordinates are local design units, with a 400 x 584 pouch.
 // The crimp and the front web share one torn boundary until the last fibre breaks.
 const clamp = x => Math.max(0,Math.min(1,x));
@@ -15,6 +14,37 @@ function polygon(c,points,fill){
   c.closePath();c.fillStyle=fill;c.fill();
 }
 const chrome=[[0,"#494b55"],[.05,"#f2fcff"],[.12,"#9298a9"],[.24,"#fff"],[.31,"#acb0ba"],[.49,"#54596a"],[.61,"#e7ebf5"],[.7,"#fff"],[.79,"#858896"],[.95,"#f3f7ff"],[1,"#5f646b"]];
+
+// Paint the tube back to front, with a brushed metal reflection across its normal.
+function sculpture(c,n,accent,ink){
+  const lobes=[3,4,5,6,3,5,7][n%7],phase=n*2.39996;
+  const turns=lobes%2 && n%3!==2 ? 2 : 1;
+  const radius=turns===2?33:30-lobes;
+  const point=t=>{
+    const a=t*turns+phase-PI*.5,b=lobes*t;
+    const r=100+(turns===2?35:26+6*sin(phase))*cos(b);
+    return [200+1.09*r*cos(a),250+.88*r*sin(a),sin(b+phase*.2)];
+  };
+  const strip=document.createElement("canvas");strip.width=184;strip.height=18;
+  const pen=strip.getContext("2d");
+  if(!pen)return;
+  pen.fillStyle=ramp(pen,0,0,184,0,[[0,"#fff"],[.022,accent],[.07,"#080912"],[.17,ink],[.23,accent],[.32,"white"],[.38,"#bdd3ff"],[.44,ink],[.46,"#151527"],[.61,"#040511"],[.69,ink],[.73,accent],[.76,"#fff"],[.78,accent],[.92,ink],[.99,"#121328"],[1,"white"]]);
+  pen.fillRect(0,0,184,18);
+  const segments=[];
+  for(let j=0;j<900;j++){
+    const t=j*2*PI/900,[x,y,z]=point(t),[u,v]=point(t+.001);
+    const a=Math.atan2(v-y,u-x)-PI/2;
+    segments.push({x,y,z,a,w:radius*(1+.23*z+.14*cos(t*lobes*2))});
+  }
+  segments.sort((a,b)=>a.z-b.z);
+  c.save();
+  for(const {x,y,z,a,w} of segments){
+    c.setTransform(2*cos(a),2*sin(a),-2*sin(a),2*cos(a),2*x,2*y);
+    c.drawImage(strip,-w,-4,w*2,8);
+    c.fillStyle="rgba(4,4,20,"+(.23*(1-z)) +")";c.fillRect(-w,-4,w*2,8);
+  }
+  c.restore();
+}
 
 // Print once at high resolution. A seeded pattern keeps the same creases throughout a pull.
 export function foilStock(set,number,svg){
@@ -34,33 +64,52 @@ export function foilStock(set,number,svg){
     };
     const silver=ramp(c,0,0,400,40,chrome);
     box(0,0,400,584,silver);
-    const bg=c.createRadialGradient(218,328,13,218,328,316);
-    bg.addColorStop(0,ink);bg.addColorStop(.82,"#10111b");bg.addColorStop(1,"#080914");
-    box(4,34,392,516,bg);
-    c.save();c.beginPath();c.rect(4,34,392,516);c.clip();
-    landscape(c,number,0,accent,ink);
-    const steel=ramp(c,0,98,0,181,[[0,"#fff"],[.46,"#fff"],[.5,"#b5c5d6"],[.54,accent],[1,"white"]]);
-    c.textAlign="center";
-    type("L O C K E R     /     E D I T I O N S",200,80,13,"white","monospace");
-    c.save();c.translate(200,0);c.transform(1,0,-.16,1,0,0);
-    c.font="100px Anton, Impact, sans-serif";c.lineJoin="round";
-    const title=name.toUpperCase();
-    c.scale(318/c.measureText(title).width,1);
-    c.strokeStyle="#101227";c.lineWidth=9;c.strokeText(title,21,186);
-    c.strokeStyle=accent;c.lineWidth=2;c.strokeText(title,21,181);
-    c.fillStyle=steel;c.fillText(title,21,181);c.restore();
-    if(art.naturalWidth){
-      c.save();c.translate(200,309);c.rotate(-.2);
-      c.shadowColor="#050622";c.shadowBlur=20;c.shadowOffsetY=16;
-      c.drawImage(art,-161,-141,322,282);c.restore();
+    c.save();c.beginPath();c.rect(3,32,394,520);c.clip();
+    const no=String(number+1).padStart(2,"0");
+    const black="#080a13", pearl="#effbff";
+    const sky=c.createRadialGradient(193,252,0,201,254,246);
+    sky.addColorStop(0,accent);sky.addColorStop(.42,ink);sky.addColorStop(.83,"#131423");sky.addColorStop(1,black);
+    box(0,30,400,526,sky);
+    c.save();c.translate(200,255);c.rotate(-.36);
+    for(let i=0;i<26;i++){
+      c.beginPath();c.ellipse(0,0,136+7*i,105+5*i,.018*i,0,2*PI);
+      c.strokeStyle=i%6?"#ffffff36":accent+"90";c.lineWidth=i%6?.65:1.4;c.stroke();
     }
-    for(const [x,y,r] of [[321,247,24],[74,361,18],[300,266,7],[93,378,6]]){
-      polygon(c,[[x,y-r],[x+3,y-3],[x+r*.72,y],[x+3,y+3],[x,y+r],[x-3,y+3],[x-r*.72,y],[x-3,y-3]],"#fff");
+    c.restore();
+    for(let i=0;i<190;i++){
+      const w=random()**4*2+.4;
+      box(random()*400,90+random()*324,w,w,"#ffffffba");
     }
-    box(30,454,340,1,accent);
-    type(edition.toUpperCase(),200,496,38,"white");
-    type("10 PRINTS   +   2 INSERTS    /    "+String(number+1).padStart(2,"0"),200,525,15,accent,"monospace");
-    box(0,34,400,516,ramp(c,0,30,400,90,[[0,"#0005"],[.19,"#fff0"],[.24,"#fff4"],[.29,"#fff0"],[.57,"#0002"],[.73,"#fff0"],[.77,"#fff3"],[.8,"#fff0"],[1,"#0003"]]));
+    // A different over/under chrome sculpture is projected for every edition.
+    sculpture(c,number,accent,ink);
+    for(const [x,y,r] of [[314,156,26],[65,326,17],[333,308,9]]){
+      const halo=c.createRadialGradient(x,y,0,x,y,r);
+      halo.addColorStop(0,"white");halo.addColorStop(1,"#ffffff00");
+      box(x-r,y-r,2*r,2*r,halo);
+      polygon(c,[[x,y-r*1.3],[x+2,y-2],[x+r,y],[x+2,y+2],[x,y+r*1.3],[x-2,y+2],[x-r,y],[x-2,y-2]],"#fff");
+    }
+    const block=(word,x,y,w,h,fill)=>{
+      c.save();c.translate(x,y);c.transform(1,0,-.11,1,0,0);
+      c.font=h+"px Anton, Impact, sans-serif";c.scale(w/c.measureText(word).width,1);
+      c.lineJoin="round";c.strokeStyle=black;c.lineWidth=7;c.strokeText(word,0,2);
+      c.fillStyle=ink;c.fillText(word,0,3);c.fillStyle=fill;c.fillText(word,0,0);c.restore();
+    };
+    block("LOCKER",28,105,136,52,silver);
+    type("COLLECTOR SERIES",196,81,15,pearl,"monospace");
+    type("Nº "+no+"  /  76",233,103,16,accent,"monospace");
+    box(28,116,344,1,"#ffffffaa");
+    const metal=ramp(c,0,-92,0,5,[[0,pearl],[.28,accent],[.48,pearl],[.5,ink],[.65,accent],[1,pearl]]);
+    block(name.toUpperCase(),30,467,331,103,metal);
+    box(31,478,338,2,accent);
+    type(edition.toUpperCase(),32,508,25,pearl);
+    type("10 PRINTS + 2 INSERTS",33,531,15,accent,"monospace");
+    for(let x=289;x<366;){let w=1+random()*3;box(x,491,w,37,pearl);x+=w+random()*3+1}
+    // Tapered folds create discontinuities in the softbox reflections.
+    for(let i=0;i<10;i++){
+      const x=i*43+random()*18,w=11+random()*25;
+      const shading=ramp(c,x,44,x+w,44+w*.04,[[0,"#0000"],[.35,"#0002"],[.44,"#ffffff36"],[.66,"#fff1"],[1,"#fff0"]]);
+      box(0,32,400,520,shading);
+    }
     c.restore();
     for(const y of [0,550]){
       for(let x=0;x<400;x+=4){
@@ -88,7 +137,8 @@ export function foilStock(set,number,svg){
       box(0,34,400,516,ramp(c,side,0,side+w*39,0,[[0,"#0008"],[.12,"#fff8"],[.21,"#0008"],[.31,"#fff4"],[.59,"#0003"],[1,"#0000"]]));
     }
   }
-  art.onload=print;
+  // The existing SVG supplies the small series stamp after decode.
+  art.onload=()=>{c.drawImage(art,352,67,31,29)};
   const vector=svg.replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" width="800" height="700" ')
     .replaceAll("currentColor",accent).replaceAll("var(--deep)",ink);
   art.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(vector);

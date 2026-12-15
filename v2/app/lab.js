@@ -145,7 +145,7 @@ export function lab({merge,ui,data,opened,stars,owned,options,storageKey,cardNam
     base.onpointermove=e=>{if(base.hasPointerCapture(e.pointerId)){spin.value=(e.clientX-start)/2;rotate()}};
    }
    if(tab==="Find")q("#find").oninput=e=>{query=e.target.value;page=0;q("#results").innerHTML=search()};
-   if(tab==="Compare"){
+   if(tab==="Compare"&&looks.length>=2){
     q("#wipe").oninput=e=>q(".split").style.setProperty("--cut",e.target.value+"%");
     q("#left").onchange=e=>{a=Number(e.target.value);go("lab")};
     q("#right").onchange=e=>{b=Number(e.target.value);go("lab")};

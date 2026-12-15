@@ -72,7 +72,7 @@ export function useDiscovery(c:Config){
    do{
     await wait();if(!mounted.current)return;
     result=scan.step(512);setStats(result);
-    if(result.checked%16384===0||paused.current)checkpoint(result.checked);
+    if(result.checked%16384===0)checkpoint(result.checked);
     eta(Math.ceil((performance.now()-tick)*(result.total-result.checked)/Math.max(1,result.checked-offset)/1000));
     if(scan.rows.length)list(scan.rows.slice(0,12).map(format));
     if(!result.done)await new Promise(r=>setTimeout(r,0));
@@ -88,7 +88,7 @@ export function useDiscovery(c:Config){
     sessionStorage.removeItem(key+".job");checkpointed(false);
     const past=[{date:stamp,count:result.count,unique:result.unique},...history].slice(0,20);
     const previous=JSON.parse(localStorage.getItem(key)||"null");
-    if(partial&&previous){
+    if(partial&&previous?.stats){
      localStorage.setItem(key,JSON.stringify({...previous,indexed:combined}));
      info+=" · Previous report retained";
     }else{

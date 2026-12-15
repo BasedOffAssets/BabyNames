@@ -199,7 +199,7 @@ export default function Locker() {
   const recoveryKey="locker.recovery.2." + "preview";
   const [trash,bin]=useState<{when:number;fit?:Look;item?:string}[]>([]);
   const tap=useRef({id:"",time:0});
-  useEffect(()=>{try{const saved=JSON.parse(localStorage.getItem(recoveryKey)||"[]");if(Array.isArray(saved))bin(saved.filter(r=>r?.when>Date.now()-604800000))}catch{}},[recoveryKey]);
+  useEffect(()=>{try{const saved=JSON.parse(localStorage.getItem(recoveryKey)||"[]");if(Array.isArray(saved)){const recent=saved.filter(r=>r?.when>Date.now()-604800000);bin(recent);if(recent.length!==saved.length)localStorage.setItem(recoveryKey,JSON.stringify(recent))}}catch{}},[recoveryKey]);
   function keep(row:{fit?:Look;item?:string}){
    const copy=[{...row,when:Date.now()},...trash].filter(r=>r.when>Date.now()-604800000).slice(0,60);
    bin(copy);try{localStorage.setItem(recoveryKey,JSON.stringify(copy))}catch{toast("Recovery is only available in this session")}
@@ -1541,7 +1541,7 @@ export default function Locker() {
         const found=Object.entries(all).flatMap(([k,ids])=>ids.filter(n=>n>=0&&(!query||String(n).includes(query)||label(k,n).toLowerCase().includes(query))).map(n=>tag(k,n)));
         const results=query?found:[...new Set([...s.recent.filter(t=>found.includes(t)),...found])];
         return <><h2>Search Locker</h2><input autoFocus type="search" aria-label="Search all items" placeholder="Name or ID" value={term} onChange={e=>find(e.target.value)}/>
-        <p>{query?found.length+" matches":"Recently viewed and catalogue"}</p><div className="tools">{results.slice(0,24).map(t=>{const [k,n]=t.split(":");return <button key={t} onClick={()=>{M("");C(k);choose(k,+n);go("Wardrobe")}}>{label(k,+n)} · #{n}</button>})}</div></>
+        <p>{query?found.length+(found.length===1?" match":" matches"):"Recently viewed and catalogue"}</p><div className="tools">{results.slice(0,24).map(t=>{const [k,n]=t.split(":");return <button key={t} onClick={()=>{M("");C(k);choose(k,+n);go("Wardrobe")}}>{label(k,+n)} · #{n}</button>})}</div></>
       }
       case "save":
       case "folder":

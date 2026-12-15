@@ -11,7 +11,7 @@ export function useDiscovery(c:Config){
  const [phase,setPhase]=useState("idle"),[stats,setStats]=useState(zero),[message,note]=useState(""),[items,list]=useState<Row[]>([]),[indexed,update]=useState<IDs>({}),[last,time]=useState("");
  const paused=useRef(false),active=useRef(false),mounted=useRef(true),wake=useRef<()=>void>(()=>{});
  const key="locker.discovery.v1."+c.style;
- const [history,remember]=useState<{date:string;count:number;unique:number}[]>([]),[checkpoint,checkpointed]=useState(false);
+ const [history,remember]=useState<{date:string;count:number;unique:number;sample?:string[]}[]>([]),[checkpoint,checkpointed]=useState(false);
  const [seconds,eta]=useState(0);
  useEffect(()=>{
   mounted.current=true;
@@ -86,7 +86,7 @@ export function useDiscovery(c:Config){
    time(stamp);setPhase("done");
    try{
     sessionStorage.removeItem(key+".job");checkpointed(false);
-    const past=[{date:stamp,count:result.count,unique:result.unique},...history].slice(0,20);
+    const past=[{date:stamp,count:result.count,unique:result.unique,sample:rows.filter(r=>r.fresh).slice(0,24).map(r=>r.tag)},...history].slice(0,20);
     const previous=JSON.parse(localStorage.getItem(key)||"null");
     if(partial&&previous?.stats){
      localStorage.setItem(key,JSON.stringify({...previous,indexed:combined}));

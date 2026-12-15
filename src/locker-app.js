@@ -12,7 +12,7 @@ for(const size of [192,512]){
 }
 assets.set("/locker.webmanifest",["application/manifest+json",JSON.stringify({name:"Locker • Avatar Studio",short_name:"Locker",id:"/",start_url:"/studio",scope:"/",display:"standalone",theme_color:"#101117",background_color:"#101117",icons:[192,512].map(n=>({src:"/locker-"+n+".png",sizes:n+"x"+n,type:"image/png"}))})]);
 assets.set("/locker-reader-worker.js",["text/javascript",`
-const version="locker-reader-v1";
+const version="locker-reader-v2";
 self.addEventListener("install",e=>e.waitUntil(caches.open(version).then(c=>c.addAll(["/locker-reader","/locker-reader.js"]))));
 self.addEventListener("activate",e=>e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch",e=>{
@@ -27,8 +27,16 @@ assets.set("/locker-reader.js",["text/javascript",`
 const list=JSON.parse(localStorage.getItem("locker.reader")||"null");
 if(Array.isArray(list)){
  document.querySelector("p").textContent=list.length+" saved prints · Read only";
- for(const [number,name,info,star] of list){
+ for(const [number,name,info,star,key] of list){
   const item=document.createElement("article");
+  if(key?.startsWith("locker.offline.thumb."))try{
+   const jpeg=localStorage.getItem(key);
+   if(jpeg){
+    const el=document.createElement("canvas");el.width=68;el.height=90;el.style.cssText="float:left;margin-right:14px;border-radius:8px";item.style.display="flow-root";item.append(el);
+    const data=Uint8Array.from(atob(jpeg),c=>c.charCodeAt(0));
+    createImageBitmap(new Blob([data],{type:"image/jpeg"})).then(img=>{el.getContext("2d").drawImage(img,0,0);img.close()}).catch(()=>el.remove())
+   }
+  }catch{}
   for(const [tag,text] of [["b",number+(star?" ♥":"")],["div",name],["small",info]]){
    const el=document.createElement(tag);el.textContent=text;item.append(el)
   }

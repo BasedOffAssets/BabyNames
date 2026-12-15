@@ -1,4 +1,5 @@
 "use client";
+import {useSpace,Space} from "./workspace";
 import {Health,WindowTile,useQuality,qualityCss} from "./quality";
 import { useDiscovery, DiscoveryPanel } from "./discovery-panel";
 import { avatarPrints } from "./avatar-prints";
@@ -230,6 +231,7 @@ export default function Locker() {
     file = useRef<HTMLInputElement>(null);
   const [term,find]=useState("");
   const quality=useQuality(page);
+  const hub=useSpace(live.style,s,page,travel);
   const recoveryKey="locker.recovery.2." + live.style;
   const [trash,bin]=useState<{when:number;fit?:Look;item?:string}[]>([]);
   const tap=useRef({id:"",time:0});
@@ -480,6 +482,7 @@ export default function Locker() {
   }
   function apply(f: Fit, item = "") {
     if (canon(v) === canon(f)) return;
+    if(!item)hub.effect("shutter");
     next({
       v: f,
       history: [current, ...s.history].slice(0, 60),
@@ -543,6 +546,7 @@ export default function Locker() {
       locks: locks.includes(k) ? locks.filter((a) => a !== k) : [...locks, k],
     });
   const star = (id: string) => {
+    if(!s.stars.includes(id))hub.effect("heart");
     if(s.stars.includes(id))keep({item:id});
     next({
       stars: s.stars.includes(id)
@@ -605,6 +609,7 @@ export default function Locker() {
         });
         M("");
         N("");
+        hub.effect("develop",src(v));
         toast("Saved in Locker. Your Bitmoji is unchanged.");
       } catch (e) {
         toast(e instanceof Error ? e.message : "Save failed.");
@@ -990,7 +995,7 @@ export default function Locker() {
             return (
               <WindowTile selected={active} key={t}>
                 <button
-                  className="pick"
+                  className={vault&&filter==="Discoveries"?"pick lx-found":"pick"}
                   {...peek.bind(k, id)}
                   draggable={!vault}
                   onDragStart={(e) => {
@@ -1073,6 +1078,7 @@ export default function Locker() {
                     {folder}
                   </button>
                 )}
+              {hub.p.enabled&&id>=0&&<button className="lx-open" aria-label={"Inspect "+label(k,id)} onClick={e=>hub.inspect(t,e.currentTarget.parentElement||e.currentTarget)}>↗</button>}
               </WindowTile>
             );
           })}
@@ -1363,7 +1369,7 @@ export default function Locker() {
                     if (!confirm("Delete this saved fit from Locker?")) return;
                     try {
                       if (l.id) await request("remove", v, { id: l.id });
-                      keep({fit:l});
+                      hub.effect("archive",src(l.v));keep({fit:l});
                       set((o) => ({
                         ...o,
                         saved: o.saved.filter((a) => a !== l),
@@ -1393,7 +1399,7 @@ export default function Locker() {
       </div>
     );
   }
-  function packs(album = false) {
+  function packs(album = false,tool="") {
     const options = avatarPrints({
       current:v,looks:s.saved,catalog:all,locks,src,change,
       colors: (k:string,id:number)=>palette(live.gender,live.version,k,id),
@@ -1408,7 +1414,7 @@ export default function Locker() {
     });
     openEditions({
       album,label,style:live.style,catalog:all,locks,sound:s.sound,
-      options:{...options,toggle:(sound:boolean)=>next({sound}),cloud: async(revision?:number,data?:string,restore?:number)=>{
+      options:{...options,destination:tool==="Grading"?"lab":tool==="Awards"?"awards":undefined,grading:tool==="Grading",pace:hub.p.enabled?hub.pace:1,quiet:hub.p.enabled&&!hub.pace,vibrate:hub.p.buzz,toggle:(sound:boolean)=>next({sound}),cloud: async(revision?:number,data?:string,restore?:number)=>{
         const res=await fetch("/studio/editions",{method:"POST",body:new URLSearchParams({_csrf:csrf,style:live.style,...(restore?{restore:String(restore)}:{}),...(data?{data,revision:String(revision)}:{})})});
         if(!res.ok)throw Error(res.status===409?"conflict":"backup");
         return res.json();
@@ -1429,8 +1435,8 @@ export default function Locker() {
           </button>
         </div>
         <div className="chips shortcuts">
-          <button onClick={()=>quality.shortcut==="Packs"?packs():go(quality.shortcut)}>★ {quality.shortcut}</button>
-          <button onClick={()=>M("findAll")}>Search</button>
+          <button onClick={()=>quality.shortcut==="Packs"?packs():go(quality.shortcut)}>★ {hub.p.enabled&&quality.shortcut==="Vault"?"Discover":quality.shortcut}</button>
+          <button onClick={()=>{if(hub.p.enabled){M("");hub.show("Search")}else M("findAll")}}>Search</button>
           <button onClick={() => packs()}>
             <PackageOpen /> Packs
           </button>
@@ -1581,7 +1587,7 @@ export default function Locker() {
             Recently tried<span>.</span>
           </h2>
           <button onClick={() => go("Vault")}>
-            Explore Vault <ArrowRight />
+            Explore {hub.p.enabled?"Discover":"Vault"} <ArrowRight />
           </button>
         </div>
         <div className="recent">
@@ -1641,6 +1647,7 @@ export default function Locker() {
             <Upload />
             Import
           </button>
+          {hub.p.enabled&&<a href="/scanner">Scanner <ScanLine /></a>}
           <a href="/clothing" target="_blank" rel="noreferrer">
             Live discovery <ArrowUpRight />
           </a>
@@ -1670,6 +1677,7 @@ export default function Locker() {
         </div>
         {Object.keys(s.folders).length > 0 && (
           <label className="folder">
+            {hub.p.enabled&&hub.p.covers[folder]&&<button type="button" className="lx-cover" onClick={()=>hub.show("Folders")}><img alt={"Cover for "+folder} src={src(change(v,hub.p.covers[folder].split(":")[0],+hub.p.covers[folder].split(":")[1]))}/></button>}
             Organise into
             <select value={folder} onChange={(e) => G(e.target.value)}>
               <option value="">Select a folder</option>
@@ -2218,8 +2226,8 @@ export default function Locker() {
       default:
         return (
           <>
-            <h2>Locker settings</h2>
-            <div className="tools"><button onClick={()=>M("findAll")}>Search Locker</button></div>{quality.preferences}
+            <h2>Locker settings</h2><button onClick={()=>{M("");hub.show("Motion")}}>Motion & interface</button>
+            <div className="tools"><button onClick={()=>{if(hub.p.enabled){M("");hub.show("Search")}else M("findAll")}}>Search Locker</button></div>{quality.preferences}
             <Health status={sync.status} styleID={live.style} reset={()=>{hide([]);discovery.repair();toast("Index checked")}}/>
             <details className="rescue"><summary>Recovery · last 7 days ({trash.length})</summary>
              {!trash.length&&<p>Removed fits and favourites appear here on this device.</p>}
@@ -2341,8 +2349,8 @@ export default function Locker() {
             LOCKER
           </button>
           <nav>
-            {nav.map((n, i) => {
-              const Icon = icons[i];
+            {(hub.p.enabled?["Home","Wardrobe","Vault","Collection","Studio"]:nav).map((n) => {
+              const Icon = icons[nav.indexOf(n)];
               return (
                 <button
                   key={n}
@@ -2350,7 +2358,7 @@ export default function Locker() {
                   onClick={() => quality.navigate(n,go)}
                 >
                   <Icon />
-                  {n}
+                  {hub.p.enabled&&n==="Vault"?"Discover":n}{hub.p.enabled&&page===n&&<motion.span className="lx-tab" layoutId="lx-tab" transition={{duration:hub.pace*.28}}/>}
                 </button>
               );
             })}
@@ -2413,15 +2421,17 @@ export default function Locker() {
               )}
             </div>
           )}
-          <motion.div
+          <Space hub={hub} page={page} s={s} next={next} all={all} scan={discovery} go={go} packs={packs} choose={choose} restore={restore} openSave={openSave} travel={travel} toast={toast} versions={live.history}/>
+        <motion.div
             key={page}
+            transition={{duration:hub.p.enabled?.24*hub.pace:.24}}
             initial={ready ? { opacity: 0.6, y: 9 } : false}
             animate={{ opacity: 1, y: 0 }}
           >
             {page !== "Home" && (
               <div className="pageTitle row">
                 <h1>
-                  {page}
+                  {hub.p.enabled&&page==="Vault"?"Discover":page}
                   <span>.</span>
                 </h1>
                 <button
@@ -2444,7 +2454,7 @@ export default function Locker() {
                   : editor()}
           </motion.div>
           <footer>
-            <button onClick={()=>M("findAll")}>Search Locker</button><button onClick={() => M("data")}>{sync.status}</button>
+            <button onClick={()=>{if(hub.p.enabled){M("");hub.show("Search")}else M("findAll")}}>Search Locker</button><button onClick={() => M("data")}>{sync.status}</button>
             <button onClick={() => M("data")}>
               <Info /> Connected · Account settings
             </button>

@@ -7,9 +7,10 @@ function clean(payload){
  if(!list(packs,76)||!r||!list(r.order,760)||r.order.length!==760||!list(r.viewed,760)||!list(r.stars,760))throw Error();
  const room={order:r.order,stars:r.stars,viewed:r.viewed,cases:{},dates:{}};
  for(const k of ["cover","mat","sleeve"])if([0,1,2,3].includes(r[k]))room[k]=r[k];
+ if([4,6,9].includes(r.slots))room.slots=r.slots;
  for(const [n,v] of Object.entries(r.cases||{})){
-   if(!/^(0|[1-9]\d{0,2})$/.test(n)||n>=760||!packs.includes(Math.floor(n/10))||![0,1,2].includes(v.frame)||typeof v.title!=="string"||typeof v.sign!=="string"||!/^LKR-[A-F0-9]{16}$/.test(v.code))throw Error();
-   room.cases[n]={frame:v.frame,grade:Number.isInteger(v.grade)&&v.grade>=1&&v.grade<=10?v.grade:10,title:v.title.slice(0,32),sign:v.sign.slice(0,24),code:v.code};
+   if(!/^(0|[1-9]\d{0,2})$/.test(n)||n>=760||!packs.includes(Math.floor(n/10))||!Number.isInteger(v.frame)||v.frame<0||v.frame>10||typeof v.title!=="string"||typeof v.sign!=="string"||!/^LKR-[A-F0-9]{16}$/.test(v.code))throw Error();
+   room.cases[n]={frame:v.frame,...([1,2].includes(v.design)?{design:v.design}:{}),grade:Number.isInteger(v.grade)&&v.grade>=1&&v.grade<=10?v.grade:10,title:v.title.slice(0,32),sign:v.sign.slice(0,24),code:v.code};
  }
  for(const i of packs)if(Number.isSafeInteger(r.dates?.[i]))room.dates[i]=r.dates[i];
  return {packs,room};

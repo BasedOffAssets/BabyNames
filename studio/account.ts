@@ -8,6 +8,7 @@ export type Print = {
 };
 type Account = {
   prints?: Print[];
+  selfie?: {id?:string;url?:string} | null;
   collection: import("./sync").RecordState | null;
   saved: boolean;
   current: Fit;

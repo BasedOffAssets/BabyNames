@@ -86,7 +86,7 @@ function Inbox(){
      if(op==="request"){edit("");say(result.sent?"Request sent to @"+fields.name.trim().replace(/^@/,"")+".":"No new request. Check the name, pending requests and whether your friend allows requests.")}
      if(op==="accept"){find("");open(fields.thread)}
      if(op==="remove"||op==="block"){if(thread===fields.thread)open("");drafts.current.delete(fields.thread);say(op==="block"?"Blocked.":"Removed.")}
-     if(op==="report")say("Message reported to Main.");
+     if(op==="report")say("Message reported to the administrator.");
      if(op==="unblock")say("Unblocked. A new request is required to chat.");
    }catch(e){problem(e)}
    finally{saving(false)}
@@ -94,7 +94,7 @@ function Inbox(){
  useEffect(()=>{if(!draft){const el=pane.current?.querySelector("textarea");if(el)el.style.height=""}},[draft]);
  const send=(e:any)=>{e.preventDefault();if(draft.trim()&&active)act("send",{thread,text:draft,...(quote?{reply:quote.id}:{})})};
  const confirm=pending&&<div className="friendConfirm" role="alert">
-   <p>{pending.op==="report"?"Share this message and both usernames with Main for review?":pending.op==="block"?"Block this member and clear the chat for both of you?":"Remove this friend and clear the chat for both of you?"}</p>
+   <p>{pending.op==="report"?"Share this message and both usernames with the administrator for review?":pending.op==="block"?"Block this member and clear the chat for both of you?":"Remove this friend and clear the chat for both of you?"}</p>
    <button onClick={()=>ask(null)}>Cancel</button>{" "}<button className="hot" onClick={()=>act(pending.op,{thread:pending.thread,...(pending.message?{message:pending.message}:{})})}>Confirm</button>
  </div>;
  return <section ref={pane} className={"friends24"+(active?" chatting":"")} aria-label="Friends">

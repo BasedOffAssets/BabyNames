@@ -29,7 +29,16 @@ test("Sign-in and collection sync work independently of retired routes and worn 
     redirect:"manual", headers,
     ...(values ? {method:"POST", body:new URLSearchParams(values)} : {}),
   });
-  assert.doesNotMatch(await (await call("/main-login")).text(),/combination|security\/dial|name="sequence"/i);
+  assert.equal((await call("/main-login")).status,404);
+  for(const route of ["/security/admin","/security/invitations","/security","/connection","/signin","/join","/recover","/privacy","/terms","/contact","/cookies"]){
+    const r=await call(route);
+    assert.equal(r.status,route.startsWith("/security")||route==="/connection"?401:200,route);
+    assert.equal(r.headers.get("cache-control"),"no-store");
+    const html=await r.text();
+    assert.doesNotMatch(html,/\bMain\b|manage invitations|Reported messages|class="profileChoices"|name="_csrf"|security\/dial|name="sequence"/,route);
+  }
+  const duplicate=await call("/signin",[["username","alias"],["username","main"],["password","test"]]);
+  assert.equal(duplicate.status,400);
   assert.equal((await call("/login")).headers.get("location"), "/");
   assert.equal((await call("/signin",{username:"main",password:"a".repeat(10005)})).status,413);
   assert.equal((await call("/login",{password})).status,404);

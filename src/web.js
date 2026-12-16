@@ -270,7 +270,7 @@ function startWeb({ password, port, state, persist, store }) {
   function profileHeader(req,admin){
     const auth=req&&session(req),profile=accounts.get(),main=isAdmin(auth);
     const url=profile.token?(portraits.get(auth)||"/security/portrait"):"/sign.svg";
-    const role=main?"Main account":profile.login?"Member":"Linked profile";
+    const role=main?"Administrator":profile.login?"Member":"Linked profile";
     return `<div class="vaultHead">
       <nav><a href="/studio">← Locker</a><a href="/security" ${!admin?'aria-current="page"':""}>Security</a>${main?`<a href="/security/admin" ${admin?'aria-current="page"':""}>Admin</a>`:""}</nav>
       <div class="memberPass"><div class="passFace"><img src="${esc(url)}" referrerpolicy="no-referrer" alt=""></div>
@@ -280,8 +280,8 @@ function startWeb({ password, port, state, persist, store }) {
   }
   function manager(req,res){
     const auth=session(req);
-    if(!auth)return access.login(res,"Sign in to Main to manage invitations.",401);
-    if(!isAdmin(auth))return send(res,403,page('<a href="/security">Main account required</a>'));
+    if(!auth)return access.login(res,"Please sign in to continue.",401,false);
+    if(!isAdmin(auth))return send(res,403,page('<a href="/security">Access denied</a>'));
     if(req.url.split("?")[0]==="/security/admin"){
       const fields=id=>passwordField.replaceAll("confirm-password","admin-"+id)+(security.factor()?otpField.replaceAll('"otp"','"otp-'+id+'"'):"");
       return send(res,200,page(profileHeader(req,true)+ops.dashboard(accounts,esc,fields,[...sessions].filter(([,v])=>validSession(v)).length,portraits.get(auth)||"/security/portrait")+friends.reports(esc)+notices.office(esc,fields)));
@@ -378,7 +378,7 @@ function startWeb({ password, port, state, persist, store }) {
     const auth = session(req);
     const identity=owner(profiles.id());
     const managing=["/security/privacy","/security/controls","/security/invitation-create","/security/invitation-revoke"].includes(path);
-    if(managing && !isAdmin(auth))return send(res,403,securityPage("Main account required.",req));
+    if(managing && !isAdmin(auth))return send(res,403,securityPage("Access denied.",req));
     if(path==="/security/forget")
       return send(res,303,"",{Location:"/security","Set-Cookie":accessTools.expire("__Host-enrol")});
     if(path==="/security/clear"){
@@ -449,7 +449,7 @@ function startWeb({ password, port, state, persist, store }) {
         return fail("Choose a new, matching password of at least 15 characters.");
       if(path==="/security/delete" && (!profiles.independent() || busy || form.get("confirmation")!=="DELETE "+accounts.get().name))
         return fail("Check the confirmation text and finish any pending save.");
-      if(path==="/security/revoke-setup" && identity!=="main")return fail("Only Main manages all setup permissions.");
+      if(path==="/security/revoke-setup" && identity!=="main")return fail("Access denied.");
       const next=path==="/security/password"?await accessTools.credential(value):null;
       if(session(req)!==auth || (managing && !isAdmin(auth)) || !security.verify((form.get("code")||"").trim()))
         return fail("Could not confirm your identity.");
@@ -574,7 +574,7 @@ function startWeb({ password, port, state, persist, store }) {
         <p>Use Reconnect only for the same account. It keeps that profile’s wardrobe. Disconnect removes its token and keeps its saved looks.</p>
         ${profiles.independent() ? "" : '<label for="nickname">Name for a new account (optional)</label><input id="nickname" name="nickname" maxlength="32" placeholder="e.g. Second account" autocomplete="off">'}
         <label for="t">Bitmoji token</label>
-        <p>The Main administrator can see connected portraits. Read <a href="/privacy">Privacy</a> and the <a href="/terms">Terms</a> before connecting.</p>
+        <p>The administrator can see connected portraits. Read <a href="/privacy">Privacy</a> and the <a href="/terms">Terms</a> before connecting.</p>
         <input id="t" name="token" type="password" placeholder="Leave blank to disconnect" autocomplete="off" maxlength="6000">
         ${passwordField}${otpField}
         <button class="primary">Confirm connection</button>
@@ -761,8 +761,6 @@ function startWeb({ password, port, state, persist, store }) {
     if (req.method === "GET" && path === "/sign.svg")
       return send(res,200,entryArt,{"Content-Type":"image/svg+xml","Cache-Control":"public, max-age=86400"});
     if (req.method === "GET" && path === "/club.svg") return send(res,200,club,{"Content-Type":"image/svg+xml","Cache-Control":"public, max-age=3600"});
-    if (req.method === "GET" && path === "/main-login")
-      return send(res,303,"",{Location:"/signin"});
     if (req.method === "GET" && path === "/login")
       return send(res, 303, "", { Location: "/" });
     if (req.method === "GET" && ["/", "/studio"].includes(path)) {
@@ -814,7 +812,7 @@ function startWeb({ password, port, state, persist, store }) {
     if (req.method === "GET" && path === "/connection")
       return signedIn(req)
         ? send(res, 200, connection())
-        : access.login(res,"",401);
+        : access.login(res,"Please sign in to continue.",401,false);
     if (req.method === "POST") {
       if (!require("./form-origin")(req.headers, process.env.RAILWAY_PUBLIC_DOMAIN)) {
         return send(
@@ -837,7 +835,7 @@ function startWeb({ password, port, state, persist, store }) {
       if(vault.limited("privacy-inbox",40))return send(res,429,page('<p>Too many requests. Please try again in ten minutes.</p>'+notices.notice(path,esc)));
       const ref=notices.submit(form);
       if(!ref)return send(res,ref===false?503:400,page('<p role="alert">'+(ref===false?"Inbox full. Use the published contact address.":"Check the email, topic and message.")+'</p>'+notices.notice(path,esc)));
-      return send(res,200,page(`<h2>Request received</h2><p>Locker received your message on ${new Date().toISOString().slice(0,10)}. Keep this reference for follow-up.</p><code>${ref}</code><p>The Main administrator will review it and can reply by email. Check your spam folder. No email has been sent automatically.</p>`));
+      return send(res,200,page(`<h2>Request received</h2><p>Locker received your message on ${new Date().toISOString().slice(0,10)}. Keep this reference for follow-up.</p><code>${ref}</code><p>The administrator will review it and can reply by email. Check your spam folder. No email has been sent automatically.</p>`));
     }
     if (["GET","POST"].includes(req.method) && (path === "/signin" || path === "/recover" || path === "/join" || path.startsWith("/join/")))
       return access(req,res,path);
@@ -860,7 +858,7 @@ function startWeb({ password, port, state, persist, store }) {
     if (req.method === "GET" && path === "/security")
       return signedIn(req)
         ? send(res, 200, securityPage("", req))
-        : access.login(res,"Sign in to open Security Centre.",401);
+        : access.login(res,"Please sign in to continue.",401,false);
     if (req.method === "GET" && path === "/backups") {
       if (!signedIn(req)) return send(res, 401, "");
       return reply(200, archive.report());
@@ -873,7 +871,7 @@ function startWeb({ password, port, state, persist, store }) {
       );
 
     if (path === "/login") return send(res,404,"Use /signin.");
-    if (!signedIn(req)) return access.login(res,"Please sign in.",401);
+    if (!signedIn(req)) return access.login(res,"Please sign in to continue.",401,false);
     const form = await readForm(req, path==="/studio/collection" ? 1600000 : 10000);
 
     if (!guard(req, form))
@@ -885,7 +883,7 @@ function startWeb({ password, port, state, persist, store }) {
     if(path==="/studio/display")return reply(ops.prefs({room:Number(form.get("room")||NaN),finish:Number(form.get("finish")||NaN)})?200:400,{});
     if(path==="/studio/scan-job"){
       const auth=session(req);
-      if(!isAdmin(auth))return reply(403,{error:"Main only."});
+      if(!isAdmin(auth))return reply(403,{error:"Access denied."});
       const result=scans.command(form,jobAccess(sessionId(req),auth,activeToken()));
       return reply(result.error?400:200,result);
     }
@@ -893,7 +891,7 @@ function startWeb({ password, port, state, persist, store }) {
       if(scans.status().running)return reply(409,{error:"Pause the active scan first."});
       const auth=session(req);
       const allowed=()=>isAdmin(auth) && session(req)===auth && validSession(auth) && !!activeToken() && !res.destroyed;
-      if(!allowed())return reply(403,{error:"Main only."});
+      if(!allowed())return reply(403,{error:"Access denied."});
       const result=await tester.check(form,allowed);
       return reply(result.error?400:200,result);
     }

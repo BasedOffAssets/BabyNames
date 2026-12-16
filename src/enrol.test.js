@@ -70,7 +70,11 @@ test("private setup, direct login, optional personal MFA and isolation from Main
   await a("/join/finish",{...login,nonce,repeat:"mismatch"},400);
   await a("/join/finish",{...login,nonce,repeat:password},303);
   assert.match(await a("/join/security"),/Skip for now/);
-  await a("/security/admin",null,403);
+  for(const route of ["/security/admin","/security/invitations"]){
+    const denied=await a(route,null,403);
+    assert.match(denied,/Access denied/);
+    assert.doesNotMatch(denied,/\bMain\b|Reported messages|Test &lt;admin&gt;/);
+  }
   await a("/security/invitations",null,403);
   await a("/security/controls",{account:"site",paused:"yes",password},403);
   await a("/security/privacy",{owner:"Member",email:"member@example.org",password},403);
@@ -97,6 +101,11 @@ test("private setup, direct login, optional personal MFA and isolation from Main
   assert.equal(JSON.parse(await a("/studio/friends",{action:"list"})).people[0].state,"incoming");
   await a("/studio/test-item",{key:"hat",id:"1",style:"1-5"},403);
   await a("/logout",{},303);
+  for(const route of ["/security/admin","/security/invitations","/security","/connection"]){
+    const html=await a(route,null,401);
+    assert.match(html,/Please sign in to continue/);
+    assert.doesNotMatch(html,/\bMain\b|class="profileChoices"|alt_1|manage invitations|Reported messages/);
+  }
   const picker=await a("/signin");
   assert.match(picker,/class="profileChoices"/);
   assert.doesNotMatch(picker,/name="code"/);

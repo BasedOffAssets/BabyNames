@@ -64,8 +64,9 @@ function create(accounts,sitePassword) {
     .find(id=>sec.same(get(id)?.recovery||"",digest(value.trim())));
   async function verify(id,password) {
     const record=get(id);
-    if(id==="main" && !record.hash)return sec.same(password,sitePassword);
+    // Use the same password work for the initial owner, members and unknown names.
     const result=await hash(password,record?.salt||"unknown");
+    if(id==="main" && !record.hash)return record===get(id) && sec.same(password,sitePassword);
     return !!record?.hash && record===get(id) && sec.same(result,record.hash);
   }
   function replace(id,login) {
@@ -89,3 +90,4 @@ function create(accounts,sitePassword) {
   return {verify,issueKey,find,get,replace,limited,clear,audit};
 }
 module.exports={create,credential,valid,key,qrCode,epoch,revoke,expire,browser};
+

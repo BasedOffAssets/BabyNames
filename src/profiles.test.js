@@ -71,7 +71,7 @@ test("profiles isolate identical avatars, persist selection and reject stale edi
   const second=await a.get();
   assert.notEqual(second.base,base);
   assert.equal(second.profileName,"Second");
-  assert.match(await a.get("/security/admin"),/Main account required/);
+  assert.match(await a.get("/security/admin"),/Access denied/);
   assert.equal(await a.post("/security/controls",{...auth,account:"site",paused:"yes"}),403);
   const dashboard=await b.get("/security/admin");
   assert.match(dashboard,/Service health/);

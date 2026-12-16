@@ -65,7 +65,7 @@ function create(tester,root=process.env.DATA_DIR||"/data"){
  }
  function command(form,allowed){
    const action=form.get("action");
-   if(!allowed())return {error:"Main only."};
+   if(!allowed())return {error:"Access denied."};
    if(action==="status")return status();
    if(action==="pause"&&running){
      if(working)stopping=true;else end("Progress saved.");

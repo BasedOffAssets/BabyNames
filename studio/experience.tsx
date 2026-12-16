@@ -28,7 +28,7 @@ export function AccountBar({sync}){
    return ()=>{window.removeEventListener("online",update);window.removeEventListener("offline",update);window.removeEventListener("locker-expired",end)}
  },[]);
  return <div className="accountBar16">
-   <button onClick={()=>sheet.current?.showModal()} aria-label={"Switch profile · "+(live.profileName||"Main")}><span className="mini18"><img alt="" referrerPolicy="no-referrer" src={src(live.current,0)}/></span><b>@{live.profileName||"Main"}</b> ⇄</button>
+   <button onClick={()=>sheet.current?.showModal()} aria-label={"Switch profile · "+(live.profileName||"Profile")}><span className="mini18"><img alt="" referrerPolicy="no-referrer" src={src(live.current,0)}/></span><b>@{live.profileName||"Profile"}</b> ⇄</button>
    <a href="/security">Security</a>
    {!live.profile&&<a href="/security/admin">Admin</a>}
    <a href="/privacy" target="_blank" rel="noopener">Privacy &amp; terms</a>

@@ -1627,7 +1627,7 @@ export default function Locker() {
       case "Studio settings":
         return (
           <div className="settings26">
-            <div className="profile26"><span><Art v={live.current} k="glasses" /></span><div><small>LOCKER PROFILE</small><strong>@{live.profileName||"Main"}</strong><p>{sync.status}</p></div></div>
+            <div className="profile26"><span><Art v={live.current} k="glasses" /></span><div><small>LOCKER PROFILE</small><strong>@{live.profileName||"Profile"}</strong><p>{sync.status}</p></div></div>
             <h3>Wardrobe & storage</h3>
             <button onClick={()=>show("Backup centre")}><Cloud/><span>Backup centre<small>Restore or export a look</small></span><ArrowUpRight/></button>
             <button onClick={()=>sync.again()}><RefreshCw/><span>Sync favourites<small>{s.stars.length} saved items</small></span></button>
@@ -2042,7 +2042,7 @@ export default function Locker() {
       </header>
       <main className="shell" key={pg}>
         <AccountBar sync={sync.status}/>
-        {live.controls?.editing&&<p role="status">Main has paused avatar saves. You can still preview outfits.</p>}
+        {live.controls?.editing&&<p role="status">Avatar saves are paused. You can still preview outfits.</p>}
         {live.notices?.map((n) => (
           <p key={n}>{n}</p>
         ))}

@@ -88,7 +88,7 @@ function create({vault, resetSessions, accounts, render, send, issue, readForm, 
       '<p>Enter your invitation to create a Locker account. A use counts only when you finish setup.</p>'+
       field("Setup code","invite","password")+button("Continue"),error,status);
     return view(res,"/join/token","Connect Bitmoji",
-      '<p>Step 1 of 2 · Use only your own Bitmoji token. It grants access to read and change your avatar. Never share it in messages. Locker verifies your avatar and stores the token encrypted when you finish. Main can see your name and portrait. Read <a href="/privacy">Privacy</a> and <a href="/terms">Terms</a> first.</p>'+
+      '<p>Step 1 of 2 · Use only your own Bitmoji token. It grants access to read and change your avatar. Never share it in messages. Locker verifies your avatar and stores the token encrypted when you finish. The administrator can see your name and portrait. Read <a href="/privacy">Privacy</a> and <a href="/terms">Terms</a> first.</p>'+
       field("Bitmoji token","token","password","off",'required maxlength="6000"')+button("Verify my avatar"),error,status);
   }
   function destination(req) {
@@ -96,9 +96,9 @@ function create({vault, resetSessions, accounts, render, send, issue, readForm, 
     const next=url.pathname==="/signin" ? url.searchParams.get("next") : url.pathname.slice(1);
     return next==="security/invitations" || next==="security" || next==="connection" ? next : "studio";
   }
-  function login(res,error="",status=200) {
+  function login(res,error="",status=200,showShortcuts=true) {
     const req=res.req;
-    const rows=shortcuts(req).map(x=>accounts.get(x.id));
+    const rows=showShortcuts?shortcuts(req).map(x=>accounts.get(x.id)):[];
     const params=new URL(req.url,"https://locker.invalid").searchParams;
     const suffix=destination(req)==="studio"?"":"&amp;next="+destination(req);
     const selected=rows[Number(params.get("pick")||0)] || rows[0];
@@ -209,6 +209,8 @@ function create({vault, resetSessions, accounts, render, send, issue, readForm, 
     running++;
     try {
       if (path==="/signin") {
+        if(["username","password","challenge","code"].some(k=>form.getAll(k).length>1))
+          return login(res,"Check your username and password.",400,false);
         if(form.has("challenge")) return verifyCheck(req,res,form,now);
         checks.delete(checkKey(req));
         const name=username(form);

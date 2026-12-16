@@ -51,7 +51,7 @@ export default function Tester({keys,names,found,inspect}){
  const results=Object.entries(live.itemFinds||{}).flatMap(([key,ids])=>ids.map(id=>({key,id})));
  return <section className="idRunner" aria-label="ID tester">
    <div className="runHeading"><ScanLine size={26}/><h2>ID tester</h2><small>{cool?"Cooling down":active?"Testing":complete?"Finished":match?"Paused":"Ready"}</small></div>
-   <p>Each find needs a visible change from two angles. Progress saves on the server. You can close this tab while your Main session stays valid.</p>
+   <p>Each find needs a visible change from two angles. Progress saves on the server. You can close this tab while your administrator session stays valid.</p>
    <div className="runInputs">
      <label>Category<select disabled={active||loading} value={scope} onChange={e=>choose(e.target.value)}>
        <option value="all">All categories ({keys.length})</option>

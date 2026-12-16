@@ -92,7 +92,7 @@ import {
   names,
   label,
   tag,
-  parts,
+  parts, fillFabric,
   slots,
   bagIds,
   presets,
@@ -1708,6 +1708,7 @@ tool === "Series" ? "series" : tool === "Grading"
     const subject = dialog === "Colour channels" ? k : dk;
     const channels = slots.filter((t) => tone(t) && root(t) === subject)
       .sort((a,b)=>a.localeCompare(b,"en",{numeric:true}));
+    const repaired=dialog==="Colour channels"&&parts.includes(k)?fillFabric(v,parts,locks):v;
     const whole=channel==="all"&&channels.length>1;
     const inkKey = channels.includes(channel) ? channel : channels[0];
     function list(rows: [string, number][]) {
@@ -1810,10 +1811,10 @@ tool === "Series" ? "series" : tool === "Grading"
                     className="wide"
                     key={i}
                     onClick={() => {
-                      const fit = change(v, key, id, locks);
+                      const fit = change(v, key, id, locks, tones);
                       if (fit[key] !== id || locked(key))
                         return E("Check layer locks.");
-                      apply({ ...fit, ...tones }, tag(key, id));
+                      apply(id===dress?paint(fit,key,tones,locks):{...fit,...tones},tag(key,id));
                       go("Wardrobe", key);
                       close();
                     }}
@@ -2107,6 +2108,9 @@ tool === "Series" ? "series" : tool === "Grading"
                 <ArrowRight />
               </button>
             )}
+            {repaired!==v&&<button className="wide" onClick={()=>{apply(repaired);close()}}>
+              Fill missing colours across outfit
+            </button>}
             <Swatches
               k={subject}
               v={fit}

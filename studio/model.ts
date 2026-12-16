@@ -1,5 +1,5 @@
 import {fields,jewellery,studs,clearTones,mergeFit,dress} from "../src/wearables";
-import { palette, forStyle, paint } from "./palette";
+import { palette, forStyle, paint, observed } from "./palette";
 import base from "./base.json";
 import { live } from "./account";
 import pieces from "./refs.json";
@@ -172,14 +172,35 @@ export function resolveLook(current: Fit, look: Fit): Fit {
       if (parts.includes(k.split("_tone")[0])) delete next[k];
     next.clothing_type = 3;
   }
-  return next;
+  // Keep partial codes minimal for unchanged pieces and catalogue styles.
+  return fillFabric(next,parts.filter(k=>look[k]>0 && look[k]!==current[k] &&
+    (!palette(live.gender,live.version,k,look[k]).length || Object.keys(observed(look,k,look[k])).length)));
 }
-// These styles render green when the builder receives no fabric colours.
-// Keep this fallback separate from the original Bitmoji swatches.
-const greenDefaults:Record<string,number[]>={
-  footwear:[760,892],top:[689,509,510,10001015,1032,886,305,1094269]
-};
-export function change(v: Fit, k: string, n: number, locks: string[] = []) {
+
+// Missing channels render as green on some builder garments. Never infer
+// missing data from a colour value (including black or intentional green).
+export function fillFabric(fit:Fit,keys=parts,locks:string[]=[]):Fit {
+  if(live.version!==5 || fit.outfit>=0)return fit;
+  let out=fit;
+  for(const key of keys){
+    const id=fit[key];
+    if(!parts.includes(key)||!(id>0)||locks.includes(key))continue;
+    const explicit=observed(fit,key,id);
+    const worn=observed(live.current,key,id);
+    const defaults=palette(live.gender,live.version,key,id)[0]?.values;
+    const primary=explicit[key+"_tone1"]??worn[key+"_tone1"]??0xf4f3ed;
+    const missing:Fit={};
+    for(let i=1;i<=(key==="sock"?4:10);i++){
+      const field=key+"_tone"+i;
+      if(explicit[field]===undefined&&!locks.includes(field))
+        missing[field]=worn[field]??defaults?.[field]??primary;
+    }
+    if(Object.keys(missing).length)out={...out,...missing};
+  }
+  return out;
+}
+export function change(v: Fit, k: string, n: number, locks: string[] = [], tones:Fit={}) {
+  const restored:string[]=[];
   const root = k.split("_tone")[0],
     out = { ...v };
   if (locks.includes(k) || locks.includes(root)) return v;
@@ -193,7 +214,7 @@ export function change(v: Fit, k: string, n: number, locks: string[] = []) {
     if(["outfit","top","bottom"].some(x=>locks.includes(x)))return v;
     delete out.outfit;out.clothing_type=1;
     if(!(out.footwear>=0))out.footwear=0;
-    if(v.top===dress&&v.bottom===dress)return out;
+    if(v.top===dress&&v.bottom===dress)return fillFabric(out,["top","bottom"],locks);
     for(const part of ["top","bottom"]){
       clearTones(out,part);
       out[part]=dress;
@@ -204,6 +225,7 @@ export function change(v: Fit, k: string, n: number, locks: string[] = []) {
   if((k==="top"||k==="bottom")&&v.top===dress&&v.bottom===dress){
     const other=k==="top"?"bottom":"top";
     if(locks.includes(other))return v;
+    restored.push(other);
     clearTones(out,other);out[other]=base[other];
     Object.assign(out,palette(live.gender,live.version,other,base[other])[0]?.values);
   }
@@ -217,7 +239,7 @@ export function change(v: Fit, k: string, n: number, locks: string[] = []) {
     delete out.outfit;
     out.clothing_type = 1;
     for (const key of ["top", "bottom", "footwear"] as const)
-      if (!(out[key] >= 0)){ clearTones(out,key);
+      if (!(out[key] >= 0)){ restored.push(key);clearTones(out,key);
         out[key] = live.current[key] >= 0 ? live.current[key] : base[key]; }
   }
   if(parts.includes(k)&&v[k]!==n){
@@ -226,19 +248,12 @@ export function change(v: Fit, k: string, n: number, locks: string[] = []) {
   }
   if (n === -1 && ["outfit", "outerwear", "sock"].includes(k)) delete out[k];
   else out[k] = n;
-  if (parts.includes(k) && n >= 0 && v[k] !== n) {
-    const current=live.current[k]===n?Object.fromEntries(Object.entries(live.current).filter(([key])=>key.startsWith(k+"_tone"))):{};
-    const first = Object.keys(current).length?{values:current}:palette(live.gender, live.version, k, n)[0];
-    if (!first && live.version===5 && greenDefaults[k]?.includes(n)) {
-      for(let i=1;i<=10;i++)out[k+"_tone"+i]=0xf4f3ed;
-    }
-    if (first) {
-      const result = paint(out, k, first.values, locks);
-      if (result === out) return v;
-      return result;
-    }
+  if(parts.includes(k)&&n>0&&Object.keys(tones).length){
+    clearTones(out,k);
+    Object.assign(out,observed({...tones,[k]:n},k,n));
   }
-  return out;
+  if(parts.includes(root)&&!restored.includes(root))restored.push(root);
+  return restored.length?fillFabric(out,restored,locks):out;
 }
 export function match(v: Fit, hue: number, locks: string[]) {
   let out = v;

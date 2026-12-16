@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const valid = require("./form-origin");
 const railway = "bot-production-2d28331f.up.railway.app";
-const custom = "locker.pntr.dev";
+const custom = "locker.example.test";
 const form = host => ({host, origin: "https://" + host, "sec-fetch-site": "same-origin"});
 
 test("generated Railway URL works when a custom domain is primary", () => {

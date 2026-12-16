@@ -77,6 +77,7 @@ export const refs: Record<string, Record<string, string>> = {
   },
 };
 export const parts = Object.keys(pieces);
+export const isDress=(n:number)=>n===dress || !!live.itemFinds?.dress?.includes(n);
 export const catalog: Record<string, number[]> = { ...live.catalog };
 for (const k of Object.keys(names)) catalog[k] ||= [];
 for (const [k, v] of Object.entries(refs))
@@ -201,19 +202,19 @@ export function change(v: Fit, k: string, n: number, locks: string[] = [], tones
   const root = k.split("_tone")[0],
     out = { ...v };
   if (locks.includes(k) || locks.includes(root)) return v;
-  if((k==="top"||k==="bottom")&&n===dress){
+  if((k==="top"||k==="bottom")&&isDress(n)){
     if(["outfit","top","bottom"].some(x=>locks.includes(x)))return v;
     delete out.outfit;out.clothing_type=1;
     if(!(out.footwear>=0))out.footwear=0;
-    if(v.top===dress&&v.bottom===dress)return fillFabric(out,["top","bottom"],locks);
+    if(v.top===n&&v.bottom===n)return fillFabric(out,["top","bottom"],locks);
     for(const part of ["top","bottom"]){
       clearTones(out,part);
-      out[part]=dress;
-      Object.assign(out,palette(live.gender,live.version,part,dress)[0]?.values);
+      out[part]=n;
+      Object.assign(out,palette(live.gender,live.version,part,n)[0]?.values);
     }
     return out;
   }
-  if((k==="top"||k==="bottom")&&v.top===dress&&v.bottom===dress){
+  if((k==="top"||k==="bottom")&&isDress(v.top)&&v.bottom===v.top){
     const other=k==="top"?"bottom":"top";
     if(locks.includes(other))return v;
     restored.push(other);
@@ -249,7 +250,7 @@ export function change(v: Fit, k: string, n: number, locks: string[] = [], tones
 export function match(v: Fit, hue: number, locks: string[]) {
   let out = v;
   for (const k of ["top", "outerwear", "bottom", "footwear"]) {
-    if(k==="bottom"&&v.top===dress&&v.bottom===dress)continue;
+    if(k==="bottom"&&isDress(v.top)&&v.bottom===v.top)continue;
     if (v[k] == null || v[k] < 0 || v.outfit >= 0) continue;
     const target =
       k === "bottom" ? 0x202127 : k === "footwear" ? 0xf7f5e9 : hue;
@@ -365,3 +366,4 @@ export function importData(raw: any, s: Store): Store {
   if (!recognised) throw Error("No compatible records");
   return result;
 }
+

@@ -1,5 +1,7 @@
 import type { Fit, Look } from "./model";
 type Account = {
+  scanKeys?: string[];
+  itemFinds?: Record<string,number[]>;
   controls?: {linked?: boolean; chat?: boolean; editing?: boolean};
   display?: {room:number;finish:number};
   switchable?: {id:string,name:string}[];
@@ -58,3 +60,4 @@ export async function request(
   }
   return res;
 }
+

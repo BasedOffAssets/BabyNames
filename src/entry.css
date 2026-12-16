@@ -20,8 +20,7 @@ body {
 .artwork aside,
 .artwork canvas,
 .artwork:after,
-.artwork aside:before,
-.shutter {
+.artwork aside:before {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -76,9 +75,6 @@ footer span,
 button,
 .field,
 .signal,
-.dialRow,
-.dialActions,
-.dialOptions,
 header {
   display: flex;
   align-items: center;
@@ -86,9 +82,6 @@ header {
 }
 .mast,
 footer,
-.dialActions,
-.dialRow,
-.dialOptions,
 header {
   justify-content: space-between;
 }
@@ -142,8 +135,7 @@ button:active:enabled {
   scale: 0.97;
 }
 button:focus-visible,
-a:focus-visible,
-.dial:focus-visible {
+a:focus-visible {
   outline: 2px solid var(--aqua);
   outline-offset: 4px;
 }
@@ -272,11 +264,6 @@ option {
 .destination {
   justify-content: space-between;
 }
-#reveal {
-  margin-right: -11px;
-  min-width: 44px;
-  padding: 7px;
-}
 #unlock {
   isolation: isolate;
   overflow: hidden;
@@ -318,39 +305,21 @@ option {
   translate: -115%;
   z-index: -1;
 }
-#unlock:hover:before,
-.checkingPass #unlock:before {
+#unlock:hover:before {
   animation: scan 0.9s both;
-}
-.checkingPass #unlock:before {
-  animation-iteration-count: infinite;
-}
-#mode {
-  margin: auto;
-  color: #c3d4ef;
-  font-size: 14px;
-}
-#mode svg {
-  width: 18px;
 }
 p,
 small {
   color: var(--frost);
   line-height: 1.55;
 }
-p.notice,
-.entryStatus {
+p.notice {
   color: #ffe5ed;
   border: 1px solid #ffc4dd3b;
   background: #251325a3;
   padding: 10px 13px;
   border-radius: 10px;
   font-size: 14px;
-}
-.checkingPass .entryStatus {
-  color: var(--aqua);
-  background: #092039cf;
-  border-color: #a3faff35;
 }
 a {
   color: var(--aqua);
@@ -371,148 +340,6 @@ time {
   color: white;
   font-size: 14px;
   letter-spacing: 0.07em;
-}
-.shutter {
-  position: fixed;
-  display: grid;
-  place-items: center;
-  opacity: 0;
-  background: #050e20;
-  visibility: hidden;
-}
-.opening .shutter {
-  visibility: visible;
-  animation: unlock 0.83s 0.28s both;
-}
-.shutter .brand {
-  font-size: clamp(36px, 7vw, 88px);
-}
-.shutter .brand svg {
-  width: 1.35em;
-}
-.opening .brand {
-  animation: fly 0.75s 0.21s both;
-}
-.opening main {
-  transition: opacity 0.23s;
-  opacity: 0;
-}
-.opening .artwork {
-  transform-origin: 70% 39%;
-  transform: scale(1.32);
-  filter: brightness(1.6);
-  transition: 0.85s cubic-bezier(0.7, 0, 0.18, 1);
-}
-.dialMode h1 {
-  font-size: 38px;
-  margin: 12px 0 16px;
-}
-.dialMode form {
-  width: min(450px, 44vw);
-}
-#combination {
-  border-radius: 18px;
-  background: #070f23d9;
-  border: 1px solid #74adff38;
-  padding: 16px 20px;
-  backdrop-filter: blur(28px);
-  font-size: 14px;
-}
-#combination button {
-  min-height: 38px;
-  padding: 7px 12px;
-  font-size: 13px;
-  border-radius: 10px;
-  background: #789ffa1c;
-  border: 1px solid #ccedff24;
-}
-#combination button:hover:enabled {
-  color: var(--aqua);
-  border-color: #74f5ff;
-}
-#dots {
-  color: var(--aqua);
-  letter-spacing: 2px;
-}
-#value {
-  font: 400 26px/1.4 monospace;
-  letter-spacing: 0.08em;
-}
-.dial {
-  position: relative;
-  display: grid;
-  place-items: center;
-  touch-action: none;
-  cursor: grab;
-  width: 150px;
-  aspect-ratio: 1;
-  margin: 8px auto;
-  isolation: isolate;
-}
-.dial:after {
-  content: "";
-  position: absolute;
-  top: -8px;
-  width: 3px;
-  height: 16px;
-  background: var(--aqua);
-  box-shadow: 0 0 12px #74f5ff;
-}
-.dial span {
-  font: 700 20px monospace;
-  pointer-events: none;
-  color: var(--aqua);
-}
-.wheel {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  transform: rotate(var(--turn, 0deg));
-  z-index: -1;
-  background:
-    radial-gradient(
-      circle closest-side,
-      #101e38,
-      #17294b 42%,
-      #36567d 44%,
-      #0a1426 49% 69%,
-      transparent 70%
-    ),
-    conic-gradient(#78ebff 2deg, transparent 2deg 358deg, #78ebff 358deg),
-    repeating-conic-gradient(#9cbfe7 0deg 1deg, #101a2f 1deg 7.2deg);
-  box-shadow:
-    inset 0 0 0 4px #101c32,
-    0 0 0 1px #5586ac,
-    0 3px 15px #000;
-}
-#turns {
-  display: flex;
-  gap: 4px;
-  margin: 14px 0;
-}
-#turns i {
-  height: 3px;
-  flex: 1;
-  background: linear-gradient(to right, var(--aqua) var(--done), #243354 0);
-}
-.dialActions,
-.dialOptions {
-  margin: 8px 0;
-}
-#hint {
-  min-height: 2.5em;
-  margin: 8px 0;
-  font-size: 13px;
-  color: #daeaff;
-}
-#combination #add {
-  background: var(--aqua);
-  color: #090f21;
-  font-weight: 800;
-  flex: 1;
-}
-#combination small {
-  display: block;
 }
 @keyframes enter {
   from {
@@ -539,25 +366,6 @@ time {
     opacity: 0.95;
   }
 }
-@keyframes unlock {
-  0% {
-    opacity: 0;
-  }
-  35%,
-  100% {
-    opacity: 1;
-  }
-}
-@keyframes fly {
-  0% {
-    opacity: 0;
-    transform: translateX(-20%) skew(-20deg);
-  }
-  100% {
-    opacity: 1;
-    transform: translateX(0) skew(-6deg);
-  }
-}
 @keyframes eq {
   to {
     scale: 1 0.45;
@@ -575,8 +383,7 @@ time {
   }
 }
 @media (max-width: 960px) {
-  form,
-  .dialMode form {
+  form {
     margin-left: 1vw;
     width: min(410px, 45vw);
   }
@@ -621,16 +428,9 @@ time {
     width: 37px;
     min-height: 37px;
   }
-  form,
-  .dialMode form {
+  form {
     width: min(100%, 440px);
     margin: clamp(120px, 25svh, 315px) auto 22px;
-  }
-  .dialMode form {
-    margin-top: 6svh;
-  }
-  .dialMode .artwork {
-    opacity: 0.45;
   }
   .signal {
     font-size: 10px;
@@ -654,28 +454,17 @@ time {
     min-height: 54px;
     margin-top: 20px;
   }
-  #combination {
-    padding: 14px;
-  }
   footer {
     font-size: 10px;
     opacity: 0.78;
   }
 }
 @media (max-width: 360px) {
-  #combination button {
-    font-size: 12px;
-    padding: 7px 8px;
-  }
-  .dialActions {
-    gap: 5px;
-  }
   .sceneControls {
     gap: 5px;
   }
 }
-[hidden],
-#turns[hidden] {
+[hidden] {
   display: none !important;
 }
 body.still *,
@@ -697,9 +486,9 @@ body.still *:before {
 .artwork canvas{opacity:.45}
 main{max-width:1760px;margin:auto;padding:26px 5vw;gap:24px}
 .brand{font:400 32px/1 Anton;letter-spacing:-.04em;transform:skew(-9deg)}
-.sceneControls button,.field,#combination{background:#202022;border:1px solid #ffffff24}
+.sceneControls button,.field{background:#202022;border:1px solid #ffffff24}
 .access{display:grid;grid-template-columns:1.3fr 1fr;align-items:center;gap:clamp(40px,7vw,128px);width:min(100%,1240px);margin:auto}
-.access form,.dialMode .access form{width:100%;margin:0;padding:0 min(1vw,16px)}
+.access form{width:100%;margin:0;padding:0 min(1vw,16px)}
 .poster{position:relative;isolation:isolate;overflow:hidden;align-self:stretch;min-height:clamp(520px,72svh,780px);border-radius:34px;background:radial-gradient(circle at 73% 43%,#fff7a3 0 16%,transparent 16.2%),linear-gradient(155deg,#ffef12 19%,#ffb534 47%,#ff6475 74%,#b583fe);box-shadow:0 22px 80px #0006,inset 0 0 0 1px #fff6;color:#101011;container-type:inline-size}
 .poster:before{content:"";position:absolute;inset:0;background:repeating-radial-gradient(circle at 73% 43%,transparent 0 25px,#1112 26px,transparent 27px),radial-gradient(#1114 1px,transparent 1px) 0 0/6px 6px;mask-image:linear-gradient(60deg,#000,transparent 57%,#000)}
 .poster strong{position:absolute;top:10%;left:8%;font:400 min(29cqw,20vh)/.94 Anton;letter-spacing:-.065em;transform:skew(-9deg);color:#111115}
@@ -710,26 +499,24 @@ main{max-width:1760px;margin:auto;padding:26px 5vw;gap:24px}
 .stripClub i{height:17px;flex:1;background:repeating-linear-gradient(90deg,#141414 0 3px,transparent 3px 5px,#141414 5px 6px,transparent 6px 9px)}
 @keyframes cruise{50%{transform:rotate(-2deg) translateY(-1%)}}
 .access h1{font:400 clamp(42px,5.6vw,86px)/1.1 Anton;text-transform:uppercase;letter-spacing:-.04em;margin:17px 0 25px;transform:skew(-6deg)}
-.access h1 span,.field:focus-within svg,#mode svg{color:var(--aqua)}
+.access h1 span,.field:focus-within svg{color:var(--aqua)}
 .field,.field:focus-within{background:#202022;box-shadow:inset 0 1px #fff1;border-radius:16px}
-.field svg,label,#mode,.sceneControls button,footer b,time{color:#efefed}
+.field svg,label,.sceneControls button,footer b,time{color:#efefed}
 .field select,.field input{font-size:16px}
 #unlock{background:linear-gradient(120deg,#ffef44,#ffe900);box-shadow:inset 0 2px #fff8;border-radius:50px;color:#121212}
 #unlock:hover{box-shadow:0 0 30px #ffeb1a36}
-.shutter{background:#111}
 @media(max-width:820px){
  main{padding:16px 5vw 22px;gap:18px}
  .access{grid-template-columns:1fr;gap:24px;max-width:510px}
- .access form,.dialMode .access form{padding:0;margin:0}
+ .access form{padding:0;margin:0}
  .poster{min-height:0;height:clamp(146px,48vw,235px);border-radius:21px}
  .poster strong{font-size:17cqw;top:24%;left:6%}
  .poster img{max-height:105%;width:62%;right:-3%;bottom:-6%}
  .edition{padding:5%}.stripClub{display:none}
- .dialMode .poster{display:none}
  .access h1{font-size:clamp(38px,10vw,55px);margin:10px 0 18px}
  footer{letter-spacing:.08em}
 }
-@media(min-width:821px){.poster img{max-height:67%;right:-2%;width:83%}.poster strong{font-size:min(24cqw,16vh);top:12%}.dialMode .poster{max-height:780px;align-self:center;height:76vh}}
+@media(min-width:821px){.poster img{max-height:67%;right:-2%;width:83%}.poster strong{font-size:min(24cqw,16vh);top:12%}}
 @media(max-width:820px){.edition b{display:none}.poster img{right:-1%;width:60%}}
 .poster #headline{color:inherit;-webkit-text-stroke:0}
 #livery{position:absolute;bottom:13%;left:5%;z-index:3;display:grid;justify-items:center;gap:6px;min-width:56px;padding:4px;background:none;color:#111;font:700 11px monospace}

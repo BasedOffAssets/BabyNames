@@ -6,7 +6,7 @@ const { fetchAvatar, saveAvatar } = require("./bitmoji");
 
 const security = require("./security");
 const accessTools = require("./access");
-const scenes=fs.readFileSync(path.join(__dirname,"dial-client.js"),"utf8").split("// Local scene controls are independent of authentication.")[1];
+const scenes=fs.readFileSync(path.join(__dirname,"entry-scene.js"),"utf8");
 const uiScript = fs.readFileSync(path.join(__dirname,"access-ui.js"),"utf8")+
   "\nif(document.querySelector('.poster')){"+scenes+"\n}";
 const uiSource = "'sha256-"+crypto.createHash("sha256").update(uiScript).digest("base64")+"'";
@@ -75,11 +75,8 @@ const gateFonts =
 const entryCSS=gateFonts+fs.readFileSync(path.join(__dirname, "entry.css"), "utf8");
 const club = fs.readFileSync(path.join(__dirname,"../studio/club.svg"));
 const pass = require("./pass");
-const dial = require("./dial");
-const dialScript = fs.readFileSync(path.join(__dirname,"dial-client.js"),"utf8");
-const dialSource = "'sha256-"+crypto.createHash("sha256").update(dialScript).digest("base64")+"'";
 
-const loginForm = (message, setup=false, custom=null) => {
+const loginForm = (message, custom=null) => {
   const icon=(path,size=20)=>'<svg aria-hidden="true" viewBox="0 0 24 24" width="'+size+'" height="'+size+'" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>';
   const lock=icon("M7 10V7a5 5 0 0 1 10 0v3M5 10h14v11H5zM12 15v2");
   const wheel=icon("M12 3a9 9 0 1 0 .001 0M12 9a3 3 0 1 0 .001 0M12 3v2M21 12h-2M5 12H3M12 21v-2");
@@ -100,35 +97,22 @@ const loginForm = (message, setup=false, custom=null) => {
 <img src="/club.svg" alt="Green alligator in mirrored racing glasses and a yellow cap">
 <div class="stripClub">MIAMI　 ✦　 25°46′ N <i></i> LKR / 03</div>
 </section>
-<form method="post" action="${setup?"/security/dial":"/login"}">
-<div class="signal"><i></i> ${setup?"SECURITY":"PRIVATE STUDIO"}</div>
-<h1>${setup?"Set your dial":"Welcome back<span>.</span>"}</h1>
-${setup ? "" : '<div class="joinTabs"><a href="/join">Create account</a><a href="/signin">Account sign-in</a></div>'}
-${message?'<p role="alert" class="notice">'+esc(message)+'</p>':setup?'<p>Choose three numbers from 00 to 49, then repeat. You’ll also need your authenticator or password.</p>':""}
-<div id="combination" data-count="${setup?3:dial.size()}" data-factor="${security.factor()?"yes":"no"}" data-enabled="${dial.enabled()?"yes":"no"}" hidden>
-<header><span id="dots" aria-hidden="true"></span><span id="progress" role="status"></span></header>
-<div class="dial"><i class="wheel"></i><span aria-hidden="true">◆</span></div><div id="turns"><i></i><i></i><i></i></div>
-<div class="dialRow"><button type="button" id="minus" aria-label="Turn left">↶</button><output id="value">00</output><button type="button" id="plus" aria-label="Turn right">↷</button></div>
-<div class="dialActions"><button type="button" id="undo">Undo</button><button type="button" id="add">Pull</button><button type="button" id="reset">Reset</button></div>
-<p id="hint" role="status"></p>
-<div class="dialOptions"><button type="button" id="simple">Simple entry</button><button type="button" id="sound" aria-pressed="false">Sound off</button></div>
-${setup?"":dial.enabled()?dial.size()===10?"<small>Legacy combination · Switch to three numbers in Security.</small>":!security.factor()?"<small>Enter your password as well, or set up an authenticator in Security.</small>":"":"<small>Practice only · Set your combination in Security.</small>"}
-<input type="hidden" id="sequence" name="sequence" disabled><input type="hidden" id="repeat" name="repeat" disabled>
-</div>
-
-<div id="passwordBox"><label for="p">${setup?"Current Locker password":"Locker password"}</label><div class="field">${lock}
+<form method="post" action="/login" class="joinForm">
+<div class="signal"><i></i> PRIVATE STUDIO</div>
+<h1>Welcome back<span>.</span></h1>
+<div class="joinTabs"><a href="/join">Create account</a><a href="/signin">Account sign-in</a></div>
+${message?'<p role="alert" class="notice">'+esc(message)+'</p>':""}
+<div id="passwordBox"><label for="p">Locker password</label><div class="field">${lock}
 <input id="p" placeholder="Enter password" name="password" type="password" autocomplete="current-password" required>
-<button id="reveal" type="button" aria-label="Show password" hidden>${icon("M2 12C6 3 18 3 22 12C18 21 6 21 2 12ZM12 9a3 3 0 1 0 .01 0M4 4L20 20")}</button></div></div>
+</div></div>
 ${security.factor()?'<label for="code">Authenticator or recovery code</label><div class="field">'+wheel+'<input name="code" id="code" placeholder="Enter code" required maxlength="32" autocapitalize="none" autocomplete="one-time-code"></div>':""}
-${setup?"":'<label for="start">Open in</label><div class="field destination">'+icon("M8 4h8l5 5v10H3V9zM8 4c0 5 8 5 8 0M8 13h8")+'<select id="start" name="start"><option value="Home">Home</option><option value="Wardrobe">Wardrobe</option><option value="Studio">Face studio</option><option value="Vault">Code index</option><option value="Friends">Friends</option></select>'+icon("m7 9 5 5 5-5")+'</div>'}
-${setup ? "" : '<label class="remember"><input type="checkbox" name="remember" value="yes">Remember me on this device for 30 days</label>'}
-<button id="unlock" ${setup?"disabled":""}><span>${setup?"Save combination":"Unlock Locker"}</span>${icon("M3 12h17m-7-7 7 7-7 7")}</button>
-<button type="button" id="mode" hidden>${wheel}<span>Try combination dial</span></button>
-${setup?'<a href="/security">Cancel</a>':""}
+${'<label for="start">Open in</label><div class="field destination">'+icon("M8 4h8l5 5v10H3V9zM8 4c0 5 8 5 8 0M8 13h8")+'<select id="start" name="start"><option value="Home">Home</option><option value="Wardrobe">Wardrobe</option><option value="Studio">Face studio</option><option value="Vault">Code index</option><option value="Friends">Friends</option></select>'+icon("m7 9 5 5 5-5")+'</div>'}
+<label class="remember"><input type="checkbox" name="remember" value="yes">Remember me on this device for 30 days</label>
+<button id="unlock"><span>Unlock Locker</span>${icon("M3 12h17m-7-7 7 7-7 7")}</button>
 </form></div>
 <footer>${notices.links}<time></time></footer>
-</main><div class="shutter" aria-hidden="true"><div class="brand">${entryArt}LOCKER</div></div>
-<script>${dialScript}</script></body></html>`;
+</main>
+<script>${uiScript}</script></body></html>`;
   if (!custom) return html;
   return html.slice(0,html.indexOf('<form method')) +
     `<form method="post" action="${custom.action}" class="joinForm">
@@ -146,10 +130,9 @@ function startWeb({ password, port, state, persist, store }) {
   const accounts = profiles.registry(state, persist);
   const enrol = require("./enrol");
   const vault=accessTools.create(accounts,password);
-  function resetSessions(id,resetDial=true) {
+  function resetSessions(id) {
     access.cancel(id);
     for(const [key,auth] of sessions)if(owner(auth.account)===id)sessions.delete(key);
-    if(resetDial && id==="main" && dial.enabled())dial.remove();
   }
   function logout(res,location="/signin",wipe=false) {
     return send(res,303,"",{Location:location,"Set-Cookie":[cookie("",0),
@@ -187,7 +170,6 @@ function startWeb({ password, port, state, persist, store }) {
     });
     return send(res, 303, "", { Location: "/studio" });
   }
-  let checkingDial = false;
   let fails = [];
   let lastFailureEvent = 0;
   let busy = false;
@@ -272,6 +254,7 @@ function startWeb({ password, port, state, persist, store }) {
     '<label for="otp">Authenticator or recovery code</label><input id="otp" name="code" autocomplete="one-time-code" autocapitalize="none" maxlength="32" required>';
   const ops=require("./operations");
   const friends=require("./friends").create(accounts,id=>ops.permissions(id).chat);
+  const tester=require("./tester").create();
   const invitations=require("./invitations");
   const generated=new WeakMap();
   // Require a session explicitly issued for Main as well as the active Main profile.
@@ -386,8 +369,7 @@ function startWeb({ password, port, state, persist, store }) {
         action("key",vault.get(id).recovery?"Replace recovery key":"Create recovery key","<p>Any previous key will stop working.</p>"))+
       group("02","Two-factor sign-in",
         (factor?`<p>Enabled · ${count} recovery codes left</p>`:'<p>Optional. Scan a QR code with your authenticator.</p>')+
-        (factor?action("codes","Regenerate recovery codes","<p>Replaces all existing backup codes.</p>")+action("disable","Disable two-factor sign-in","",true):action("start","Set up authenticator"))+
-        (id==="main"?'<p><a href="/security/dial">'+(dial.enabled()?"Change combination":"Set combination")+'</a></p>'+(dial.enabled()?action("dial-off","Turn off dial sign-in"):""):""))+
+        (factor?action("codes","Regenerate recovery codes","<p>Replaces all existing backup codes.</p>")+action("disable","Disable two-factor sign-in","",true):action("start","Set up authenticator")))+
       group("03","Active sessions",
         "<p>30 minutes idle or eight hours total. Remembered browsers stay signed in for up to 30 days.</p>"+devices+
         '<form method="post" action="/security/end"><button>Sign out on all devices</button></form>')+
@@ -526,21 +508,10 @@ function startWeb({ password, port, state, persist, store }) {
         archive.audit("Recovery codes replaced");
         return send(res,200,page('<h2>Save these codes</h2><p>Shown once. The old backup codes no longer work.</p><pre>'+codes.join("\n")+'</pre><a href="/security">Security Centre</a>'));
       }
-      if(next)resetSessions(identity,false);
+      if(next)resetSessions(identity);
       const key=next?vault.replace(identity,next):vault.issueKey(identity);
       vault.audit(identity,next?"Password changed":"Recovery key replaced");
       return send(res,200,page(`<h2>Save your recovery key</h2><p>${next?"Password changed. Sign in again on all devices. ":""}This replaces your old key. Store it privately.</p><pre>${key}</pre><a href="${next?"/signin":"/security"}">${next?"Sign in":"Security Centre"}</a>`),next?{"Set-Cookie":cookie("",0)}:{});
-    }
-    if(path==="/security/dial"||path==="/security/dial-off"){
-      if (profiles.independent()) return send(res,403,"Main account only.");
-      const off=path==="/security/dial-off";
-      const record=off?null:await dial.prepare(form.get("sequence"),form.get("repeat"));
-      if((!off&&!record)||session(req)!==auth||!security.verify((form.get("code")||"").trim()))
-        return send(res,400,securityPage("Could not confirm the change. Your dial settings are unchanged."));
-      if(off)dial.remove();else dial.save(record);
-      auth.attempts=[];
-      archive.audit(off?"Sign-in dial disabled":"Sign-in dial changed");
-      return send(res,303,"",{Location:"/security"});
     }
     if (path === "/security/start" && !security.factor()) {
       auth.setup = {
@@ -735,7 +706,7 @@ function startWeb({ password, port, state, persist, store }) {
       "X-Frame-Options": "DENY",
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "no-store",
-      "Content-Security-Policy": `default-src 'none'; worker-src 'self'; manifest-src 'self'; img-src 'self' ${PREVIEW} data:; connect-src 'self' ${PREVIEW}; script-src ${typeof html==="string"&&html.includes('<script>'+dialScript+'</script>')?dialSource:typeof html==="string"&&html.includes("<script>"+uiScript+"</script>")?uiSource:"'none'"}; font-src data:; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
+      "Content-Security-Policy": `default-src 'none'; worker-src 'self'; manifest-src 'self'; img-src 'self' ${PREVIEW} data:; connect-src 'self' ${PREVIEW}; script-src ${typeof html==="string"&&html.includes("<script>"+uiScript+"</script>")?uiSource:"'none'"}; font-src data:; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
       "Referrer-Policy": "same-origin",
       "X-Content-Type-Options": "nosniff",
       ...extra,
@@ -767,7 +738,7 @@ function startWeb({ password, port, state, persist, store }) {
 
   const access = enrol.create({
     accounts, send, issue, readForm, session, previewUrl, esc, vault, resetSessions,
-    render: (action,title,body,message) => loginForm(message,false,{action,title,body}),
+    render: (action,title,body,message) => loginForm(message,{action,title,body}),
   });
   async function handle(req, res) {
     const path = req.url.split("?")[0];
@@ -825,6 +796,9 @@ function startWeb({ password, port, state, persist, store }) {
       portraits.set(session(req),preview);
       if(profiles.id()!=="main")roster.set(accounts.get(),{until:Date.now()+120000,url:Promise.resolve(preview)});
       const view = studio.studioState(avatar, store, revision);
+      try{view.itemFinds = tester.items(view.style)}
+      catch{view.notices.push("Item catalogue unavailable.")}
+      if(profiles.id()==="main") view.scanKeys=tester.keys(view.style);
       view.profile = profiles.id() === "main" ? "" : profiles.id();
       view.controls={...limits,linked:profiles.id()!=="main"&&!profiles.independent()};view.display=ops.prefs();
       view.switchable=allowedAccounts().map(({id,name})=>({id,name}));
@@ -890,10 +864,6 @@ function startWeb({ password, port, state, persist, store }) {
       return send(res,302,"",{Location:auth===session(req)&&token===activeToken()?portraits.get(auth)||"/sign.svg":"/sign.svg","Referrer-Policy":"no-referrer"});
     }
     if(req.method==="GET" && ["/security/invitations","/security/admin"].includes(path))return manager(req,res);
-    if (profiles.independent() && path === "/security/dial")
-      return send(res,303,"",{Location:"/security"});
-    if(req.method==="GET"&&path==="/security/dial")
-      return signedIn(req)?send(res,200,loginForm("",true)):send(res,401,loginForm("Sign in, then open Security."));
     if (req.method === "GET" && path === "/security")
       return signedIn(req)
         ? send(res, 200, securityPage("", req))
@@ -911,25 +881,14 @@ function startWeb({ password, port, state, persist, store }) {
 
     if (path === "/login") {
       const form = await readForm(req);
-      if (["password", "sequence", "code"].some(k=>form.getAll(k).length>1))
+      if (["password", "code"].some(k=>form.getAll(k).length>1))
         return send(res,400,loginForm("Please enter one set of sign-in details."));
       fails = fails.filter((t) => Date.now() - t < FAIL_WINDOW_MS);
       if (fails.length >= MAX_FAILS) {
         const delay=Math.ceil((fails[0]+FAIL_WINDOW_MS-Date.now())/1000);
         return send(res,429,loginForm("Too many tries. Please wait before signing in again."),{"Retry-After":String(Math.max(1,delay))});
       }
-      let confirmed=false;
-      if(form.has("sequence")){
-        if(checkingDial)return send(res,429,loginForm("Another dial check is in progress. Try again."));
-        checkingDial=true;
-        try{
-          const value=form.get("sequence")||"";
-          confirmed = await dial.verify(value);
-          if (value.length === 6 && !security.factor()) {
-            confirmed = confirmed && await vault.verify("main",form.get("password") ?? "");
-          }
-        }finally{checkingDial=false}
-      }else confirmed=await vault.verify("main",form.get("password")??"");
+      const confirmed=await vault.verify("main",form.get("password")??"");
       if (
         !confirmed ||
         !security.verify((form.get("code") || "").trim())
@@ -960,6 +919,13 @@ function startWeb({ password, port, state, persist, store }) {
         page('<a href="/">Session changed. Reload Locker.</a>'),
       );
     if(path==="/studio/display")return reply(ops.prefs({room:Number(form.get("room")||NaN),finish:Number(form.get("finish")||NaN)})?200:400,{});
+    if(path==="/studio/test-item"){
+      const auth=session(req);
+      const allowed=()=>isAdmin(auth) && session(req)===auth && validSession(auth) && !!activeToken() && !res.destroyed;
+      if(!allowed())return reply(403,{error:"Main only."});
+      const result=await tester.check(form,allowed);
+      return reply(result.error?400:200,result);
+    }
     if(path==="/studio/friends"){
       const auth=session(req);
       if(!auth||auth.account!==profiles.id()||!validSession(auth))return reply(401,{error:"Sign in again."});
@@ -1203,3 +1169,4 @@ function startWeb({ password, port, state, persist, store }) {
 }
 
 module.exports = { startWeb };
+

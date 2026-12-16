@@ -1,3 +1,4 @@
+import {live} from "./account";
 import {dress,fabric} from "../src/wearables";
 import data from "./colours.json";
 import type { Fit } from "./model";
@@ -38,7 +39,7 @@ function buildPalette(gender: number, style: number, k: string, id: number) {
     });
 }
 export function paint(v: Fit, k: string, values: Fit, locks: string[]) {
-  if(v.top===dress&&v.bottom===dress&&(k==="top"||k==="bottom")){
+  if((v.top===dress||live.itemFinds?.dress?.includes(v.top))&&v.bottom===v.top&&(k==="top"||k==="bottom")){
     const other=k==="top"?"bottom":"top";
     if(locks.includes(other))return v;
     values={...values};

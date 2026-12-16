@@ -29,6 +29,7 @@ test("Sign-in and collection sync work independently of retired routes and worn 
     redirect:"manual", headers,
     ...(values ? {method:"POST", body:new URLSearchParams(values)} : {}),
   });
+  assert.doesNotMatch(await (await call("/main-login")).text(),/combination|security\/dial|name="sequence"/i);
   assert.equal((await call("/login")).headers.get("location"), "/");
   assert.equal((await call("/login",{password:"a".repeat(10005)})).status,413);
   const login = await call("/login", {password});
@@ -40,6 +41,9 @@ test("Sign-in and collection sync work independently of retired routes and worn 
   assert.match(html,/Worn history unavailable/);
   assert.doesNotMatch(html,/"discoveries"|"badges"/);
   const _csrf = html.match(/name="csrf" content="([^"]+)"/)[1];
+  assert.equal((await call("/studio/test-item",{style:"1-5",key:"hat",id:"2776"})).status,403);
+  assert.equal((await call("/studio/test-item",{_csrf,style:"1-5",key:"hat",id:"2776"})).status,200);
+  assert.equal((await call("/security/dial")).status,404);
   for (const route of ["/scanner","/clothing","/results","/collection","/database"])
     assert.equal((await call(route)).status,404,route);
   for (const route of ["/scanner","/clothing","/monitor","/studio/discover","/studio/editions"])
@@ -58,3 +62,4 @@ test("Sign-in and collection sync work independently of retired routes and worn 
   assert.equal((await call("/studio/friends",{_csrf,action:"list"})).status,401);
   assert.equal((await call("/backups")).status,401);
 });
+

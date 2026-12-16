@@ -82,7 +82,7 @@ test("private setup, direct login, optional personal MFA and isolation from Main
   await main("/security/admin/portrait/"+id,null,302);
   await main("/accounts/switch",{account:id},409);
   await a("/accounts/switch",{account:"main"},409);
-  await a("/security/dial",{password},303);
+  await a("/studio/test-item",{key:"hat",id:"1",style:"1-5"},403);
   await a("/logout",{},303);
   const picker=await a("/signin");
   assert.match(picker,/class="profileChoices"/);
@@ -122,3 +122,4 @@ test("private setup, direct login, optional personal MFA and isolation from Main
   assert.match(await a("/studio"),/alt_1/);
   assert.ok(!fs.readFileSync(path.join(dir,"accounts.json"),"utf8").includes(password));
 });
+

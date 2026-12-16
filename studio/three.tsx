@@ -1,3 +1,5 @@
+import Tester from "./tester";
+import {isDress} from "./model";
 import Friends from "./friends";
 import {MessageCircle} from "lucide-react";
 import {dress} from "../src/wearables";
@@ -197,7 +199,7 @@ const wardrobes = [
   "hair",
 ];
 const categories=live.version===5?["dress"]:[];
-const group=(x:string,n?:number)=>(x==="top"||x==="bottom")&&n===dress?"dress":x;
+const group=(x:string,n?:number)=>(x==="top"||x==="bottom")&&isDress(n)?"dress":x;
 const titles: Record<string, string> = {
   ...names,
   dress:"Dresses",
@@ -519,6 +521,12 @@ export default function Locker() {
       pins.includes(dna(look.v)) ? "Pinned to Home" : "Unpinned",
     );
   }
+  const [discoveries,updateFinds]=useState(live.itemFinds||{});
+  function addFind(key:string,id:number){
+    const next={...live.itemFinds,[key]:[id,...(live.itemFinds?.[key]||[])]};
+    live.itemFinds=next;
+    updateFinds(next);
+  }
   const [s, set] = useState<Store>(localState),
     [pg, P] = useState(readPage),
     [category, C] = useState(readPage() === 1 ? "pupil_tone" : "hat");
@@ -576,7 +584,7 @@ export default function Locker() {
     return { rows, byCategory, tags: new Set(rows.map(({ k, id }) => tag(k, id))) };
   }, [s.folders]);
   const wardrobeTabs = wardrobes.concat(
-    extraWearables.filter(x => !faces.includes(x) && linked.byCategory[x]?.length),
+    extraWearables.filter(x => !faces.includes(x) && (linked.byCategory[x]?.length||discoveries[x]?.length)),
   );
   const tabs=face?faces:[...wardrobeTabs.slice(0,2),...categories,...wardrobeTabs.slice(2)];
   const isIndexed = (k: string, id: number) =>
@@ -594,6 +602,8 @@ export default function Locker() {
     ]) {
       output[x] = [
         ...new Set([
+          ...(discoveries[x]||[]),
+          ...(x==="top"?discoveries.dress||[]:[]),
           ...(linked.byCategory[x] || []),
           ...(live.version === 5
             ? codes.filter((r) => r.k === x).map((r) => r.id)
@@ -610,7 +620,7 @@ export default function Locker() {
       ].filter(Number.isInteger);
     }
     return output;
-  }, [s.recent, s.extra, s.stars, s.saved, s.cards, s.folders, s.v.bag, linked]);
+  }, [s.recent, s.extra, s.stars, s.saved, s.cards, s.folders, s.v.bag, linked, discoveries]);
   const all = collection;
   const worn = new Set([
     ...Object.entries(live.extra).flatMap(([key, ids]) =>
@@ -785,7 +795,7 @@ export default function Locker() {
       : all[k] || []
   ).filter(
     (n) =>
-      (tab==="dress"?n===dress:group(k,n)!=="dress") && found(k, n) &&
+      (tab==="dress"?isDress(n):group(k,n)!=="dress") && found(k, n) &&
       (filter === "All" ||
         (filter === "Favourites" && s.stars.includes(tag(k, n))) ||
         (filter === "With swatches" && choicesFor(live.gender,live.version,k,n).length>0) ||
@@ -1136,7 +1146,7 @@ export default function Locker() {
             <span>
               {title(tab)} <em>{ids.length}</em>
             </span>
-            {v[k] != null && (tab!=="dress"||v.top===dress) && (
+            {v[k] != null && (tab!=="dress"||isDress(v.top)) && (
               <button
                 onClick={() =>
                   tone(k) ? show("Equipped IDs") : inspect(k, v[k])
@@ -1171,6 +1181,7 @@ export default function Locker() {
   function vault() {
     const seeded=live.version===5?[{k:"top",id:dress}]:[];
     const index = [
+      ...Object.entries(discoveries).flatMap(([key,ids])=>ids.map(id=>({k:key==="dress"?"top":key,id}))).filter(({k,id})=>!isIndexed(k,id)),
       ...seeded.filter(({k,id})=>!isIndexed(k,id)),
       ...linked.rows.filter(({ k, id }) => !lookup.has(tag(k, id))),
       ...codes,
@@ -1183,7 +1194,7 @@ export default function Locker() {
       archived.has(tag(k, id)) || worn.has(tag(k, id)) ||
       s.saved.some((l) => l.v[k] === id);
     const valid =
-      (idKey!=="dress"||Number(id)===dress) && /^\d+$/.test(id) &&
+      (idKey!=="dress"||isDress(Number(id))) && /^\d+$/.test(id) &&
       Number(id) <=
         (idKey === "bag"
           ? 2147483647
@@ -1197,6 +1208,9 @@ export default function Locker() {
           </div>
           <small>{index.length} imported</small>
         </div>
+        {!!live.scanKeys?.length && <Tester keys={live.scanKeys} names={title} found={addFind}
+          known={(key,n)=>key==="dress"?isDress(n):!!(catalog[key]?.includes(n)||discoveries[key]?.includes(n)||lookup.has(tag(key,n)))}
+          inspect={(key,n)=>inspect(key==="dress"?"top":key,n)} />}
         <LinkPanel
           store={s}
           status={sync.status}
@@ -1272,7 +1286,7 @@ export default function Locker() {
           <Switcher
             items={[
               "All", linkFolder,
-              ...new Set(["hat", "outfit", ...categories, "top", "footwear", "glasses", ...linked.rows.map((r) => group(r.k,r.id))]),
+              ...new Set(["hat", "outfit", ...categories, ...Object.keys(discoveries), "top", "footwear", "glasses", ...linked.rows.map((r) => group(r.k,r.id))]),
             ]}
             value={filter}
             on={(x) => {
@@ -1569,7 +1583,7 @@ export default function Locker() {
                       const fit = change(v, key, id, locks, tones);
                       if (fit[key] !== id || locked(key))
                         return E("Check layer locks.");
-                      apply(id===dress?paint(fit,key,tones,locks):{...fit,...tones},tag(key,id));
+                      apply(isDress(id)?paint(fit,key,tones,locks):{...fit,...tones},tag(key,id));
                       go("Wardrobe", key);
                       close();
                     }}
@@ -2089,7 +2103,7 @@ function ClubHome({ s, go, apply, p, update, show, cover }: any) {
   const [view,rotateFit]=useState(0);
   const [compareLive,baseView]=useState(false);
   const activeFit=compareLive&&Object.keys(delta(v)).length?live.current:v;
-  const fitted=activeFit.top===dress?["dress","footwear","hat"]:activeFit.outfit>=0?["outfit","hat","glasses"]:["top","bottom","footwear"];
+  const fitted=isDress(activeFit.top)?["dress","footwear","hat"]:activeFit.outfit>=0?["outfit","hat","glasses"]:["top","bottom","footwear"];
   const deck=Array.from(new Set(Object.entries(activeFit).filter(([x,n])=>/_tone1$/.test(x)&&parts.includes(root(x))&&n>=0).map(([,n])=>hex(n)))).slice(0,4);
   const count=Object.keys(delta(v)).length;
   const design = p.designs[issue.date];

@@ -15,7 +15,7 @@ const field = (label, name, type="text", auto="off", extra="required") =>
   `<label for="join-${name}">${label}</label><div class="field"><input id="join-${name}" name="${name}" type="${type}" autocomplete="${auto}" ${extra}></div>`;
 const nameField = field("Locker username","username","text","username",'required minlength="3" maxlength="32" pattern="[a-zA-Z0-9_]{3,32}" autocapitalize="none"');
 const remember = '<label class="remember"><input name="remember" type="checkbox" value="yes">Remember me for 30 days</label>';
-const back = '<a class="joinLink" href="/main-login">Use the Main dial</a>';
+const back = '<a class="joinLink" href="/main-login">Main account sign-in</a>';
 function create({vault, resetSessions, accounts, render, send, issue, readForm, session, previewUrl, esc}) {
   const purpose = "locker-profile-picker-v1";
   const cookie = "__Host-locker-profiles";
@@ -327,3 +327,4 @@ function create({vault, resetSessions, accounts, render, send, issue, readForm, 
   return handle;
 }
 module.exports={create};
+

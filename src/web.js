@@ -5,6 +5,7 @@ const path = require("path");
 const { fetchAvatar, saveAvatar } = require("./bitmoji");
 
 const security = require("./security");
+const { Sessions, REMEMBER_MS, valid: validSession } = require("./sessions");
 const SESSION_MS = 8 * 60 * 60 * 1000;
 const MAX_FAILS = 10;
 const FAIL_WINDOW_MS = 15 * 60 * 1000;
@@ -114,6 +115,7 @@ ${setup?"":dial.enabled()?dial.size()===10?"<small>Legacy combination · Switch 
 <button id="reveal" type="button" aria-label="Show password" hidden>${icon("M2 12C6 3 18 3 22 12C18 21 6 21 2 12ZM12 9a3 3 0 1 0 .01 0M4 4L20 20")}</button></div></div>
 ${security.factor()?'<label for="code">Authenticator or recovery code</label><div class="field">'+wheel+'<input name="code" id="code" placeholder="Enter code" required maxlength="32" autocapitalize="none" autocomplete="one-time-code"></div>':""}
 ${setup?"":'<label for="start">Open in</label><div class="field destination">'+icon("M8 4h8l5 5v10H3V9zM8 4c0 5 8 5 8 0M8 13h8")+'<select id="start" name="start"><option value="Home">Home</option><option value="Wardrobe">Wardrobe</option><option value="Studio">Face studio</option><option value="Vault">Code index</option><option value="Collection">Card room</option></select>'+icon("m7 9 5 5 5-5")+'</div>'}
+${setup ? "" : '<label class="remember"><input type="checkbox" name="remember" value="yes">Remember me on this device for 30 days</label>'}
 <button id="unlock" ${setup?"disabled":""}><span>${setup?"Save combination":"Unlock Locker"}</span>${icon("M3 12h17m-7-7 7 7-7 7")}</button>
 <button type="button" id="mode" hidden>${wheel}<span>Try combination dial</span></button>
 ${setup?'<a href="/security">Cancel</a>':""}
@@ -124,21 +126,23 @@ ${setup?'<a href="/security">Cancel</a>':""}
 };
 function startWeb({ password, port, state, persist, store }) {
   if(typeof password!=="string"||!password.trim())throw Error("Locker requires a non-empty site password.");
-  const sessions = new Map();
+  const sessions = new Sessions(password);
   let checkingDial = false;
   let fails = [];
   let lastFailureEvent = 0;
   let busy = false;
-  const sessionId = (req) =>
-    /(?:^|;\s*)__Host-locker=([a-f0-9]{64})(?:;|$)/.exec(
+  const sessionId = (req) => {
+    const raw = /(?:^|;\s*)__Host-locker=([a-f0-9]{64})(?:;|$)/.exec(
       req.headers.cookie || "",
     )?.[1];
+    return raw && sha(raw).toString("hex");
+  };
   function session(req) {
     const id = sessionId(req);
     const value = sessions.get(id);
     const now = Date.now();
     if (!value) return null;
-    if (now >= value.expiry || now - value.active >= 30 * 60000) {
+    if (!validSession(value, now)) {
       sessions.delete(id);
       return null;
     }
@@ -146,12 +150,13 @@ function startWeb({ password, port, state, persist, store }) {
     return value;
   }
   const signedIn = (req) => Boolean(session(req));
-  function issue(req, res, location = "/") {
+  function issue(req, res, location = "/", remember = false) {
+    const duration = remember ? REMEMBER_MS : SESSION_MS;
     const id = security.random(),
       now = Date.now();
     sessions.delete(sessionId(req));
     for (const [key, v] of sessions)
-      if (now >= v.expiry || now - v.active >= 30 * 60000) sessions.delete(key);
+      if (!validSession(v, now)) sessions.delete(key);
     while (sessions.size >= 4) sessions.delete(sessions.keys().next().value);
     const agent = req.headers["user-agent"] || "";
     const device = /iPhone|iPad/.test(agent)
@@ -165,11 +170,12 @@ function startWeb({ password, port, state, persist, store }) {
             : /Linux/.test(agent)
               ? "Linux"
               : "Browser";
-    sessions.set(id, {
+    sessions.set(sha(id).toString("hex"), {
+      remember,
       device,
       ref: security.random(),
       created: now,
-      expiry: now + SESSION_MS,
+      expiry: now + duration,
       active: now,
       csrf: security.random(),
       attempts: [],
@@ -177,12 +183,12 @@ function startWeb({ password, port, state, persist, store }) {
     if (req.url === "/login" && req.headers.accept === "application/json") {
       return send(res,200,JSON.stringify({destination:location}),{
         "Content-Type":"application/json",
-        "Set-Cookie":cookie(id,SESSION_MS/1000)
+        "Set-Cookie":cookie(id,duration/1000)
       });
     }
     return send(res, 303, "", {
       Location: location,
-      "Set-Cookie": cookie(id, SESSION_MS / 1000),
+      "Set-Cookie": cookie(id, duration / 1000),
     });
   }
   function guard(req, form) {
@@ -197,11 +203,12 @@ function startWeb({ password, port, state, persist, store }) {
   function securityPage(message = "", req) {
     const now = Date.now();
     const devices = [...sessions]
-      .filter(([, v]) => now < v.expiry && now - v.active < 1800000)
+      .filter(([, v]) => validSession(v, now))
       .map(
         ([id, v]) =>
           '<div class="part"><span>' +
           v.device +
+          (v.remember ? " · Remembered until " + new Date(v.expiry).toISOString().slice(0,10) : "") +
           " · Last active " +
           new Date(v.active).toISOString().slice(0, 16).replace("T", " ") +
           " UTC</span>" +
@@ -242,7 +249,7 @@ function startWeb({ password, port, state, persist, store }) {
         note(message) +
         '<p class="intro">Two-factor sign-in is ' +
         (active ? "on" : "off") +
-        ". Sessions expire after 30 minutes idle or 8 hours total.</p>" +
+        ". Standard sessions expire after 30 minutes idle or 8 hours total. Remembered devices stay signed in for up to 30 days.</p>" +
         '<form method="post" action="/security/' +
         (active ? "disable" : "start") +
         '">' +
@@ -460,7 +467,7 @@ function startWeb({ password, port, state, persist, store }) {
   const send = (res, status, html, extra = {}) => {
     const auth = sessions.get(sessionId(res.req));
     if (
-      auth && Date.now()<auth.expiry && Date.now()-auth.active<30*60000 &&
+      auth && validSession(auth) &&
       typeof html === "string" &&
       html.startsWith("<!doctype html>")
     ) {
@@ -657,7 +664,7 @@ function startWeb({ password, port, state, persist, store }) {
       }
       fails = [];
       archive.audit("Signed in");
-      return issue(req, res, studio.available && state.token ? pass.destination(form.get("start")) : "/");
+      return issue(req, res, studio.available && state.token ? pass.destination(form.get("start")) : "/", form.get("remember") === "yes");
     }
 
     if (!signedIn(req)) return send(res, 401, loginForm("Please sign in."));

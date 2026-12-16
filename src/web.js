@@ -74,11 +74,11 @@ const dialScript = fs.readFileSync(path.join(__dirname,"dial-client.js"),"utf8")
 const dialSource = "'sha256-"+crypto.createHash("sha256").update(dialScript).digest("base64")+"'";
 
 const club = fs.readFileSync(path.join(__dirname,"../studio/club.svg"));
-const loginForm = (message, setup=false) => {
+const loginForm = (message, setup=false, custom=null) => {
   const icon=(path,size=20)=>'<svg aria-hidden="true" viewBox="0 0 24 24" width="'+size+'" height="'+size+'" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>';
   const lock=icon("M7 10V7a5 5 0 0 1 10 0v3M5 10h14v11H5zM12 15v2");
   const wheel=icon("M12 3a9 9 0 1 0 .001 0M12 9a3 3 0 1 0 .001 0M12 3v2M21 12h-2M5 12H3M12 21v-2");
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101011"><link rel="icon" href="/sign.svg"><title>Locker · Studio access</title><style>${entryCSS}</style></head>
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101011"><link rel="icon" href="/sign.svg"><title>Locker · Studio access</title><style>${entryCSS}</style></head>
 <body>
 <div class="artwork" aria-hidden="true"><aside></aside><canvas></canvas></div>
 <main>
@@ -98,6 +98,7 @@ const loginForm = (message, setup=false) => {
 <form method="post" action="${setup?"/security/dial":"/login"}">
 <div class="signal"><i></i> ${setup?"SECURITY":"PRIVATE STUDIO"}</div>
 <h1>${setup?"Set your dial":"Welcome back<span>.</span>"}</h1>
+${setup ? "" : '<div class="joinTabs"><a href="/join">Create account</a><a href="/signin">Account sign-in</a></div>'}
 ${message?'<p role="alert" class="notice">'+esc(message)+'</p>':setup?'<p>Choose three numbers from 00 to 49, then repeat. You’ll also need your authenticator or password.</p>':""}
 <div id="combination" data-count="${setup?3:dial.size()}" data-factor="${security.factor()?"yes":"no"}" data-enabled="${dial.enabled()?"yes":"no"}" hidden>
 <header><span id="dots" aria-hidden="true"></span><span id="progress" role="status"></span></header>
@@ -110,7 +111,7 @@ ${setup?"":dial.enabled()?dial.size()===10?"<small>Legacy combination · Switch 
 <input type="hidden" id="sequence" name="sequence" disabled><input type="hidden" id="repeat" name="repeat" disabled>
 </div>
 
-<div id="passwordBox"><label for="p">${setup?"Current site password":"Locker password"}</label><div class="field">${lock}
+<div id="passwordBox"><label for="p">${setup?"Current Locker password":"Locker password"}</label><div class="field">${lock}
 <input id="p" placeholder="Enter password" name="password" type="password" autocomplete="current-password" required>
 <button id="reveal" type="button" aria-label="Show password" hidden>${icon("M2 12C6 3 18 3 22 12C18 21 6 21 2 12ZM12 9a3 3 0 1 0 .01 0M4 4L20 20")}</button></div></div>
 ${security.factor()?'<label for="code">Authenticator or recovery code</label><div class="field">'+wheel+'<input name="code" id="code" placeholder="Enter code" required maxlength="32" autocapitalize="none" autocomplete="one-time-code"></div>':""}
@@ -123,12 +124,32 @@ ${setup?'<a href="/security">Cancel</a>':""}
 <footer><span><b>03</b><em></em> MOTOR CLUB</span><time></time></footer>
 </main><div class="shutter" aria-hidden="true"><div class="brand">${entryArt}LOCKER</div></div>
 <script>${dialScript}</script></body></html>`;
+  if (!custom) return html;
+  return html.slice(0,html.indexOf('<form method')) +
+    `<form method="post" action="${custom.action}" class="joinForm">
+      <div class="signal"><i></i> PRIVATE STUDIO</div>
+      <h1>${esc(custom.title)}<span>.</span></h1>
+      ${message ? '<p class="notice" role="alert">'+esc(message)+'</p>' : ""}
+      ${custom.body}</form></div>` +
+    html.slice(html.indexOf("<footer>"),html.indexOf("</main>")) + "</main></body></html>";
+
 };
 function startWeb({ password, port, state, persist, store }) {
   if(typeof password!=="string"||!password.trim())throw Error("Locker requires a non-empty site password.");
   const sessions = new Sessions(password);
   const profiles = require("./profiles");
   const accounts = profiles.registry(state, persist);
+  const enrol = require("./enrol");
+  const owner = key => accounts.get(key || "main")?.login ? key : "main";
+  const sameOwner = auth => owner(auth.account) === owner(profiles.id());
+  const allowedAccounts = () => accounts.all().filter(row => owner(row.id) === owner(profiles.id()));
+  function endSessions(except) {
+    for (const [id,auth] of sessions)
+      if (id !== except && sameOwner(auth)) sessions.delete(id);
+  }
+  function checkPassword(value) {
+    return profiles.independent() ? enrol.matches(accounts.get(),value) : same(value,password);
+  }
   const activeToken = () => accounts.get()?.token;
   function replaceConnection(req, key, token) {
     // A replacement can change the identity behind this slot. Invalidate
@@ -140,7 +161,7 @@ function startWeb({ password, port, state, persist, store }) {
   }
   function selectAccount(req, res, account) {
     const auth = session(req);
-    if (!auth || !accounts.get(account)) return send(res, 409, "Reload your accounts.");
+    if (!auth || !accounts.get(account) || owner(account) !== owner(auth.account)) return send(res, 409, "Reload your accounts.");
     // Rotate the form secret. Tabs opened before the switch cannot post on
     // behalf of the newly selected account, even for identical avatars.
     sessions.set(sessionId(req), {
@@ -162,7 +183,7 @@ function startWeb({ password, port, state, persist, store }) {
     const id = sessionId(req);
     const value = sessions.get(id);
     const now = Date.now();
-    if (!value) return null;
+    if (!value || !accounts.get(value.account || "main")) return null;
     if (!validSession(value, now)) {
       sessions.delete(id);
       return null;
@@ -171,14 +192,15 @@ function startWeb({ password, port, state, persist, store }) {
     return value;
   }
   const signedIn = (req) => Boolean(session(req));
-  function issue(req, res, location = "/", remember = false) {
+  function issue(req, res, location = "/", remember = false, account = profiles.id(), fresh = false) {
     const duration = remember ? REMEMBER_MS : SESSION_MS;
     const id = security.random(),
       now = Date.now();
     sessions.delete(sessionId(req));
     for (const [key, v] of sessions)
       if (!validSession(v, now)) sessions.delete(key);
-    while (sessions.size >= 4) sessions.delete(sessions.keys().next().value);
+    const mine = [...sessions].filter(([,v])=>owner(v.account)===owner(account));
+    while (mine.length >= 4) sessions.delete(mine.shift()[0]);
     const agent = req.headers["user-agent"] || "";
     const device = /iPhone|iPad/.test(agent)
       ? "iOS"
@@ -192,7 +214,7 @@ function startWeb({ password, port, state, persist, store }) {
               ? "Linux"
               : "Browser";
     sessions.set(sha(id).toString("hex"), {
-      remember,
+      remember, account, fresh,
       device,
       ref: security.random(),
       created: now,
@@ -218,13 +240,13 @@ function startWeb({ password, port, state, persist, store }) {
     return true;
   }
   const passwordField =
-    '<label for="confirm-password">Current site password</label><input id="confirm-password" type="password" name="password" autocomplete="current-password" required>';
+    '<label for="confirm-password">Current Locker password</label><input id="confirm-password" type="password" name="password" autocomplete="current-password" required>';
   const otpField =
     '<label for="otp">Authenticator or recovery code</label><input id="otp" name="code" autocomplete="one-time-code" autocapitalize="none" maxlength="32" required>';
   function securityPage(message = "", req) {
     const now = Date.now();
     const devices = [...sessions]
-      .filter(([, v]) => validSession(v, now))
+      .filter(([, v]) => sameOwner(v) && validSession(v, now))
       .map(
         ([id, v]) =>
           '<div class="part"><span>' +
@@ -279,9 +301,9 @@ function startWeb({ password, port, state, persist, store }) {
         '<button class="primary">' +
         (active ? "Disable two-factor sign-in" : "Set up authenticator") +
         "</button></form>" +
-        '<h3>Combination dial</h3><p>Choose three dial positions. Use them with an authenticator code, or with your password when two-factor sign-in is off. Your original password remains available.</p><a href="/security/dial">'+
+        (profiles.independent() ? '' : '<h3>Combination dial</h3><p>Choose three dial positions. Use them with an authenticator code, or with your password when two-factor sign-in is off. Your original password remains available.</p><a href="/security/dial">'+
         (dial.enabled()?"Change combination":"Set combination")+'</a>'+
-        (dial.enabled()?'<form method="post" action="/security/dial-off">'+passwordField.replaceAll("confirm-password","dial-password")+(active?otpField.replace('for="otp"','for="dial-otp"').replace('id="otp"','id="dial-otp"'):"")+'<button>Turn off dial sign-in</button></form>':"")+
+        (dial.enabled()?'<form method="post" action="/security/dial-off">'+passwordField.replaceAll("confirm-password","dial-password")+(active?otpField.replace('for="otp"','for="dial-otp"').replace('id="otp"','id="dial-otp"'):"")+'<button>Turn off dial sign-in</button></form>':""))+
         "<h3>Active sessions</h3>" +
         devices +
         '<p>Signing out leaves local projects and preferences on this device.</p>' +
@@ -293,7 +315,7 @@ function startWeb({ password, port, state, persist, store }) {
     const auth = session(req);
     if (path === "/security/revoke") {
       for (const [id, v] of sessions)
-        if (v.ref === form.get("ref") && id !== sessionId(req)) {
+        if (sameOwner(v) && v.ref === form.get("ref") && id !== sessionId(req)) {
           sessions.delete(id);
           archive.audit("Session revoked");
         }
@@ -301,7 +323,7 @@ function startWeb({ password, port, state, persist, store }) {
     }
     if (path === "/security/end") {
       archive.audit("Signed out on all devices");
-      sessions.clear();
+      endSessions();
       return send(res, 303, "", { Location: "/", "Set-Cookie": cookie("", 0) });
     }
     auth.attempts = auth.attempts.filter(
@@ -326,8 +348,7 @@ function startWeb({ password, port, state, persist, store }) {
           400,
           securityPage("Code invalid or setup expired. Start again."),
         );
-      for (const id of sessions.keys())
-        if (id !== sessionId(req)) sessions.delete(id);
+      endSessions(sessionId(req));
       archive.audit("Two-factor enabled");
       delete auth.setup;
       auth.attempts = [];
@@ -341,9 +362,13 @@ function startWeb({ password, port, state, persist, store }) {
         ),
       );
     }
-    if (!same(form.get("password") || "", password))
+    const onboarding = path === "/security/start" && auth.fresh && form.get("onboarding")==="yes" &&
+      Date.now()-auth.created < 300000;
+    if ((!onboarding && !await checkPassword(form.get("password") || "")) || session(req)!==auth)
       return send(res, 403, securityPage("Could not confirm your identity."));
+    auth.fresh = false;
     if(path==="/security/dial"||path==="/security/dial-off"){
+      if (profiles.independent()) return send(res,403,"Main account only.");
       const off=path==="/security/dial-off";
       const record=off?null:await dial.prepare(form.get("sequence"),form.get("repeat"));
       if((!off&&!record)||session(req)!==auth||!security.verify((form.get("code")||"").trim()))
@@ -377,7 +402,7 @@ function startWeb({ password, port, state, persist, store }) {
     ) {
       security.disable();
       archive.audit("Two-factor disabled");
-      sessions.clear();
+      endSessions();
       return issue(req, res);
     }
     return send(res, 400, securityPage("Could not confirm that change."));
@@ -401,7 +426,7 @@ function startWeb({ password, port, state, persist, store }) {
   const conflict =
     "Your avatar changed elsewhere. Review the preview before saving again.";
   function connection(message = "") {
-    const rows = accounts.all();
+    const rows = allowedAccounts();
     const current = accounts.get();
     const list = rows.map(row => {
       const here = current?.id === row.id;
@@ -415,13 +440,12 @@ function startWeb({ password, port, state, persist, store }) {
       <form class="profileEditor" method="post" action="/token">
         <label for="action">Connection</label>
         <select id="action" name="action">
-          <option value="add">Add another account</option>
+          ${profiles.independent() ? "" : '<option value="add">Add another account</option>'}
           <option value="refresh">Reconnect ${esc(current.name)}</option>
           ${current.id !== "main" && current.token ? '<option value="disconnect">Disconnect this account</option>' : ""}
         </select>
         <p>Use Reconnect only for the same account. It keeps that profile’s wardrobe. Disconnect removes its token and keeps its saved looks.</p>
-        <label for="nickname">Name for a new account (optional)</label>
-        <input id="nickname" name="nickname" maxlength="32" placeholder="e.g. Second account" autocomplete="off">
+        ${profiles.independent() ? "" : '<label for="nickname">Name for a new account (optional)</label><input id="nickname" name="nickname" maxlength="32" placeholder="e.g. Second account" autocomplete="off">'}
         <label for="t">Bitmoji token</label>
         <input id="t" name="token" type="password" placeholder="Leave blank to disconnect" autocomplete="off" maxlength="6000">
         ${passwordField}${otpField}
@@ -429,8 +453,9 @@ function startWeb({ password, port, state, persist, store }) {
       </form>` : '<p>Enable two-factor sign-in in Security before adding or reconnecting an account.</p>';
     return page(
       '<a href="/studio">← Locker</a><h2>Accounts</h2>' + note(message) +
-      '<p class="intro">Switch on this device. Other tabs will need a reload. Anyone signed in to this private Locker can switch profiles.</p>' +
-      list + controls + '<a href="/security">Sign-in &amp; security</a>',
+      '<p class="intro">Switching reloads this device. Use a separate sign-in for accounts with their own password.</p>' +
+      list + '<a href="/signin">Sign in to another account</a> · <a href="/join">Create account</a>' + controls +
+      '<a href="/security">Sign-in &amp; security</a><form method="post" action="/logout"><button>Sign out</button></form>',
       { narrow: true },
     );
   }
@@ -563,6 +588,10 @@ function startWeb({ password, port, state, persist, store }) {
       req.on("error", reject);
     });
 
+  const access = enrol.create({
+    accounts, send, issue, readForm, session,
+    render: (action,title,body,message) => loginForm(message,false,{action,title,body}),
+  });
   async function handle(req, res) {
     const path = req.url.split("?")[0];
     const reply = (status, data) =>
@@ -592,6 +621,8 @@ function startWeb({ password, port, state, persist, store }) {
     if (req.method === "GET" && path === "/sign.svg")
       return send(res,200,entryArt,{"Content-Type":"image/svg+xml","Cache-Control":"public, max-age=86400"});
     if (req.method === "GET" && path === "/club.svg") return send(res,200,club,{"Content-Type":"image/svg+xml","Cache-Control":"public, max-age=3600"});
+    if (req.method === "GET" && path === "/main-login")
+      return send(res,200,loginForm());
     if (req.method === "GET" && path === "/login")
       return send(res, 303, "", { Location: "/" });
     if (req.method === "GET" && ["/", "/studio"].includes(path)) {
@@ -651,6 +682,10 @@ function startWeb({ password, port, state, persist, store }) {
       )
         return send(res, 415, "Unsupported form");
     }
+    if (["GET","POST"].includes(req.method) && (path === "/signin" || path === "/join" || path.startsWith("/join/")))
+      return access(req,res,path);
+    if (profiles.independent() && path === "/security/dial")
+      return send(res,303,"",{Location:"/security"});
     if(req.method==="GET"&&path==="/security/dial")
       return signedIn(req)?send(res,200,loginForm("",true)):send(res,401,loginForm("Sign in, then open Security."));
     if (req.method === "GET" && path === "/security")
@@ -866,7 +901,7 @@ function startWeb({ password, port, state, persist, store }) {
           429,
           securityPage("Wait 15 minutes before trying again."),
         );
-      if (!same(form.get("password") || "", password)) {
+      if (!await checkPassword(form.get("password") || "") || session(req)!==auth) {
         auth.attempts.push(Date.now());
         return send(
           res,
@@ -892,11 +927,12 @@ function startWeb({ password, port, state, persist, store }) {
       }
       const action = form.get("action");
       const account = profiles.id();
+      if (profiles.independent() && action === "add") return send(res,403,connection("Create a separate login instead."));
       if (busy) return send(res,409,connection("Finish saving before changing accounts."));
       if (action === "disconnect" && account !== "main") {
         replaceConnection(req, account, null);
         archive.audit("Disconnected account");
-        return selectAccount(req,res,"main");
+        return selectAccount(req,res,profiles.independent() ? account : "main");
       }
       if (action !== "add" && action !== "refresh")
         return send(res,400,connection("Choose Add or Reconnect."));
@@ -913,6 +949,8 @@ function startWeb({ password, port, state, persist, store }) {
         return send(res,409,"Session changed. Reload Locker.");
       const rows = accounts.all();
       const duplicate = rows.find(row => row.token && same(row.token,token));
+      if (duplicate && owner(duplicate.id) !== owner(account))
+        return send(res,409,connection("Already connected. Use that account’s own sign-in."));
       if (duplicate) return selectAccount(req,res,duplicate.id);
       let selected = account;
       if (action === "add") {
@@ -931,7 +969,8 @@ function startWeb({ password, port, state, persist, store }) {
   }
 
   const server = http.createServer((req, res) => {
-    profiles.run(sessions.get(sessionId(req))?.account, () => handle(req, res)).catch((e) => {
+    const key = ["/login","/main-login"].includes(req.url.split("?")[0]) ? "main" : session(req)?.account || "main";
+    profiles.run(key, () => handle(req, res), owner(key) !== "main").catch((e) => {
       if (e instanceof FormTooLarge && !res.headersSent)
         return send(res, 413, "Request too large.");
       console.error("Web request failed", e.name);

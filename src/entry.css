@@ -764,3 +764,15 @@ main{max-width:1760px;margin:auto;padding:26px 5vw;gap:24px}
   accent-color:#ffeb1a;
 }
 .remember input:focus-visible {outline:2px solid #ffeb1a;outline-offset:3px}
+
+.joinTabs {display:flex;gap:10px;margin:0 0 18px;flex-wrap:wrap}
+.joinTabs a,.joinLink {color:#ffed36;text-decoration:none;font-size:14px;font-weight:750}
+.joinTabs a {border:1px solid #ffffff38;border-radius:30px;padding:11px 15px;background:#ffffff0a}
+.joinTabs a:first-child {background:#ffec36;color:#141414;border-color:transparent}
+.joinLink {display:inline-block;margin:16px 16px 0 0;padding:5px 0}
+.joinForm .joinNext {display:block;width:100%;padding:16px;border-radius:40px;margin-top:20px;background:#ffec36;color:#121212;font-weight:800;font-size:16px}
+.joinForm p,.joinForm small {color:#ccc;line-height:1.55}
+.joinForm small {display:block;margin-top:6px}
+.joinForm .field input {width:100%;padding:0}
+.joinForm h1 {font-size:clamp(38px,4.4vw,72px)}
+.joinTabs a:focus-visible,.joinLink:focus-visible,.joinNext:focus-visible {outline:3px solid white;outline-offset:3px}

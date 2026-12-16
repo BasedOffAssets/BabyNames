@@ -3,7 +3,10 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const dir = process.env.DATA_DIR || '/data';
-const factorPath = path.join(dir,'factor.json');
+const factorPath = () => {
+  const profiles = require('./profiles');
+  return path.join(profiles.independent() ? profiles.directory() : dir, 'factor.json');
+};
 const key = () => {
   const secret = process.env.LOCKER_STORAGE_KEY;
   if (!/^[a-f0-9]{64}$/i.test(secret || '')) throw Error('Missing storage encryption key');
@@ -60,10 +63,10 @@ function validStep(secret,code,last=-1){
   return -1;
 }
 function factor(){
-  try{return unseal(JSON.parse(fs.readFileSync(factorPath,'utf8')),'factor');}
+  try{return unseal(JSON.parse(fs.readFileSync(factorPath(),'utf8')),'factor');}
   catch(e){if(e.code==='ENOENT')return null;throw e;}
 }
-function saveFactor(value){atomic(factorPath,seal(value,'factor'));}
+function saveFactor(value){atomic(factorPath(),seal(value,'factor'));}
 function enable(secret,code){
   if(factor())return null;
   const last=validStep(secret,code);
@@ -85,5 +88,5 @@ function verify(code){
   saveFactor(data);
   return true;
 }
-function disable(){fs.unlinkSync(factorPath);}
+function disable(){fs.unlinkSync(factorPath());}
 module.exports={atomic,seal,unseal,same,random,digest,base32,totp,factor,enable,verify,disable};

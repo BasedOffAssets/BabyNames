@@ -7,14 +7,15 @@ const sec = require("./security");
 
 const scope = new AsyncLocalStorage();
 const root = process.env.DATA_DIR || "/data";
-const id = () => scope.getStore() || "main";
+const id = () => scope.getStore()?.key || "main";
+const independent = () => !!scope.getStore()?.independent;
 function directory() {
   const key = id();
   if (key === "main") return root;
   if (!/^[a-f0-9]{32}$/.test(key)) throw Error("Invalid profile");
   return path.join(root, "profiles", key);
 }
-const run = (key, fn) => scope.run(key || "main", fn);
+const run = (key, fn, independent = false) => scope.run({key:key || "main", independent}, fn);
 const file = path.join(root, "accounts.json");
 const purpose = "locker-accounts-v1";
 
@@ -47,11 +48,11 @@ function registry(state, persist) {
       commit(extra.map(row => row.id === key ? {...row, token} : row));
     }
   }
-  function add(name, token) {
+  function add(name, token, login) {
     const key = crypto.randomBytes(16).toString("hex");
-    commit([...extra, {id:key, name, token}]);
+    commit([...extra, {id:key, name, token, login}]);
     return key;
   }
   return {all, get, add, update};
 }
-module.exports = {run, id, directory, registry};
+module.exports = {run, id, directory, registry, independent};

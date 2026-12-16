@@ -1,0 +1,90 @@
+"use strict";
+const test=require("node:test");
+const assert=require("node:assert/strict");
+const crypto=require("node:crypto");
+const fs=require("node:fs");
+const path=require("node:path");
+const {once}=require("node:events");
+
+test("private setup, direct login, optional personal MFA and isolation from Main", async t=>{
+  const dir=fs.mkdtempSync(path.join(require("node:os").tmpdir(),"enrol-"));
+  const invite=crypto.randomUUID(), token=crypto.randomUUID(), password=crypto.randomUUID();
+  process.env.DATA_DIR=dir;
+  process.env.LOCKER_STORAGE_KEY=crypto.randomBytes(32).toString("hex");
+  process.env.LOCKER_ENROL_HASH=crypto.createHash("sha256").update(invite).digest("hex");
+  delete process.env.RAILWAY_PUBLIC_DOMAIN;
+  const api=require("./bitmoji"), sec=require("./security");
+  let secret, reads=0;
+  const original=sec.base32;
+  t.mock.method(sec,"base32",b=>{secret=b;return original(b)});
+  t.mock.method(api,"fetchAvatar",async value=>{
+    reads++;
+    if (![token,"original"].includes(value)) throw Error();
+    return {gender:1,style:5,option_ids:{hat:1,top:5}};
+  });
+  t.mock.method(require("./daily-art"),"schedule",()=>{});
+  let server,url;
+  async function boot(){
+    if(server)await new Promise(resolve=>server.close(resolve));
+    server=require("./web").startWeb({port:0,state:{token:"original"},password:"primary",store:require("./store"),persist:()=>true});
+    await once(server,"listening");
+    url="http://127.0.0.1:"+server.address().port;
+  }
+  t.after(()=>{server?.close();fs.rmSync(dir,{recursive:true,force:true})});
+  function client(){
+    const jar=new Map();
+    let csrf="";
+    return async (route,body,status=200)=>{
+      const res=await fetch(url+route,{redirect:"manual",method:body?"POST":"GET",
+        headers:{cookie:[...jar.values()].join("; "),origin:url.replace("http:","https:")},
+        body:body && new URLSearchParams({_csrf:csrf,...body})});
+      const cookie=res.headers.get("set-cookie");
+      if(cookie)jar.set(cookie.split("=")[0],cookie.split(";")[0]);
+      const html=await res.text();
+      assert.equal(res.status,status,route);
+      assert.ok(!html.includes(token) && !html.includes(password) && !html.includes(invite));
+      csrf=html.match(/name="_csrf" value="(\w+)"/)?.[1]||html.match(/name="csrf" content="(\w+)"/)?.[1]||csrf;
+      return html;
+    };
+  }
+  await boot();
+  const a=client(),main=client(),other=client();
+  await main("/login",{password:"primary",remember:"yes"},303);
+  await main("/connection");
+  await a("/join/token",{token},403);
+  assert.equal(reads,0);
+  await a("/join/access",{invite},303);
+  await a("/join/token",{token:"invalid"},400);
+  await a("/join/token",{token:"original"},409);
+  const verify=await a("/join/token",{token});
+  const nonce=verify.match(/name="nonce" value="(\w+)"/)[1];
+  const login={username:"alt_1",password,remember:"yes"};
+  await a("/join/finish",{...login,nonce,repeat:"mismatch"},400);
+  await a("/join/finish",{...login,nonce,repeat:password},303);
+  assert.match(await a("/join/security"),/Skip for now/);
+  const studio=await a("/studio");
+  const id=studio.match(/"profile":"([a-f0-9]+)"/)[1];
+  assert.doesNotMatch(await main("/connection"),/alt_1/);
+  await main("/accounts/switch",{account:id},409);
+  await a("/accounts/switch",{account:"main"},409);
+  await a("/security/dial",{password},303);
+  await a("/logout",{},303);
+  await a("/signin",{...login,password:"primary"},401);
+  await a("/signin",login,303);
+  await boot();
+  assert.match(await a("/studio"),/alt_1/);
+  await other("/signin",login,303);
+  await a("/security/start",{password:"wrong"},403);
+  await a("/security/start",{password});
+  const code=sec.totp(secret,Math.floor(Date.now()/30000));
+  const recovery=(await a("/security/confirm",{code})).match(/<pre>([a-f0-9]+)/)[1];
+  assert.equal(sec.factor(),null);
+  await other("/security",null,401);
+  await main("/security");
+  await a("/security/end",{},303);
+  await main("/security");
+  await a("/signin",login,401);
+  await a("/signin",{...login,code:recovery},303);
+  assert.match(await a("/studio"),/alt_1/);
+  assert.ok(!fs.readFileSync(path.join(dir,"accounts.json"),"utf8").includes(password));
+});

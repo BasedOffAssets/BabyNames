@@ -1,10 +1,9 @@
 "use strict";
 const test=require("node:test"),assert=require("node:assert/strict");
 const fs=require("node:fs"),path=require("node:path");
-const {once}=require("node:events"),{Worker}=require("node:worker_threads");
 const dir=fs.mkdtempSync(path.join(require("node:os").tmpdir(),"locker-ops-"));
 process.env.DATA_DIR=dir;
-const ops=require("./operations"),profiles=require("./profiles"),press=require("./daily-art");
+const ops=require("./operations"),profiles=require("./profiles");
 test.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
 
 test("Controls cannot pause Main and display settings belong to one profile",()=>{
@@ -20,15 +19,4 @@ test("Controls cannot pause Main and display settings belong to one profile",()=
    assert.deepEqual(ops.prefs(),{room:1,finish:2});
  });
  assert.equal(ops.prefs(),null);
-});
-test("The daily worker publishes a readable PNG and rotates expired posters",async()=>{
- const date=press.day(),file=press.filename(date);
- fs.mkdirSync(path.dirname(file),{recursive:true});
- const old=press.filename("2000-01-01");fs.writeFileSync(old,"old");
- const worker=new Worker(require.resolve("./daily-art"),{workerData:{date}});
- assert.deepEqual(await once(worker,"exit"),[0]);
- assert.equal(press.list()[0].date,date);
- assert.equal(fs.existsSync(old),false);
- const print=require("pngjs").PNG.sync.read(fs.readFileSync(file));
- assert.ok(print.width>=720&&print.height>=720);
 });

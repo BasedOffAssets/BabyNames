@@ -59,6 +59,7 @@ test("signed-in account, private assets, named fits, stale drafts, write confirm
       body: new URLSearchParams({ _csrf: csrf, ...obj }),
     });
   assert.equal((await get("/studio/app.js")).status, 401);
+  assert.equal((await get("/security/portrait")).status,401);
   assert.ok(!(await (await get("/studio")).text()).includes("account-view"));
   const home = await get("/main-login");
   const form = await home.text();
@@ -81,6 +82,10 @@ test("signed-in account, private assets, named fits, stale drafts, write confirm
   const login = await post("/login", { password: "test-only" });
   headers.cookie = login.headers.get("set-cookie").split(";")[0];
   assert.equal(login.headers.get("location"), "/studio");
+  assert.equal((await get("/studio/prints/index")).status,404);
+  const portrait=await fetch(root+"/security/portrait",{headers,redirect:"manual"});
+  assert.equal(portrait.status,302);
+  assert.ok(portrait.headers.get("location").startsWith("https://preview.bitmoji.com/"));
   for (const path of artPaths) {
     const image = await get(path);
     assert.equal(image.status, 200);
@@ -187,6 +192,7 @@ test("signed-in account, private assets, named fits, stale drafts, write confirm
   assert.equal((await get("/studio")).status, 503);
   await post("/logout", {});
   assert.equal((await get("/studio/app.js")).status, 401);
+  assert.equal((await get("/security/portrait")).status,401);
   assert.equal(
     (await post("/studio/apply", { ...edit, reviewed: "yes" })).status,
     401,

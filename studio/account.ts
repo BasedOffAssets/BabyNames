@@ -1,18 +1,10 @@
 import type { Fit, Look } from "./model";
-export type Print = {
-  date: string;
-  first: string;
-  last: string;
-  colors: string[];
-  view: number;
-};
 type Account = {
   controls?: {cards?: boolean; editing?: boolean};
   display?: {room:number;finish:number};
   switchable?: {id:string,name:string}[];
   profile?: string;
   profileName?: string;
-  prints?: Print[];
   collection: import("./sync").RecordState | null;
   saved: boolean;
   current: Fit;

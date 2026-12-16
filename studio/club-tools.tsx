@@ -121,7 +121,7 @@ function text(c, value, x, y, size, width, font = 0) {
   c.font = (font === 1 ? "800 " : "400 ") + size + 'px "' + fonts[font] + '"';
   c.fillText(value, x, y, width);
 }
-function compose(c, d, issue, im, bg) {
+function compose(c, d, issue, im) {
   const { season, special } = seasonal(issue.date);
   const mirror = d.layout === 1,
     wide = d.layout === 2;
@@ -132,11 +132,6 @@ function compose(c, d, issue, im, bg) {
   c.fillStyle = grad;
   c.fillRect(0, 0, 1200, 750);
   c.save();
-  if (bg) {
-    c.globalAlpha = 0.36;
-    c.drawImage(bg, 0, 0, 1200, 750);
-    c.globalAlpha = 1;
-  }
   c.strokeStyle = "#15151524";
   c.lineWidth = 3;
   c.save();
@@ -320,7 +315,7 @@ export function Press({ s, issue, p, update, booth, collection, block }) {
           ink: issue.colors[0],
           angle: issue.view,
           ...p.designs[issue.date],
-          ...(issue.printed !== undefined && issue.layoutPreview
+          ...(issue.layoutPreview
             ? { angle: issue.view }
             : {}),
         },
@@ -364,10 +359,6 @@ export function Press({ s, issue, p, update, booth, collection, block }) {
     const imgs = await Promise.all(
       shots.map(([v, a]) => (exporting ? photo(v, a) : load(src(v, a)))),
     );
-    const bg =
-      !booth && issue.printed
-        ? await load("/studio/prints/" + issue.date + ".png")
-        : null;
     await Promise.all(
       fonts.slice(0, 2).map((f) => document.fonts.load('40px "' + f + '"')),
     );
@@ -375,7 +366,7 @@ export function Press({ s, issue, p, update, booth, collection, block }) {
     out.width = booth ? 640 : 1200;
     out.height = booth ? 1640 : 750;
     if (booth) strip(out.getContext("2d"), d, imgs);
-    else compose(out.getContext("2d"), d, issue, imgs[0], bg);
+    else compose(out.getContext("2d"), d, issue, imgs[0]);
   }
   useEffect(() => {
     let valid = true;
@@ -989,11 +980,10 @@ export function Front({ issue, design, v }) {
     set(false);
     Promise.all([
       image(src(v, issue.view)),
-      issue.printed ? image("/studio/prints/" + issue.date + ".png") : null,
       document.fonts.ready,
     ])
-      .then(([im, bg]) => {
-        if (alive) compose(ref.current.getContext("2d"), design, issue, im, bg);
+      .then(([im]) => {
+        if (alive) compose(ref.current.getContext("2d"), design, issue, im);
       })
       .catch(() => {
         if (alive) set(true);
@@ -1001,7 +991,7 @@ export function Front({ issue, design, v }) {
     return () => {
       alive = false;
     };
-  }, [issue.date, issue.view, issue.printed, design, v]);
+  }, [issue.date, issue.view, design, v]);
   return (
     <>
       <canvas

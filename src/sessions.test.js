@@ -11,7 +11,6 @@ test("remembered devices survive restarts, but normal sessions and revoked cooki
   process.env.DATA_DIR = dir;
   process.env.LOCKER_STORAGE_KEY = crypto.randomBytes(32).toString("hex");
   delete process.env.RAILWAY_PUBLIC_DOMAIN;
-  t.mock.method(require("./daily-art"), "schedule", () => {});
   const { startWeb } = require("./web");
   const { valid, REMEMBER_MS } = require("./sessions");
   const password = crypto.randomUUID();

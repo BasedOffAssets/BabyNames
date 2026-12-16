@@ -22,7 +22,6 @@ test("private setup, direct login, optional personal MFA and isolation from Main
     if (![token,"original"].includes(value)) throw Error();
     return {gender:1,style:5,option_ids:{hat:1,top:5}};
   });
-  t.mock.method(require("./daily-art"),"schedule",()=>{});
   let server,url;
   async function boot(){
     if(server)await new Promise(resolve=>server.close(resolve));

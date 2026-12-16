@@ -27,7 +27,6 @@ const sha = (s) => crypto.createHash("sha256").update(s).digest();
 const same = (a, b) => crypto.timingSafeEqual(sha(a), sha(b));
 const archive = require("./archive");
 const studio = require("./private-studio");
-const dailyArt=require("./daily-art");
 const CSS = fs.readFileSync(path.join(__dirname, "services.css"), "utf8");
 
 // Bitmoji's own preview renderer draws an avatar from its item IDs. The token is not part of the address.
@@ -174,6 +173,7 @@ function startWeb({ password, port, state, persist, store }) {
     for (const [id, auth] of sessions)
       if (id !== sessionId(req) && (auth.account || "main") === key)
         sessions.delete(id);
+    portraits.delete(session(req));
     accounts.update(key, token);
   }
   function selectAccount(req, res, account) {
@@ -274,13 +274,26 @@ function startWeb({ password, port, state, persist, store }) {
   const generated=new WeakMap();
   // Require a session explicitly issued for Main as well as the active Main profile.
   const isAdmin = auth => auth?.account === "main" && profiles.id()==="main" && !profiles.independent();
+  const portraits=new WeakMap();
+  const portraitUrl=avatar=>previewUrl({...avatar,option_ids:studio.filter(avatar.option_ids)});
+  function profileHeader(req,admin){
+    const auth=req&&session(req),profile=accounts.get(),main=isAdmin(auth);
+    const url=profile.token?(portraits.get(auth)||"/security/portrait"):"/sign.svg";
+    const role=main?"Main account":profile.login?"Member":"Linked profile";
+    return `<div class="vaultHead">
+      <nav><a href="/studio">← Locker</a><a href="/security" ${!admin?'aria-current="page"':""}>Security</a>${main?`<a href="/security/admin" ${admin?'aria-current="page"':""}>Admin</a>`:""}</nav>
+      <div class="memberPass"><div class="passFace"><img src="${esc(url)}" referrerpolicy="no-referrer" alt=""></div>
+      <div><small>${role}</small><b>@${esc(profile.name)}</b><span>${ops.connection(profile)}</span></div>
+      <a href="/connection">Accounts →</a></div>
+      <h2>${admin?"Administration":"Security Centre"}</h2></div>`;
+  }
   function manager(req,res){
     const auth=session(req);
     if(!auth)return access.login(res,"Sign in to Main to manage invitations.",401);
     if(!isAdmin(auth))return send(res,403,page('<a href="/security">Main account required</a>'));
     if(req.url.split("?")[0]==="/security/admin"){
       const fields=id=>passwordField.replaceAll("confirm-password","admin-"+id)+(security.factor()?otpField.replaceAll('"otp"','"otp-'+id+'"'):"");
-      return send(res,200,page(ops.dashboard(accounts,esc,fields,dailyArt,[...sessions].filter(([,v])=>validSession(v)).length)));
+      return send(res,200,page(profileHeader(req,true)+ops.dashboard(accounts,esc,fields,[...sessions].filter(([,v])=>validSession(v)).length)));
     }
     const batch=generated.get(auth);
     generated.delete(auth);
@@ -339,14 +352,16 @@ function startWeb({ password, port, state, persist, store }) {
       ${factor?otpField.replaceAll('"otp"','"otp-'+name+'"'):""}
       <button class="${warning?"danger":"primary"}">${label}</button></form></details>`;
     const group=(number,name,body)=>`<section class="centre"><h3><em>${number}</em>${name}</h3>${body}</section>`;
-    const tokenState=ops.connection(accounts.get());
+
     const count=factor?.backups?.length||0;
     const alert=req && session(req)?.alert;
     return page(
-      '<a href="/studio">← Locker</a><div class="serviceMark">PRIVATE STUDIO</div><h2>Security Centre</h2>'+
-      note(message || alert || "")+
-      `<div class="identity">${access.picture(profiles.id())}<div><b>${esc(row.name)}</b><small>${tokenState} · ${esc(accounts.get().name)}</small></div><a href="/connection">Accounts ↗</a></div>`+
-      (profiles.id()==="main"?'<section class="centre"><a href="/security/admin">Administration ↗</a> · <a href="/security/invitations">Invitation Manager ↗</a><p>Generate setup codes, review registrations and revoke access.</p></section>':"")+
+      profileHeader(req,false)+note(message || alert || "")+
+      `<div class="guards">
+        <article><small>Two-factor sign-in</small><b>${factor?"Enabled":"Off"}</b></article>
+        <article><small>Recovery key</small><b>${vault.get(id).recovery?"Created":"Not set"}</b></article>
+        <article><small>Active sessions</small><b>${[...sessions.values()].filter(v=>sameOwner(v)&&validSession(v,now)).length}</b></article>
+      </div><div class="securityGrid">`+
       group("01","Password & recovery",
         '<p>Use a unique password. Save the recovery key in a password manager for username lookup and password resets.</p>'+
         action("password","Change password",'<label>New password · 15+ characters<input name="next" type="password" required minlength="15" maxlength="256" autocomplete="new-password"></label><label>Repeat password<input name="repeat" type="password" required minlength="15" maxlength="256" autocomplete="new-password"></label>')+
@@ -366,7 +381,7 @@ function startWeb({ password, port, state, persist, store }) {
         '<details class="control"><summary>Clear this browser</summary><p>Signs you out and removes cached Locker data, including unsynced local projects for every account in this browser.</p><form method="post" action="/security/clear"><button class="danger">Clear data and sign out</button></form></details>'+
         (profiles.independent()?action("delete","Delete independent account",
           `<p>Permanently delete this Locker login, saved connection and server wardrobe. Snapchat is unaffected. Local data for this profile will be removed from this browser. Clear other devices separately.</p><label>Type DELETE ${esc(row.name)}<input name="confirmation" autocomplete="off" required></label>`,true):""))+
-      '<form method="post" action="/logout"><button>Sign out</button></form>'
+      '</div><form class="exitClub" method="post" action="/logout"><button>Sign out</button></form>'
     );
   }
   async function changeAccess(req, res, path, form) {
@@ -642,6 +657,7 @@ function startWeb({ password, port, state, persist, store }) {
           },
         },
       );
+      for(const auth of sessions.values())if(auth.account===profiles.id())portraits.delete(auth);
       store.logToken(token, "ok");
       const missed = Object.entries(expected)
         .filter(([k, v]) => after[k] !== v)
@@ -743,15 +759,6 @@ function startWeb({ password, port, state, persist, store }) {
       if(resource)return send(res,200,resource[1],{"Content-Type":resource[0],"Content-Security-Policy":"default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'"});
     }
     if (req.method === "GET" && path === "/healthz") return reply(studio.available ? 200 : 503, {ready:studio.available});
-    if(req.method==="GET"&&path.startsWith("/studio/prints/")){
-      if(!signedIn(req))return send(res,401,"");
-      const prints=dailyArt.list();
-      if(path==="/studio/prints/index")return reply(200,prints);
-      const poster=prints.find(item=>path==="/studio/prints/"+item.date+".png");
-      if(!poster)return send(res,404,"");
-      const body=await fs.promises.readFile(dailyArt.filename(poster.date));
-      return send(res,200,body,{"Content-Type":"image/png","Cache-Control":"private, max-age=86400"});
-    }
     if (req.method === "GET" && Object.hasOwn(studio.assets, path)) {
       if (!signedIn(req)) return send(res, 401, "");
       const asset = studio.assets[path];
@@ -782,13 +789,13 @@ function startWeb({ password, port, state, persist, store }) {
             '<a href="/studio">Retry</a> · <a href="/connection">Account connection</a> · <a href="/security">Security Centre</a><form method="post" action="/logout"><button>Sign out</button></form>',
           ),
         );
+      portraits.set(session(req),portraitUrl(avatar));
       const view = studio.studioState(avatar, store, revision);
       view.profile = profiles.id() === "main" ? "" : profiles.id();
       view.controls=limits;view.display=ops.prefs();
       view.switchable=allowedAccounts().map(({id,name})=>({id,name}));
       view.profileName = accounts.get().name;
       if (profiles.independent() || profiles.id()==="main") access.refresh(req,avatar);
-      try{view.prints=dailyArt.list()}catch{view.prints=[]}
       const viewer = session(req);
       if(viewer.alert){view.notices.push(viewer.alert);delete viewer.alert;}
       view.saved = !!viewer.studioSaved;
@@ -828,6 +835,17 @@ function startWeb({ password, port, state, persist, store }) {
     }
     if (["GET","POST"].includes(req.method) && (path === "/signin" || path === "/recover" || path === "/join" || path.startsWith("/join/")))
       return access(req,res,path);
+    if(req.method==="GET" && path==="/security/portrait"){
+      const auth=session(req),token=activeToken();
+      if(!auth||auth.account!==profiles.id())return send(res,401,"");
+      if(token&&!portraits.has(auth)){
+        try{
+          const avatar=await fetchAvatar(token);
+          if(auth===session(req)&&token===activeToken())portraits.set(auth,portraitUrl(avatar));
+        }catch{}
+      }
+      return send(res,302,"",{Location:auth===session(req)&&token===activeToken()?portraits.get(auth)||"/sign.svg":"/sign.svg","Referrer-Policy":"no-referrer"});
+    }
     if(req.method==="GET" && ["/security/invitations","/security/admin"].includes(path))return manager(req,res);
     if (profiles.independent() && path === "/security/dial")
       return send(res,303,"",{Location:"/security"});
@@ -1126,7 +1144,6 @@ function startWeb({ password, port, state, persist, store }) {
   server.keepAliveTimeout = 5000;
   server.maxRequestsPerSocket = 100;
   archive.schedule(server, () => accounts.all().slice(1).map(row => row.id));
-  dailyArt.schedule(server);
   server.listen(port, () => console.log(`Website listening on port ${port}`));
   return server;
 }

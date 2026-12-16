@@ -26,7 +26,6 @@ test("profiles isolate identical avatars, persist selection and reject stale edi
   });
   t.mock.method(sec,"factor",()=>true);
   t.mock.method(sec,"verify",code=>code==="valid");
-  t.mock.method(require("./daily-art"),"schedule",()=>{});
   const { startWeb } = require("./web");
   let server,url;
   async function boot(){

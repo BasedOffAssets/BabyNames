@@ -1,6 +1,5 @@
 import { useState, useEffect, type CSSProperties } from "react";
 import { ArrowLeft, ArrowRight, Shuffle, Camera, Palette } from "lucide-react";
-import { live, type Print } from "./account";
 import { Art } from "./art";
 import { PoseArt } from "./identity";
 import { dna, label, type Look, type Fit } from "./model";
@@ -33,99 +32,21 @@ const calendar = new Intl.DateTimeFormat("en-GB", {
 const londonDay = () =>
   calendar.format(new Date()).split("/").reverse().join("-");
 export function useCovers() {
-  const [day, setDay] = useState(londonDay);
+  const [day] = useState(londonDay);
   const [order] = useState(shuffle),
     [at, set] = useState(0),
     [angle, pose] = useState<number | null>(null);
-  const [prints, publish] = useState<Print[]>(live.prints || []);
-  useEffect(() => {
-    let busy = false,
-      dead = false;
-    let nextAttempt = 0,
-      backoff = 30000;
-    async function check() {
-      const today = londonDay();
-      setDay(today);
-      if (
-        busy ||
-        Date.now() < nextAttempt ||
-        document.hidden ||
-        today === prints[0]?.date
-      )
-        return;
-      busy = true;
-      nextAttempt = Date.now() + backoff;
-      backoff = Math.min(900000, backoff * 2);
-      try {
-        const response = await fetch("/studio/prints/index", {
-          signal:
-            typeof AbortSignal.timeout === "function"
-              ? AbortSignal.timeout(15000)
-              : undefined,
-        });
-        if (response.status === 401) {
-          nextAttempt = Infinity;
-          return;
-        }
-        if (!response.ok) return;
-        const data: Print[] = await response.json();
-        if (!dead && data.length && data[0].date !== prints[0]?.date) {
-          publish(data);
-          set(0);
-        }
-      } catch {
-        /* Keep the existing posters while offline. */
-      } finally {
-        busy = false;
-      }
-    }
-    const timer = setInterval(check, 30000);
-    const boot = setTimeout(check, 1500);
-    document.addEventListener("visibilitychange", check);
-    return () => {
-      dead = true;
-      clearInterval(timer);
-      clearTimeout(boot);
-      document.removeEventListener("visibilitychange", check);
-    };
-  }, [prints]);
-  const count = order.length + prints.length;
-  const daily = prints[at];
-  const id = daily
-    ? designs.length + at
-    : (order[at - prints.length] ?? order[0]);
-  const [first, last, ink, mid, light, view] = daily
-    ? ([
-        daily.first,
-        daily.last,
-        daily.colors[0],
-        daily.colors[1],
-        daily.colors[2],
-        daily.view,
-      ] as const)
-    : designs[id];
+  const count=order.length, id=order[at] ?? order[0];
+  const [first,last,ink,mid,light,view]=designs[id];
   const step = (delta: number) => set((i) => (i + delta + count) % count);
   const style = {
     "--paper": ink,
     "--mid": mid,
     "--light": light,
-    ...(daily
-      ? { "--print": 'url("/studio/prints/' + daily.date + '.png")' }
-      : {}),
   } as CSSProperties;
   return {
     id,
-    day,
-    today: prints[0]?.date === day ? prints[0] : undefined,
-    edition: daily
-      ? new Date(daily.date + "T12:00:00Z")
-          .toLocaleDateString("en-GB", {
-            day: "2-digit",
-            month: "short",
-            timeZone: "Europe/London",
-          })
-          .toUpperCase()
-      : "",
+    day, today:undefined, edition:"",
     first,
     last,
     style,

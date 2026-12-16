@@ -27,7 +27,7 @@ function record(result){
 function connection(row){
  const state=status.get(row.id);
  if(!row.token)return "Reconnect needed";
- return (state?.result||"Saved · unchecked since restart")+(state?.verified?" · Last verified "+new Date(state.verified).toISOString().slice(0,16).replace("T"," ")+" UTC":"");
+ return (state?.result||"Saved · unchecked since restart")+(state?.verified?(state.result==="Verified"?" · ":" · Last verified ")+new Date(state.verified).toISOString().slice(0,16).replace("T"," ")+" UTC":"");
 }
 function prefs(value){
  const file=path.join(profiles.directory(),"display-preferences.json");
@@ -36,21 +36,25 @@ function prefs(value){
  if(room>2||finish>3||![room,finish].every(v=>Number.isInteger(v)&&v>=0&&v<=50))return false;
  sec.atomic(file,{room,finish});return true;
 }
-function dashboard(accounts,esc,credentials,prints,sessions){
+function dashboard(accounts,esc,credentials,sessions){
  const rows=accounts.all(),inv=accounts.invitations(),{status:state}=require("./invitations");
  const uses=inv.flatMap(i=>i.uses.map(u=>({...u,label:i.label}))).sort((a,b)=>b.at-a.at);
  const form=(id,body)=>`<form method="post" action="/security/controls"><input type="hidden" name="account" value="${id}">${body}${credentials(id)}<button>Save controls</button></form>`;
  const check=(k,label,on)=>`<label><input style="width:auto" type="checkbox" name="${k}" value="yes" ${on?"checked":""}> ${label}</label>`;
  const metric=(n,t)=>`<article><b>${n}</b><small>${t}</small></article>`;
- return `<main class="ops"><a href="/security">← Security Centre</a><h2>Administration</h2>
- <p>MAIN　 /　 MOTOR CLUB</p>
- <div class="gauges">${metric(rows.filter(x=>x.login).length,"Member accounts")}${metric(sessions,"Active sessions")}${metric(inv.filter(x=>state(x)==="Active").length,"Active invitations")}${metric(uses.length,"Registrations")}</div>
- <a href="/security/invitations">Manage invitations ↗</a>
- <h3>Service health</h3><p>Web online · ${Math.floor(process.uptime()/60)} min uptime · ${Math.round(process.memoryUsage().rss/1048576)} MB RAM</p>
- <p>Daily press · ${prints.list()[0]?.date===prints.day()?"Published today":"Waiting for today’s print"} · ${prints.list().length} available</p>
- <details><summary>Maintenance · ${policy.maintenance?"On":"Off"}</summary>${form("site",check("paused","Pause member studio access",policy.maintenance)+"<p>Main and account security remain available. Already open pages may still show cached content.</p>")}</details>
- <h3>Profiles</h3><p>Checked controls pause access. Changes require Main confirmation.</p>
- ${rows.map(row=>{const p=permissions(row.id);return `<details><summary>${esc(row.name)} · ${row.id==="main"?"Owner":row.login?"Member":"Linked"}</summary><p>${connection(row)}</p>${row.id==="main"?"":form(row.id,check("editing","Pause avatar saves",p.editing)+check("cards","Pause Card Room and binder sync",p.cards))}</details>`}).join("")}
- <h3>Latest registrations</h3>${uses.slice(0,20).map(u=>`<p>${esc(accounts.get(u.account)?.name||"Deleted account")} · ${esc(u.label||"Invitation")} · ${new Date(u.at).toISOString().slice(0,10)}</p>`).join("")||"No registrations yet."}</main>`;
+ const names=new Map(rows.map(r=>[r.id,r.name]));
+ return `<div class="ops">
+ <div class="gauges">${metric(rows.filter(x=>x.login).length,"Members")}${metric(sessions,"Sessions")}${metric(inv.filter(x=>state(x)==="Active").length,"Open invitations")}${metric(uses.length,"Registrations")}</div>
+ <div class="adminGrid">
+ <section class="centre"><h3><em>01</em>Profiles</h3>
+ <p>Select a profile to manage access. Checked controls pause that feature.</p>
+ ${rows.map(row=>{const p=permissions(row.id);return `<details><summary><i>${esc(row.name.slice(0,1).toUpperCase())}</i><b>@${esc(row.name)}</b><small>${row.id==="main"?"Owner":row.login?"Member":"Linked"}</small></summary>
+ <p>${connection(row)}</p>${row.id==="main"?"":form(row.id,check("editing","Pause avatar saves",p.editing)+check("cards","Pause Card Room and binder sync",p.cards))}</details>`}).join("")}</section>
+ <div><section class="centre"><h3><em>02</em>Service health</h3><div class="pulse18"><b>Web online</b><span>${Math.floor(process.uptime()/60)} min uptime · ${Math.round(process.memoryUsage().rss/1048576)} MB</span></div>
+ <details><summary>Maintenance · ${policy.maintenance?"On":"Off"}</summary>${form("site",check("paused","Pause member studio access",policy.maintenance)+"<p>Main and account security remain available. Open pages may still show cached content.</p>")}</details></section>
+ <section class="centre"><h3><em>03</em>Registrations</h3>
+ <a class="invite18" href="/security/invitations">Manage invitations →</a>
+ ${uses.slice(0,20).map(u=>`<p class="sub"><b>${esc(names.get(u.account)||"Deleted account")}</b> · ${esc(u.label||"Invitation")} · ${new Date(u.at).toISOString().slice(0,10)}</p>`).join("")||"<p>No registrations yet.</p>"}</section></div>
+ </div></div>`;
 }
 module.exports={permissions,change,record,connection,dashboard,prefs};

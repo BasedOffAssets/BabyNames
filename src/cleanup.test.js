@@ -15,7 +15,6 @@ test("Sign-in and collection sync work independently of retired routes and worn 
   t.after(() => fs.rmSync(dir, {recursive:true, force:true}));
   const avatar = {gender:1, style:5, option_ids:{top:61, bottom:114}};
   t.mock.method(require("./bitmoji"), "fetchAvatar", async () => avatar);
-  t.mock.method(require("./daily-art"), "schedule", () => {});
   fs.writeFileSync(path.join(dir, "seen-ids.json"), "{");
   fs.writeFileSync(path.join(dir, "scan-results.json"), "{");
   const password = crypto.randomUUID();

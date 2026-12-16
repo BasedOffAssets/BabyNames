@@ -17,7 +17,6 @@ test("Security Centre • recovery, expiry, permissions and profile boundaries",
   let secret;
   const base32=sec.base32;
   t.mock.method(sec,"base32",b=>{secret=b;return base32(b)});
-  t.mock.method(require("./daily-art"),"schedule",()=>{});
   t.mock.method(require("./bitmoji"),"fetchAvatar",async token=>{
     if(token==="expired")throw Object.assign(Error(),{auth:true});
     return {gender:1,style:5,option_ids:{hat:10,top:32}};

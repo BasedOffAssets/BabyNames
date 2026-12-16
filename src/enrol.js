@@ -323,7 +323,6 @@ function create({vault, resetSessions, accounts, render, send, issue, readForm, 
     for(const [key,c] of checks)if(c.id===id)checks.delete(key);
   };
   handle.forget=(req,id)=>pickerCookie(req,new URLSearchParams(),id);
-  handle.picture=id=>picture(portrait(id));
   handle.refresh=refresh;
   return handle;
 }

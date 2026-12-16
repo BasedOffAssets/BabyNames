@@ -5,6 +5,7 @@ const zlib = require("node:zlib");
 // Precompress only the shared bundle. Account HTML stays private and uncached.
 function prepare(body, type) {
   const hash = crypto.createHash("sha256").update(body).digest("hex");
+  if (type === "image/webp") return {type,body,etag:'W/"' + hash + '"'};
   return {
     type,
     body,
@@ -34,7 +35,7 @@ function respond(req, res, asset, send) {
     }),
   );
   const encoding = ["br", "gzip"]
-    .filter((k) => accepted.get(k) > 0)
+    .filter((k) => asset[k] && accepted.get(k) > 0)
     .sort((a, b) => accepted.get(b) - accepted.get(a))[0];
   if (encoding) headers["Content-Encoding"] = encoding;
   return send(res, 200, encoding ? asset[encoding] : asset.body, headers);

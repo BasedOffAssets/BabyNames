@@ -1,4 +1,4 @@
-import {useIssues,AccountBar,syncDisplay} from "./experience";
+import {AccountBar,syncDisplay} from "./experience";
 import { storageStyle } from "./account";
 import { selfieRender } from "./selfie-render";
 import {
@@ -592,7 +592,6 @@ export default function Locker() {
     catch{toast("Icon changed for this page only.");return}
     toast(url?"Locker icon updated":"Locker logo restored");
   }
-  const {items:issues,problem,reload}=useIssues();
   const [p, prefs] = useState(()=>({...preferences(),...live.display})),
     [issue, setIssue] = useState(null);
   function update(fields, message = "") {
@@ -1041,9 +1040,11 @@ tool === "Grading"
     const enlarged = (face && k !== "body") !== zoom;
     return (
       <section className={"stage scene" + room + (face ? " faceSet" : " wardrobeSet")} aria-label="Your avatar">
-        <div className="location" aria-hidden="true"/>
-        <div className="glow" aria-hidden="true" />
-        <div className="floor" aria-hidden="true" />
+        {face ? <div className="portraitWall" aria-hidden="true" /> : <>
+          <div className="location" aria-hidden="true"/>
+          <div className="glow" aria-hidden="true" />
+          <div className="floor" aria-hidden="true" />
+        </>}
         <div className="line stageTitle">
           <b>
             <i />
@@ -1096,7 +1097,7 @@ tool === "Grading"
           onPointerCancel={() => (drag.current = null)}
         >
           <Art v={peek || v} r={rotation} priority />
-          {!enlarged && (
+          {!face && !enlarged && (
             <div aria-hidden="true" className="reflection">
               <Art v={peek || v} r={rotation} />
             </div>
@@ -1652,55 +1653,6 @@ tool === "Grading"
             </button>
           ))}
         </div>
-        {(!issues.length||problem)&&<div role="status"><h2>Daily prints</h2><p>{problem?"Could not refresh the press.":"Preparing today’s edition…"}</p><button className="wide" onClick={reload}>Refresh prints</button></div>}
-        {!!issues.length && (
-          <>
-            <h2 className="posterTitle">Daily prints</h2>
-            <p>
-              Download a poster or try its lead colour on your unlocked
-              clothing.
-            </p>
-            <div className="posters">
-              {issues.map((print) => (
-                <article key={print.date}>
-                  <a download href={"/studio/prints/" + print.date + ".png"}>
-                    <img
-                      loading="lazy"
-                      src={"/studio/prints/" + print.date + ".png"}
-                      alt={print.first + " " + print.last}
-                    />
-                    <span className="line">
-                      {print.date} <Download />
-                    </span>
-                  </a>
-                  <button
-                    className="wide"
-                    onClick={() => {
-                      if(v.outfit>=0)return toast("This outfit has fixed colours. Choose separate clothing to try a palette.");
-                      const dyed=match(v,parseInt(print.colors[0].slice(1),16),locks);
-                      if(canon(dyed)===canon(v))return toast("No closer colour on unlocked layers. Try another print.");
-                      apply(dyed);
-                      go("Wardrobe", "top");
-                      R(print.view);
-                    }}
-                  >
-                    <i
-                      className="dot"
-                      style={{ background: print.colors[0] }}
-                    />
-                    Try palette
-                  </button>
-                  <button
-                    className="wide"
-                    onClick={() => cover({ ...print, printed: true })}
-                  >
-                    Make cover
-                  </button>
-                </article>
-              ))}
-            </div>
-          </>
-        )}
       </section>
     );
   }
@@ -2341,7 +2293,7 @@ tool === "Grading"
           <p key={n}>{n}</p>
         ))}
         {pg === 5 ? (
-          <ClubHome {...{ s, go, packs, apply, p, update, show, cover, issues }} />
+          <ClubHome {...{ s, go, packs, apply, p, update, show, cover }} />
         ) : pg < 2 ? (
           studio()
         ) : pg === 2 ? (
@@ -2368,7 +2320,7 @@ tool === "Grading"
   );
 }
 
-function ClubHome({ s, go, packs, apply, p, update, show, cover, issues }: any) {
+function ClubHome({ s, go, packs, apply, p, update, show, cover }: any) {
   const [day, setDay] = useState(londonDate);
   const [offset, turn] = useState(0);
   const [angle, spin] = useState(0);
@@ -2382,7 +2334,6 @@ function ClubHome({ s, go, packs, apply, p, update, show, cover, issues }: any) 
     const d = new Date(Date.parse(day) - 86400000 * i)
       .toISOString()
       .slice(0, 10);
-    const print = issues.find((p) => p.date === d);
     const n = Math.floor(Date.parse(d) / 86400000) % 7;
     const [first, last, c, b] = [
       ["Full", "Tilt", "#ffed19", "#ff9322"],
@@ -2394,18 +2345,14 @@ function ClubHome({ s, go, packs, apply, p, update, show, cover, issues }: any) 
       ["Fast", "Lane", "#e6ff72", "#67eda4"],
     ][n];
     return (
-      print || { date: d, first, last, colors: [c, b], view: [0, 1, 7][i % 3] }
+      { date: d, first, last, colors: [c, b], view: [0, 1, 7][i % 3] }
     );
   });
   const issue = editions[offset],
     v = s.v;
-  const printed = issues.some((p) => p.date === issue.date);
   const style = {
     "--paint": issue.colors[0],
     "--shade": issue.colors[1],
-    "--edition-image": printed
-      ? "url(/studio/prints/" + issue.date + ".png)"
-      : "none",
   } as React.CSSProperties;
   const spec = seasonal(issue.date);
   const lineup = showroom(s, p, seasonal(day).day);
@@ -2415,12 +2362,10 @@ function ClubHome({ s, go, packs, apply, p, update, show, cover, issues }: any) 
   }, [design]);
   const selected = {
     ...issue,
-    printed,
     layoutPreview: true,
     view: ((design?.angle ?? issue.view) + angle) % 8,
   };
   const past = Object.keys(p.designs)
-    .filter((d) => !issues.some((x) => x.date === d))
     .sort()
     .reverse();
   const jump = (n: number) => {
@@ -2612,29 +2557,15 @@ function ClubHome({ s, go, packs, apply, p, update, show, cover, issues }: any) 
             );
           })}
         </div>
-        {!!(issues.length || past.length) && (
+        {!!past.length && (
           <>
             <div className="clubLine">
               <h2>
-                Print archive<em>.</em>
+                Saved covers<em>.</em>
               </h2>
               <b>EDIT & EXPORT</b>
             </div>
             <div className="printing">
-              {issues.map((p) => (
-                <button
-                  className="archiveItem"
-                  key={p.date}
-                  onClick={() => cover({ ...p, printed: true })}
-                >
-                  <img
-                    loading="lazy"
-                    src={"/studio/prints/" + p.date + ".png"}
-                    alt={p.first + " " + p.last}
-                  />
-                  {p.date.slice(5)} ↗
-                </button>
-              ))}
               {past.map((date) => {
                 const d = p.designs[date];
                 return (
@@ -2648,7 +2579,6 @@ function ClubHome({ s, go, packs, apply, p, update, show, cover, issues }: any) 
                         last: d.two,
                         view: d.angle,
                         colors: [d.ink, d.shade || "#ffc521"],
-                        printed: false,
                       })
                     }
                   >
@@ -2660,12 +2590,6 @@ function ClubHome({ s, go, packs, apply, p, update, show, cover, issues }: any) 
                 );
               })}
             </div>
-            {!!past.length && (
-              <p>
-                Older designs reopen with a gradient when the seven-day artwork
-                expires.
-              </p>
-            )}
           </>
         )}
       </section>

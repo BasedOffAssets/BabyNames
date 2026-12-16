@@ -45,7 +45,6 @@ test("Parallel completion only spends one invitation and a revoked pending grant
   const accounts=registry();
   const {rows,codes}=batch(1,24,2);
   accounts.issue(rows);
-  t.mock.method(require("./daily-art"),"schedule",()=>{});
   t.mock.method(require("./bitmoji"),"fetchAvatar",async()=>({gender:1,style:5,option_ids:{hat:10}}));
   const password=crypto.randomUUID();
   const server=require("./web").startWeb({port:0,state:{token:"original"},password,store:require("./store"),persist:()=>true});

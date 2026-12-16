@@ -8,7 +8,7 @@ const profiles = require("./profiles");
 const { fetchAvatar } = require("./bitmoji");
 const { filter } = require("./private-studio");
 const digest = value => sec.digest(value).toString("hex");
-const invite = () => process.env.LOCKER_ENROL_HASH || "";
+const grantPurpose="locker-invitation-v2";
 const username = form => (form.get("username") || "").trim().toLowerCase();
 const button = label => `<button class="joinNext">${label} →</button>`;
 const field = (label, name, type="text", auto="off", extra="required") =>
@@ -74,10 +74,10 @@ function create({vault, resetSessions, accounts, render, send, issue, readForm, 
   let running = 0;
   function allowed(req) {
     const ticket = /(?:^|;\s*)__Host-enrol=([a-f0-9]+)(?:;|$)/.exec(req.headers.cookie || "")?.[1];
-    if (!ticket || !invite()) return false;
+    if (!ticket) return false;
     try {
-      const data = sec.unseal({box:Buffer.from(ticket,"hex").toString("base64")},"enrol:"+invite());
-      return data.until>Date.now() && (data.epoch||"")===auth.epoch();
+      const data = sec.unseal({box:Buffer.from(ticket,"hex").toString("base64")},grantPurpose);
+      return data.until>Date.now() && (data.epoch||"")===auth.epoch() && accounts.available(data.id) && data;
     } catch {return false;}
   }
   function view(res, action, title, body, message="", status=200) {
@@ -86,7 +86,7 @@ function create({vault, resetSessions, accounts, render, send, issue, readForm, 
   }
   function signup(req,res,error="",status=200) {
     if (!allowed(req)) return view(res,"/join/access","Private setup",
-      '<p>Use your private setup code to enable account creation on this browser for 30 days. This does not sign you into Main.</p>'+
+      '<p>Enter your invitation to create a Locker account. A use counts only when you finish setup.</p>'+
       field("Setup code","invite","password")+button("Continue"),error,status);
     return view(res,"/join/token","Connect Bitmoji",
       '<p>Step 1 of 2 · Use only your own Bitmoji token. Locker verifies your avatar and stores the token encrypted when you finish.</p>'+
@@ -95,7 +95,7 @@ function create({vault, resetSessions, accounts, render, send, issue, readForm, 
   function destination(req) {
     const url=new URL(req.url,"https://locker.invalid");
     const next=url.pathname==="/signin" ? url.searchParams.get("next") : url.pathname.slice(1);
-    return next==="security" || next==="connection" ? next : "studio";
+    return next==="security/invitations" || next==="security" || next==="connection" ? next : "studio";
   }
   function login(res,error="",status=200) {
     const req=res.req;
@@ -140,7 +140,7 @@ function create({vault, resetSessions, accounts, render, send, issue, readForm, 
   function complete(req,res,id,options) {
     vault.clear("login:"+id);
     vault.clear("factor:"+id);
-    const target=options.get("destination")==="security"?"/security":options.get("destination")==="connection"?"/connection":"/studio";
+    const target=options.get("destination")==="security/invitations"?"/security/invitations":options.get("destination")==="security"?"/security":options.get("destination")==="connection"?"/connection":"/studio";
     if(id==="main")return profiles.run("main",()=>issue(req,res,target,options.get("remember")==="yes","main",false,pickerCookie(req,options,id)));
     return profiles.run(id,()=>issue(req,res,target,options.get("remember")==="yes",
       id,false,pickerCookie(req,options,id)),true);
@@ -238,14 +238,14 @@ function create({vault, resetSessions, accounts, render, send, issue, readForm, 
       }
       if (path==="/join/access") {
         if(vault.limited("setup:"+req.socket.remoteAddress,30))return send(res,429,"Please wait before trying again.");
-        if (!invite() || !sec.same(digest((form.get("invite")||"").trim()),invite())) {
-
-          return signup(req,res,"Check your setup code.",403);
-        }
-        const proof=sec.seal({epoch:auth.epoch(),until:now+2592000000},"enrol:"+invite());
-        return send(res,303,"",{Location:"/join","Set-Cookie":"__Host-enrol="+Buffer.from(proof.box,"base64").toString("hex")+"; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=2592000"});
+        const row=accounts.lookup(form.get("invite")||"");
+        if (!row)return signup(req,res,"Invalid, expired or unavailable setup code.",403);
+        const until=Math.min(row.expires||Infinity,now+1800000);
+        const proof=sec.seal({epoch:auth.epoch(),id:row.id,grant:sec.random(),until},grantPurpose);
+        return send(res,303,"",{Location:"/join","Set-Cookie":"__Host-enrol="+Buffer.from(proof.box,"base64").toString("hex")+cookieAttrs+"1800"});
       }
-      if (!allowed(req)) return signup(req,res,"Unlock setup first.",403);
+      const ticket=allowed(req);
+      if (!ticket) return signup(req,res,"Enter an active setup code.",403);
       if (path==="/join/token") {
         const token=(form.get("token")||"").trim();
         if(!/^[\x21-\x7e]{1,6000}$/.test(token))return signup(req,res,"Enter a valid token.",400);
@@ -261,14 +261,14 @@ function create({vault, resetSessions, accounts, render, send, issue, readForm, 
         if(accounts.all().some(r=>r.token===token))
           return signup(req,res,"Already linked. Use the existing login.",409);
         const nonce=sec.random();
-        pending.set(nonce,{token,avatar:photo(avatar),suggestion:suggestedName(),until:now+600000});
+        pending.set(nonce,{grant:ticket.grant,token,avatar:photo(avatar),suggestion:suggestedName(),until:Math.min(ticket.until,now+600000)});
         const timer=setTimeout(()=>pending.delete(nonce),600000);
         timer.unref();
         return finish(res,nonce);
       }
       if(path!=="/join/finish")return send(res,404,"Unknown step");
       const nonce=form.get("nonce"), record=pending.get(nonce);
-      if(!record)return signup(req,res,"Setup expired. Verify your avatar again.",409);
+      if(!record || record.grant!==ticket.grant)return signup(req,res,"Setup expired. Verify your avatar again.",409);
       const name=username(form)||record.suggestion, value=form.get("password")||"";
       record.chosen=name.slice(0,32);
       if(!/^[a-z0-9_]{3,32}$/.test(name) || value.trim().length<15 || value.length>256 ||
@@ -281,7 +281,8 @@ function create({vault, resetSessions, accounts, render, send, issue, readForm, 
       if(accounts.all().some(r=>r.name.toLowerCase()===name))
         return finish(res,nonce,"Choose another Locker username.",409);
       pending.delete(nonce);
-      const account=accounts.add(name,record.token,loginData);
+      const account=accounts.add(name,record.token,loginData,ticket.id);
+      if(!account)return signup(req,res,"That invitation is no longer active.",409);
       if(form.get("showProfile")==="yes") profiles.run(account,()=>refresh(req,record.avatar,true),true);
       return profiles.run(account,()=>issue(req,res,"/join/security",form.get("remember")==="yes",account,true,pickerCookie(req,form,account),newKey),true);
     } finally {running--;}

@@ -257,7 +257,7 @@ function startWeb({ password, port, state, persist, store }) {
     }
     return send(res, 303, "", {
       Location: location,
-      "Set-Cookie": [cookie(id,duration/1000),browser.cookie,...(shortcut?[shortcut]:[])],
+      "Set-Cookie": [cookie(id,duration/1000),browser.cookie,...(shortcut?[shortcut]:[]),...(fresh?[accessTools.expire("__Host-enrol")]:[])],
     });
   }
   function guard(req, form) {
@@ -269,6 +269,18 @@ function startWeb({ password, port, state, persist, store }) {
     '<label for="confirm-password">Current Locker password</label><input id="confirm-password" type="password" name="password" autocomplete="current-password" required>';
   const otpField =
     '<label for="otp">Authenticator or recovery code</label><input id="otp" name="code" autocomplete="one-time-code" autocapitalize="none" maxlength="32" required>';
+  const invitations=require("./invitations");
+  const generated=new WeakMap();
+  function manager(req,res){
+    const auth=session(req);
+    if(!auth)return access.login(res,"Sign in to Main to manage invitations.",401);
+    if(profiles.id()!=="main")return send(res,403,page('<a href="/security">Main account required</a>'));
+    const batch=generated.get(auth);
+    generated.delete(auth);
+    const credentials=id=>passwordField.replaceAll("confirm-password","password-"+id)+
+      (security.factor()?otpField.replaceAll('"otp"','"otp-'+id+'"'):"");
+    return send(res,200,page(invitations.dashboard(accounts,esc,credentials,req.url,batch?.until>Date.now()?batch.codes:[])));
+  }
   function securityPage(message = "", req) {
     const now = Date.now();
     const devices = [...sessions]
@@ -327,6 +339,7 @@ function startWeb({ password, port, state, persist, store }) {
       '<a href="/studio">← Locker</a><div class="serviceMark">PRIVATE STUDIO</div><h2>Security Centre</h2>'+
       note(message || alert || "")+
       `<div class="identity">${access.picture(profiles.id())}<div><b>${esc(row.name)}</b><small>${tokenState} · ${esc(accounts.get().name)}</small></div><a href="/connection">Accounts ↗</a></div>`+
+      (profiles.id()==="main"?'<section class="centre"><a href="/security/invitations">Invitation Manager ↗</a><p>Generate setup codes, review registrations and revoke access.</p></section>':"")+
       group("01","Password & recovery",
         '<p>Use a unique password. Save the recovery key in a password manager for username lookup and password resets.</p>'+
         action("password","Change password",'<label>New password · 15+ characters<input name="next" type="password" required minlength="15" maxlength="256" autocomplete="new-password"></label><label>Repeat password<input name="repeat" type="password" required minlength="15" maxlength="256" autocomplete="new-password"></label>')+
@@ -341,7 +354,7 @@ function startWeb({ password, port, state, persist, store }) {
       group("04","Recent security events",events||"<p>No recent activity.</p>")+
       group("05","Privacy & access",
         '<form method="post" action="/security/forget"><button>Revoke setup on this browser</button></form>'+
-        (id==="main"?action("revoke-setup","Revoke all setup permissions","<p>Every browser must re-enter the private setup code. Existing accounts stay active.</p>"):"")+
+        (id==="main"?action("revoke-setup","Revoke all setup permissions","<p>Revokes all active invitations and unfinished setups. Existing accounts stay active.</p>"):"")+
         '<a href="/connection">Manage Bitmoji connection ↗</a>'+
         '<details class="control"><summary>Clear this browser</summary><p>Signs you out and removes cached Locker data, including unsynced local projects for every account in this browser.</p><form method="post" action="/security/clear"><button class="danger">Clear data and sign out</button></form></details>'+
         (profiles.independent()?action("delete","Delete independent account",
@@ -352,6 +365,8 @@ function startWeb({ password, port, state, persist, store }) {
   async function changeAccess(req, res, path, form) {
     const auth = session(req);
     const identity=owner(profiles.id());
+    const managing=["/security/invitation-create","/security/invitation-revoke"].includes(path);
+    if(managing && profiles.id()!=="main")return send(res,403,securityPage("Main account required.",req));
     if(path==="/security/forget")
       return send(res,303,"",{Location:"/security","Set-Cookie":accessTools.expire("__Host-enrol")});
     if(path==="/security/clear"){
@@ -415,7 +430,7 @@ function startWeb({ password, port, state, persist, store }) {
     if ((!onboarding && !await checkPassword(form.get("password") || "")) || session(req)!==auth)
       return send(res, 403, securityPage("Could not confirm your identity."));
     auth.fresh = false;
-    if(["/security/password","/security/key","/security/codes","/security/delete","/security/revoke-setup"].includes(path)){
+    if(managing || ["/security/password","/security/key","/security/codes","/security/delete","/security/revoke-setup"].includes(path)){
       const fail=message=>send(res,400,securityPage(message,req));
       const value=form.get("next");
       if(path==="/security/password" && (!accessTools.valid(value,form.get("repeat")) || value===form.get("password") || value===activeToken()))
@@ -427,7 +442,21 @@ function startWeb({ password, port, state, persist, store }) {
       if(session(req)!==auth || !security.verify((form.get("code")||"").trim()))
         return fail("Could not confirm your identity.");
       auth.attempts=[];
+      if(managing){
+        if(path==="/security/invitation-create"){
+          const batch=invitations.batch(form);
+          if(!batch)return fail("Check the label, expiry, usage limit and quantity (1–100).");
+          accounts.issue(batch.rows);
+          generated.set(auth,{codes:batch.codes,until:Date.now()+60000});
+          archive.audit("Generated "+batch.codes.length+" setup codes");
+        }else{
+          if(!accounts.revoke(form.get("id")))return fail("Invitation unavailable.");
+          archive.audit("Revoked invitation");
+        }
+        return send(res,303,"",{Location:"/security/invitations"});
+      }
       if(path==="/security/revoke-setup"){
+        accounts.revoke();
         accessTools.revoke();
         archive.audit("Registration permissions revoked");
         return send(res,200,securityPage("All setup permissions revoked.",req));
@@ -776,6 +805,7 @@ function startWeb({ password, port, state, persist, store }) {
     }
     if (["GET","POST"].includes(req.method) && (path === "/signin" || path === "/recover" || path === "/join" || path.startsWith("/join/")))
       return access(req,res,path);
+    if(req.method==="GET" && path==="/security/invitations")return manager(req,res);
     if (profiles.independent() && path === "/security/dial")
       return send(res,303,"",{Location:"/security"});
     if(req.method==="GET"&&path==="/security/dial")

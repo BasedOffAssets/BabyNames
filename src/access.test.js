@@ -12,7 +12,7 @@ test("Security Centre • recovery, expiry, permissions and profile boundaries",
   process.env.LOCKER_STORAGE_KEY=crypto.randomBytes(32).toString("hex");
   delete process.env.RAILWAY_PUBLIC_DOMAIN;
   const sec=require("./security");
-  const invite=crypto.randomUUID(),password=crypto.randomUUID();
+  let invite=crypto.randomUUID(),password=crypto.randomUUID();
   process.env.LOCKER_ENROL_HASH=sec.digest(invite).toString("hex");
   let secret;
   const base32=sec.base32;
@@ -46,6 +46,12 @@ test("Security Centre • recovery, expiry, permissions and profile boundaries",
       return html;
     };
   }
+  async function generate(){
+    await main("/security/invitation-create",{password:password,quantity:1,hours:24,limit:1,label:"Test <admin>"},303);
+    const html=await main("/security/invitations");
+    assert.match(html,/Test &lt;admin&gt;/);
+    return html.match(/LKR-(?:[A-F0-9]{4}-){5}[A-F0-9]{4}/)[0];
+  }
   await boot();
   const main=client(),a=client(),other=client(),fresh=client();
   const user={username:"compact",password:crypto.randomUUID()};
@@ -53,17 +59,28 @@ test("Security Centre • recovery, expiry, permissions and profile boundaries",
   assert.match(await main("/security",null,401),/manual&amp;next=security/);
   await main("/signin?manual&next=security",{username:"main",password},303);
   assert.match(await main("/security"),/Security Centre/);
+  await a("/join/access",{invite},403);
+  invite=await generate();
   await a("/join/access",{invite},303);
   await main("/security/revoke-setup",{password});
   assert.match(await a("/join"),/Setup code/);
+  await a("/join/access",{invite},403);
+  invite=await generate();
   await a("/join/access",{invite},303);
   const verified=await a("/join/token",{token:"synthetic-extra"});
   const nonce=verified.match(/name="nonce" value="(\w+)"/)[1];
   assert.match(await a("/join/finish",{...user,nonce,repeat:"oops"},400),/value="compact"/);
   await a("/join/finish",{...user,nonce,repeat:user.password},303);
+  await other("/join/access",{invite},403);
+  const log=await main("/security/invitations");
+  assert.ok(!log.includes(invite));
+  assert.match(log,/compact · /);
+  assert.match(log,/class="Used"/);
+  await a("/security/invitations",null,403);
   const key=keyOf(await a("/join/security"));
   assert.ok(!(await a("/join/security")).includes(key));
   const id=(await a("/studio")).match(/"profile":"(\w+)"/)[1];
+  await a("/security/invitation-create",{password:user.password,quantity:1,hours:24,limit:1},403);
   assert.match(await fresh("/recover",{key,action:"name"}),/compact/);
   await other("/signin",user,303);
   assert.match(await a("/studio"),/New sign-in/);

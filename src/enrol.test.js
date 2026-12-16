@@ -8,7 +8,7 @@ const {once}=require("node:events");
 
 test("private setup, direct login, optional personal MFA and isolation from Main", async t=>{
   const dir=fs.mkdtempSync(path.join(require("node:os").tmpdir(),"enrol-"));
-  const invite=crypto.randomUUID(), token=crypto.randomUUID(), password=crypto.randomUUID();
+  let invite=crypto.randomUUID(), token=crypto.randomUUID(), password=crypto.randomUUID();
   process.env.DATA_DIR=dir;
   process.env.LOCKER_STORAGE_KEY=crypto.randomBytes(32).toString("hex");
   process.env.LOCKER_ENROL_HASH=crypto.createHash("sha256").update(invite).digest("hex");
@@ -46,12 +46,20 @@ test("private setup, direct login, optional personal MFA and isolation from Main
       return html;
     };
   }
+  async function generate(){
+    await main("/security/invitation-create",{password:"primary",quantity:1,hours:24,limit:1,label:"Test <admin>"},303);
+    const html=await main("/security/invitations");
+    assert.match(html,/Test &lt;admin&gt;/);
+    return html.match(/LKR-(?:[A-F0-9]{4}-){5}[A-F0-9]{4}/)[0];
+  }
   await boot();
   const a=client(),main=client(),other=client();
   await main("/login",{password:"primary",remember:"yes"},303);
   await main("/connection");
   await a("/join/token",{token},403);
   assert.equal(reads,0);
+  await a("/join/access",{invite},403);
+  invite=await generate();
   await a("/join/access",{invite},303);
   await a("/join/token",{token:"invalid"},400);
   await a("/join/token",{token:"original"},409);

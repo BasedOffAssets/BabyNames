@@ -241,3 +241,13 @@ code,pre {display:block;padding:14px;background:#09090a;color:#ffee77;font-size:
 @media(prefers-reduced-motion:no-preference){details[open] form{animation:openDetail .18s ease-out}@keyframes openDetail{from{opacity:.25;transform:translateY(5px)}}}
 .identity img {height:64px;width:64px;object-fit:cover;object-position:center top;border-radius:50%;background:#ffeb1a}
 .identity div {flex:1;min-width:100px}
+.inviteGrid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:14px}
+.inviteGrid label {display:flex;flex-direction:column;justify-content:space-between;min-width:0}
+.inviteGrid select,.inviteGrid input {width:100%;min-height:50px;margin:6px 0 0}
+.ticket {margin-top:16px;padding:16px;border-radius:18px;background:#141415;border:1px solid #ffffff20}
+.ticket .part {padding:0;margin:0;background:none;border:0;font-size:16px}
+.ticket strong {font:700 13px monospace;color:#bbb}
+.ticket .Active {color:#acfa81}
+.ticket .Revoked {color:#ff9a99}
+.ticket details {margin-top:14px}
+#newCodes {white-space:pre-wrap;font-size:clamp(11px,3vw,16px);max-height:45vh;overflow:auto;line-height:2}

@@ -73,3 +73,14 @@
   }
   window.addEventListener("pageshow",event=>{if(event.persisted)location.reload()});
 })();
+
+document.querySelector("[data-copy-codes]")?.addEventListener("click",async event=>{
+  const button=event.currentTarget, list=document.getElementById("newCodes");
+  try {
+    await navigator.clipboard.writeText(list.textContent);
+    button.textContent="Copied";
+  } catch {
+    window.getSelection().selectAllChildren(list);
+    button.textContent="Selected · copy manually";
+  }
+});

@@ -21,15 +21,21 @@ const purpose = "locker-accounts-v1";
 
 // The original connection keeps its existing storage and configuration.
 function registry(state, persist) {
-  let extra = [];
+  let extra = [], invites = [];
+  const {status,hash}=require("./invitations");
   try {
-    extra = sec.unseal(JSON.parse(fs.readFileSync(file, "utf8")), purpose);
+    const saved = sec.unseal(JSON.parse(fs.readFileSync(file, "utf8")), purpose);
+    // Existing lockers used an array before invitation tracking.
+    if(Array.isArray(saved))extra=saved;
+    else ({accounts:extra,invites}=saved);
+    if(!Array.isArray(extra)||!Array.isArray(invites))throw Error("Invalid registry");
   } catch (error) {
     if (error.code !== "ENOENT") throw error;
   }
-  function commit(next) {
-    sec.atomic(file, sec.seal(next, purpose));
+  function commit(next, rows=invites) {
+    sec.atomic(file, sec.seal({accounts:next,invites:rows}, purpose));
     extra = next;
+    invites = rows;
   }
   const all = () => [{id:"main", name:"Main", token:state.token}, ...extra];
   const get = (key = id()) => all().find(row => row.id === key);
@@ -48,9 +54,32 @@ function registry(state, persist) {
       commit(extra.map(row => row.id === key ? {...row, token} : row));
     }
   }
-  function add(name, token, login) {
+  function available(id) {
+    return invites.find(r=>r.id===id && status(r)==="Active");
+  }
+  function lookup(code) {
+    const digest=hash(code);
+    return invites.find(r=>r.hash===digest && status(r)==="Active");
+  }
+  function issue(rows) {
+    commit(extra,[...rows,...invites]);
+  }
+  function revoke(id) {
+    if(id!==undefined && !available(id))return false;
+    const now=Date.now();
+    commit(extra,invites.map(r=>(id===undefined || r.id===id) && status(r,now)==="Active"?{...r,revoked:now}:r));
+    return true;
+  }
+  function add(name, token, login, invitation) {
     const key = crypto.randomBytes(16).toString("hex");
-    commit([...extra, {id:key, name, token, login}]);
+    let rows=invites;
+    if(login) {
+      // Check and redeem in the same synchronous registry write as the new login.
+      const invite=available(invitation);
+      if(!invite)return null;
+      rows=invites.map(row=>row===invite?{...row,uses:[...row.uses,{account:key,at:Date.now()}]}:row);
+    }
+    commit([...extra, {id:key, name, token, login}],rows);
     return key;
   }
   function setLogin(key,login) {
@@ -63,6 +92,6 @@ function registry(state, persist) {
     commit(extra.filter(row=>row.id!==key));
     fs.rmSync(folder,{recursive:true,force:true});
   }
-  return {all, get, add, update, setLogin, remove};
+  return {all, get, add, update, setLogin, remove, invitations:()=>invites, available, lookup, issue, revoke};
 }
 module.exports = {run, id, directory, registry, independent};

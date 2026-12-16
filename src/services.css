@@ -328,3 +328,35 @@ main:has(.vaultHead){max-width:1080px;margin:0 auto 70px;padding:0;background:no
 .office20 form{display:grid;gap:6px}
 .office20 summary{cursor:pointer;min-height:44px}
 .office20 details{padding:14px;margin:12px 0}
+/* Member management */
+.ops .filters28{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:8px}
+.ops .filters28>*,.action28 select,.action28 input:not([type=checkbox]){box-sizing:border-box;min-width:0;width:100%;border-radius:12px;color:#fafafa;background:#101012;border:1px solid #ffffff26;font:inherit;font-size:16px;padding:12px;margin:5px 0}
+#count28,.log28 time,.action28 small{display:block;color:#b6b6ba;font-size:12px;margin:6px 0;line-height:1.5}
+.ops .person28{scroll-margin-top:90px}
+.ops .person28[hidden],.action28 [hidden]{display:none!important}
+.ops .person28 summary b{overflow-wrap:anywhere}
+.ops .person28[data-state~=limited] summary small,.ops .person28[data-state~=warned] summary small{color:#ffdb68}
+.ops .person28[data-state~=suspended] summary small{color:#ff908a}
+.adminGrid .person28[data-state~=suspended]{border-color:#ea686859;background:#2a2022}
+.action28 label,.action28 .secretWrap{min-width:0}
+.action28 .confirm28{display:flex;gap:9px;align-items:center;overflow-wrap:anywhere;margin:12px 0}
+.action28 .confirm28 input{flex:none;margin:0}
+.action28 .explain28,.conditions28 p{font-size:13px;line-height:1.6;padding:12px 14px;background:#17171a;border-radius:12px;border-left:3px solid #ffeb1a;overflow-wrap:anywhere}
+.ops .action28{grid-template-columns:minmax(0,1fr);padding:10px 0 4px}
+.ops .action28 button,#reports28 button{background:#ffeb1a;color:#161616;border-radius:30px;min-height:46px}
+.review28>div{max-height:400px;overflow:auto}
+.log28{padding:16px 0;border-top:1px solid #ffffff18;overflow-wrap:anywhere}
+.log28 strong{color:#ffeb1a}
+.log28 p{margin:6px 0}
+#reports28 details{border-top:1px solid #ffffff20;padding:15px 0;overflow-wrap:anywhere}
+#reports28 summary{cursor:pointer;line-height:1.6}
+#reports28 blockquote{margin:12px 0;background:#28282a;padding:16px;white-space:pre-wrap;border-radius:14px}
+#reports28 form{max-width:480px}
+@media(max-width:520px){.ops .filters28{grid-template-columns:1fr}.ops .person28{padding-inline:10px}.ops .person28 form{padding:0}}
+.ops form.action28{gap:9px}
+.ops .action28 label{margin:5px 0 0;line-height:1.45}
+.ops .action28 :is(small,.explain28){margin:1px 0 6px}
+.ops .action28 .secretWrap input{padding-right:72px}
+.ops .action28 .revealSecret,#reports28 .revealSecret{background:none;color:#ffea1a;min-height:40px}
+.ops .action28 .confirm28{margin:6px 0;font-size:14px}
+.ops .action28>button{margin:8px 0 0}

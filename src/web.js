@@ -159,7 +159,7 @@ function startWeb({ password, port, state, persist, store }) {
     const value = sessions.get(id);
     const now = Date.now();
     if (!value || !accounts.get(value.account || "main")) return null;
-    if (!validSession(value, now)) {
+    if (!validSession(value, now)||ops.permissions(value.account).suspended) {
       sessions.delete(id);
       return null;
     }
@@ -168,6 +168,10 @@ function startWeb({ password, port, state, persist, store }) {
   }
   const signedIn = (req) => Boolean(session(req));
   function issue(req, res, location = "/", remember = false, account = profiles.id(), fresh = false, shortcut = null, newKey = null) {
+    if(ops.permissions(account).suspended){
+      const reason=ops.notices(account)[0];
+      return send(res,403,page('<h2>Access suspended</h2><p>'+esc(reason)+'</p><a href="/contact">Request a review</a> · <a href="/signin?manual">Sign in to another account</a>'));
+    }
     const duration = remember ? REMEMBER_MS : SESSION_MS;
     const id = security.random(),
       now = Date.now();
@@ -284,7 +288,7 @@ function startWeb({ password, port, state, persist, store }) {
     if(!isAdmin(auth))return send(res,403,page('<a href="/security">Access denied</a>'));
     if(req.url.split("?")[0]==="/security/admin"){
       const fields=id=>passwordField.replaceAll("confirm-password","admin-"+id)+(security.factor()?otpField.replaceAll('"otp"','"otp-'+id+'"'):"");
-      return send(res,200,page(profileHeader(req,true)+ops.dashboard(accounts,esc,fields,[...sessions].filter(([,v])=>validSession(v)).length,portraits.get(auth)||"/security/portrait")+friends.reports(esc)+notices.office(esc,fields)));
+      return send(res,200,page(profileHeader(req,true)+ops.dashboard(accounts,esc,fields,[...sessions].filter(([,v])=>validSession(v)).map(([,v])=>v),portraits.get(auth)||"/security/portrait")+friends.reports(esc,fields)+notices.office(esc,fields)));
     }
     const batch=generated.get(auth);
     generated.delete(auth);
@@ -377,8 +381,9 @@ function startWeb({ password, port, state, persist, store }) {
   async function changeAccess(req, res, path, form) {
     const auth = session(req);
     const identity=owner(profiles.id());
-    const managing=["/security/privacy","/security/controls","/security/invitation-create","/security/invitation-revoke"].includes(path);
+    const managing=["/security/moderate","/security/report-status","/security/privacy","/security/controls","/security/invitation-create","/security/invitation-revoke"].includes(path);
     if(managing && !isAdmin(auth))return send(res,403,securityPage("Access denied.",req));
+    if(managing&&[...form.keys()].some(k=>form.getAll(k).length!==1))return send(res,400,"Invalid form.");
     if(path==="/security/forget")
       return send(res,303,"",{Location:"/security","Set-Cookie":accessTools.expire("__Host-enrol")});
     if(path==="/security/clear"){
@@ -454,6 +459,18 @@ function startWeb({ password, port, state, persist, store }) {
       if(session(req)!==auth || (managing && !isAdmin(auth)) || !security.verify((form.get("code")||"").trim()))
         return fail("Could not confirm your identity.");
       auth.attempts=[];
+      if(path==="/security/moderate"){
+        const target=form.get("account"),op=form.get("operation");
+        if(!ops.moderate(form,accounts))return fail("Action not applied. Check your selection, reason and confirmation, then reload the dashboard.");
+        if(op==="suspend"||op==="signout")resetSessions(target);
+        archive.audit("Member action · "+op);
+        return send(res,303,"",{Location:"/security/admin#profile-"+target});
+      }
+      if(path==="/security/report-status"){
+        if(!friends.review(form.get("report"),form.get("status")))return fail("Report unavailable. Reload the dashboard.");
+        archive.audit("Updated message report status");
+        return send(res,303,"",{Location:"/security/admin#reports28"});
+      }
       if(path==="/security/privacy"){
         if(!notices.update(form))return fail("Check the public operator details or request reference.");
         archive.audit("Updated privacy administration");
@@ -484,6 +501,7 @@ function startWeb({ password, port, state, persist, store }) {
         return send(res,200,securityPage("All setup permissions revoked.",req));
       }
       if(path==="/security/delete"){
+        ops.prune(identity);
         friends.erase(identity);
         resetSessions(identity);
         const removeCookie=access.forget(req,identity);
@@ -605,7 +623,7 @@ function startWeb({ password, port, state, persist, store }) {
     }
   };
 
-  async function applyChanges(form, changes) {
+  async function applyChanges(form, changes, req) {
     if (!activeToken()) return "Add your token first.";
     const token = activeToken();
     let submitted = false, accepted = false;
@@ -638,6 +656,7 @@ function startWeb({ password, port, state, persist, store }) {
                 }
               }
             }
+            if(!guard(req,form)||ops.permissions(profiles.id()).editing)throw Error("Access changed.");
             submitted = true;
             const result=await saveAvatar(payload,t); accepted=true;return result;
           },
@@ -745,7 +764,7 @@ function startWeb({ password, port, state, persist, store }) {
       if(path==="/"||path==="/studio")return send(res,503,page('<h2>Studio maintenance</h2><p>Please try again later.</p><a href="/security">Security Centre</a>'));
       return reply(503,{error:"Studio maintenance. Try again later."});
     }
-    if(limits.editing && path==="/studio/apply")return reply(403,{error:"Avatar saves are paused."});
+
     if(req.method==="GET" && path==="/locker-reader" && !signedIn(req))
       return send(res,401,page('<a href="/signin">Sign in to Locker</a>'));
     if(req.method==="GET"&&(path.startsWith("/locker-")||path==="/locker.webmanifest")){
@@ -789,6 +808,7 @@ function startWeb({ password, port, state, persist, store }) {
       catch{view.notices.push("Item catalogue unavailable.")}
       if(profiles.id()==="main") view.scanKeys=tester.keys(view.style);
       view.profile = profiles.id() === "main" ? "" : profiles.id();
+      view.notices.push(...ops.notices(profiles.id()));
       view.controls={...limits,linked:profiles.id()!=="main"&&!profiles.independent()};view.display=ops.prefs();
       view.switchable=allowedAccounts().map(({id,name})=>({id,name}));
       view.profileName = accounts.get().name;
@@ -880,6 +900,7 @@ function startWeb({ password, port, state, persist, store }) {
         403,
         page('<a href="/">Session changed. Reload Locker.</a>'),
       );
+    if(path==="/studio/apply"&&ops.permissions(profiles.id()).editing)return reply(403,{error:"Avatar saves are paused."});
     if(path==="/studio/display")return reply(ops.prefs({room:Number(form.get("room")||NaN),finish:Number(form.get("finish")||NaN)})?200:400,{});
     if(path==="/studio/scan-job"){
       const auth=session(req);
@@ -926,7 +947,7 @@ function startWeb({ password, port, state, persist, store }) {
           return reply(409, { error: "A save is already in progress." });
         busy = true;
         try {
-          const message = await applyChanges(form, delta);
+          const message = await applyChanges(form, delta, req);
           if (!message.startsWith("Bitmoji confirms"))
             return reply(409, { error: message });
           const viewer = session(req);
@@ -1127,7 +1148,7 @@ function startWeb({ password, port, state, persist, store }) {
   server.requestTimeout = 30000;
   server.keepAliveTimeout = 5000;
   server.maxRequestsPerSocket = 100;
-  const cleanCases=()=>{try{notices.prune();friends.sweep()}catch{console.error("Privacy retention check unavailable")}};
+  const cleanCases=()=>{try{notices.prune();friends.sweep();ops.prune()}catch{console.error("Privacy retention check unavailable")}};
   cleanCases();
   const retention=setInterval(cleanCases,86400000);
   retention.unref();

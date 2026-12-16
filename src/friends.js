@@ -158,11 +158,24 @@ function create(accounts,paused,root=process.env.DATA_DIR||"/data",now=Date.now)
    }
    return reply(200,{ok:true});
  }
- function reports(esc){
-   const list=read().reports;
-   return '<section class="centre"><h3>Reported messages · '+list.length+'</h3><p>Use Profiles to pause chat for a member. Reports expire after 30 days.</p>'+
-     list.map(r=>'<details><summary>From @'+esc(accounts.get(r.from)?.name||"Deleted")+' · '+new Date(r.at).toISOString().slice(0,10)+'</summary><p>Reported by @'+esc(accounts.get(r.by)?.name||"Deleted")+'</p><blockquote style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(r.text)+'</blockquote></details>').join("")+'</section>';
+ function review(id,status){
+   const d=read(),report=d.reports.find(r=>r.id===id);
+   if(!report||!["resolve","reopen"].includes(status)||!!report.closed===(status==="resolve"))return false;
+   commit({...d,reports:d.reports.map(r=>r===report?{...r,closed:status==="resolve"?now():0}:r)});
+   return true;
  }
- return {run,portrait,erase,reports,sweep:read};
+ function reports(esc,fields=()=>""){
+   const list=read().reports.slice().sort((a,b)=>Number(!!a.closed)-Number(!!b.closed));
+   return `<section class="centre" id="reports28"><h3>Reported messages · ${list.filter(r=>!r.closed).length} open</h3>
+   <p>Only the reported message is shown. Reports expire after 30 days. Resolving a report does not restrict a member.</p>`+
+   list.map(r=>`<details><summary>${r.closed?"Resolved":"Open"} · @${esc(accounts.get(r.from)?.name||"Deleted")} · ${new Date(r.at).toISOString().slice(0,10)}</summary>
+   <p>Reported by @${esc(accounts.get(r.by)?.name||"Deleted")}</p>
+   <blockquote>${esc(r.text)}</blockquote>
+   ${accounts.get(r.from)?.login?`<a href="#profile-${r.from}">Review member →</a>`:""}
+   <form method="post" action="/security/report-status">
+   <input type="hidden" name="report" value="${r.id}"><input type="hidden" name="status" value="${r.closed?"reopen":"resolve"}">
+   ${fields("report-"+r.id)}<button>${r.closed?"Reopen":"Resolve"} report</button></form></details>`).join("")+"</section>";
+ }
+ return {review,run,portrait,erase,reports,sweep:read};
 }
 module.exports={create};

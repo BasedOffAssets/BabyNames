@@ -69,6 +69,11 @@ test("Limits, expiry, cleanup on deletion and report scope",t=>{
  const [m]=run("jess","read",{thread}).messages;
  run("jess","report",{thread,message:m.id});
  assert.match(db.reports(String),/message0/);assert.doesNotMatch(db.reports(String),/message1/);
+ assert.equal(db.review(m.id,"resolve"),true);
+ assert.equal(db.review(m.id,"resolve"),false);
+ assert.match(db.reports(String),/Resolved/);
+ assert.equal(db.review(m.id,"reopen"),true);
+ assert.match(db.reports(String),/1 open/);
  advance(31*86400000);
  assert.deepEqual(run("jess","read",{thread}).messages,[]);
  assert.doesNotMatch(db.reports(String),/message0/);

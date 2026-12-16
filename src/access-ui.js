@@ -89,3 +89,51 @@ document.querySelector("[data-copy-codes]")?.addEventListener("click",async even
     button.textContent="Selected · copy manually";
   }
 });
+
+
+(()=>{
+ const search=document.getElementById("search28"),filter=document.getElementById("filter28");
+ if(!search||!filter)return;
+ const profiles=[...document.querySelectorAll(".person28")];
+ function match(){
+   let count=0;
+   for(const row of profiles){
+     row.hidden=!(row.dataset.name.toLowerCase().includes(search.value.trim().replace(/^@/,"").toLowerCase())&&
+       (filter.value==="all"||row.dataset.state.split(" ").includes(filter.value)));
+     if(!row.hidden)count++;
+   }
+   document.getElementById("count28").textContent=count+" of "+profiles.length+" profiles";
+ }
+ search.oninput=filter.onchange=match;
+ match();
+ function jump(){
+   const row=profiles.find(p=>"#"+p.id===location.hash);
+   if(!row)return;
+   search.value="";filter.value="all";match();row.open=true;
+   row.scrollIntoView({block:"start"});
+ }
+ window.addEventListener("hashchange",jump);
+ jump();
+ const hints={
+   warn:"Shown when the member opens Studio for the next seven days.",
+   clear:"Remove the current warning from Studio.",
+   chat:"Stop messages and friend requests. Existing messages keep their normal expiry.",
+   editing:"Allow previews but prevent saving changes to Bitmoji.",
+   signout:"End every current session. The member can sign back in.",
+   suspend:"End all sessions and prevent sign-in. The member can request a review.",
+   restore:"Allow sign-in again. Separate restrictions remain in effect.",
+   unmute:"Remove the chat restriction only.",enable:"Remove the avatar save restriction only."
+ };
+ for(const form of document.querySelectorAll(".action28")){
+   const action=form.elements.operation;
+   function update(){
+     form.querySelector(".duration28").hidden=!["suspend","editing","chat"].includes(action.value);
+     form.querySelector(".explain28").textContent=hints[action.value]||"Choose an action to review its effect.";
+     form.elements.confirm.checked=false;
+   }
+   action.onchange=update;
+   form.elements.duration.onchange=()=>form.elements.confirm.checked=false;
+   form.elements.reason.oninput=()=>form.elements.confirm.checked=false;
+   update();
+ }
+})();

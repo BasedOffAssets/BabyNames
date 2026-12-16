@@ -9,18 +9,19 @@ function create(tester,root=process.env.DATA_DIR||"/data",authority=null){
  const file=path.join(root,"scan-progress.json");
  let closed=false,lease=null;
  let job=null,timer=null,running=false,guard=null,stopping=false,working=false;
- try{
-   const saved=JSON.parse(fs.readFileSync(file,"utf8"));
-   if(saved.box){
-     const state=require("./security").unseal(saved,"background-job");
-     job=state.job;lease=state.lease;
-   }else job=saved;
+ // A single worker owns the lease. Inactive ranges only contain progress.
+ const checkpoints=new Map();
+ const slot=(style,scope)=>style+":"+scope;
+ function remember(row){
+   if(row)checkpoints.set(slot(row.style,row.scope),row);
+ }
+ function restore(job){
    if(job){
      // Preserve the exact next wardrobe check when restoring older mixed ranges.
      const allowed=new Set(tester.keys(job.style));
      const old=job.keys, keep=old.filter(key=>allowed.has(key));
-     if(!keep.length){job=lease=null}
-     else if(keep.length!==old.length){
+     if(!keep.length)return null;
+     if(keep.length!==old.length){
        const completed=Math.floor(job.pos/old.length);
        job.pos=completed*keep.length+old.slice(0,job.pos%old.length).filter(k=>allowed.has(k)).length;
        job.total=job.total/old.length*keep.length;
@@ -29,15 +30,28 @@ function create(tester,root=process.env.DATA_DIR||"/data",authority=null){
        job.done=job.pos>=job.total;
        if(job.done)job.message="Range complete.";
      }
-     if(job&&!job.done)job.message="Saved checkpoint. Resume when ready.";
+     if(!job.done)job.message="Saved checkpoint. Resume when ready.";
    }
+   return job;
+ }
+ try{
+   const saved=JSON.parse(fs.readFileSync(file,"utf8"));
+   const state=saved.box?require("./security").unseal(saved,"background-job"):
+     saved.keys?{job:saved}:saved;
+   for(const row of state.parked||[])remember(restore(row));
+   job=restore(state.job);
+   remember(job);
+   lease=job?state.lease:null;
  }catch(e){if(e.code!=="ENOENT")console.warn("Scan checkpoint unavailable")}
- const status=()=>({running,stopping,job});
+ const status=(style=job?.style)=>({running,stopping,job,
+   checkpoints:Object.fromEntries([...checkpoints.values()].filter(row=>row.style===style).map(row=>[row.scope,row]))});
  function schedule(delay){
    clearTimeout(timer);timer=setTimeout(tick,delay);timer.unref?.();
  }
  function save(){
-   if(!closed)atomic(file,authority?require("./security").seal({job,lease},"background-job"):job)
+   if(closed)return;
+   const state={job,lease,parked:[...checkpoints.values()].filter(row=>row!==job)};
+   atomic(file,authority?require("./security").seal(state,"background-job"):state);
  }
  function validLease(){
    return !closed&&!!lease&&Date.now()<lease.until&&!!authority()&&authority()===lease.binding;
@@ -93,7 +107,7 @@ function create(tester,root=process.env.DATA_DIR||"/data",authority=null){
            job.message="Preview cooling down. Progress saved.";
            break;
          }
-         return end(result.error);
+         return end(stopping?"Progress saved.":result.error);
        }
        if(result.status==="known")job.skipped++;else if(result.status==="cached")job.cached=(job.cached||0)+1;else job.tested++;
        job.pos++;
@@ -112,28 +126,41 @@ function create(tester,root=process.env.DATA_DIR||"/data",authority=null){
    const action=form.get("action");
    if(!allowed())return {error:"Access denied."};
    if(authority&&!authority()&&action!=="status"&&action!=="pause")return {error:"Testing is paused."};
-   if(action==="status")return status();
+   const style=form.get("style")||job?.style,scope=form.get("scope")||job?.scope;
+   if(action==="status")return status(style);
+   if(action==="pause"&&!running)return status(style);
    if(action==="pause"&&running){
      pause();
-     return status();
+     return status(style);
    }
    if(running)return {error:"A scan is already running."};
+   let next;
    if(action==="start"){
-     const style=form.get("style"),scope=form.get("scope"),list=tester.keys(style);
+     if(!form.get("style")||!form.get("scope"))return {error:"Select a category."};
+     const list=tester.keys(style);
      const first=Number(form.get("first")),length=Number(form.get("length")),continuous=form.get("continuous")==="yes";
      const max=scope==="bag"?2147483647:16777215;
      if(!list.length||!(scope==="all"||list.includes(scope))||!/^\d{1,10}$/.test(form.get("first"))||first>max||
        (!continuous&&(!Number.isInteger(length)||length<1||length>1000||first+length-1>max)))return {error:"Check the category and range."};
      const keys=scope==="all"?list:[scope];
-     job={first,length:continuous?null:length,style,scope,continuous,keys,pos:0,total:keys.length*(continuous?max-first+1:length),
+     next={first,length:continuous?null:length,style,scope,continuous,keys,pos:0,total:keys.length*(continuous?max-first+1:length),
        added:0,skipped:0,tested:0,recent:[],done:false,retry:0,message:""};
-   }else if(action!=="resume"||!job||job.done)return {error:"Select a new range."};
+   }else{
+     next=checkpoints.get(slot(style,scope));
+     if(action!=="resume"||!next||next.done)return {error:"Select a new range."};
+   }
    if(authority){
      const binding=authority();
      if(!binding)return {error:"Testing is paused. Check the connection or lockdown."};
      lease={binding,until:Date.now()+12*3600000};
    }
-   job.message="";save();
+   const last=job,previous=checkpoints.get(slot(style,scope));
+   job=next;remember(job);
+   try{job.message="";save()}catch{
+     job=last;lease=null;
+     checkpoints.delete(slot(style,scope));remember(previous);
+     return {error:"Could not save progress. Check storage before retrying."};
+   }
    guard=authority?validLease:allowed;running=true;schedule(0);
    return status();
  }

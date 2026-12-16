@@ -151,3 +151,43 @@ test("legacy checkpoints retain their next wardrobe item or retire an excluded r
   assert.equal(job.total,40);
   assert.equal(restore("beard",["beard"],2),null);
 });
+
+test("saved wardrobe and category runs resume independently after a restart",async t=>{
+  const dir=tmp(t),scans=require("./scan-job");
+  const old=process.env.LOCKER_STORAGE_KEY;
+  process.env.LOCKER_STORAGE_KEY=require("node:crypto").randomBytes(32).toString("hex");
+  t.after(()=>{if(old===undefined)delete process.env.LOCKER_STORAGE_KEY;else process.env.LOCKER_STORAGE_KEY=old});
+  let runner,seen=[];
+  const tester={keys:()=>["hat","bag"],check:async form=>{
+    seen.push([form.get("key"),form.get("id")]);
+    if(seen.length===3)runner.pause();
+    return {status:"miss"};
+  }};
+  const open=()=>scans.create(tester,dir,()=>"owner");
+  const cmd=(action,scope,first=11000000,style="1-5")=>runner.command(
+    new URLSearchParams({action,scope,style,first,length:20,continuous:scope==="bag"?"yes":"no"}),allow);
+  async function batch(action,scope,first,style){
+    seen=[];
+    assert.ok(cmd(action,scope,first,style).running);
+    for(let i=0;i<100&&runner.status().running;i++)await new Promise(r=>setTimeout(r,5));
+    assert.equal(runner.status().running,false);
+    return seen[0];
+  }
+  runner=open();
+  t.after(()=>runner.close());
+  await batch("start","all");
+  await batch("start","hat",12000000);
+  await batch("start","bag",15000000);
+  await batch("start","hat",13000000,"2-5");
+  runner.close();
+  assert.ok(!fs.readFileSync(path.join(dir,"scan-progress.json"),"utf8").includes("12000000"));
+  runner=open();
+  assert.equal(runner.status().running,false);
+  assert.ok(cmd("resume","top").error);
+  assert.ok(cmd("status","all").checkpoints.bag.continuous);
+  assert.deepEqual(await batch("resume","all"),["bag","11000001"]);
+  assert.deepEqual(await batch("resume","hat"),["hat","12000003"]);
+  assert.deepEqual(await batch("resume","bag"),["bag","15000003"]);
+  assert.deepEqual(await batch("resume","hat",0,"2-5"),["hat","13000003"]);
+  assert.equal(cmd("status","all").checkpoints.all.pos,6);
+});

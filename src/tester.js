@@ -5,11 +5,11 @@ const {atomic}=require("./security");
 const {mergeFit,dress}=require("./wearables");
 const catalog=require("./catalog.json");
 const base=require("../studio/base.json");
-const parts=["hat","glasses","top","bottom","footwear","outerwear","sock","bag","hair","outfit","necklace","watch","bracelet","ring","belt","accessory"];
+// Match the wardrobe tabs. Renderer fields are not necessarily testable clothing.
+const parts=["hat","glasses","top","bottom","footwear","outerwear","sock","bag","hair","outfit"];
 function keys(style){
   if(!Object.hasOwn(catalog,style))return [];
-  return [...new Set([...parts,...(style.endsWith("-5")?["dress"]:[]),
-    ...Object.keys(catalog[style]).filter(k=>!k.includes("tone")&&!/earring|ring_|clothing_type|is_tucked/.test(k))])];
+  return style.endsWith("-5")?[...parts,"dress"]:[...parts];
 }
 // Only the bundled mannequin is sent. Never attach a user's connection or avatar.
 function url(style,key,id,rotation){
@@ -44,11 +44,10 @@ function visible(a,b,key){
   const w=Math.ceil(a.width/step),h=Math.ceil(a.height/step);
   const [top,bottom]=({
     hat:[0,.28],glasses:[.09,.34],hair:[0,.39],footwear:[.72,1],sock:[.61,1],
-    top:[.25,.67],bottom:[.43,.93],outerwear:[.24,.72],belt:[.39,.68],
-    necklace:[.22,.52],bag:[.21,.85],outfit:[.23,.95],dress:[.26,.92]
+    top:[.25,.67],bottom:[.43,.93],outerwear:[.24,.72],
+    bag:[.21,.85],outfit:[.23,.95],dress:[.26,.92]
   })[key]||[0,1];
-  const small=/^(eye|ear|face|nose|cheek|mouth|brow|ring|watch|bracelet|beard|jaw|tongue)/.test(key);
-  const threshold=small?8:key==="hat"?90:38;
+  const threshold=key==="hat"?90:38;
   let strong=0,adjacent=0;
   for(let y=Math.floor(top*h);y<Math.floor(bottom*h);y++){
     let streak=0;
@@ -56,7 +55,7 @@ function visible(a,b,key){
       const i=(y*w+x)*4;
       let diff=0;
       for(let j=i;j<i+4;j++)diff+=Math.abs(a.data[j]-b.data[j]);
-      if(diff>(small?64:112)){
+      if(diff>112){
         strong++;if(++streak>=3)adjacent++;
         if(strong>=threshold&&adjacent>=threshold/4)return true;
       }else streak=0;

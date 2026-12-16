@@ -127,3 +127,27 @@ test("repeat jobs reuse only matching visual misses and manual checks stay fresh
   assert.equal((await tester.check(request(11000000),allow)).status,"miss");
   assert.ok(calls>before);
 });
+
+test("only wardrobe categories can request a preview",async t=>{
+  const tester=create(tmp(t),async()=>{assert.fail("unexpected preview")},0);
+  const wardrobe=["hat","glasses","top","bottom","footwear","outerwear","sock","bag","hair","outfit"];
+  for(const style of Object.keys(require("./catalog.json")))
+    assert.deepEqual(tester.keys(style),style.endsWith("-5")?[...wardrobe,"dress"]:wardrobe);
+  for(const key of ["necklace","watch","ring","bracelet","belt","accessory","beard","eye","body"])
+    assert.match((await tester.check(request(123,key),allow)).error,/supported category/);
+});
+
+test("legacy checkpoints retain their next wardrobe item or retire an excluded run",t=>{
+  const dir=tmp(t),tester=create(dir);
+  function restore(scope,keys,pos){
+    fs.writeFileSync(path.join(dir,"scan-progress.json"),JSON.stringify({style:"2-5",scope,keys,pos,total:keys.length*20,recent:[]}));
+    const runner=require("./scan-job").create(tester,dir);
+    t.after(()=>runner.close());
+    return runner.status().job;
+  }
+  const job=restore("all",["hat","beard","top","watch"],6);
+  assert.deepEqual(job.keys,["hat","top"]);
+  assert.equal(job.pos,3);
+  assert.equal(job.total,40);
+  assert.equal(restore("beard",["beard"],2),null);
+});

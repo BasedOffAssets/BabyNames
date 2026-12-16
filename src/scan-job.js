@@ -15,7 +15,22 @@ function create(tester,root=process.env.DATA_DIR||"/data",authority=null){
      const state=require("./security").unseal(saved,"background-job");
      job=state.job;lease=state.lease;
    }else job=saved;
-   if(job&&!job.done)job.message="Saved checkpoint. Resume when ready.";
+   if(job){
+     // Preserve the exact next wardrobe check when restoring older mixed ranges.
+     const allowed=new Set(tester.keys(job.style));
+     const old=job.keys, keep=old.filter(key=>allowed.has(key));
+     if(!keep.length){job=lease=null}
+     else if(keep.length!==old.length){
+       const completed=Math.floor(job.pos/old.length);
+       job.pos=completed*keep.length+old.slice(0,job.pos%old.length).filter(k=>allowed.has(k)).length;
+       job.total=job.total/old.length*keep.length;
+       job.keys=keep;
+       job.recent=job.recent.filter(x=>allowed.has(x.key));
+       job.done=job.pos>=job.total;
+       if(job.done)job.message="Range complete.";
+     }
+     if(job&&!job.done)job.message="Saved checkpoint. Resume when ready.";
+   }
  }catch(e){if(e.code!=="ENOENT")console.warn("Scan checkpoint unavailable")}
  const status=()=>({running,stopping,job});
  function schedule(delay){

@@ -50,6 +50,7 @@ export default function Tester({keys,names,found,inspect}){
  },[active,loading,job,error,cool,round]);
  const results:{key:string,id:number}[]=[];
  for(const [key,ids] of Object.entries(live.itemFinds||{})){
+   if(!keys.includes(key))continue;
    for(const id of ids.slice(0,8-results.length))results.push({key,id});
    if(results.length===8)break;
  }
@@ -58,7 +59,7 @@ export default function Tester({keys,names,found,inspect}){
    <p>Each find needs a visible change from two angles. Progress saves on the server. Repeat runs reuse unchanged previews for five minutes. You can close this tab.</p>
    <div className="runInputs">
      <label>Category<select disabled={active||loading} value={scope} onChange={e=>choose(e.target.value)}>
-       <option value="all">All categories ({keys.length})</option>
+       <option value="all">Wardrobe ({keys.length})</option>
        {keys.map(k=><option key={k} value={k}>{names(k)}</option>)}
      </select></label>
      <label>Start ID<input disabled={active||loading} inputMode="numeric" value={first} maxLength={10} onChange={e=>setFirst(e.target.value)}/></label>

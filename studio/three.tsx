@@ -21,7 +21,7 @@ import {
   seasonal,
   Front,
 } from "./club-tools";
-import { House, ChevronLeft, ChevronRight } from "lucide-react";
+import { House, ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import { useState, useEffect, useRef, useMemo, type ReactNode } from "react";
 import {
   Shirt,
@@ -2054,7 +2054,7 @@ export default function Locker() {
       </header>
       <main className="shell" key={pg} onTouchStart={e=>{
         e.currentTarget.ontouchend=null;
-        if(e.touches.length!==1||e.target.closest("button,input,select,textarea,a,dialog,.rail,.feed24,.stage,.friends24,.row"))return;
+        if(e.touches.length!==1||e.target.closest("button,input,select,textarea,a,dialog,.rail,.feed24,.reel12,.stage,.friends24,.row"))return;
         const {clientX:x,clientY:y}=e.touches[0],node=e.currentTarget;
         for(let el=e.target;el&&el!==node;el=el.parentElement)if(el.scrollWidth>el.clientWidth+5&&["auto","scroll"].includes(getComputedStyle(el).overflowX))return;
         node.ontouchend=ev=>{
@@ -2099,16 +2099,48 @@ export default function Locker() {
     </>
   );
 }
+function randomView(last=-1){
+  const views=[0,1,7,2,6,3,5,4].filter(n=>n!==last);
+  return views[Math.floor(Math.random()*views.length)];
+}
+function CoverSlide({issue,design,v,leaving}:any){
+  const spec=seasonal(issue.date);
+  const paint={"--paint":issue.colors[0],"--shade":issue.colors[1]} as React.CSSProperties;
+  return <article aria-hidden={leaving} style={paint}
+    className={`raceCover variant${spec.layout} ${spec.season}${spec.special?" weekend":""}${design?" customFront":""}${leaving?" leaving12":""}`}>
+    {design?<Front issue={issue} design={design} v={v}/>:<>
+      <b>{spec.special?"★ SUNDAY SPECIAL":spec.season.toUpperCase()+"　/　"+issue.date.slice(5)}</b>
+      <h1>{issue.first}<br/>{issue.last}<em>.</em></h1>
+      <div className="shot"><Art v={v} r={issue.view} priority/></div>
+    </>}
+  </article>
+}
 function ClubHome({ s, go, apply, p, update, show, cover }: any) {
   const [day, setDay] = useState(londonDate);
   const [offset, turn] = useState(0);
-  const [angle, spin] = useState(0);
+  const [pose, setPose] = useState(()=>randomView());
+  const [upcoming,queuePose]=useState(()=>randomView(pose));
+  const [previous,leave]=useState<any>(null);
+  const [direction,move]=useState(1);
+  const [paused,pause]=useState(()=>matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const [visible,watch]=useState(false);
+  const stage=useRef<HTMLDivElement>(null);
+  const touch=useRef<number[]|null>(null);
   useEffect(()=>{
-    const check=()=>{if(londonDate()!==day){setDay(londonDate());turn(0)}};
+    const el=stage.current!;
+    const observer=new IntersectionObserver(([entry])=>watch(entry.intersectionRatio>=.4),{threshold:[0,.4]});
+    observer.observe(el);
+    const motion=matchMedia("(prefers-reduced-motion: reduce)");
+    const changed=()=>pause(motion.matches);
+    motion.addEventListener("change",changed);
+    return ()=>{observer.disconnect();motion.removeEventListener("change",changed)};
+  },[]);
+  useEffect(()=>{
+    const check=()=>{if(londonDate()!==day){setDay(londonDate());turn(0);setPose(upcoming);queuePose(randomView(upcoming))}};
     const timer=setInterval(check,60000);
     document.addEventListener("visibilitychange",check);
     return ()=>{clearInterval(timer);document.removeEventListener("visibilitychange",check)};
-  },[day]);
+  },[day,upcoming]);
   const editions = Array.from({ length: 7 }, (_, i) => {
     const d = new Date(Date.parse(day) - 86400000 * i)
       .toISOString()
@@ -2133,7 +2165,7 @@ function ClubHome({ s, go, apply, p, update, show, cover }: any) {
     "--paint": issue.colors[0],
     "--shade": issue.colors[1],
   } as React.CSSProperties;
-  const spec = seasonal(issue.date);
+
   const pinned=p.pins.map(id=>s.saved.find(l=>dna(l.v)===id)).filter(Boolean);
   const [view,rotateFit]=useState(0);
   const [compareLive,baseView]=useState(false);
@@ -2142,21 +2174,39 @@ function ClubHome({ s, go, apply, p, update, show, cover }: any) {
   const deck=Array.from(new Set(Object.entries(activeFit).filter(([x,n])=>/_tone1$/.test(x)&&parts.includes(root(x))&&n>=0).map(([,n])=>hex(n)))).slice(0,4);
   const count=Object.keys(delta(v)).length;
   const design = p.designs[issue.date];
-  useEffect(() => {
-    spin(0);
-  }, [design]);
-  const selected = {
-    ...issue,
-    layoutPreview: true,
-    view: ((design?.angle ?? issue.view) + angle) % 8,
+  const selected={...issue,layoutPreview:true,view:pose};
+  const past=Object.keys(p.designs).sort().reverse();
+  const jump=(step:number)=>{
+    move(step);
+    leave(step?selected:null);
+    turn((offset+step+editions.length)%editions.length);
+    setPose(upcoming);
+    queuePose(randomView(upcoming));
   };
-  const past = Object.keys(p.designs)
-    .sort()
-    .reverse();
-  const jump = (n: number) => {
-    turn((offset + n + 7) % 7);
-    spin(0);
-  };
+  useEffect(()=>{
+    if(!previous)return;
+    const id=setTimeout(()=>leave(null),580);
+    return ()=>clearTimeout(id);
+  },[previous]);
+  useEffect(()=>{
+    if(paused||!visible)return;
+    const id=setInterval(()=>{
+      if(!document.hidden&&!document.querySelector("dialog[open]")&&!touch.current
+        &&!stage.current?.matches(":focus-visible, :has(:focus-visible)"))jump(1);
+    },6500);
+    return ()=>clearInterval(id);
+  },[paused,visible,offset,pose,day,upcoming]);
+  // Warm only the upcoming frame so the avatar arrives with the cover.
+  const nextImage=src(v,upcoming);
+  useEffect(()=>{
+    if(paused||!visible||document.hidden||(navigator as any).connection?.saveData)return;
+    const id=setTimeout(()=>{
+      const image=new Image();
+      image.referrerPolicy="no-referrer";
+      image.src=nextImage;
+    },900);
+    return ()=>clearTimeout(id);
+  },[nextImage,paused,visible]);
   return (
     <div className="club" style={style}>
       <aside className="clubSide">
@@ -2194,59 +2244,33 @@ function ClubHome({ s, go, apply, p, update, show, cover }: any) {
           <span>{day.split("-").reverse().join(" / ")}</span>
         </div>
         <div className="coverGrid">
-          <article
-            className={
-              "raceCover variant" +
-              spec.layout +
-              " " +
-              spec.season +
-              (spec.special ? " weekend" : "") +
-              (design ? " customFront" : "")
-            }
-            key={issue.date}
-          >
-            {design ? (
-              <Front issue={selected} design={design} v={v} />
-            ) : (
-              <>
-                <b>
-                  {spec.special
-                    ? "★ SUNDAY SPECIAL"
-                    : spec.season.toUpperCase() + "　/　" + issue.date.slice(5)}
-                </b>
-                <h1>
-                  {issue.first}
-                  <br />
-                  {issue.last}
-                  <em>.</em>
-                </h1>
-                <div className="shot">
-                  <Art v={v} r={selected.view} priority />
-                </div>
-              </>
-            )}
-            <button
-              className="rotateClub"
-              aria-label="Rotate avatar"
-              onClick={() => spin((angle + 1) % 8)}
-            >
-              <RotateCw />
-            </button>
+          <div className={"reel12"+(previous?" moving12":"")+(direction<0?" reverse12":"")}
+            ref={stage} role="region" aria-roledescription="carousel" aria-label="Weekly covers"
+            onTouchStart={e=>{const t=e.touches[0];touch.current=e.touches.length===1?[t.clientX,t.clientY]:null}}
+            onTouchCancel={()=>touch.current=null}
+            onTouchEnd={e=>{
+              const start=touch.current;touch.current=null;
+              if(!start)return;
+              const dx=e.changedTouches[0].clientX-start[0],dy=e.changedTouches[0].clientY-start[1];
+              if(Math.abs(dx)>48&&Math.abs(dx)>Math.abs(dy)*1.5)jump(dx<0?1:-1);
+            }}>
+            {previous&&<CoverSlide key={previous.date} issue={previous} design={p.designs[previous.date]} v={v} leaving/>}
+            <CoverSlide key={selected.date} issue={selected} design={design} v={v} leaving={false}/>
+            <div className="actions12">
+              <Icon name={paused?"Play covers":"Pause covers"} onClick={()=>pause(!paused)}>{paused?<Play/>:<Pause/>}</Icon>
+              <Icon name="Shuffle pose" onClick={()=>jump(0)}><Shuffle/></Icon>
+            </div>
             <div className="coverControls">
-              <button onClick={() => go("Wardrobe")}>
-                Edit fit <ArrowRight />
-              </button>
-              <div>
-                <button aria-label="Previous cover" onClick={() => jump(1)}>
-                  <ChevronLeft />
-                </button>
-                <span>{offset === 0 ? "Today" : issue.date.slice(5)}</span>
-                <button aria-label="Next cover" onClick={() => jump(-1)}>
-                  <ChevronRight />
-                </button>
+              <button onClick={()=>go("Wardrobe")}>Edit fit <ArrowRight/></button>
+              <div className="pages12">
+                <Icon name="Previous cover" onClick={()=>jump(-1)}><ChevronLeft/></Icon>
+                <span aria-label={issue.date+" · "+(offset+1)+" of 7"} role="img">
+                  {editions.map((d,i)=><i key={d.date} className={i===offset?"on12":""}/>)}
+                </span>
+                <Icon name="Next cover" onClick={()=>jump(1)}><ChevronRight/></Icon>
               </div>
             </div>
-          </article>
+          </div>
           <button className="pitPass" onClick={() => go("Friends")}>
             <b>LOCKER　/　MESSAGES</b>
             <strong>

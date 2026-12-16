@@ -127,6 +127,27 @@ ${setup?'<a href="/security">Cancel</a>':""}
 function startWeb({ password, port, state, persist, store }) {
   if(typeof password!=="string"||!password.trim())throw Error("Locker requires a non-empty site password.");
   const sessions = new Sessions(password);
+  const profiles = require("./profiles");
+  const accounts = profiles.registry(state, persist);
+  const activeToken = () => accounts.get()?.token;
+  function replaceConnection(req, key, token) {
+    // A replacement can change the identity behind this slot. Invalidate
+    // other sessions using it before allowing a different credential.
+    for (const [id, auth] of sessions)
+      if (id !== sessionId(req) && (auth.account || "main") === key)
+        sessions.delete(id);
+    accounts.update(key, token);
+  }
+  function selectAccount(req, res, account) {
+    const auth = session(req);
+    if (!auth || !accounts.get(account)) return send(res, 409, "Reload your accounts.");
+    // Rotate the form secret. Tabs opened before the switch cannot post on
+    // behalf of the newly selected account, even for identical avatars.
+    sessions.set(sessionId(req), {
+      ...auth, account, csrf: security.random(), studioSaved: false, setup: undefined,
+    });
+    return send(res, 303, "", { Location: "/studio" });
+  }
   let checkingDial = false;
   let fails = [];
   let lastFailureEvent = 0;
@@ -193,7 +214,7 @@ function startWeb({ password, port, state, persist, store }) {
   }
   function guard(req, form) {
     const auth = session(req);
-    if (!auth || !same(form.get("_csrf") || "", auth.csrf)) return false;
+    if (!auth || (auth.account || "main") !== profiles.id() || !same(form.get("_csrf") || "", auth.csrf)) return false;
     return true;
   }
   const passwordField =
@@ -367,6 +388,7 @@ function startWeb({ password, port, state, persist, store }) {
   const revision = (avatar) =>
     sha(
       JSON.stringify([
+        profiles.id(),
         avatar.gender,
         avatar.style,
         Object.entries(avatar.option_ids).sort(([a], [b]) =>
@@ -379,20 +401,43 @@ function startWeb({ password, port, state, persist, store }) {
   const conflict =
     "Your avatar changed elsewhere. Review the preview before saving again.";
   function connection(message = "") {
-    const tokenForm = `<form method="post" action="/token"><label for="t">bitmoji_bsauth_token cookie value</label>
-<input id="t" name="token" type="password" autocomplete="off" required>${passwordField}${security.factor() ? otpField : "<p>Set up Locker two-factor sign-in in Security before changing the connection.</p>"}<button class="${state.token ? "quiet" : "primary"}">Save token</button></form>`;
+    const rows = accounts.all();
+    const current = accounts.get();
+    const list = rows.map(row => {
+      const here = current?.id === row.id;
+      return `<form class="profileRow" method="post" action="/accounts/switch">
+        <input type="hidden" name="account" value="${row.id}">
+        <div><strong>${esc(row.name)}</strong><small>${here ? "Selected" : "Saved profile"}${row.token ? "" : " · Disconnected"}</small></div>
+        ${here ? '<span aria-label="Selected">●</span>' : '<button>Switch</button>'}
+      </form>`;
+    }).join("");
+    const controls = security.factor() ? `
+      <form class="profileEditor" method="post" action="/token">
+        <label for="action">Connection</label>
+        <select id="action" name="action">
+          <option value="add">Add another account</option>
+          <option value="refresh">Reconnect ${esc(current.name)}</option>
+          ${current.id !== "main" && current.token ? '<option value="disconnect">Disconnect this account</option>' : ""}
+        </select>
+        <p>Use Reconnect only for the same account. It keeps that profile’s wardrobe. Disconnect removes its token and keeps its saved looks.</p>
+        <label for="nickname">Name for a new account (optional)</label>
+        <input id="nickname" name="nickname" maxlength="32" placeholder="e.g. Second account" autocomplete="off">
+        <label for="t">Bitmoji token</label>
+        <input id="t" name="token" type="password" placeholder="Leave blank to disconnect" autocomplete="off" maxlength="6000">
+        ${passwordField}${otpField}
+        <button class="primary">Confirm connection</button>
+      </form>` : '<p>Enable two-factor sign-in in Security before adding or reconnecting an account.</p>';
     return page(
-      '<a href="/">← Locker</a><h2>Account connection</h2>' +
-        note(message) +
-        '<a href="/security">Security</a>' +
-        tokenForm,
+      '<a href="/studio">← Locker</a><h2>Accounts</h2>' + note(message) +
+      '<p class="intro">Switch on this device. Other tabs will need a reload. Anyone signed in to this private Locker can switch profiles.</p>' +
+      list + controls + '<a href="/security">Sign-in &amp; security</a>',
       { narrow: true },
     );
   }
   const currentAvatar = async () => {
-    if (!state.token) return undefined;
+    if (!activeToken()) return undefined;
     try {
-      const avatar = await fetchAvatar(state.token);
+      const avatar = await fetchAvatar(activeToken());
       try {
         store.addSeen(avatar.option_ids);
       } catch {
@@ -405,8 +450,8 @@ function startWeb({ password, port, state, persist, store }) {
   };
 
   async function applyChanges(form, changes) {
-    if (!state.token) return "Add your token first.";
-    const token = state.token;
+    if (!activeToken()) return "Add your token first.";
+    const token = activeToken();
     try {
       let submitted = false;
       const expected = { ...changes };
@@ -417,7 +462,7 @@ function startWeb({ password, port, state, persist, store }) {
         token,
         changes,
         "Studio",
-        () => state.token === token,
+        () => activeToken() === token,
         {
           async fetchAvatar(t) {
             const avatar = await fetchAvatar(t);
@@ -456,9 +501,8 @@ function startWeb({ password, port, state, persist, store }) {
       if (!e.auth)
         return "Could not save. Check the item values and try again.";
       store.logToken(token, "rejected", e.status);
-      if (state.token === token) {
-        state.token = null;
-        persist();
+      if (activeToken() === token) {
+        accounts.update(profiles.id(), null);
       }
       return `Bitmoji rejected your token (HTTP ${e.status}). Add a fresh one.`;
     }
@@ -467,7 +511,7 @@ function startWeb({ password, port, state, persist, store }) {
   const send = (res, status, html, extra = {}) => {
     const auth = sessions.get(sessionId(res.req));
     if (
-      auth && validSession(auth) &&
+      auth && (auth.account || "main") === profiles.id() && validSession(auth) &&
       typeof html === "string" &&
       html.startsWith("<!doctype html>")
     ) {
@@ -554,10 +598,10 @@ function startWeb({ password, port, state, persist, store }) {
       if (!signedIn(req)) return send(res, 200, loginForm());
       if (!studio.available)
         return send(res, 503, page("Studio build unavailable."));
-      if (!state.token) return send(res, 200, connection());
-      const token = state.token,
+      if (!activeToken()) return send(res, 200, connection());
+      const token = activeToken(),
         avatar = await currentAvatar();
-      if (!signedIn(req) || token !== state.token)
+      if (!signedIn(req) || (session(req).account || "main") !== profiles.id() || token !== activeToken())
         return send(res, 401, loginForm("Sign in again."));
       if (!avatar)
         return send(
@@ -568,6 +612,8 @@ function startWeb({ password, port, state, persist, store }) {
           ),
         );
       const view = studio.studioState(avatar, store, revision);
+      view.profile = profiles.id() === "main" ? "" : profiles.id();
+      view.profileName = accounts.get().name;
       try{view.prints=dailyArt.list()}catch{view.prints=[]}
       const viewer = session(req);
       view.saved = !!viewer.studioSaved;
@@ -664,7 +710,7 @@ function startWeb({ password, port, state, persist, store }) {
       }
       fails = [];
       archive.audit("Signed in");
-      return issue(req, res, studio.available && state.token ? pass.destination(form.get("start")) : "/", form.get("remember") === "yes");
+      return issue(req, res, studio.available && activeToken() ? pass.destination(form.get("start")) : "/", form.get("remember") === "yes");
     }
 
     if (!signedIn(req)) return send(res, 401, loginForm("Please sign in."));
@@ -686,7 +732,7 @@ function startWeb({ password, port, state, persist, store }) {
     }
     if (["/studio/apply", "/studio/fit", "/studio/photo"].includes(path)) {
       const base = form.get("_base");
-      if (!base || !state.token)
+      if (!base || !activeToken())
         return reply(409, { error: "Reload your connected avatar first." });
       let delta;
       try {
@@ -711,12 +757,12 @@ function startWeb({ password, port, state, persist, store }) {
           busy = false;
         }
       }
-      const token = state.token,
+      const token = activeToken(),
         avatar = await currentAvatar();
       if (
         !avatar ||
         !signedIn(req) ||
-        state.token !== token ||
+        activeToken() !== token ||
         stale(form, avatar)
       )
         return reply(409, { error: conflict });
@@ -805,6 +851,10 @@ function startWeb({ password, port, state, persist, store }) {
       sessions.delete(sessionId(req));
       return send(res, 303, "", { Location: "/", "Set-Cookie": cookie("", 0) });
     }
+    if (path === "/accounts/switch") {
+      if (busy) return send(res,409,connection("Finish saving before switching."));
+      return selectAccount(req, res, form.get("account"));
+    }
     if (path === "/token") {
       const auth = session(req);
       auth.attempts = auth.attempts.filter(
@@ -840,29 +890,48 @@ function startWeb({ password, port, state, persist, store }) {
           ),
         );
       }
-      const token = (form.get("token") ?? "").trim();
-      // Header values must be printable ASCII.
-      if (!/^[\x21-\x7e]+$/.test(token))
-        return send(res, 400, connection("That does not look like a token."));
-      for (const id of sessions.keys())
-        if (id !== sessionId(req)) sessions.delete(id);
-      archive.audit("Account connection changed");
-      state.token = token;
+      const action = form.get("action");
+      const account = profiles.id();
+      if (busy) return send(res,409,connection("Finish saving before changing accounts."));
+      if (action === "disconnect" && account !== "main") {
+        replaceConnection(req, account, null);
+        archive.audit("Disconnected account");
+        return selectAccount(req,res,"main");
+      }
+      if (action !== "add" && action !== "refresh")
+        return send(res,400,connection("Choose Add or Reconnect."));
+      const token = (form.get("token") || "").trim();
+      if (!/^[\x21-\x7e]{1,6000}$/.test(token))
+        return send(res,400,connection("Enter a Bitmoji token."));
+      try {
+        const avatar = await fetchAvatar(token);
+        if (!Object.keys(studio.filter(avatar.option_ids)).length) throw Error();
+      } catch {
+        return send(res,400,connection("Could not verify this Bitmoji. No connections changed."));
+      }
+      if (busy || session(req) !== auth || !guard(req, form))
+        return send(res,409,"Session changed. Reload Locker.");
+      const rows = accounts.all();
+      const duplicate = rows.find(row => row.token && same(row.token,token));
+      if (duplicate) return selectAccount(req,res,duplicate.id);
+      let selected = account;
+      if (action === "add") {
+        const name = (form.get("nickname") || "").trim().slice(0,32) || "Account " + (rows.length + 1);
+        if (token.startsWith(name) || rows.some(row => row.name.toLowerCase() === name.toLowerCase()))
+          return send(res,400,connection("Choose a different account name."));
+        selected = accounts.add(name,token);
+      } else {
+        replaceConnection(req, account, token);
+      }
       store.logToken(token, "added");
-      const stored = persist();
-      return stored
-        ? send(res, 303, "", { Location: "/studio" })
-        : send(
-            res,
-            503,
-            connection("Connection active until restart only. Check storage."),
-          );
+      profiles.run(selected, () => archive.audit("Account connected"));
+      return selectAccount(req,res,selected);
     }
     return send(res, 404, page("<p>Not found.</p>"));
   }
 
   const server = http.createServer((req, res) => {
-    handle(req, res).catch((e) => {
+    profiles.run(sessions.get(sessionId(req))?.account, () => handle(req, res)).catch((e) => {
       if (e instanceof FormTooLarge && !res.headersSent)
         return send(res, 413, "Request too large.");
       console.error("Web request failed", e.name);
@@ -875,7 +944,7 @@ function startWeb({ password, port, state, persist, store }) {
   server.requestTimeout = 30000;
   server.keepAliveTimeout = 5000;
   server.maxRequestsPerSocket = 100;
-  archive.schedule(server);
+  archive.schedule(server, () => accounts.all().slice(1).map(row => row.id));
   dailyArt.schedule(server);
   server.listen(port, () => console.log(`Website listening on port ${port}`));
   return server;

@@ -1,3 +1,4 @@
+import { storageStyle } from "./account";
 import { useEffect,useState } from "react";
 import { Art } from "./art";
 import { dna, type Fit } from "./model";
@@ -26,7 +27,7 @@ const signal="locker-pose-changed";
 function refresh(){seed++;window.dispatchEvent(new Event(signal))}
 function loadSavedPoses(){
  return new Promise<void>((resolve,reject)=>{
-  const db=indexedDB.open("locker-poses-"+live.style,1);
+  const db=indexedDB.open("locker-poses-"+storageStyle,1);
   db.onupgradeneeded=()=>db.result.createObjectStore("images",{keyPath:"id"});
   db.onerror=()=>reject(db.error);
   db.onblocked=()=>reject();

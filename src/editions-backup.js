@@ -5,7 +5,7 @@ const {cleanBinder:clean}=require("./binder-data");
 function run(form,reply){
  const style=form.get("style");
  if(!/^\d{1,3}-\d{1,3}$/.test(style))return reply(400,{});
- const file=path.join(process.env.DATA_DIR||"/data","editions-"+style+".json");
+ const file=path.join(require("./profiles").directory(),"editions-"+style+".json");
  let saved={revision:0};
  try{saved=security.unseal(JSON.parse(fs.readFileSync(file,"utf8")),purpose+style)}catch(e){if(e.code!=="ENOENT")throw e}
  const now=Date.now(),day=86400000;

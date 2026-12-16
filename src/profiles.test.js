@@ -1,0 +1,100 @@
+"use strict";
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const crypto = require("node:crypto");
+const { once } = require("node:events");
+
+test("profiles isolate identical avatars, persist selection and reject stale edits", async t => {
+  const dir = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "profiles-"));
+  process.env.DATA_DIR = dir;
+  process.env.LOCKER_STORAGE_KEY = crypto.randomBytes(32).toString("hex");
+  delete process.env.RAILWAY_PUBLIC_DOMAIN;
+  const sec = require("./security"), api = require("./bitmoji");
+  const password = crypto.randomUUID(), primary = crypto.randomUUID(), extra = crypto.randomUUID();
+  const state = {token: primary};
+  const saves = [];
+  const avatars = new Map([primary, extra].map(token => [token,{gender:1,style:5,option_ids:{top:32,hat:1}}]));
+  t.mock.method(api,"fetchAvatar",async token => {
+    if (!avatars.has(token)) throw Error("Invalid");
+    return structuredClone(avatars.get(token));
+  });
+  t.mock.method(api,"saveAvatar",async (avatar, token) => {
+    saves.push(token);
+    avatars.set(token,avatar);
+  });
+  t.mock.method(sec,"factor",()=>true);
+  t.mock.method(sec,"verify",code=>code==="valid");
+  t.mock.method(require("./daily-art"),"schedule",()=>{});
+  const { startWeb } = require("./web");
+  let server,url;
+  async function boot(){
+    if(server) await new Promise(resolve=>server.close(resolve));
+    server=startWeb({port:0,password,state,store:require("./store"),persist:()=>true});
+    await once(server,"listening");
+    url="http://127.0.0.1:"+server.address().port;
+  }
+  t.after(()=>{server?.close();fs.rmSync(dir,{recursive:true,force:true});});
+  await boot();
+  function browser(){
+    let cookie="",csrf="";
+    async function post(route,data){
+      const res=await fetch(url+route,{method:"POST",redirect:"manual",
+        headers:{cookie,origin:url.replace("http:","https:")},
+        body:new URLSearchParams({_csrf:csrf,...data})});
+      if(res.headers.has("set-cookie")) cookie=res.headers.get("set-cookie").split(";")[0];
+      return res.status;
+    }
+    async function get(route="/studio"){
+      const html=await (await fetch(url+route,{headers:{cookie}})).text();
+      assert.ok(!html.includes(extra) && !html.includes(primary));
+      csrf=html.match(/name="csrf" content="(\w+)"/)[1];
+      if(route!=="/studio")return html;
+      return JSON.parse(html.match(/id="account-view">([^<]+)</)[1]);
+    }
+    return {post,get,csrf:()=>csrf};
+  }
+  const a=browser(), b=browser();
+  const auth={password,code:"valid",remember:"yes"};
+  for(const tab of [a,b])assert.equal(await tab.post("/login",auth),303);
+  const base=(await a.get()).base;
+  const old=a.csrf();
+  await b.get();
+  const add={...auth,action:"add",token:extra,nickname:"Second"};
+  assert.equal(await a.post("/token",{...add,code:"invalid"}),403);
+  assert.equal(await a.post("/token",{...add,token:"bad"}),400);
+  assert.equal(await a.post("/token",add),303);
+  const second=await a.get();
+  assert.notEqual(second.base,base);
+  assert.equal(second.profileName,"Second");
+  assert.equal((await b.get()).profileName,"Main");
+  const apply={_base:base,reviewed:"yes",changes:'{"top":33}'};
+  assert.equal(await a.post("/studio/apply",{...apply,_csrf:old}),403);
+  assert.equal(await a.post("/studio/apply",apply),409);
+  assert.deepEqual(saves,[]);
+  assert.equal(await a.post("/studio/collection",{style:"1-5",revision:0,data:JSON.stringify({stars:["hat:1"],folders:{},cards:[]})}),200);
+  assert.equal(await a.post("/studio/fit",{...apply,_base:second.base,name:"Extra look"}),200);
+  assert.equal(await a.post("/studio/apply",{...apply,_base:second.base}),200);
+  assert.deepEqual(saves,[extra]);
+  assert.equal(state.token,primary);
+  const main=await b.get();
+  assert.deepEqual(main.collection.stars,[]);
+  assert.deepEqual(main.looks,[]);
+  assert.deepEqual(main.history,[]);
+  assert.equal(main.current.top,32);
+  await boot();
+  const reopened=await a.get();
+  assert.equal(reopened.current.top,33);
+  assert.equal(reopened.looks[0].name,"Extra look");
+  assert.deepEqual(reopened.collection.stars,["hat:1"]);
+  assert.ok(!fs.readFileSync(path.join(dir,"accounts.json"),"utf8").includes(extra));
+  assert.equal(await a.post("/accounts/switch",{account:"main"}),303);
+  assert.equal((await a.get()).profileName,"Main");
+  assert.equal(await a.post("/token",add),303);
+  const html=await a.get("/connection");
+  assert.equal(html.match(/class="profileRow"/g).length,2);
+  assert.equal(await a.post("/token",{...auth,action:"disconnect"}),303);
+  assert.equal((await a.get()).profileName,"Main");
+  assert.match(await a.get("/connection"),/Disconnected/);
+});

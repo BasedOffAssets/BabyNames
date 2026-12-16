@@ -2,14 +2,14 @@
 const fs = require("node:fs"),
   path = require("node:path"),
   sec = require("./security");
-const file = path.join(
-  process.env.DATA_DIR || "/data",
+const file = () => path.join(
+  require("./profiles").directory(),
   "studio-collection.json",
 );
 const purpose = "studio-collection-v1";
 function read() {
   try {
-    return sec.unseal(JSON.parse(fs.readFileSync(file, "utf8")), purpose);
+    return sec.unseal(JSON.parse(fs.readFileSync(file(), "utf8")), purpose);
   } catch (e) {
     if (e.code === "ENOENT") return {};
     throw e;
@@ -81,7 +81,7 @@ function put(style, revision, raw) {
     folders,
     cards: cards.map(({ name, color, v }) => ({ name, color, v })),
   };
-  sec.atomic(file, sec.seal(state, purpose));
+  sec.atomic(file(), sec.seal(state, purpose));
   return 200;
 }
 module.exports = { get, put };

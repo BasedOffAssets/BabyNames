@@ -1,3 +1,4 @@
+import { storageStyle } from "./account";
 import { selfieRender } from "./selfie-render";
 import {
   Press,
@@ -94,7 +95,7 @@ import { choicesFor } from "./palette";
 import codes from "./dispatch.json";
 import archive from "./archive.json";
 import { inspect as inspectCloset, type Piece } from "./closet";
-const key = "locker2.studio.settings." + live.style;
+const key = "locker2.studio.settings." + storageStyle;
 let loading: Promise<any> | undefined;
 function loadPrints() {
   if (!loading)
@@ -125,11 +126,11 @@ function localState() {
     const local = readLocal(key, {});
     // Only adopt the old shared cache for the first avatar style that opens it.
     const owner = "locker2.legacyStyle";
-    if (!localStorage.getItem(owner)) localStorage.setItem(owner, live.style);
+    if (!live.profile && !localStorage.getItem(owner)) localStorage.setItem(owner, live.style);
     const get = (name: string) =>
       readLocal(
         key + "." + name,
-        localStorage.getItem(owner) === live.style
+        !live.profile && localStorage.getItem(owner) === live.style
           ? readLocal("locker2." + name, [])
           : [],
       );
@@ -278,11 +279,11 @@ function Icon({ name, children, ...props }: any) {
     </button>
   );
 }
-const selfieKey="locker.selfie.tab."+live.style;
+const selfieKey="locker.selfie.tab."+storageStyle;
 function savedIcon(){
   try{return selfieRender(sessionStorage.getItem(selfieKey))?.url||""}catch{return ""}
 }
-const defaultKey="locker.chat.default."+live.style;
+const defaultKey="locker.chat.default."+storageStyle;
 function readDefault(){
   const empty={url:"",fit:[56,0,50,83]};
   try{
@@ -876,7 +877,7 @@ export default function Locker() {
     openEditions({
       album,
       label,
-      style: live.style,
+      style: storageStyle,
       catalog: all,
       locks,
       sound: s.sound,
@@ -1853,7 +1854,7 @@ tool === "Grading"
               Sign-in & security <ArrowUpRight />
             </a>
             <a className="wide" href="/connection">
-              Account connection <ArrowUpRight />
+              Switch accounts · {live.profileName || "Main"} <ArrowUpRight />
             </a>
             <div className="line">
               <span>Card sounds</span>
@@ -2327,6 +2328,11 @@ tool === "Grading"
         </div>
       </header>
       <main className="shell" key={pg}>
+        {live.profile && (
+          <a href="/connection" style={{display:"inline-flex",alignItems:"center",gap:6,color:"#ffeb1a",fontWeight:800,marginBottom:12}}>
+            {live.profileName} · Switch account <ArrowUpRight size={16} />
+          </a>
+        )}
         {live.notices?.map((n) => (
           <p key={n}>{n}</p>
         ))}

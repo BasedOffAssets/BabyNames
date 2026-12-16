@@ -7,6 +7,8 @@ export type Print = {
   view: number;
 };
 type Account = {
+  profile?: string;
+  profileName?: string;
   prints?: Print[];
   collection: import("./sync").RecordState | null;
   saved: boolean;
@@ -24,6 +26,7 @@ type Account = {
 export const live: Account = JSON.parse(
   document.getElementById("account-view")!.textContent!,
 );
+export const storageStyle = live.profile ? live.profile + "." + live.style : live.style;
 export const csrf =
   document.querySelector<HTMLMetaElement>("meta[name=csrf]")!.content;
 export function delta(v: Fit) {

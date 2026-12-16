@@ -183,3 +183,32 @@ form {
     font-size: 14px;
   }
 }
+
+.profileRow {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  margin:10px 0;
+  padding:14px 18px;
+  background:#1c1c20;
+  border:1px solid #ffffff20;
+  border-radius:18px;
+}
+.profileRow small {display:block;color:#c5c5cc;font-size:12px}
+.profileRow span {color:#ffeb1a}
+.profileRow button {width:auto;margin:0;border-radius:32px;padding:10px 18px}
+.profileEditor {margin:24px 0}
+.profileEditor p {font-size:13px;color:#c5c5cc}
+.profileEditor select {
+  width:100%;padding:14px;border-radius:14px;background:#202024;
+  border:1px solid #ffffff30;color:white;font:inherit;
+}
+body:has(.profileEditor),body:has(.profileRow) {--ice:#ffeb1a;background:#101011}
+body:has(.profileRow):before {background:radial-gradient(ellipse at 12% 0%,#ffeb1a0e,transparent 60%)}
+body:has(.profileRow) header {background:#131314}
+main:has(.profileRow) {background:#151516;--line:#ffffff20}
+.profileRow div {min-width:0}
+.profileRow button {flex:none;background:#303033}
+.profileEditor input {background:#202024}
+.profileEditor button.primary {background:#ffeb1a;color:#111;border-radius:28px}

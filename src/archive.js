@@ -3,14 +3,14 @@ const fs=require('node:fs');
 const path=require('node:path');
 const crypto=require('node:crypto');
 const sec=require('./security');
-const dir=process.env.DATA_DIR||'/data';
-const filename=path.join(dir,'wardrobe-history.json');
+const {directory,run:inProfile}=require('./profiles');
+const filename=()=>path.join(directory(),'wardrobe-history.json');
 const purpose='cosmetic-history-v1';
 function read(){
-  try{return sec.unseal(JSON.parse(fs.readFileSync(filename,'utf8')),purpose);}
+  try{return sec.unseal(JSON.parse(fs.readFileSync(filename(),'utf8')),purpose);}
   catch(err){if(err.code==='ENOENT')return {entries:[],events:[]};throw err;}
 }
-function write(state){sec.atomic(filename,sec.seal(state,purpose));}
+function write(state){sec.atomic(filename(),sec.seal(state,purpose));}
 function note(state,action){
   state.events.unshift({time:Date.now(),action});
   state.events.length=Math.min(state.events.length,250);
@@ -42,11 +42,11 @@ function pin(id,on){
 // Rotate only local catalogue files. No credentials or browser storage.
 function checkpoint(){
   const now=new Date();
-  const target=path.join(dir,'collection-day-'+now.getUTCDay()+'.json');
+  const target=path.join(directory(),'collection-day-'+now.getUTCDay()+'.json');
   if(fs.existsSync(target)&&fs.statSync(target).mtime.toISOString().slice(0,10)===now.toISOString().slice(0,10))return;
   const data={};
   for(const name of ['studio-collection.json','looks.json','seen-ids.json','wardrobe-history.json']){
-    const file=path.join(dir,name);
+    const file=path.join(directory(),name);
     if(fs.existsSync(file))data[name]=JSON.parse(fs.readFileSync(file,'utf8'));
   }
   if(Object.keys(data).length){
@@ -55,8 +55,12 @@ function checkpoint(){
     if(JSON.stringify(restored)!==JSON.stringify(data))throw Error('Checkpoint verification failed');
   }
 }
-function schedule(server){
-  const run=()=>{try{checkpoint();}catch{console.error('Collection checkpoint unavailable.');}};
+function schedule(server, accounts=()=>[]){
+  const run=()=>{
+    for(const key of ['main', ...accounts()]){
+      try{inProfile(key,checkpoint);}catch{console.error('Collection checkpoint unavailable.');}
+    }
+  };
   const first=setTimeout(run,20000),timer=setInterval(run,6*3600000);
   first.unref();timer.unref();
   server.once('close',()=>{clearTimeout(first);clearInterval(timer);});
@@ -64,11 +68,11 @@ function schedule(server){
 function report(){
   const history=read();
   history.storage=Object.fromEntries(['wardrobe-history.json','looks.json','seen-ids.json'].map(name=>{
-    try{return [name,fs.statSync(path.join(dir,name)).size];}catch{return [name,0];}
+    try{return [name,fs.statSync(path.join(directory(),name)).size];}catch{return [name,0];}
   }));
   history.checkpoints=[];
   for(let n=0;n<7;n++){
-    const file=path.join(dir,'collection-day-'+n+'.json');
+    const file=path.join(directory(),'collection-day-'+n+'.json');
     if(fs.existsSync(file)){
       const stat=fs.statSync(file);
       history.checkpoints.push(stat.mtimeMs);

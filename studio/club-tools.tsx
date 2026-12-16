@@ -1,3 +1,4 @@
+import { storageStyle } from "./account";
 import { useState, useEffect, useRef } from "react";
 import { live, request } from "./account";
 import {
@@ -11,8 +12,8 @@ import {
   match,
 } from "./model";
 import { cleanBinder } from "../src/binder-data";
-const editionKey = "locker.editions.1." + live.style;
-const prefKey = "locker.club.1." + live.style;
+const editionKey = "locker.editions.1." + storageStyle;
+const prefKey = "locker.club.1." + storageStyle;
 const finishes = ["Signal", "Titanium", "Orchid", "Lagoon"];
 const paints = ["#ffeb1a", "#d4dbdf", "#e0baff", "#8ef5d3"];
 const layouts = ["Track", "Mirror", "Billboard"];

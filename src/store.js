@@ -65,7 +65,7 @@ function logToken(token, event, status, now = Date.now()) {
 }
 
 // Item IDs seen on your own avatar, per category, so they can be offered again.
-const seenFile = path.join(dir, 'seen-ids.json');
+const seenFile = () => path.join(require('./profiles').directory(), 'seen-ids.json');
 
 function privateData(file,purpose,empty){
   let data;
@@ -77,7 +77,7 @@ function privateData(file,purpose,empty){
   return data;
 }
 function seen() {
-  return privateData(seenFile,'seen-ids',{});
+  return privateData(seenFile(),'seen-ids',{});
 }
 
 function addSeen(optionIds) {
@@ -91,24 +91,24 @@ function addSeen(optionIds) {
   if (!changed) return;
   try {
     fs.mkdirSync(dir, { recursive: true });
-    sec.atomic(seenFile,sec.seal(all,'seen-ids'));
+    sec.atomic(seenFile(),sec.seal(all,'seen-ids'));
   } catch (e) {
     console.error(`Could not save seen IDs (${e.code || e.message}).`);
   }
 }
 
 // Saved looks: a name plus the item IDs that make up the outfit.
-const looksFile = path.join(dir, 'looks.json');
+const looksFile = () => path.join(require('./profiles').directory(), 'looks.json');
 const MAX_LOOKS = 24;
 
 function looks() {
-  return privateData(looksFile,'saved-looks',[]);
+  return privateData(looksFile(),'saved-looks',[]);
 }
 
 function saveLooks(list) {
   try {
     fs.mkdirSync(dir, { recursive: true });
-    sec.atomic(looksFile,sec.seal(list,'saved-looks'));
+    sec.atomic(looksFile(),sec.seal(list,'saved-looks'));
     return true;
   } catch (e) {
     console.error(`Could not save looks (${e.code || e.message}).`);

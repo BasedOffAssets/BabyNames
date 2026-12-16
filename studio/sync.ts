@@ -1,3 +1,4 @@
+import { storageStyle } from "./account";
 import {
   useEffect,
   useRef,
@@ -9,7 +10,7 @@ import { live, csrf } from "./account";
 import { canon, type Store } from "./model";
 export type Shelf = Pick<Store, "stars" | "folders" | "cards">;
 export type RecordState = Shelf & { revision: number; updated?: number };
-const localKey = "locker.shelf." + live.style;
+const localKey = "locker.shelf." + storageStyle;
 const empty: Shelf = { stars: [], cards: [], folders: {} };
 function shelf({ stars, folders, cards }: Shelf) {
   return { stars, folders, cards };

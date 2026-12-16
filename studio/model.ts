@@ -1,3 +1,4 @@
+import {jewelleryFields} from "../src/jewellery";
 import {clearTones,mergeFit,dress} from "../src/wearables";
 import { palette, forStyle, paint, observed } from "./palette";
 import base from "./base.json";
@@ -98,6 +99,7 @@ if(live.version===5){
 for (const key of ["outerwear", "sock"]) catalog[key].push(-1);
 export const slots = [
   ...new Set([
+    ...jewelleryFields,
     ...Object.keys(names),
     ...Object.keys(catalog),
     ...Object.keys(base),

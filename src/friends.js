@@ -47,6 +47,14 @@ function create(accounts,paused,root=process.env.DATA_DIR||"/data",now=Date.now)
    if(times.length>=max)return false;
    bucket.set(kind,[...times,t]);return true;
  }
+ function portrait(id,thread){
+   if(!member(accounts.get(id))||paused(id))return null;
+   const d=read(),p=d.pairs.find(p=>p.id===thread&&p.accepted&&p.users.includes(id));
+   const other=p?.users.find(x=>x!==id);
+   if(!other||paused(other)||d.blocks.some(b=>b.includes(id)&&b.includes(other)))return null;
+   const row=accounts.get(other);
+   return member(row)?row:null;
+ }
  function run(id,form,reply){
    const me=accounts.get(id);
    const deny=(status=403,error="This conversation is unavailable.")=>reply(status,{error});
@@ -63,13 +71,21 @@ function create(accounts,paused,root=process.env.DATA_DIR||"/data",now=Date.now)
    const bad=()=>deny(400,"Check your selection and try again.");
    const slow=()=>deny(429,"Too many attempts. Try again later.");
    if(op==="list"){
+     const active=pair?.accepted&&member(accounts.get(other))&&!blocked(other)&&!paused(other)?pair:null;
+     const last=active?.messages.at(-1)?.at;
+     if(last&&last>(active.seen[id]||0)){
+       const updated={...active,seen:{...active.seen,[id]:last}};
+       commit({...d,pairs:d.pairs.map(x=>x===active?updated:x)});
+     }
      const people=d.pairs.filter(mine).flatMap(p=>{
        const row=accounts.get(peer(p));
-       if(!member(row)||blocked(row.id))return [];
+       if(!member(row)||blocked(row.id)||paused(row.id))return [];
        return [{thread:p.id,name:row.name,state:p.accepted?"friend":p.users[0]===id?"sent":"incoming",
-         at:p.messages.at(-1)?.at||p.at,unread:p.messages.filter(m=>m.by!==id&&m.at>(p.seen[id]||0)).length}];
+         preview:p.accepted&&!paused(row.id)&&p.messages.length?((p.messages.at(-1).by===id?"You · ":"")+p.messages.at(-1).text.slice(0,80)):"",
+         at:p.messages.at(-1)?.at||p.at,unread:p===active?0:p.messages.filter(m=>m.by!==id&&m.at>(p.seen[id]||0)).length}];
      }).sort((a,b)=>b.at-a.at);
-     return reply(200,{name:me.name,open:d.open.includes(id),people,
+     return reply(200,{name:me.name,
+       ...(active?{messages:active.messages.map(m=>({id:m.id,mine:m.by===id,text:m.text,at:m.at,reply:m.reply}))}:{}),open:d.open.includes(id),people,
        blocked:d.blocks.filter(b=>b[0]===id).map(b=>accounts.get(b[1])?.name).filter(Boolean)});
    }
    if(op==="request"){
@@ -80,10 +96,11 @@ function create(accounts,paused,root=process.env.DATA_DIR||"/data",now=Date.now)
      const sent=d.requests.filter(r=>r.by===id&&time-r.at<DAY);
      if(sent.length>=15)return slow();
      if(row&&row.id!==id&&d.open.includes(row.id)&&!blocked(row.id)&&!paused(row.id)
-       &&!sent.some(r=>r.to===row.id)&&!d.pairs.some(p=>mine(p)&&peer(p)===row.id)
+       &&!sent.some(r=>r.to===row.id&&!r.closed)&&!d.pairs.some(p=>mine(p)&&peer(p)===row.id)
        &&[row.id,id].every(x=>d.pairs.filter(p=>p.users.includes(x)).length<60)){
        const p={users:[id,row.id],id:uid(),at:time,accepted:false,messages:[],seen:{}};
        commit({...d,pairs:[...d.pairs,p],requests:[...d.requests,{by:id,to:row.id,at:time}]});
+       return reply(200,{ok:true,sent:true});
      }
      return reply(200,{ok:true});
    }
@@ -105,25 +122,29 @@ function create(accounts,paused,root=process.env.DATA_DIR||"/data",now=Date.now)
    const replace=p=>commit({...d,pairs:d.pairs.map(x=>x===pair?p:x)});
    if(op==="remove"||op==="block"){
      commit({...d,pairs:d.pairs.filter(p=>p!==pair),
+       // Preserve daily quotas and decline protection, release only completed friendships.
+       requests:pair.accepted?d.requests.map(r=>pair.users.includes(r.by)&&pair.users.includes(r.to)?{...r,closed:true}:r):d.requests,
        blocks:op==="block"?[...d.blocks,[id,other]]:d.blocks});
    }else if(op==="accept"){
      if(pair.accepted||pair.users[1]!==id||paused(other))return deny();
      replace({...pair,accepted:true,at:time});
    }else{
-     if(!pair.accepted)return deny();
+     if(!pair.accepted||paused(other))return deny();
      if(op==="read"){
        const last=pair.messages.at(-1)?.at||0;
        if(last>(pair.seen[id]||0))replace({...pair,seen:{...pair.seen,[id]:last}});
-       return reply(200,{messages:pair.messages.map(m=>({id:m.id,mine:m.by===id,text:m.text,at:m.at}))});
+       return reply(200,{messages:pair.messages.map(m=>({id:m.id,mine:m.by===id,text:m.text,at:m.at,reply:m.reply}))});
      }
      if(op==="send"){
        if(paused(other))return deny();
+       const target=form.get("reply");
+       if(target&&!pair.messages.some(m=>m.id===target))return deny(400,"Original message unavailable. Clear the reply and try again.");
        const text=(form.get("text")||"").normalize("NFC").trim();
        if(!text||text.length>500||/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/u.test(text))
          return deny(400,"Write a message of up to 500 characters.");
        if(!limit(id,"burst",6,10000)||!limit(id,"minute",25,60000))return slow();
        const at=Math.max(time,(pair.messages.at(-1)?.at||0)+1);
-       const messages=[...pair.messages,{id:uid(),by:id,text,at}].slice(-100);
+       const messages=[...pair.messages,{id:uid(),by:id,text,at,...(target?{reply:target}:{})}].slice(-100);
        if(d.pairs.reduce((n,p)=>n+p.messages.length,0)>=12000&&pair.messages.length<100)return slow();
        replace({...pair,messages,seen:{...pair.seen,[id]:at}});
      }else if(op==="report"){
@@ -142,6 +163,6 @@ function create(accounts,paused,root=process.env.DATA_DIR||"/data",now=Date.now)
    return '<section class="centre"><h3>Reported messages · '+list.length+'</h3><p>Use Profiles to pause chat for a member. Reports expire after 30 days.</p>'+
      list.map(r=>'<details><summary>From @'+esc(accounts.get(r.from)?.name||"Deleted")+' · '+new Date(r.at).toISOString().slice(0,10)+'</summary><p>Reported by @'+esc(accounts.get(r.by)?.name||"Deleted")+'</p><blockquote style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(r.text)+'</blockquote></details>').join("")+'</section>';
  }
- return {run,erase,reports,sweep:read};
+ return {run,portrait,erase,reports,sweep:read};
 }
 module.exports={create};

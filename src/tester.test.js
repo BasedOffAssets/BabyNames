@@ -7,12 +7,12 @@ const request=(id,key="hat")=>new URLSearchParams({style:"1-5",key,id:String(id)
 function image(tint){
   const img=new PNG({width:100,height:120});
   for(let i=2000;i<6000;i++){
-    img.data[4*i]=i<2100?tint:100;
+    img.data[4*i]=i<2350?tint:100;
     img.data[4*i+3]=255;
   }
   return sample(PNG.sync.write(img));
 }
-const plain=image(0),item=image(130),fallback=image(220);
+const plain=image(0),item=image(130),fallback=image(255);
 const allow=()=>true;
 function tmp(t){
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),"item-"));
@@ -67,4 +67,40 @@ test("Concurrent previews merge separate hits and pace request starts",async t=>
   assert.deepEqual(tester.items("1-5").hat.slice().sort(),ids);
   assert.equal(times.length,10);
   assert.ok(times.at(-1)-times[0]>=36);
+});
+test("Hat noise, a shifted shoe or blank render cannot be a hat",()=>{
+ const {visible}=require("./tester");
+ const noisy=structuredClone(plain),foot=structuredClone(plain);
+ for(let i=0;i<50;i++)noisy.data[(2000+i)*4]=225;
+ for(let i=0;i<300;i++)foot.data[(10000+i)*4]=250;
+ assert.equal(visible(noisy,plain,"hat"),false);
+ assert.equal(visible(foot,plain,"hat"),false);
+ assert.equal(visible(item,plain,"hat"),true);
+ assert.equal(visible(null,plain,"hat"),false);
+});
+test("Continuous tester checkpoints the exact cooldown, recovers and pauses on session loss",async t=>{
+ const dir=tmp(t),job=require("./scan-job");
+ const command=(action)=>new URLSearchParams({action,first:"11000000",length:"2",continuous:"yes",style:"1-5",scope:"hat"});
+ let attempts=0,valid=true;
+ const mock={keys:()=>["hat"],check:async form=>{
+   if(!attempts++)return {error:"cooling",retry:Date.now()+120};
+   return {status:"miss"};
+ }};
+ const runner=job.create(mock,dir);
+ const allowed=()=>valid;
+ runner.command(command("start"),allowed);
+ await new Promise(r=>setTimeout(r,45));
+ assert.equal(runner.status().job.pos,0);
+ assert.ok(runner.status().job.retry);
+ await new Promise(r=>setTimeout(r,185));
+ assert.ok(runner.status().job.pos>=3);
+ valid=false;
+ await new Promise(r=>setTimeout(r,85));
+ assert.equal(runner.status().running,false);
+ const copy=job.create(mock,dir);
+ assert.equal(copy.status().job.pos,runner.status().job.pos);
+ assert.ok(copy.command(command("resume"),allowed).error);
+ valid=true;
+ assert.ok(copy.command(command("resume"),allowed).running);
+ assert.equal(copy.command(command("pause"),allowed).running,false);
 });

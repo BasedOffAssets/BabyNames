@@ -2399,3 +2399,84 @@ dialog.switch16{position:fixed;inset:0;margin:auto;width:min(440px,100%);max-hei
 .idRunner progress::-webkit-progress-bar{background:#333}
 .idRunner progress::-webkit-progress-value{background:var(--ice)}
 .idRunner progress::-moz-progress-bar{background:var(--ice)}
+/* Portrait framing and control panels */
+.faceSet .model.closeup{inset:9% 0 7%;container-type:size}
+.faceSet .model.closeup img{top:0;transform-origin:50% 0;scale:2.05;height:min(100%,105cqw)}
+.accountBar16{position:relative;isolation:isolate;gap:6px;min-height:54px;height:auto;overflow:visible}
+.accountBar16>button{flex:0 1 auto;display:flex;align-items:center;line-height:1.35;min-height:44px}
+.accountBar16>small{overflow-wrap:anywhere;min-width:0}
+.accountBar16 .mini18{position:relative;align-self:center;isolation:isolate}
+.accountBar16 .mini18 img{position:absolute;inset:0;display:block;transform:scale(2);transform-origin:50% 0}
+.settings26,.jewels26{display:grid;gap:9px;min-width:0}
+.settings26>*,.profile26>div,.jewels26>*{min-width:0}
+.profile26{padding:16px;display:flex;align-items:center;gap:17px;border-radius:22px;background:radial-gradient(circle at 10% 20%,#ffed2136,transparent 60%),#1d1d20;border:1px solid #ffffff1a}
+.profile26>span{position:relative;overflow:hidden;flex:none;width:clamp(56px,16vw,92px);aspect-ratio:1;border-radius:50%;background:var(--ice)}
+.profile26 img{max-width:none;position:absolute;left:50%;top:55%}
+.profile26 strong{display:block;overflow-wrap:anywhere;font-size:clamp(18px,4vw,24px);letter-spacing:-.04em}
+.profile26 small,.settings26 h3{font:700 11px monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--ice)}
+.profile26 p{font-size:13px;margin:3px 0}
+.settings26 h3{margin:15px 3px 4px;color:#bbb}
+.settings26 :is(a,button){display:flex;justify-content:flex-start;align-items:center;gap:15px;background:#ffffff08;border:1px solid #ffffff13;border-radius:17px;padding:14px 16px;font:inherit;color:inherit;text-decoration:none;text-align:left;width:100%}
+.settings26 :is(a,button):hover{background:#ffffff12}
+.settings26 :is(a,button)>svg:first-child{color:var(--ice);width:20px}
+.settings26 :is(a,button)>svg:not(:first-child){margin-left:auto;width:18px}
+.settings26 button small{display:block;color:#aaa;font-weight:500}
+.settings26 form button{color:#ff9797}
+.jewels26{background:#ffffff06;border:1px solid var(--frame);padding:16px;border-radius:18px;margin-block:15px}
+.jewels26 label{display:grid;gap:8px}
+.jewels26 form{display:flex;gap:8px}
+.jewels26 :is(input,select){flex:1;min-width:0;width:100%;font-size:16px}
+.jewels26 .row button{width:40px;height:42px;padding:0}
+.jewels26 .dot{height:23px;width:23px;border-radius:100%;border:2px solid #ffffff30}
+.friends24 .inbox24{box-shadow:0 22px 66px #0003;grid-template-rows:minmax(0,1fr)}
+.friends24 .inbox24>aside{min-width:0;background:#151517;scrollbar-width:thin}
+.friends24 .add24{background:linear-gradient(120deg,#28282b,#1a1a1e);border-radius:20px}
+.add24 label:last-of-type{overflow-wrap:anywhere;min-width:0;flex-wrap:nowrap}
+.add24 input[type=checkbox]{flex:none;accent-color:var(--ice)}
+.friends24 .friendBadge{display:grid;isolation:isolate;position:relative;overflow:hidden;transform:none;width:48px;height:48px;font-size:16px}
+.friendBadge img{position:absolute;width:194%;max-width:none;left:-47%;top:0;height:auto;background:var(--badge,#ffed33)}
+.friends24 .who24{flex:none;gap:12px;background:#202023;min-width:0}
+.friendMeta26{flex:1;min-width:0;display:grid;gap:2px}
+.friendMeta26 strong,.friendMeta26 small{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.friendMeta26 small{font-size:12px;font-weight:500}
+.inbox24 .person24{padding:12px 8px;min-width:0;border-radius:18px;gap:11px}
+.person24>small,.person24>b{flex:none;font:11px monospace}
+.inbox24 .person24[aria-pressed=true]{background:linear-gradient(100deg,#ffed211a,#ffffff05);border-color:#ffed2133}
+.chatSearch26{width:100%;padding:12px;margin-top:16px;border-radius:14px;background:#242426;font:inherit;font-size:16px;color:white;border:1px solid var(--edge)}
+.feed24{background:radial-gradient(ellipse at 15% 0,#fff1,transparent 60%),radial-gradient(#ffffff0d 1px,transparent 1.3px) 0 0/18px 18px,#121214}
+.feed24 .hello26{display:flex;flex-direction:column;align-items:center;text-align:center;margin:6% auto;max-width:90%;gap:10px}
+.hello26 h2{margin:0;overflow-wrap:anywhere;max-width:100%}
+.hello26 .friendBadge{width:110px;height:110px;font-size:38px}
+.feed24 .hello26 p{background:none;color:#bbb}
+.feed24 .mine24 p{background:linear-gradient(130deg,#fff559,#ffea15)}
+.feed24>div>div{min-width:0}
+.feed24 .theirs24 p{background:#303034}
+.feed24 time{width:max-content;background:#212124;border-radius:40px;padding:6px 14px;margin:10px auto 19px}
+.feed24 small button{opacity:.7}
+.friends24 .compose24{align-items:flex-end;background:#1b1b1e;flex:none;min-width:0}
+.compose24 textarea{resize:none;line-height:1.35;max-height:112px}
+.compose24 button{flex:none}
+.friendConfirm,.conversation24>.req24{flex:none;max-height:35%;overflow:auto}
+@media(max-width:760px){
+ body:has(.friends24.chatting) :is(.top,.accountBar16){display:none}
+ .friends24.chatting{max-width:none;width:100%;box-sizing:border-box;overflow:hidden}
+ .friends24 .who24{gap:8px;padding:9px}
+ .friends24 .who24 .friendBadge{width:40px;height:40px}
+ .friends24 .feed24{padding:12px}
+ .friends24 .compose24{padding:10px}
+ .friends24 .empty24:has(h2){padding:16px}
+ .friends24 .empty24 h2{font-size:27px}
+}
+.auto26{display:flex;align-items:center;gap:9px;margin:15px 0;color:var(--paper)}
+.idRunner .auto26 input{accent-color:var(--ice);height:20px;width:20px;flex:none}
+.feed24 .hello26{margin:12px auto 24px;gap:6px}
+.hello26 .friendBadge{width:86px;height:86px;box-shadow:0 0 0 5px #ffffff0c,0 10px 30px #0006}
+.feed24 .hello26 p{font-size:12px;padding:0}
+.hello26 h2{font-size:20px;letter-spacing:-.04em}
+.reply26,.feed24 blockquote{border-left:3px solid var(--ice);border-radius:10px;background:#ffffff0e;padding:8px 12px;font-size:13px;color:#eee}
+.reply26{margin:0 12px;display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}
+.reply26>div{min-width:0}
+.reply26 span{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.reply26 strong{color:var(--ice)}
+.feed24 blockquote{margin:4px 0;max-height:4.2em;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+@media(max-height:530px){.feed24 .hello26{display:none}}

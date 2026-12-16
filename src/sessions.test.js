@@ -32,9 +32,9 @@ test("remembered devices survive restarts, but normal sessions and revoked cooki
       body: data && new URLSearchParams(data)
     });
   async function login(remember) {
-    const res = await request("/login", "", { password, remember: remember ? "yes" : "" },
+    const res = await request("/signin", "", { username:"main", password, remember: remember ? "yes" : "" },
       remember ? "application/json" : "text/html");
-    assert.equal(res.status, remember ? 200 : 303);
+    assert.equal(res.status, 303);
     const raw = res.headers.getSetCookie()[0];
     assert.ok(raw.endsWith("Max-Age=" + (remember ? 2592000 : 28800)));
     return raw.split(";")[0];
@@ -66,3 +66,4 @@ test("remembered devices survive restarts, but normal sessions and revoked cooki
   assert.ok(!valid(sample,REMEMBER_MS));
   assert.ok(!valid({...sample, remember:false}, 1800000));
 });
+

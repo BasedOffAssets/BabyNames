@@ -15,7 +15,6 @@ const field = (label, name, type="text", auto="off", extra="required") =>
   `<label for="join-${name}">${label}</label><div class="field"><input id="join-${name}" name="${name}" type="${type}" autocomplete="${auto}" ${extra}></div>`;
 const nameField = field("Locker username","username","text","username",'required minlength="3" maxlength="32" pattern="[a-zA-Z0-9_]{3,32}" autocapitalize="none"');
 const remember = '<label class="remember"><input name="remember" type="checkbox" value="yes">Remember me for 30 days</label>';
-const back = '<a class="joinLink" href="/main-login">Main account sign-in</a>';
 function create({vault, resetSessions, accounts, render, send, issue, readForm, session, previewUrl, esc}) {
   const purpose = "locker-profile-picker-v1";
   const cookie = "__Host-locker-profiles";
@@ -82,7 +81,7 @@ function create({vault, resetSessions, accounts, render, send, issue, readForm, 
   }
   function view(res, action, title, body, message="", status=200) {
     const signin = action.startsWith("/join/") ? '<a class="joinLink" href="/signin">Account sign-in</a>' : "";
-    return send(res,status,render(action,title,body+signin+back,message));
+    return send(res,status,render(action,title,body+signin,message));
   }
   function signup(req,res,error="",status=200) {
     if (!allowed(req)) return view(res,"/join/access","Private setup",
@@ -115,7 +114,7 @@ function create({vault, resetSessions, accounts, render, send, issue, readForm, 
     const forget=usePicker ? `<div class="forget"><button name="remove" value="${selected.id}" formnovalidate>Remove this shortcut</button>
       <button name="forget" value="yes" formnovalidate>Clear saved profiles</button></div>` : '';
     return view(res,target+suffix,"Sign in",
-      (usePicker?"":'<p>Enter your Locker username or <b>main</b> for your original account.</p>')+
+      (usePicker?"":'<p>Enter your Locker username and password.</p>')+
       picker+field("Locker password","password","password","current-password")+
       shortcutField(usePicker)+remember+button("Continue")+forget+
       '<a class="joinLink" href="/recover">Forgot name or password?</a>'+'<a class="joinLink" href="/join">Create account</a>',error,status);

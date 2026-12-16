@@ -12,7 +12,6 @@ const uiScript = fs.readFileSync(path.join(__dirname,"access-ui.js"),"utf8")+
 const uiSource = "'sha256-"+crypto.createHash("sha256").update(uiScript).digest("base64")+"'";
 const { Sessions, REMEMBER_MS, valid: validSession } = require("./sessions");
 const SESSION_MS = 8 * 60 * 60 * 1000;
-const MAX_FAILS = 10;
 const FAIL_WINDOW_MS = 15 * 60 * 1000;
 
 const esc = (s) =>
@@ -74,53 +73,31 @@ const gateFonts =
   );
 const entryCSS=gateFonts+fs.readFileSync(path.join(__dirname, "entry.css"), "utf8");
 const club = fs.readFileSync(path.join(__dirname,"../studio/club.svg"));
-const pass = require("./pass");
 
 const loginForm = (message, custom=null) => {
-  const icon=(path,size=20)=>'<svg aria-hidden="true" viewBox="0 0 24 24" width="'+size+'" height="'+size+'" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>';
-  const lock=icon("M7 10V7a5 5 0 0 1 10 0v3M5 10h14v11H5zM12 15v2");
-  const wheel=icon("M12 3a9 9 0 1 0 .001 0M12 9a3 3 0 1 0 .001 0M12 3v2M21 12h-2M5 12H3M12 21v-2");
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101011"><link rel="icon" href="/sign.svg"><title>Locker · Studio access</title><style>${entryCSS}</style></head>
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101011"><link rel="icon" href="/sign.svg"><title>Locker · Studio access</title><style>${entryCSS}</style></head>
 <body>
 <div class="artwork" aria-hidden="true"><aside></aside><canvas></canvas></div>
 <main>
 <div class="mast"><div class="brand">${entryArt}LOCKER</div>
-<div class="sceneControls">
-<button type="button" id="rainAudio" title="Rain sound" aria-label="Rain sound" aria-pressed="false" hidden><i></i><i></i><i></i><i></i><i></i></button>
-<button type="button" id="motion" aria-label="Pause animation" title="Pause animation" hidden>${icon("M8 6v12M16 6v12",19)}</button>
-</div></div>
+</div>
 <div class="access">
-<section class="poster" aria-label="Locker Motor Club">
-<div class="edition">LKR®　 /　 MOTOR CLUB <b>№ 01</b></div>
-<strong aria-live="polite"><span id="headline">FAST<br/>LANE</span><span>.</span></strong>
-<button type="button" id="livery" aria-label="Change poster design" hidden><i></i><b>01 / 03</b></button>
-<img src="/club.svg" alt="Green alligator in mirrored racing glasses and a yellow cap">
+<div class="posterDeck" aria-label="Locker Motor Club">
+${["FAST<br>LANE","HIGH<br>TIDE","CLUB<br>VIP"].map((title,i)=>`<section class="poster" data-paint="${i}" aria-hidden="true">
+<div class="edition">LKR®　 /　 MOTOR CLUB <b>№ 0${i+1}</b></div>
+<strong><span class="headline">${title}</span><span>.</span></strong>
+<img src="/club.svg" alt="">
 <div class="stripClub">MIAMI　 ✦　 25°46′ N <i></i> LKR / 03</div>
-</section>
-<form method="post" action="/login" class="joinForm">
-<div class="signal"><i></i> PRIVATE STUDIO</div>
-<h1>Welcome back<span>.</span></h1>
-<div class="joinTabs"><a href="/join">Create account</a><a href="/signin">Account sign-in</a></div>
-${message?'<p role="alert" class="notice">'+esc(message)+'</p>':""}
-<div id="passwordBox"><label for="p">Locker password</label><div class="field">${lock}
-<input id="p" placeholder="Enter password" name="password" type="password" autocomplete="current-password" required>
-</div></div>
-${security.factor()?'<label for="code">Authenticator or recovery code</label><div class="field">'+wheel+'<input name="code" id="code" placeholder="Enter code" required maxlength="32" autocapitalize="none" autocomplete="one-time-code"></div>':""}
-${'<label for="start">Open in</label><div class="field destination">'+icon("M8 4h8l5 5v10H3V9zM8 4c0 5 8 5 8 0M8 13h8")+'<select id="start" name="start"><option value="Home">Home</option><option value="Wardrobe">Wardrobe</option><option value="Studio">Face studio</option><option value="Vault">Code index</option><option value="Friends">Friends</option></select>'+icon("m7 9 5 5 5-5")+'</div>'}
-<label class="remember"><input type="checkbox" name="remember" value="yes">Remember me on this device for 30 days</label>
-<button id="unlock"><span>Unlock Locker</span>${icon("M3 12h17m-7-7 7 7-7 7")}</button>
-</form></div>
-<footer>${notices.links}<time></time></footer>
-</main>
-<script>${uiScript}</script></body></html>`;
-  if (!custom) return html;
-  return html.slice(0,html.indexOf('<form method')) +
-    `<form method="post" action="${custom.action}" class="joinForm">
+</section>`).join("")}
+</div>
+<form method="post" action="${custom.action}" class="joinForm">
       <div class="signal"><i></i> PRIVATE STUDIO</div>
       <h1>${esc(custom.title)}<span>.</span></h1>
       ${message ? '<p class="notice" role="alert">'+esc(message)+'</p>' : ""}
-      ${custom.body}</form></div>` +
-    html.slice(html.indexOf("<footer>"),html.indexOf("</main>")) + `</main><script>${uiScript}</script></body></html>`;
+      ${custom.body}</form></div>
+<footer>${notices.links}<time></time></footer>
+</main>
+<script>${uiScript}</script></body></html>`;
 
 };
 function startWeb({ password, port, state, persist, store }) {
@@ -170,8 +147,6 @@ function startWeb({ password, port, state, persist, store }) {
     });
     return send(res, 303, "", { Location: "/studio" });
   }
-  let fails = [];
-  let lastFailureEvent = 0;
   let busy = false;
   const sessionId = (req) => {
     const raw = /(?:^|;\s*)__Host-locker=([a-f0-9]{64})(?:;|$)/.exec(
@@ -188,7 +163,7 @@ function startWeb({ password, port, state, persist, store }) {
       sessions.delete(id);
       return null;
     }
-    if(req.url.split("?")[0]!=="/studio/friends")value.active = now;
+    if(!/^\/studio\/(friends|scan-job|friend-portrait)(?:[/?]|$)/.test(req.url))value.active = now;
     return value;
   }
   const signedIn = (req) => Boolean(session(req));
@@ -232,12 +207,6 @@ function startWeb({ password, port, state, persist, store }) {
       csrf: security.random(),
       attempts: [],
     });
-    if (req.url === "/login" && req.headers.accept === "application/json") {
-      return send(res,200,JSON.stringify({destination:location}),{
-        "Content-Type":"application/json",
-        "Set-Cookie":[cookie(id,duration/1000),browser.cookie]
-      });
-    }
     return send(res, 303, "", {
       Location: location,
       "Set-Cookie": [cookie(id,duration/1000),browser.cookie,...(shortcut?[shortcut]:[]),...(fresh?[accessTools.expire("__Host-enrol")]:[])],
@@ -255,11 +224,32 @@ function startWeb({ password, port, state, persist, store }) {
   const ops=require("./operations");
   const friends=require("./friends").create(accounts,id=>ops.permissions(id).chat);
   const tester=require("./tester").create();
+  const scans=require("./scan-job").create(tester);
+  function jobAccess(sid,auth,token){
+    return ()=>sessions.get(sid)===auth&&auth.account==="main"&&validSession(auth)&&accounts.get("main")?.token===token&&!!token;
+  }
   const invitations=require("./invitations");
   const generated=new WeakMap();
   // Require a session explicitly issued for Main as well as the active Main profile.
   const isAdmin = auth => auth?.account === "main" && profiles.id()==="main" && !profiles.independent();
   const portraits=new WeakMap(), roster=new WeakMap();
+  const friendCache=new Map();
+  async function friendPortrait(req,res,thread){
+    const auth=session(req),id=auth?.account;
+    if(!id||id!==profiles.id()||!validSession(auth))return send(res,401,"");
+    const row=friends.portrait(id,thread);
+    if(!row?.token)return send(res,404,"");
+    const stamp=sha(row.token).toString("hex");
+    let cached=friendCache.get(row.id);
+    if(!cached||cached.stamp!==stamp||cached.until<Date.now()){
+      if(friendCache.size>=120)friendCache.delete(friendCache.keys().next().value);
+      cached={stamp,until:Date.now()+90000,url:fetchAvatar(row.token).then(portraitUrl).catch(()=>null)};
+      friendCache.set(row.id,cached);
+    }
+    const url=await cached.url;
+    if(!url||session(req)!==auth||!validSession(auth)||friends.portrait(id,thread)?.token!==row.token)return send(res,404,"");
+    return send(res,302,"",{Location:url,"Cache-Control":"private, no-store","Referrer-Policy":"no-referrer"});
+  }
   async function memberPortrait(req,res,id){
     const auth=session(req);
     if(!isAdmin(auth))return send(res,auth?403:401,"");
@@ -653,6 +643,7 @@ function startWeb({ password, port, state, persist, store }) {
           },
         },
       );
+      friendCache.delete(profiles.id());
       roster.delete(accounts.get());
       for(const auth of sessions.values())if(auth.account===profiles.id())portraits.delete(auth);
       store.logToken(token, "ok");
@@ -771,7 +762,7 @@ function startWeb({ password, port, state, persist, store }) {
       return send(res,200,entryArt,{"Content-Type":"image/svg+xml","Cache-Control":"public, max-age=86400"});
     if (req.method === "GET" && path === "/club.svg") return send(res,200,club,{"Content-Type":"image/svg+xml","Cache-Control":"public, max-age=3600"});
     if (req.method === "GET" && path === "/main-login")
-      return send(res,200,loginForm());
+      return send(res,303,"",{Location:"/signin"});
     if (req.method === "GET" && path === "/login")
       return send(res, 303, "", { Location: "/" });
     if (req.method === "GET" && ["/", "/studio"].includes(path)) {
@@ -850,6 +841,8 @@ function startWeb({ password, port, state, persist, store }) {
     }
     if (["GET","POST"].includes(req.method) && (path === "/signin" || path === "/recover" || path === "/join" || path.startsWith("/join/")))
       return access(req,res,path);
+    const friendPath=path.match(/^\/studio\/friend-portrait\/([a-f0-9]{32})$/);
+    if(req.method==="GET"&&friendPath)return friendPortrait(req,res,friendPath[1]);
     const rosterPath=path.match(/^\/security\/admin\/portrait\/([a-f0-9]{32})$/);
     if(req.method==="GET"&&rosterPath)return memberPortrait(req,res,rosterPath[1]);
     if(req.method==="GET" && path==="/security/portrait"){
@@ -879,37 +872,8 @@ function startWeb({ password, port, state, persist, store }) {
         page('<h2>Page not found</h2><a href="/">Back to Locker</a>'),
       );
 
-    if (path === "/login") {
-      const form = await readForm(req);
-      if (["password", "code"].some(k=>form.getAll(k).length>1))
-        return send(res,400,loginForm("Please enter one set of sign-in details."));
-      fails = fails.filter((t) => Date.now() - t < FAIL_WINDOW_MS);
-      if (fails.length >= MAX_FAILS) {
-        const delay=Math.ceil((fails[0]+FAIL_WINDOW_MS-Date.now())/1000);
-        return send(res,429,loginForm("Too many tries. Please wait before signing in again."),{"Retry-After":String(Math.max(1,delay))});
-      }
-      const confirmed=await vault.verify("main",form.get("password")??"");
-      if (
-        !confirmed ||
-        !security.verify((form.get("code") || "").trim())
-      ) {
-        fails.push(Date.now());
-        if (Date.now() - lastFailureEvent >= 30000) {
-          archive.audit("Sign-in failed");
-          lastFailureEvent = Date.now();
-        }
-        return send(
-          res,
-          401,
-          loginForm("Sign-in failed. Check your details and try again."),
-        );
-      }
-      fails = [];
-
-      return issue(req, res, studio.available && activeToken() ? pass.destination(form.get("start")) : "/", form.get("remember") === "yes");
-    }
-
-    if (!signedIn(req)) return send(res, 401, loginForm("Please sign in."));
+    if (path === "/login") return send(res,404,"Use /signin.");
+    if (!signedIn(req)) return access.login(res,"Please sign in.",401);
     const form = await readForm(req, path==="/studio/collection" ? 1600000 : 10000);
 
     if (!guard(req, form))
@@ -919,7 +883,14 @@ function startWeb({ password, port, state, persist, store }) {
         page('<a href="/">Session changed. Reload Locker.</a>'),
       );
     if(path==="/studio/display")return reply(ops.prefs({room:Number(form.get("room")||NaN),finish:Number(form.get("finish")||NaN)})?200:400,{});
+    if(path==="/studio/scan-job"){
+      const auth=session(req);
+      if(!isAdmin(auth))return reply(403,{error:"Main only."});
+      const result=scans.command(form,jobAccess(sessionId(req),auth,activeToken()));
+      return reply(result.error?400:200,result);
+    }
     if(path==="/studio/test-item"){
+      if(scans.status().running)return reply(409,{error:"Pause the active scan first."});
       const auth=session(req);
       const allowed=()=>isAdmin(auth) && session(req)===auth && validSession(auth) && !!activeToken() && !res.destroyed;
       if(!allowed())return reply(403,{error:"Main only."});
@@ -1144,7 +1115,7 @@ function startWeb({ password, port, state, persist, store }) {
   }
 
   const server = http.createServer((req, res) => {
-    const key = ["/login","/main-login"].includes(req.url.split("?")[0]) ? "main" : session(req)?.account || "main";
+    const key = session(req)?.account || "main";
     profiles.run(key, () => handle(req, res), owner(key) !== "main").catch((e) => {
       if (e instanceof FormTooLarge && !res.headersSent)
         return send(res, 413, "Request too large.");

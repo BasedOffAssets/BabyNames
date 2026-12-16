@@ -61,9 +61,10 @@ test("signed-in account, private assets, named fits, stale drafts, write confirm
   assert.equal((await get("/studio/app.js")).status, 401);
   assert.equal((await get("/security/portrait")).status,401);
   assert.ok(!(await (await get("/studio")).text()).includes("account-view"));
-  const home = await get("/main-login");
+  const home = await get("/signin");
   const form = await home.text();
-  assert.match(form, /name="start"/);
+  assert.match(form, /name="username"/);
+  assert.doesNotMatch(form,/main-login|rainAudio|id="motion"|id="livery"/);
   assert.match(form, /src="\/club.svg"/);
   const js = form.match(/<script>([\s\S]*?)<\/script>/)[1];
   const digest = crypto.createHash("sha256").update(js).digest("base64");
@@ -79,7 +80,7 @@ test("signed-in account, private assets, named fits, stale drafts, write confirm
   assert.equal((await get("/studio/prints.js")).status, 404);
   const artPaths = ["/studio/suite.webp","/studio/terrace.webp","/studio/circuit.svg", "/studio/mark.svg"];
   for (const path of artPaths) assert.equal((await get(path)).status, 401);
-  const login = await post("/login", { password: "test-only" });
+  const login = await post("/signin", { username:"main", password: "test-only" });
   headers.cookie = login.headers.get("set-cookie").split(";")[0];
   assert.equal(login.headers.get("location"), "/studio");
   assert.equal((await get("/studio/prints/index")).status,404);
@@ -198,3 +199,4 @@ test("signed-in account, private assets, named fits, stale drafts, write confirm
     401,
   );
 });
+

@@ -1,5 +1,5 @@
 "use strict";
-// Keep connected, non-editable details visible without exposing editing controls.
+const {jewelleryFields}=require("./jewellery");
 const fixedDetail=/^(?:earring(?:[LR]_lobe1)?|nosering_(?:nostril[LR]|septum)|tonguering_mid|mouthring_bottomRing[12][LR]|browring[LR]_[ABC](?:Top|Bottom))(?:_tone[1-4])?$/;
 const fs = require("node:fs"),
   path = require("node:path");
@@ -19,7 +19,7 @@ const keys = new Set([
   "accessory",
 ]);
 const permitted = (k) =>
-  (!fixedDetail.test(k)&&keys.has(k)) ||
+  jewelleryFields.includes(k)||(!fixedDetail.test(k)&&keys.has(k)) ||
   /^(top|bottom|outerwear|footwear|sock|hat|glasses|bag|necklace|watch|bracelet|ring|belt)_tone(?:10|[1-9])?$/.test(
     k,
   );
@@ -112,7 +112,7 @@ function studioState(avatar, store, revision) {
     gender: avatar.gender,
     version: avatar.style,
     current,
-    fixed: Object.fromEntries(Object.entries(avatar.option_ids).filter(([k,n])=>fixedDetail.test(k)&&valid(n))),
+    fixed: Object.fromEntries(Object.entries(avatar.option_ids).filter(([k,n])=>fixedDetail.test(k)&&!permitted(k)&&valid(n))),
     base: revision(avatar),
     looks,
     history,
@@ -132,3 +132,4 @@ function html(data) {
 const csp =
   "default-src 'none'; manifest-src 'self'; worker-src 'self'; img-src 'self' https://preview.bitmoji.com https://cf-st.sc-cdn.net/3d/render/ data: blob:; connect-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
 module.exports = { assets, available, html, csp, studioState, changes, filter };
+

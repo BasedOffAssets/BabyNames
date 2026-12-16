@@ -1,0 +1,91 @@
+"use strict";
+const path=require("node:path"),fs=require("node:fs");
+const {atomic}=require("./security");
+const refs=require("../studio/refs.json");
+const codes=new Set(require("../studio/dispatch.json").map(r=>r.k+":"+r.id));
+const colours=require("../studio/colours.json").items;
+const known=(style,k,id)=>style.endsWith("-5")&&(codes.has(k+":"+id)||Object.hasOwn(refs[k]||{},id)||Object.hasOwn(colours[style[0]]||{},k+":"+id));
+function create(tester,root=process.env.DATA_DIR||"/data"){
+ const file=path.join(root,"scan-progress.json");
+ let job=null,timer=null,running=false,guard=null,stopping=false,working=false;
+ try{
+   job=JSON.parse(fs.readFileSync(file,"utf8"));
+   if(job&&!job.done)job.message="Saved checkpoint. Resume when ready.";
+ }catch(e){if(e.code!=="ENOENT")console.warn("Scan checkpoint unavailable")}
+ const status=()=>({running,stopping,job});
+ function schedule(delay){
+   clearTimeout(timer);timer=setTimeout(tick,delay);timer.unref?.();
+ }
+ function save(){atomic(file,job)}
+ function end(message){
+   clearTimeout(timer);guard=null;running=stopping=false;
+   job.message=message;save();
+ }
+ async function tick(){
+   working=true;
+   try{
+     if(!guard?.())return end("Session ended. Sign in and resume.");
+     if(job.retry>Date.now())return schedule(Math.min(60000,job.retry-Date.now()));
+     job.retry=0;job.message="";
+     const keys=job.keys;
+     const group=Array.from({length:Math.min(3,job.total-job.pos)},(_,i)=>{
+       const at=job.pos+i;
+       const key=keys[at%keys.length],id=job.first+Math.floor(at/keys.length);
+       return {key,id};
+     });
+     const results=await Promise.all(group.map(({key,id})=>known(job.style,key,id)?{status:"known"}:
+       tester.check(new URLSearchParams({style:job.style,key,id:String(id)}),guard)));
+     for(const [i,result] of results.entries()){
+       if(result.status==="found"){
+         job.recent=[group[i],...job.recent].slice(0,12);
+         job.added++;
+       }
+     }
+     for(const result of results){
+       if(result.error){
+         if(result.retry){
+           job.retry=result.retry;
+           job.message="Preview cooling down. Progress saved.";
+           break;
+         }
+         return end(result.error);
+       }
+       if(result.status==="known")job.skipped++;else job.tested++;
+       job.pos++;
+     }
+     if(job.pos===job.total){job.done=true;return end("Range complete.")}
+     if(stopping)return end("Progress saved.");
+     if(!guard())return end("Session ended. Sign in and resume.");
+     save();
+     schedule(job.retry?Math.min(60000,Math.max(1,job.retry-Date.now())):40);
+   }catch{
+     running=stopping=false;guard=null;
+     job.message="Test paused. Check storage and retry.";
+   }finally{working=false}
+ }
+ function command(form,allowed){
+   const action=form.get("action");
+   if(!allowed())return {error:"Main only."};
+   if(action==="status")return status();
+   if(action==="pause"&&running){
+     if(working)stopping=true;else end("Progress saved.");
+     return status();
+   }
+   if(running)return {error:"A scan is already running."};
+   if(action==="start"){
+     const style=form.get("style"),scope=form.get("scope"),list=tester.keys(style);
+     const first=Number(form.get("first")),length=Number(form.get("length")),continuous=form.get("continuous")==="yes";
+     const max=scope==="bag"?2147483647:16777215;
+     if(!list.length||!(scope==="all"||list.includes(scope))||!/^\d{1,10}$/.test(form.get("first"))||first>max||
+       (!continuous&&(!Number.isInteger(length)||length<1||length>1000||first+length-1>max)))return {error:"Check the category and range."};
+     const keys=scope==="all"?list:[scope];
+     job={first,length:continuous?null:length,style,scope,continuous,keys,pos:0,total:keys.length*(continuous?max-first+1:length),
+       added:0,skipped:0,tested:0,recent:[],done:false,retry:0,message:""};
+   }else if(action!=="resume"||!job||job.done)return {error:"Select a new range."};
+   job.message="";save();
+   guard=allowed;running=true;schedule(0);
+   return status();
+ }
+ return {command,status};
+}
+module.exports={create};

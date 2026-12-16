@@ -24,16 +24,45 @@ function sample(bytes){
     throw Error("Unsupported preview image. Nothing added.");
   const {width,height,data}=PNG.sync.read(bytes);
   if(width<64||height<64)throw Error("Preview too small.");
-  const pixels=[];
   const step=Math.max(1,Math.ceil(height/480));
-  let ink=0;
+  const pixels=new Uint8Array(Math.ceil(width/step)*Math.ceil(height/step)*4);
+  let ink=0,offset=0;
   for(let y=0;y<height;y+=step)for(let x=0;x<width;x+=step){
     const i=4*(y*width+x),a=data[i+3]/255;
     if(a>.5)ink++;
-    pixels.push(data[i]*a,data[i+1]*a,data[i+2]*a,data[i+3]);
+    pixels[offset++]=data[i]*a;pixels[offset++]=data[i+1]*a;
+    pixels[offset++]=data[i+2]*a;pixels[offset++]=data[i+3];
   }
   if(ink<80||ink>=pixels.length*.249)return null;
-  return {width,height,data:Uint8Array.from(pixels)};
+  return {width,height,data:pixels};
+}
+// Require a cluster of high contrast pixels at the item's location.
+// Tiny lighting and antialiasing differences alone are not equipment.
+function visible(a,b,key){
+  if(!distinct(a,b))return false;
+  const step=Math.max(1,Math.ceil(a.height/480));
+  const w=Math.ceil(a.width/step),h=Math.ceil(a.height/step);
+  const [top,bottom]=({
+    hat:[0,.28],glasses:[.09,.34],hair:[0,.39],footwear:[.72,1],sock:[.61,1],
+    top:[.25,.67],bottom:[.43,.93],outerwear:[.24,.72],belt:[.39,.68],
+    necklace:[.22,.52],bag:[.21,.85],outfit:[.23,.95],dress:[.26,.92]
+  })[key]||[0,1];
+  const small=/^(eye|ear|face|nose|cheek|mouth|brow|ring|watch|bracelet|beard|jaw|tongue)/.test(key);
+  const threshold=small?8:key==="hat"?90:38;
+  let strong=0,adjacent=0;
+  for(let y=Math.floor(top*h);y<Math.floor(bottom*h);y++){
+    let streak=0;
+    for(let x=Math.floor(.12*w);x<Math.ceil(.88*w);x++){
+      const i=(y*w+x)*4;
+      let diff=0;
+      for(let j=i;j<i+4;j++)diff+=Math.abs(a.data[j]-b.data[j]);
+      if(diff>(small?64:112)){
+        strong++;if(++streak>=3)adjacent++;
+        if(strong>=threshold&&adjacent>=threshold/4)return true;
+      }else streak=0;
+    }
+  }
+  return false;
 }
 function distinct(a,b){
   if(!a||!b||a.width!==b.width||a.height!==b.height)return false;
@@ -51,7 +80,10 @@ async function render(address){
   if(!res.ok){
     await res.body?.cancel();
     const e=Error("Preview service paused ("+res.status+"). Try later.");
-    e.retry=Math.max(60,Number(res.headers.get("retry-after"))||60);
+    if(res.status===429||res.status>=500){
+      const delay=res.headers.get("retry-after");
+      e.retry=Math.max(60,Number(delay)||(Date.parse(delay)-Date.now())/1000||60);
+    }
     throw e;
   }
   const chunks=[];
@@ -71,14 +103,17 @@ function create(root=process.env.DATA_DIR||"/data",preview=render,interval=800){
       try{data=JSON.parse(fs.readFileSync(file,"utf8"))}
       catch(e){if(e.code!=="ENOENT")throw e;data={}}
     }
-    return data[style]||{};
+    // Retire a confirmed empty preview from earlier tester results only.
+    const row=data[style]||{};
+    if(style.endsWith("-5")&&row.hat?.includes(2009))return {...row,hat:row.hat.filter(id=>id!==2009)};
+    return row;
   }
   async function check(form,allowed){
     const style=form.get("style"),k=form.get("key"),raw=form.get("id"),id=Number(raw);
     if(!allowed()||!keys(style).includes(k)||!/^\d{1,10}$/.test(raw)||id>(k==="bag"?2147483647:16777215))
       return {error:"Choose a supported category and ID."};
     if(busy>=3)return {error:"Another test is running."};
-    if(cooldown>Date.now())return {error:"Preview cooling down. Try later."};
+    if(cooldown>Date.now())return {retry:cooldown,error:"Preview cooling down. Try later."};
     busy++;
     async function image(key,n,angle,cache=false){
       const address=url(style,key,n,angle);
@@ -110,11 +145,11 @@ function create(root=process.env.DATA_DIR||"/data",preview=render,interval=800){
         const plain=await image(k,null,angle,true);
         if(!plain)throw Error("Could not load the reference avatar.");
         const candidate=await image(k,id,angle);
-        if(!distinct(candidate,plain))return {status:"miss"};
+        if(!visible(candidate,plain,k))return {status:"miss"};
         const fallback=await image(k,2147483647,angle,true);
         // Some renderer versions reject nonexistent IDs with HTTP 400.
         // Others return a default avatar which must not become a discovery.
-        if(fallback&&!distinct(candidate,fallback))return {status:"miss"};
+        if(fallback&&!visible(candidate,fallback,k))return {status:"miss"};
         if(k==="dress"){
           for(const part of ["top","bottom"]){
             const single=await image(part,id,angle);
@@ -132,9 +167,9 @@ function create(root=process.env.DATA_DIR||"/data",preview=render,interval=800){
       return {status:"found"};
     }catch(e){
       if(e.retry)cooldown=Math.max(cooldown,Date.now()+e.retry*1000);
-      return {error:/^(Preview |Unsupported preview|Session ended|Could not load)/.test(e.message)?e.message:"Preview or storage unavailable. Retry this ID."};
+      return {retry:cooldown>Date.now()?cooldown:0,error:/^(Preview |Unsupported preview|Session ended|Could not load)/.test(e.message)?e.message:"Preview or storage unavailable. Retry this ID."};
     }finally{busy--}
   }
   return {items,keys,check};
 }
-module.exports={create,sample,distinct,url};
+module.exports={create,sample,distinct,visible,url};

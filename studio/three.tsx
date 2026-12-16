@@ -1,3 +1,5 @@
+import {jewels} from "../src/jewellery";
+import {Gem,Cloud,RefreshCw,Shield,LogOut,Unlock,Users} from "lucide-react";
 import Tester from "./tester";
 import {isDress} from "./model";
 import Friends from "./friends";
@@ -202,6 +204,8 @@ const categories=live.version===5?["dress"]:[];
 const group=(x:string,n?:number)=>(x==="top"||x==="bottom")&&isDress(n)?"dress":x;
 const titles: Record<string, string> = {
   ...names,
+  piercings:"Piercings",
+  ...Object.fromEntries(Object.entries(jewels).flatMap(([key,[label,,count]])=>[[key,label],...Array.from({length:count},(_,i)=>[key+"_tone"+(i+1),label+" colour "+(i+1)])])),
   dress:"Dresses",
   pupil_tone: "Eye colour",
   skin_tone: "Skin",
@@ -290,7 +294,7 @@ function Art({
       ? [197, 18]
       : k === "hair"
         ? [204, 20]
-        : k === "glasses" || (faces.includes(k) && k !== "body")
+        : k === "glasses" || Object.hasOwn(jewels,k) || (faces.includes(k) && k !== "body")
           ? [245, 22]
           : k === "top" || k === "outerwear" || k === "bag"
             ? [166, 47]
@@ -443,6 +447,7 @@ function CategoryIcon({ kind }: { kind: string }) {
     top: Shirt,
     hair: Scissors,
     bag: Backpack,
+    piercings:Gem,
     pupil_tone: ScanEye,
     eye: Eye,
     eye_size: CircleDot,
@@ -569,11 +574,13 @@ export default function Locker() {
     drag = useRef<number | null>(null),
     sync = useSync(s, true, set);
   const next = (data: Partial<Store>) => set((prev) => ({ ...prev, ...data }));
+  const [jewel,setJewel]=useState("earringL_lobe1");
+  const [customJewel,setCustomJewel]=useState("");
   const v = s.v,
     locks = s.locks,
     diff = Object.entries(delta(v)),
     face = pg === 1,
-    k = category==="dress"?"top":category,
+    k = category==="piercings"?jewel:category==="dress"?"top":category,
     tab=category;
   const [dk, dn] = detail,
     detailFit = change(v, dk, dn);
@@ -586,7 +593,7 @@ export default function Locker() {
   const wardrobeTabs = wardrobes.concat(
     extraWearables.filter(x => !faces.includes(x) && (linked.byCategory[x]?.length||discoveries[x]?.length)),
   );
-  const tabs=face?faces:[...wardrobeTabs.slice(0,2),...categories,...wardrobeTabs.slice(2)];
+  const tabs=face?[faces[0],"piercings",...faces.slice(1)]:[...wardrobeTabs.slice(0,2),...categories,...wardrobeTabs.slice(2)];
   const isIndexed = (k: string, id: number) =>
     lookup.has(tag(k, id)) || linked.tags.has(tag(k, id));
   const collection = useMemo(() => {
@@ -742,6 +749,9 @@ export default function Locker() {
   }
   function equip(x: string, n: number) {
     const fit = change(v, x, n, locks);
+    if(Object.hasOwn(jewels,x)&&n>=0&&fit[x]===n){
+      for(let i=1;i<=jewels[x][2];i++)fit[x+"_tone"+i]??=14027008;
+    }
     apply(fit, tag(x, n));
   }
   function inspect(x: string, n: number) {
@@ -804,7 +814,7 @@ export default function Locker() {
         (filter === "Recent" && s.recent.includes(tag(k, n))) ||
         s.folders[filter.slice(2)]?.includes(tag(k, n))),
   );
-  const ids=listFor(k);
+  const ids=tab==="piercings"?[...new Set([-1,jewels[k][1],...(k.startsWith("earring")?[2,11]:[]),v[k],live.current[k],...(discoveries[k]||[])].filter(Number.isInteger))]:listFor(k);
   const fav = (x: string, n: number) => (
     <Icon
       className="heart"
@@ -1117,7 +1127,16 @@ export default function Locker() {
               )}
             </div>
           ) : null}
-          <div className="line filters">
+          {tab==="piercings"?<div className="jewels26">
+            <label>Placement<select value={jewel} onChange={e=>{setJewel(e.target.value);setCustomJewel("")}}>
+              {Object.entries(jewels).map(([key,[label]])=><option key={key} value={key}>{label}</option>)}
+            </select></label>
+            <form onSubmit={e=>{e.preventDefault();if(/^\d{1,8}$/.test(customJewel)&&+customJewel<=16777215)equip(k,+customJewel)}}>
+              <input inputMode="numeric" placeholder="Custom piercing ID" aria-label="Piercing ID" value={customJewel} onChange={e=>setCustomJewel(e.target.value)}/>
+              <button className="hot" disabled={!/^\d{1,8}$/.test(customJewel)||+customJewel>16777215}>Try ID</button>
+            </form>
+            {v[k]>=0&&<div className="row wrap">{[0xd60700,0xffd55e,0xdddddf,0x202023,0xff83ab].map(n=><button aria-label={"Metal "+hex(n)} key={n} onClick={()=>apply({...v,...Object.fromEntries(Array.from({length:jewels[k][2]},(_,i)=>[k+"_tone"+(i+1),n]))})}><i className="dot" style={{background:hex(n)}}/></button>)}</div>}
+          </div>:<div className="line filters">
             {query}
             <select
               aria-label="Filter results"
@@ -1141,7 +1160,7 @@ export default function Locker() {
                 </option>
               ))}
             </select>
-          </div>
+          </div>}
           <div className="line sub">
             <span>
               {title(tab)} <em>{ids.length}</em>
@@ -1209,7 +1228,7 @@ export default function Locker() {
           <small>{index.length} imported</small>
         </div>
         {!!live.scanKeys?.length && <Tester keys={live.scanKeys} names={title} found={addFind}
-          known={(key,n)=>key==="dress"?isDress(n):!!(catalog[key]?.includes(n)||discoveries[key]?.includes(n)||lookup.has(tag(key,n)))}
+
           inspect={(key,n)=>inspect(key==="dress"?"top":key,n)} />}
         <LinkPanel
           store={s}
@@ -1607,28 +1626,17 @@ export default function Locker() {
         );
       case "Studio settings":
         return (
-          <>
-            <p>{sync.status}</p>
-            <button className="wide hot" onClick={() => show("Backup centre")}>
-              Backup centre
-            </button>
-            <button className="wide" onClick={() => sync.again()}>
-              Sync favourites
-            </button>
-            <a className="wide" href="/security">
-              Sign-in & security <ArrowUpRight />
-            </a>
-            <a className="wide" href="/connection">
-              Switch accounts · {live.profileName || "Main"} <ArrowUpRight />
-            </a>
-            <button className="wide" onClick={() => next({ locks: [] })}>
-              Unlock all layers ({locks.length})
-            </button>
-            <form method="post" action="/logout">
-              <input type="hidden" name="_csrf" value={csrf} />
-              <button className="wide">Sign out</button>
-            </form>
-          </>
+          <div className="settings26">
+            <div className="profile26"><span><Art v={live.current} k="glasses" /></span><div><small>LOCKER PROFILE</small><strong>@{live.profileName||"Main"}</strong><p>{sync.status}</p></div></div>
+            <h3>Wardrobe & storage</h3>
+            <button onClick={()=>show("Backup centre")}><Cloud/><span>Backup centre<small>Restore or export a look</small></span><ArrowUpRight/></button>
+            <button onClick={()=>sync.again()}><RefreshCw/><span>Sync favourites<small>{s.stars.length} saved items</small></span></button>
+            <button disabled={!locks.length} onClick={()=>next({locks:[]})}><Unlock/><span>Unlock all layers<small>{locks.length} locked</small></span></button>
+            <h3>Account</h3>
+            <a href="/security"><Shield/>Sign-in & security<ArrowUpRight/></a>
+            <a href="/connection"><Users/>Manage connections<ArrowUpRight/></a>
+            <form method="post" action="/logout"><input type="hidden" name="_csrf" value={csrf}/><button><LogOut/>Sign out</button></form>
+          </div>
         );
       case "Review changes":
         return (
@@ -1854,11 +1862,12 @@ export default function Locker() {
                 className="wide hot"
                 disabled={blocked}
                 onClick={() => {
+                  if(Object.hasOwn(jewels,dk))setJewel(dk);
                   equip(dk, dn);
                   close();
                   go(
-                    faces.includes(dk) ? "Face studio" : "Wardrobe",
-                    group(dk,dn)==="dress"?"dress":wardrobeTabs.includes(dk) || faces.includes(dk)
+                    Object.hasOwn(jewels,dk)||faces.includes(dk) ? "Face studio" : "Wardrobe",
+                    Object.hasOwn(jewels,dk)?"piercings":group(dk,dn)==="dress"?"dress":wardrobeTabs.includes(dk) || faces.includes(dk)
                       ? dk
                       : "hat",
                   );
@@ -2056,7 +2065,7 @@ export default function Locker() {
           {err && <p role="alert">{err}</p>}
         </Modal>
       )}
-      {message && (
+      {message && pg!==4 && (
         <div className="toast" role="status">
           {message}
         </div>

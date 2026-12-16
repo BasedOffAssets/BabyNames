@@ -116,8 +116,8 @@ test("Security Centre • recovery, expiry, permissions and profile boundaries",
   const masterKey=keyOf(await main("/security/password",{password,next:changed,repeat:changed}));
   await main("/security",null,401);
   await boot();
-  await main("/login",{password},401);
-  await main("/login",{password:changed},303);
+  await main("/signin",{username:"main",password},401);
+  await main("/signin",{username:"main",password:changed},303);
   assert.match(await fresh("/recover",{key:masterKey,action:"name"}),/Main/);
   state.token="expired";
   assert.match(await main("/studio",null,503),/Reconnect Bitmoji/);
@@ -125,3 +125,4 @@ test("Security Centre • recovery, expiry, permissions and profile boundaries",
   await fresh("/signin",{username:"synthetic",password:"wrong"},429);
   await fresh("/signin",{username:"main",password:changed},303);
 });
+

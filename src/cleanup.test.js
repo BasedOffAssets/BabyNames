@@ -31,8 +31,9 @@ test("Sign-in and collection sync work independently of retired routes and worn 
   });
   assert.doesNotMatch(await (await call("/main-login")).text(),/combination|security\/dial|name="sequence"/i);
   assert.equal((await call("/login")).headers.get("location"), "/");
-  assert.equal((await call("/login",{password:"a".repeat(10005)})).status,413);
-  const login = await call("/login", {password});
+  assert.equal((await call("/signin",{username:"main",password:"a".repeat(10005)})).status,413);
+  assert.equal((await call("/login",{password})).status,404);
+  const login = await call("/signin", {username:"main",password});
   assert.equal(login.status,303);
   headers.cookie = login.headers.get("set-cookie").split(";")[0];
   const home = await call("/");

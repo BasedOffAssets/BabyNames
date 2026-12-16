@@ -24,7 +24,7 @@ test("profiles isolate identical avatars, persist selection and reject stale edi
     saves.push(token);
     avatars.set(token,avatar);
   });
-  t.mock.method(sec,"factor",()=>true);
+  t.mock.method(sec,"factor",()=>({secret:"test"}));
   t.mock.method(sec,"verify",code=>code==="valid");
   const { startWeb } = require("./web");
   let server,url;
@@ -43,6 +43,10 @@ test("profiles isolate identical avatars, persist selection and reject stale edi
         headers:{cookie,origin:url.replace("http:","https:")},
         body:new URLSearchParams({_csrf:csrf,...data})});
       if(res.headers.has("set-cookie")) cookie=res.headers.get("set-cookie").split(";")[0];
+      if(route==="/signin"&&res.status===200&&!data.challenge){
+        const challenge=(await res.text()).match(/name="challenge" value="(\w+)"/)[1];
+        return post("/signin",{challenge,code:data.code});
+      }
       return res.status;
     }
     async function get(route="/studio"){
@@ -56,7 +60,7 @@ test("profiles isolate identical avatars, persist selection and reject stale edi
   }
   const a=browser(), b=browser();
   const auth={password,code:"valid",remember:"yes"};
-  for(const tab of [a,b])assert.equal(await tab.post("/login",auth),303);
+  for(const tab of [a,b])assert.equal(await tab.post("/signin",{username:"main",...auth}),303);
   const base=(await a.get()).base;
   const old=a.csrf();
   await b.get();
@@ -110,3 +114,4 @@ test("profiles isolate identical avatars, persist selection and reject stale edi
   assert.equal((await a.get()).profileName,"Main");
   assert.match(await a.get("/connection"),/Disconnected/);
 });
+

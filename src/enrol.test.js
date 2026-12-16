@@ -53,7 +53,7 @@ test("private setup, direct login, optional personal MFA and isolation from Main
   }
   await boot();
   const a=client(),main=client(),other=client();
-  await main("/login",{password:"primary",remember:"yes"},303);
+  await main("/signin",{username:"main",password:"primary",remember:"yes"},303);
   await main("/connection");
   await a("/join/token",{token},403);
   assert.equal(reads,0);
@@ -82,6 +82,19 @@ test("private setup, direct login, optional personal MFA and isolation from Main
   await main("/security/admin/portrait/"+id,null,302);
   await main("/accounts/switch",{account:id},409);
   await a("/accounts/switch",{account:"main"},409);
+  await a("/studio/scan-job",{action:"status"},403);
+  await a("/studio/friends",{action:"privacy",open:"yes"});
+  await main("/studio/friends",{action:"request",name:"alt_1"});
+  const thread=JSON.parse(await a("/studio/friends",{action:"list"})).people[0].thread;
+  const portrait="/studio/friend-portrait/"+thread;
+  await main(portrait,null,404);
+  await a("/studio/friends",{action:"accept",thread});
+  await main(portrait,null,302);
+  await a(portrait,null,302);
+  await main("/studio/friends",{action:"remove",thread});
+  await a(portrait,null,404);
+  await main("/studio/friends",{action:"request",name:"alt_1"});
+  assert.equal(JSON.parse(await a("/studio/friends",{action:"list"})).people[0].state,"incoming");
   await a("/studio/test-item",{key:"hat",id:"1",style:"1-5"},403);
   await a("/logout",{},303);
   const picker=await a("/signin");

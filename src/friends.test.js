@@ -75,3 +75,47 @@ test("Limits, expiry, cleanup on deletion and report scope",t=>{
  db.erase("lou");
  assert.deepEqual(run("jess","list").people,[]);
 });
+test("Re-adding after removal creates a new chat, never restores history or portrait access",t=>{
+ const {run,invite,db,restart}=setup(t),thread=invite();
+ assert.equal(db.portrait("lou",thread),null);
+ run("jess","accept",{thread});
+ assert.equal(db.portrait("lou",thread).name,"jess");
+ assert.equal(db.portrait("main",thread),null);
+ run("lou","send",{thread,text:"first chat"});
+ assert.equal(run("jess","list",{thread}).messages.length,1);
+ assert.equal(run("main","list",{thread}).messages,undefined);
+ assert.equal(run("lou","remove",{thread}).status,200);
+ assert.equal(db.portrait("lou",thread),null);
+ restart();
+ assert.equal(run("lou","request",{name:"jess"}).sent,true);
+ const second=run("jess","list").people[0].thread;
+ assert.notEqual(second,thread);
+ run("jess","accept",{thread:second});
+ assert.deepEqual(run("lou","list",{thread:second}).messages,[]);
+ assert.equal(run("lou","read",{thread}).status,403);
+ run("jess","block",{thread:second});
+ assert.ok(!run("lou","request",{name:"jess"}).sent);
+});
+test("Declines keep request protection. Pausing chat stops inbox, read and portraits",t=>{
+ const {run,invite,mute,advance,db}=setup(t);
+ const first=invite();
+ run("jess","remove",{thread:first});
+ assert.ok(!run("lou","request",{name:"jess"}).sent);
+ advance(86400001);
+ const thread=invite();
+ run("jess","accept",{thread});
+ mute("jess");
+ assert.equal(db.portrait("lou",thread),null);
+ assert.deepEqual(run("lou","list",{thread}).people,[]);
+ assert.equal(run("lou","read",{thread}).status,403);
+});
+test("Quoted replies are scoped to the current accepted thread",t=>{
+ const {run,invite}=setup(t),thread=invite();
+ run("jess","accept",{thread});
+ run("lou","send",{thread,text:"How is my hat?"});
+ const msg=run("jess","list",{thread}).messages[0];
+ assert.equal(run("jess","send",{thread,text:"Nice",reply:"missing"}).status,400);
+ assert.equal(run("jess","send",{thread,text:"Great",reply:msg.id}).status,200);
+ assert.equal(run("lou","list",{thread}).messages.at(-1).reply,msg.id);
+ assert.equal(run("main","list",{thread}).messages,undefined);
+});

@@ -21,24 +21,39 @@ const purpose = "locker-accounts-v1";
 
 // The original connection keeps its existing storage and configuration.
 function registry(state, persist) {
-  let extra = [], invites = [];
+  let extra = [], invites = [], mainName="1", former=[];
   const {status,hash}=require("./invitations");
   try {
     const saved = sec.unseal(JSON.parse(fs.readFileSync(file, "utf8")), purpose);
     // Existing lockers used an array before invitation tracking.
     if(Array.isArray(saved))extra=saved;
-    else ({accounts:extra,invites}=saved);
+    else ({accounts:extra,invites,mainName="1",former=[]}=saved);
     if(!Array.isArray(extra)||!Array.isArray(invites))throw Error("Invalid registry");
   } catch (error) {
     if (error.code !== "ENOENT") throw error;
   }
-  function commit(next, rows=invites) {
-    sec.atomic(file, sec.seal({accounts:next,invites:rows}, purpose));
+  function commit(next, rows=invites, handle=mainName, history=former) {
+    sec.atomic(file, sec.seal({accounts:next,invites:rows,mainName:handle,former:history}, purpose));
+    mainName=handle;
+    former=history;
     extra = next;
     invites = rows;
   }
-  const all = () => [{id:"main", name:"Main", token:state.token}, ...extra];
+  const all = () => [{id:"main", name:mainName, token:state.token}, ...extra];
   const get = (key = id()) => all().find(row => row.id === key);
+  function taken(name,key) {
+    const hash=sec.digest(name).toString("hex");
+    return all().some(row=>row.id!==key && row.name.toLowerCase()===name) ||
+      former.some(entry=>entry.id!==key && entry.hash===hash);
+  }
+  function rename(key,raw) {
+    const row=get(key), name=require("./handles").parse(raw,key==="main");
+    if(!row || (key!=="main"&&!row.login) || !name || name===row.name || taken(name,key))return false;
+    const old=sec.digest(row.name.toLowerCase()).toString("hex");
+    const history=former.some(e=>e.hash===old)?former:[...former,{id:key,hash:old}];
+    commit(extra.map(r=>r.id===key?{...r,name}:r),invites,key==="main"?name:mainName,history);
+    return true;
+  }
   function update(key, token) {
     if (!get(key)) throw Error("Unknown account");
     if (key === "main") {
@@ -92,6 +107,6 @@ function registry(state, persist) {
     commit(extra.filter(row=>row.id!==key));
     fs.rmSync(folder,{recursive:true,force:true});
   }
-  return {all, get, add, update, setLogin, remove, invitations:()=>invites, available, lookup, issue, revoke};
+  return {all, get, rename, taken, add, update, setLogin, remove, invitations:()=>invites, available, lookup, issue, revoke};
 }
 module.exports = {run, id, directory, registry, independent};

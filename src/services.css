@@ -360,3 +360,23 @@ main:has(.vaultHead){max-width:1080px;margin:0 auto 70px;padding:0;background:no
 .ops .action28 .revealSecret,#reports28 .revealSecret{background:none;color:#ffea1a;min-height:40px}
 .ops .action28 .confirm28{margin:6px 0;font-size:14px}
 .ops .action28>button{margin:8px 0 0}
+
+/* Keep native form semantics with a consistent touch target and checkmark on iOS. */
+.ops label:has(> input[type=checkbox]) {
+  display:flex; align-items:center; gap:12px; min-height:48px; margin:6px 0;
+  line-height:1.4; cursor:pointer; text-wrap:pretty;
+}
+.ops label input[type=checkbox] {
+  -webkit-appearance:none; appearance:none; display:grid; place-content:center;
+  flex:0 0 23px; inline-size:23px; min-width:23px; height:23px; min-height:23px;
+  padding:0; margin:0; border:1.5px solid #909095; background:#131315;
+  border-radius:7px; cursor:pointer; box-shadow:none;
+}
+.ops label input[type=checkbox]:checked {background:#ffeb1a;border-color:#ffeb1a}
+.ops label input[type=checkbox]:checked::before {
+  content:""; width:11px; height:6px; border:solid #101012; border-width:0 0 3px 3px;
+  transform:translateY(-1px) rotate(-45deg);
+}
+.ops label input[type=checkbox]:focus-visible {outline:2px solid white;outline-offset:4px}
+.memberPass b,.ops summary b {overflow-wrap:anywhere}
+@media(forced-colors:active){.ops label input[type=checkbox]{appearance:auto}}

@@ -56,7 +56,7 @@ test("Security Centre • recovery, expiry, permissions and profile boundaries",
   const user={username:"compact",password:crypto.randomUUID()};
   const keyOf=html=>html.match(/LKR-[0-9a-f]{48}/)[0];
   assert.match(await main("/security",null,401),/manual&amp;next=security/);
-  await main("/signin?manual&next=security",{username:"main",password},303);
+  await main("/signin?manual&next=security",{username:"1",password},303);
   assert.match(await main("/security"),/Security Centre/);
   await a("/join/access",{invite},403);
   invite=await generate();
@@ -85,6 +85,15 @@ test("Security Centre • recovery, expiry, permissions and profile boundaries",
   assert.match(await a("/studio"),/New sign-in/);
   assert.match(await a("/security"),/New device/);
   const updated=crypto.randomUUID();
+  await a("/security/username",{password:user.password,handle:"1"},400);
+  await a("/security/username",{password:user.password,handle:"Constructor"},400);
+  await a("/security/username",{password:user.password,handle:"River_42"},303);
+  await fresh("/signin",user,401);
+  await fresh("/signin",{...user,username:"river_42"},303);
+  assert.match(await fresh("/security"),/@river_42/);
+  await main("/security/username",{password,handle:"COMPACT"},400);
+  await main("/security/username",{password,handle:"River_42"},400);
+  await a("/security/username",{password:user.password,handle:"compact"},303);
   const next=keyOf(await fresh("/recover",{key,password:updated,repeat:updated}));
   assert.notEqual(next,key);
   await fresh("/recover",{key,action:"name"},400);
@@ -101,6 +110,7 @@ test("Security Centre • recovery, expiry, permissions and profile boundaries",
   const codes=html=>html.match(/<pre>([^<]*)<\/pre>/)[1].split("\n");
   const old=codes(setup);
   assert.match(await a("/security"),/8 recovery codes/);
+  await a("/security/username",{password:user.password,handle:"verifyme"},400);
   const newCodes=codes(await a("/security/codes",{...user,code:old[0]}));
   assert.equal(newCodes.length,8);
   await a("/security/key",{...user,code:old[1]},400);
@@ -116,13 +126,13 @@ test("Security Centre • recovery, expiry, permissions and profile boundaries",
   const masterKey=keyOf(await main("/security/password",{password,next:changed,repeat:changed}));
   await main("/security",null,401);
   await boot();
-  await main("/signin",{username:"main",password},401);
-  await main("/signin",{username:"main",password:changed},303);
-  assert.match(await fresh("/recover",{key:masterKey,action:"name"}),/Main/);
+  await main("/signin",{username:"1",password},401);
+  await main("/signin",{username:"1",password:changed},303);
+  assert.match(await fresh("/recover",{key:masterKey,action:"name"}),/<strong>1<\/strong>/);
   state.token="expired";
   assert.match(await main("/studio",null,503),/Reconnect Bitmoji/);
   for(let i=0;i<10;i++)await fresh("/signin",{username:"synthetic",password:"wrong"},401);
   await fresh("/signin",{username:"synthetic",password:"wrong"},429);
-  await fresh("/signin",{username:"main",password:changed},303);
+  await fresh("/signin",{username:"1",password:changed},303);
 });
 

@@ -61,7 +61,14 @@ test("protected storage, sign-in, sessions, studio and MFA", async (t) => {
       body: new URLSearchParams({ _csrf: csrf, ...data }),
     });
   const login = async (code) => {
-    const response = await post("/login", { password, code: code || "" });
+    let response=await post("/signin",{username:"1",password});
+    if(response.status===200){
+      const challenge=(await response.text()).match(/name="challenge" value="(\w+)"/)[1];
+      const old=cookie;
+      cookie=[cookie,response.headers.get("set-cookie").split(";")[0]].filter(Boolean).join("; ");
+      response=await post("/signin",{challenge,code:code||""});
+      cookie=old;
+    }
     if (response.status !== 303) return response.status;
     const raw = response.headers.get("set-cookie");
     assert.match(
@@ -69,12 +76,12 @@ test("protected storage, sign-in, sessions, studio and MFA", async (t) => {
       /__Host-locker=.*HttpOnly; Secure; SameSite=Strict; Path=\//,
     );
     cookie = raw.split(";")[0];
-    const html = await (await get("/")).text();
+    const html = await (await get("/security")).text();
     csrf = html.match(/name="csrf" content="([a-f0-9]+)"/)[1];
     assert.ok(html.includes('name="_csrf" value="' + csrf + '"'));
     return 303;
   };
-  assert.equal((await get("/studio/prints.js")).status, 401);
+  assert.equal((await get("/security/admin")).status, 401);
   assert.equal((await get("/security")).status, 401);
   assert.equal(await login(), 303);
   assert.equal((await post("/security/start", { _csrf: "" })).status, 403);
@@ -99,7 +106,7 @@ test("protected storage, sign-in, sessions, studio and MFA", async (t) => {
   );
   assert.equal((await get("/results")).status, 404);
   assert.equal(
-    (await post("/login", { password: "x".repeat(11000) })).status,
+    (await post("/signin", { password: "x".repeat(11000) })).status,
     413,
   );
   const original = sec.base32;
@@ -114,23 +121,23 @@ test("protected storage, sign-in, sessions, studio and MFA", async (t) => {
   const done = await (await post("/security/confirm", { code })).text();
   const recovery = done.match(/<pre>([a-f0-9]+)/)[1];
   assert.equal((await post("/logout")).status, 303);
-  assert.equal((await get("/studio/prints.js")).status, 401);
+  assert.equal((await get("/security/admin")).status, 401);
   assert.equal((await get("/security")).status, 401);
   assert.equal(await login(), 401);
   assert.equal(await login(code), 401);
   assert.equal(await login(recovery), 303);
   assert.equal(await login(recovery), 401);
   assert.equal((await post("/security/end")).status, 303);
-  assert.equal((await get("/studio/prints.js")).status, 401);
+  assert.equal((await get("/security/admin")).status, 401);
   assert.equal((await get("/security")).status, 401);
   assert.equal(
     await login(sec.totp(secret, Math.floor(Date.now() / 30000) + 1)),
     303,
   );
   const now = Date.now;
-  Date.now = () => now() + 31 * 60000;
+  Date.now = () => now() + 401 * 86400000;
   try {
-    assert.equal((await get("/studio/prints.js")).status, 401);
+    assert.equal((await get("/security/admin")).status, 200);
   } finally {
     Date.now = now;
   }

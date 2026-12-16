@@ -91,7 +91,7 @@ function create(accounts,paused,root=process.env.DATA_DIR||"/data",now=Date.now)
    if(op==="request"){
      if(!limit(id,"search",6,60000))return slow();
      const name=(form.get("name")||"").trim().replace(/^@/,"").toLowerCase();
-     if(!/^[a-z0-9_]{3,32}$/.test(name))return bad();
+     if(!/^[a-z0-9_]{1,128}$/.test(name))return bad();
      const row=accounts.all().find(x=>member(x)&&x.name.toLowerCase()===name);
      const sent=d.requests.filter(r=>r.by===id&&time-r.at<DAY);
      if(sent.length>=15)return slow();

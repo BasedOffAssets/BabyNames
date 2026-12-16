@@ -40,9 +40,9 @@ test("Sign-in and collection sync work independently of retired routes and worn 
   const duplicate=await call("/signin",[["username","alias"],["username","main"],["password","test"]]);
   assert.equal(duplicate.status,400);
   assert.equal((await call("/login")).headers.get("location"), "/");
-  assert.equal((await call("/signin",{username:"main",password:"a".repeat(10005)})).status,413);
+  assert.equal((await call("/signin",{username:"1",password:"a".repeat(10005)})).status,413);
   assert.equal((await call("/login",{password})).status,404);
-  const login = await call("/signin", {username:"main",password});
+  const login = await call("/signin", {username:"1",password});
   assert.equal(login.status,303);
   headers.cookie = login.headers.get("set-cookie").split(";")[0];
   const home = await call("/");

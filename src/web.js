@@ -11,6 +11,7 @@ const uiScript = fs.readFileSync(path.join(__dirname,"access-ui.js"),"utf8")+
   "\nif(document.querySelector('.poster')){"+scenes+"\n}";
 const uiSource = "'sha256-"+crypto.createHash("sha256").update(uiScript).digest("base64")+"'";
 const { Sessions, REMEMBER_MS, valid: validSession } = require("./sessions");
+const OWNER_COOKIE_SECONDS=400*86400;
 const SESSION_MS = 8 * 60 * 60 * 1000;
 const FAIL_WINDOW_MS = 15 * 60 * 1000;
 
@@ -148,10 +149,14 @@ function startWeb({ password, port, state, persist, store }) {
     return send(res, 303, "", { Location: "/studio" });
   }
   let busy = false;
-  const sessionId = (req) => {
+  const rawSession = (req) => {
     const raw = /(?:^|;\s*)__Host-locker=([a-f0-9]{64})(?:;|$)/.exec(
       req.headers.cookie || "",
     )?.[1];
+    return raw;
+  };
+  const sessionId=req=>{
+    const raw=rawSession(req);
     return raw && sha(raw).toString("hex");
   };
   function session(req) {
@@ -172,14 +177,16 @@ function startWeb({ password, port, state, persist, store }) {
       const reason=ops.notices(account)[0];
       return send(res,403,page('<h2>Access suspended</h2><p>'+esc(reason)+'</p><a href="/contact">Request a review</a> · <a href="/signin?manual">Sign in to another account</a>'));
     }
-    const duration = remember ? REMEMBER_MS : SESSION_MS;
+    const permanent=account==="main";
+    if(permanent)remember=true;
+    const duration = permanent ? OWNER_COOKIE_SECONDS*1000 : remember ? REMEMBER_MS : SESSION_MS;
     const id = security.random(),
       now = Date.now();
     sessions.delete(sessionId(req));
     for (const [key, v] of sessions)
       if (!validSession(v, now)) sessions.delete(key);
     const mine = [...sessions].filter(([,v])=>owner(v.account)===owner(account));
-    while (mine.length >= 4) sessions.delete(mine.shift()[0]);
+    while (!permanent && mine.length >= 4) sessions.delete(mine.shift()[0]);
     const agent = req.headers["user-agent"] || "";
     const device = /iPhone|iPad/.test(agent)
       ? "iOS"
@@ -206,7 +213,7 @@ function startWeb({ password, port, state, persist, store }) {
       device,
       ref: security.random(),
       created: now,
-      expiry: now + duration,
+      expiry: permanent ? Number.MAX_SAFE_INTEGER : now + duration,
       active: now,
       csrf: security.random(),
       attempts: [],
@@ -218,7 +225,7 @@ function startWeb({ password, port, state, persist, store }) {
   }
   function guard(req, form) {
     const auth = session(req);
-    if (!auth || (auth.account || "main") !== profiles.id() || !same(form.get("_csrf") || "", auth.csrf)) return false;
+    if (!auth || form.getAll("_csrf").length!==1 || (auth.account || "main") !== profiles.id() || !same(form.get("_csrf") || "", auth.csrf)) return false;
     return true;
   }
   const passwordField =
@@ -304,7 +311,7 @@ function startWeb({ password, port, state, persist, store }) {
         ([id, v]) =>
           '<div class="part"><span>' +
           v.device +
-          (v.remember ? " · Remembered until " + new Date(v.expiry).toISOString().slice(0,10) : "") +
+          (v.expiry===Number.MAX_SAFE_INTEGER ? " · Until signed out" : v.remember ? " · Remembered until " + new Date(v.expiry).toISOString().slice(0,10) : "") +
           " · Last active " +
           new Date(v.active).toISOString().slice(0, 16).replace("T", " ") +
           " UTC</span>" +
@@ -359,6 +366,9 @@ function startWeb({ password, port, state, persist, store }) {
       </div><div class="securityGrid">`+
       group("01","Password & recovery",
         '<p>Use a unique password. Save the recovery key in a password manager for username lookup and password resets.</p>'+
+        (profiles.id()===id?action("username","Change username",`<p>Current handle <b>@${esc(row.name)}</b>. Changing it updates sign-in and Friends. Previous handles stay reserved.</p>
+        <label>New Locker username<input name="handle" required autocomplete="off" autocapitalize="none" spellcheck="false" minlength="${id==="main"?1:3}" maxlength="${id==="main"?128:32}" pattern="[a-zA-Z0-9_]+" placeholder="${id==="main"?"Username":"3–32 characters"}"></label>
+        <small>Letters, digits and underscores. Names are saved in lowercase.</small>`):"")+
         action("password","Change password",'<label>New password · 15+ characters<input name="next" type="password" required minlength="15" maxlength="256" autocomplete="new-password"></label><label>Repeat password<input name="repeat" type="password" required minlength="15" maxlength="256" autocomplete="new-password"></label>')+
         action("key",vault.get(id).recovery?"Replace recovery key":"Create recovery key","<p>Any previous key will stop working.</p>"))+
       group("02","Two-factor sign-in",
@@ -383,7 +393,7 @@ function startWeb({ password, port, state, persist, store }) {
     const identity=owner(profiles.id());
     const managing=["/security/moderate","/security/report-status","/security/privacy","/security/controls","/security/invitation-create","/security/invitation-revoke"].includes(path);
     if(managing && !isAdmin(auth))return send(res,403,securityPage("Access denied.",req));
-    if(managing&&[...form.keys()].some(k=>form.getAll(k).length!==1))return send(res,400,"Invalid form.");
+    if([...form.keys()].some(k=>form.getAll(k).length!==1))return send(res,400,"Invalid form.");
     if(path==="/security/forget")
       return send(res,303,"",{Location:"/security","Set-Cookie":accessTools.expire("__Host-enrol")});
     if(path==="/security/clear"){
@@ -447,9 +457,15 @@ function startWeb({ password, port, state, persist, store }) {
     if ((!onboarding && !await checkPassword(form.get("password") || "")) || session(req)!==auth)
       return send(res, 403, securityPage("Could not confirm your identity."));
     auth.fresh = false;
-    if(managing || ["/security/password","/security/key","/security/codes","/security/delete","/security/revoke-setup"].includes(path)){
+    if(managing || ["/security/username","/security/password","/security/key","/security/codes","/security/delete","/security/revoke-setup"].includes(path)){
       const fail=message=>send(res,400,securityPage(message,req));
       const value=form.get("next");
+      if(path==="/security/username"){
+        if(profiles.id()!==identity || (identity==="main" && !isAdmin(auth)))return fail("Switch to your sign-in profile first.");
+        const handle=require("./handles").parse(form.get("handle"),identity==="main");
+        if(!handle || handle===accounts.get(identity).name || accounts.taken(handle,identity))
+          return fail("Choose a different username. That name is invalid, reserved or taken.");
+      }
       if(path==="/security/password" && (!accessTools.valid(value,form.get("repeat")) || value===form.get("password") || value===activeToken()))
         return fail("Choose a new, matching password of at least 15 characters.");
       if(path==="/security/delete" && (!profiles.independent() || busy || form.get("confirmation")!=="DELETE "+accounts.get().name))
@@ -459,6 +475,12 @@ function startWeb({ password, port, state, persist, store }) {
       if(session(req)!==auth || (managing && !isAdmin(auth)) || !security.verify((form.get("code")||"").trim()))
         return fail("Could not confirm your identity.");
       auth.attempts=[];
+      if(path==="/security/username"){
+        if(!accounts.rename(identity,form.get("handle")))return fail("Choose a different username. That name is invalid, reserved or taken.");
+        access.cancel(identity);
+        archive.audit("Account username changed");
+        return send(res,303,"",{Location:"/security"});
+      }
       if(path==="/security/moderate"){
         const target=form.get("account"),op=form.get("operation");
         if(!ops.moderate(form,accounts))return fail("Action not applied. Check your selection, reason and confirmation, then reload the dashboard.");
@@ -707,6 +729,15 @@ function startWeb({ password, port, state, persist, store }) {
         )
         .replace(/<form\b[^>]*method="post"[^>]*>/g, (tag) => tag + hidden);
     }
+    // Refresh the device cookie on first use after a restart and about once per day.
+    if(auth?.account==="main" && validSession(auth) && !extra["Set-Cookie"] && !extra["Cache-Control"] &&
+        (!auth.renewed || Date.now()-auth.renewed>86400000)){
+      auth.renewed=Date.now();
+      auth.remember=true;
+      auth.expiry=Number.MAX_SAFE_INTEGER;
+      sessions.set(sessionId(res.req),auth);
+      extra={...extra,"Set-Cookie":cookie(rawSession(res.req),OWNER_COOKIE_SECONDS)};
+    }
     res.writeHead(status, {
       "Strict-Transport-Security": "max-age=31536000",
       "Permissions-Policy":
@@ -900,6 +931,7 @@ function startWeb({ password, port, state, persist, store }) {
         403,
         page('<a href="/">Session changed. Reload Locker.</a>'),
       );
+    if(ops.permissions(profiles.id()).maintenance && path.startsWith("/studio/"))return reply(503,{error:"Studio maintenance."});
     if(path==="/studio/apply"&&ops.permissions(profiles.id()).editing)return reply(403,{error:"Avatar saves are paused."});
     if(path==="/studio/display")return reply(ops.prefs({room:Number(form.get("room")||NaN),finish:Number(form.get("finish")||NaN)})?200:400,{});
     if(path==="/studio/scan-job"){
@@ -909,8 +941,9 @@ function startWeb({ password, port, state, persist, store }) {
       return reply(result.error?400:200,result);
     }
     if(path==="/studio/test-item"){
-      if(scans.status().running)return reply(409,{error:"Pause the active scan first."});
       const auth=session(req);
+      if(!isAdmin(auth))return reply(403,{error:"Access denied."});
+      if(scans.status().running)return reply(409,{error:"Pause the active scan first."});
       const allowed=()=>isAdmin(auth) && session(req)===auth && validSession(auth) && !!activeToken() && !res.destroyed;
       if(!allowed())return reply(403,{error:"Access denied."});
       const result=await tester.check(form,allowed);
@@ -961,7 +994,7 @@ function startWeb({ password, port, state, persist, store }) {
         avatar = await currentAvatar();
       if (
         !avatar ||
-        !signedIn(req) ||
+        !guard(req,form) ||
         activeToken() !== token ||
         stale(form, avatar)
       )
@@ -1120,7 +1153,7 @@ function startWeb({ password, port, state, persist, store }) {
       let selected = account;
       if (action === "add") {
         const name = (form.get("nickname") || "").trim().slice(0,32) || "Account " + (rows.length + 1);
-        if (token.startsWith(name) || rows.some(row => row.name.toLowerCase() === name.toLowerCase()))
+        if (token.startsWith(name) || accounts.taken(name.toLowerCase()))
           return send(res,400,connection("Choose a different account name."));
         selected = accounts.add(name,token);
       } else {

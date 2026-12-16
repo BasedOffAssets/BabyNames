@@ -95,7 +95,7 @@ function dashboard(accounts,esc,credentials,sessions,mainPortrait){
  const rows=accounts.all(),inv=accounts.invitations(),{status:state}=require("./invitations");
  const uses=inv.flatMap(i=>i.uses.map(u=>({...u,label:i.label}))).sort((a,b)=>b.at-a.at);
  const form=(id,body)=>`<form method="post" action="/security/controls"><input type="hidden" name="account" value="${id}">${body}${credentials(id)}<button>Save controls</button></form>`;
- const check=(k,label,on)=>`<label><input style="width:auto" type="checkbox" name="${k}" value="yes" ${on?"checked":""}> ${label}</label>`;
+ const check=(k,label,on)=>`<label><input type="checkbox" name="${k}" value="yes" ${on?"checked":""}> ${label}</label>`;
  const metric=(n,t)=>`<article><b>${n}</b><small>${t}</small></article>`;
  const names=new Map(rows.map(r=>[r.id,r.name]));
  const sessionCounts=new Map();

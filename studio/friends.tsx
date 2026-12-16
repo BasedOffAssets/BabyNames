@@ -107,8 +107,8 @@ function Inbox(){
     <aside>
      <form className="add24" onSubmit={e=>{e.preventDefault();act("request",{name})}}>
       <label htmlFor="friendName"><UserPlus size={17}/> Add a friend</label>
-      <div><input id="friendName" placeholder="@exact_username" value={name} autoCapitalize="none" spellCheck={false} maxLength={33} onChange={e=>edit(e.target.value)}/>
-      <button className="hot" aria-label="Send friend request" disabled={busy||!/^@?[a-zA-Z0-9_]{3,32}$/.test(name.trim())}><ArrowUpRight/></button></div>
+      <div><input id="friendName" placeholder="@exact_username" value={name} autoCapitalize="none" spellCheck={false} maxLength={129} onChange={e=>edit(e.target.value)}/>
+      <button className="hot" aria-label="Send friend request" disabled={busy||!/^@?[a-zA-Z0-9_]{1,128}$/.test(name.trim())}><ArrowUpRight/></button></div>
       <label><input type="checkbox" checked={box.open} disabled={busy} onChange={()=>act("privacy",{open:box.open?"no":"yes"})}/> Allow requests to @{box.name}</label>
       <small>{box.open?"Switching off clears incoming requests. Friends see your Bitmoji.":"Requests are off. Only accepted friends see your Bitmoji here."}</small>
      </form>

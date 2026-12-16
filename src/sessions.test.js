@@ -6,7 +6,7 @@ const path = require("node:path");
 const { once } = require("node:events");
 const crypto = require("node:crypto");
 
-test("remembered devices survive restarts, but normal sessions and revoked cookies don't", async t => {
+test("owner devices survive restarts until revoked, even without remember", async t => {
   const dir = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "locker-sessions-"));
   process.env.DATA_DIR = dir;
   process.env.LOCKER_STORAGE_KEY = crypto.randomBytes(32).toString("hex");
@@ -32,22 +32,23 @@ test("remembered devices survive restarts, but normal sessions and revoked cooki
       body: data && new URLSearchParams(data)
     });
   async function login(remember) {
-    const res = await request("/signin", "", { username:"main", password, remember: remember ? "yes" : "" },
+    const res = await request("/signin", "", { username:"1", password, remember: remember ? "yes" : "" },
       remember ? "application/json" : "text/html");
     assert.equal(res.status, 303);
     const raw = res.headers.getSetCookie()[0];
-    assert.ok(raw.endsWith("Max-Age=" + (remember ? 2592000 : 28800)));
+    assert.ok(raw.endsWith("Max-Age=" + 34560000));
     return raw.split(";")[0];
   }
   await boot();
   assert.match(await (await request("/")).text(), /name="remember"/);
   const first = await login(true), second = await login(true), ordinary = await login(false);
+  await login(false);await login(false);
   const file = path.join(dir, "devices.json");
   assert.ok(!fs.readFileSync(file,"utf8").includes(first.split("=")[1]));
   assert.equal(fs.statSync(file).mode & 0o777, 0o600);
   await boot();
   const status = async cookie => (await request("/security",cookie)).status;
-  assert.equal(await status(ordinary),401);
+  assert.equal(await status(ordinary),200);
   assert.equal(await status(second),200);
   const html = await (await request("/security", first)).text();
   const _csrf = html.match(/name="csrf" content="(\w+)"/)[1];
@@ -59,6 +60,12 @@ test("remembered devices survive restarts, but normal sessions and revoked cooki
   await boot();
   assert.equal(await status(first),401);
   const third = await login(true);
+  const home=await (await request("/security",third)).text();
+  const proof=home.match(/name="csrf" content="(\w+)"/)[1];
+  assert.equal((await request("/security/username",third,{_csrf:proof,password,handle:"x"})).status,303);
+  await boot();
+  assert.equal((await request("/signin","",{username:"1",password})).status,401);
+  assert.equal((await request("/signin","",{username:"x",password})).status,303);
   await boot(crypto.randomUUID());
   assert.equal(await status(third),401);
   const sample = {active:0, expiry:REMEMBER_MS, remember:true};

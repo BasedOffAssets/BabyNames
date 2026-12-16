@@ -149,7 +149,7 @@ export function Swatches({
             const inks = [...new Set(Object.values(row.values).map(hex))];
             return (
               <button
-                key={canon(row.values)}
+                key={row.info+canon(row.values)}
                 title={description}
                 aria-label={description}
                 aria-pressed={active}
@@ -170,6 +170,7 @@ export function Swatches({
                           inks.map((ink,j)=>ink+" "+(100*j/inks.length)+"% "+(100*(j+1)/inks.length)+"%").join(",") + ")",
                   }}
                 />
+                <span>{row.ink.toUpperCase()}</span>
               </button>
             );
           })}
@@ -199,7 +200,7 @@ export function Swatches({
         <div className="inks21">{["faf8f2","222127","79838f","b48a62","be3141","007854","3366cc"].map(code=>{
           const values=Object.fromEntries(Array.from({length:k==="sock"?4:10},(_,i)=>[k+"_tone"+(i+1),parseInt(code,16)]));
           const next=paint(v,k,values,locks);
-          return <button key={code} aria-label={"Try #"+code} style={{background:"#"+code}} disabled={next===v} onClick={()=>apply(next)}/>;
+          return <button key={code} aria-pressed={Object.entries(values).every(([key,n])=>v[key]===n)} aria-label={"Try #"+code} style={{background:"#"+code}} disabled={next===v} onClick={()=>apply(next)}/>;
         })}</div>
       </details>}
       {comparable && (

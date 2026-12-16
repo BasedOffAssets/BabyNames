@@ -9,11 +9,11 @@ const { fetchAvatar } = require("./bitmoji");
 const { filter } = require("./private-studio");
 const digest = value => sec.digest(value).toString("hex");
 const grantPurpose="locker-invitation-v2";
-const username = form => (form.get("username") || "").trim().toLowerCase();
+const username = form => {const text=(form.get("username")||"").trim();return /^[A-Za-z0-9_]+$/.test(text)?text.toLowerCase():"";};
 const button = label => `<button class="joinNext">${label} →</button>`;
 const field = (label, name, type="text", auto="off", extra="required") =>
   `<label for="join-${name}">${label}</label><div class="field"><input id="join-${name}" name="${name}" type="${type}" autocomplete="${auto}" ${extra}></div>`;
-const nameField = field("Locker username","username","text","username",'required minlength="3" maxlength="32" pattern="[a-zA-Z0-9_]{3,32}" autocapitalize="none"');
+const nameField = field("Locker username","username","text","username",'required minlength="1" maxlength="128" pattern="[a-zA-Z0-9_]{1,128}" autocapitalize="none"');
 const remember = '<label class="remember"><input name="remember" type="checkbox" value="yes">Remember me for 30 days</label>';
 function create({vault, resetSessions, accounts, render, send, issue, readForm, session, previewUrl, esc}) {
   const purpose = "locker-profile-picker-v1";
@@ -175,7 +175,7 @@ function create({vault, resetSessions, accounts, render, send, issue, readForm, 
       `<small data-until="${until}">Ten minutes to finish</small><div class="verifiedAvatar"><span>${picture(avatar)}</span><div><b>Bitmoji verified</b><p>Step 2 of 2 · Choose a new password for Locker.</p></div></div>
       <input type="hidden" name="nonce" value="${nonce}">`+
       field("Locker name · editable","username","text","username",`value="${esc(chosen||suggestion)}" minlength="3" maxlength="32" pattern="[a-zA-Z0-9_]{3,32}" autocapitalize="none"`)+
-      '<small>Keep this name for signing in on other devices. It’s separate from your Snapchat username.</small>'+
+      '<small>Use 3–32 letters, digits or underscores. Reserved names are unavailable. It’s separate from your Snapchat username.</small>'+
       field("New Locker password · 15+ characters","password","password","new-password",'required minlength="15" maxlength="256"')+
       field("Repeat password","repeat","password","new-password",'required maxlength="256"')+
       shortcutField(false)+remember+'<p>By creating an account you agree to the <a href="/terms">Terms</a>. Read our <a href="/privacy">Privacy notice</a>.</p>'+button("Create account"),error,status);
@@ -217,7 +217,7 @@ function create({vault, resetSessions, accounts, render, send, issue, readForm, 
         const row=accounts.all().find(r=>(r.login || r.id==="main") && r.name.toLowerCase()===name);
         const scope="login:"+(row?.id||digest(name));
         if(vault.limited(scope))return send(res,429,"Please wait ten minutes before trying again.");
-        if (!await vault.verify(row?.id||"invalid",form.get("password")||"") || !row) {
+        if (!await vault.verify(row?.id||"invalid",form.get("password")||"") || !row || accounts.get(row.id)?.name!==row.name) {
           if(row)vault.audit(row.id,"Sign-in failed");
           return login(res,"Check your username and password.",401);
         }
@@ -270,16 +270,17 @@ function create({vault, resetSessions, accounts, render, send, issue, readForm, 
       if(path!=="/join/finish")return send(res,404,"Unknown step");
       const nonce=form.get("nonce"), record=pending.get(nonce);
       if(!record || record.grant!==ticket.grant)return signup(req,res,"Setup expired. Verify your avatar again.",409);
-      const name=username(form)||record.suggestion, value=form.get("password")||"";
+      if(["username","nonce","password","repeat"].some(k=>form.getAll(k).length>1))return finish(res,nonce,"Enter one username.",400);
+      const name=form.get("username")?require("./handles").parse(form.get("username"))||"":record.suggestion, value=form.get("password")||"";
       record.chosen=name.slice(0,32);
       if(!/^[a-z0-9_]{3,32}$/.test(name) || value.trim().length<15 || value.length>256 ||
           value!==form.get("repeat") || value===record.token)
-        return finish(res,nonce,"Check your username and choose matching passwords of at least 15 characters.",400);
+        return finish(res,nonce,"Choose an available username with 3–32 letters, digits or underscores and matching passwords of at least 15 characters.",400);
       const loginData=await auth.credential(value), newKey=auth.key();
       loginData.recovery=digest(newKey);
       if(!allowed(req) || !pending.has(nonce) || record.until<=Date.now() || accounts.all().some(r=>r.token===record.token))
         return signup(req,res,"Setup expired or already used.",409);
-      if(accounts.all().some(r=>r.name.toLowerCase()===name))
+      if(accounts.taken(name))
         return finish(res,nonce,"Choose another Locker username.",409);
       pending.delete(nonce);
       const account=accounts.add(name,record.token,loginData,ticket.id);

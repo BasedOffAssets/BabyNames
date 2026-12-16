@@ -69,7 +69,7 @@ test("Parallel completion only spends one invitation and a revoked pending grant
   }
   const [a,b,c]=await Promise.all([prepare(1,codes[0]),prepare(2,codes[0]),prepare(3,codes[1])]);
   const main=client();
-  await main("/signin",{username:"main",password});
+  await main("/signin",{username:"1",password});
   const csrf=(await main("/security/invitations")).html.match(/name="csrf" content="(\w+)"/)[1];
   assert.equal((await client()("/security/admin")).status,401);
   const dashboard=await main("/security/admin");

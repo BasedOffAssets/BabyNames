@@ -60,7 +60,7 @@ test("profiles isolate identical avatars, persist selection and reject stale edi
   }
   const a=browser(), b=browser();
   const auth={password,code:"valid",remember:"yes"};
-  for(const tab of [a,b])assert.equal(await tab.post("/signin",{username:"main",...auth}),303);
+  for(const tab of [a,b])assert.equal(await tab.post("/signin",{username:"1",...auth}),303);
   const base=(await a.get()).base;
   const old=a.csrf();
   await b.get();
@@ -84,7 +84,7 @@ test("profiles isolate identical avatars, persist selection and reject stale edi
   assert.ok(!thumb.headers.get("location").includes(extra));
   assert.equal(await b.post("/security/controls",{password,code:"invalid",account:"site",paused:"yes"}),400);
   assert.equal(require("./operations").permissions(second.profile).maintenance,false);
-  assert.equal((await b.get()).profileName,"Main");
+  assert.equal((await b.get()).profileName,"1");
   const apply={_base:base,reviewed:"yes",changes:'{"top":33}'};
   assert.equal(await a.post("/studio/apply",{...apply,_csrf:old}),403);
   assert.equal(await a.post("/studio/apply",apply),409);
@@ -106,12 +106,12 @@ test("profiles isolate identical avatars, persist selection and reject stale edi
   assert.deepEqual(reopened.collection.stars,["hat:1"]);
   assert.ok(!fs.readFileSync(path.join(dir,"accounts.json"),"utf8").includes(extra));
   assert.equal(await a.post("/accounts/switch",{account:"main"}),303);
-  assert.equal((await a.get()).profileName,"Main");
+  assert.equal((await a.get()).profileName,"1");
   assert.equal(await a.post("/token",add),303);
   const html=await a.get("/connection");
   assert.equal(html.match(/class="profileRow"/g).length,2);
   assert.equal(await a.post("/token",{...auth,action:"disconnect"}),303);
-  assert.equal((await a.get()).profileName,"Main");
+  assert.equal((await a.get()).profileName,"1");
   assert.match(await a.get("/connection"),/Disconnected/);
 });
 

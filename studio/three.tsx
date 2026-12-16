@@ -1039,7 +1039,7 @@ export default function Locker() {
     return (
       <div className="edit">
         {stage()}
-        {mini && (
+        {mini && !tone(k) && (
           <button
             className="floatPreview"
             aria-label="Return to avatar"
@@ -1118,7 +1118,7 @@ export default function Locker() {
               {k === "pupil_tone" && (
                 <div className="row wrap">
                   {[5639732, 16730759, 65535, 0xb78745].map((n) => (
-                    <button key={n} onClick={() => equip(k, n)}>
+                    <button key={n} aria-pressed={v[k]===n} onClick={() => equip(k, n)}>
                       <i className="dot" style={{ background: hex(n) }} />
                       {colours(n)}
                     </button>
@@ -1135,7 +1135,7 @@ export default function Locker() {
               <input inputMode="numeric" placeholder="Custom piercing ID" aria-label="Piercing ID" value={customJewel} onChange={e=>setCustomJewel(e.target.value)}/>
               <button className="hot" disabled={!/^\d{1,8}$/.test(customJewel)||+customJewel>16777215}>Try ID</button>
             </form>
-            {v[k]>=0&&<div className="row wrap">{[0xd60700,0xffd55e,0xdddddf,0x202023,0xff83ab].map(n=><button aria-label={"Metal "+hex(n)} key={n} onClick={()=>apply({...v,...Object.fromEntries(Array.from({length:jewels[k][2]},(_,i)=>[k+"_tone"+(i+1),n]))})}><i className="dot" style={{background:hex(n)}}/></button>)}</div>}
+            {v[k]>=0&&<div className="row wrap">{[0xd60700,0xffd55e,0xdddddf,0x202023,0xff83ab].map(n=><button aria-pressed={v[k+"_tone1"]===n} aria-label={"Metal "+hex(n)} key={n} onClick={()=>apply({...v,...Object.fromEntries(Array.from({length:jewels[k][2]},(_,i)=>[k+"_tone"+(i+1),n]))})}><i className="dot" style={{background:hex(n)}}/></button>)}</div>}
           </div>:<div className="line filters">
             {query}
             <select
@@ -1161,7 +1161,10 @@ export default function Locker() {
               ))}
             </select>
           </div>}
-          <div className="line sub">
+          <div className={tone(k)?"line sub toneHeader":"line sub"}>
+            {tone(k)&&<button className="tonePortrait" aria-label="Return to avatar" onClick={()=>window.scrollTo(0,0)}>
+              <span className="shot"><Art v={peek||v} k={face?"glasses":""} r={rotation}/></span>
+            </button>}
             <span>
               {title(tab)} <em>{ids.length}</em>
             </span>
@@ -1184,8 +1187,8 @@ export default function Locker() {
                   aria-pressed={v[k] === n}
                   onClick={() => equip(k, n)}
                 >
-                  <i style={{ background: n < 0 ? "transparent" : hex(n) }} />
-                  {n < 0 ? "None" : colours(n)}
+                  <i aria-hidden="true" className={n<0?"noTone":""} style={n<0?undefined:{background:hex(n)}} />
+                  <span>{n < 0 ? "None" : colours(n)}</span>
                 </button>
               ) : (
                 tile(k, n)

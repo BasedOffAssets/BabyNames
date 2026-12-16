@@ -76,7 +76,7 @@ function notice(route,esc){
  "/cookies":`<h2>Cookies &amp; storage</h2>
  <p>Locker uses first-party security and sign-in cookies. There are no advertising or analytics cookies in the Locker app.</p>
  <h3>Account security</h3>
- <p>__Host-locker keeps you signed in for up to eight hours, with a 30-minute idle limit. Selecting Remember me extends this to 30 days. __Host-lkr- cookies recognise browsers for new-device warnings for 90 days.</p>
+ <p>__Host-locker keeps you signed in for up to eight hours, with a 30-minute idle limit. Selecting Remember me extends this to 30 days. Owner sessions persist until sign-out or revocation, with a device cookie renewed for up to 400 days. __Host-lkr- cookies recognise browsers for new-device warnings for 90 days.</p>
  <p>__Host-enrol lasts up to 30 minutes for setup. __Host-locker-check lasts five minutes for verification. The optional __Host-locker-profiles shortcut lasts 30 days and can display your name and Bitmoji after sign-out. Remove the shortcut from sign-in or leave it off on shared devices.</p>
  <h3>On your device</h3>
  <p>Browser storage keeps drafts, recent choices, settings and favourites. These can persist until removed. Clear site data in your browser or use Security → Clear this browser. Save unsynced work first. Blocking security cookies can prevent sign-in.</p>${operator}`,

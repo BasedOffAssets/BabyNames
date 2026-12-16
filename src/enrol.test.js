@@ -53,7 +53,7 @@ test("private setup, direct login, optional personal MFA and isolation from Main
   }
   await boot();
   const a=client(),main=client(),other=client();
-  await main("/signin",{username:"main",password:"primary",remember:"yes"},303);
+  await main("/signin",{username:"1",password:"primary",remember:"yes"},303);
   await main("/connection");
   await a("/join/token",{token},403);
   assert.equal(reads,0);

@@ -9,7 +9,7 @@ const source = esbuild.buildSync({
   write: false,
 }).outputFiles[0].text;
 const container = { exports: {} };
-new Function("module", "exports", source)(container, container.exports);
+new Function("module","exports","document",source)(container,container.exports,{getElementById:()=>({textContent:"{}"}),querySelector:()=>({content:""})});
 const { palette, forStyle, paint, observed, variants, visibleChange } =
   container.exports;
 const data = require("../studio/colours.json"),

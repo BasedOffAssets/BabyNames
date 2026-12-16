@@ -1,16 +1,8 @@
-import {jewellery,studs,dress} from "../src/wearables";
-function piercingName(key:string){
- if(key==="nosering_septum")return "Septum";
- if(key==="tonguering_mid")return "Tongue";
- const side=/L(_|$)/.test(key)?"Left":"Right";
- if(key.startsWith("earring"))return side+" earlobe";
- if(key.startsWith("nosering"))return side+" nostril";
- if(key.startsWith("mouthring"))return side+" lower lip "+key.slice(-2,-1);
- return side+" brow "+key.split("_")[1].replace(/(Top|Bottom)/," · $1");
-}
+import Friends from "./friends";
+import {MessageCircle} from "lucide-react";
+import {dress} from "../src/wearables";
 import {AccountBar,syncDisplay} from "./experience";
 import { storageStyle } from "./account";
-import { selfieRender } from "./selfie-render";
 import { LinkPanel } from "./link-panel";
 import { extraWearables, linkFolder, linkItems } from "./avatar-link";
 import {
@@ -102,28 +94,11 @@ import {
 import { live, csrf, request, delta } from "./account";
 import { Swatches } from "./swatches";
 import { hydrate, useSync } from "./sync";
-import { avatarPrints } from "./avatar-prints";
 import { choicesFor, paint } from "./palette";
 import codes from "./dispatch.json";
 import archive from "./archive.json";
 import { inspect as inspectCloset, type Piece } from "./closet";
 const key = "locker2.studio.settings." + storageStyle;
-let loading: Promise<any> | undefined;
-function loadPrints() {
-  if (!loading)
-    loading = new Promise((resolve, reject) => {
-      const el = document.createElement("script");
-      el.src = "/studio/prints.js";
-      el.onload = () => resolve((window as any).LockerPrints);
-      el.onerror = () => {
-        loading = undefined;
-        el.remove();
-        reject(Error("Could not load binder"));
-      };
-      document.head.append(el);
-    });
-  return loading;
-}
 function localState() {
   try {
     const readLocal = (name: string, fallback: any) => {
@@ -204,11 +179,11 @@ const pages = [
   "Face studio",
   "Code index",
   "Looks",
-  "Card room",
+  "Friends",
   "Home",
 ];
-const routes = ["wardrobe", "studio", "vault", "looks", "collection", "home"];
-const icons = [Shirt, ScanFace, Hash, FolderHeart, Layers3, House];
+const routes = ["wardrobe", "studio", "vault", "looks", "friends", "home"];
+const icons = [Shirt, ScanFace, Hash, FolderHeart, MessageCircle, House];
 const wardrobes = [
   "hat",
   "outfit",
@@ -221,14 +196,11 @@ const wardrobes = [
   "bag",
   "hair",
 ];
-const positions=["Nose","Ears","Brows","Lips","Tongue"];
-const zone=(x:string)=>x.startsWith("nose")?0:x.startsWith("ear")?1:x.startsWith("brow")?2:x.startsWith("mouth")?3:4;
-const categories=live.version===5?["dress","piercings"]:[];
-const group=(x:string,n?:number)=>jewellery.includes(x)?"piercings":(x==="top"||x==="bottom")&&n===dress?"dress":x;
+const categories=live.version===5?["dress"]:[];
+const group=(x:string,n?:number)=>(x==="top"||x==="bottom")&&n===dress?"dress":x;
 const titles: Record<string, string> = {
   ...names,
-  dress:"Dresses",piercings:"Piercings",
-  ...Object.fromEntries(jewellery.map(x=>[x,piercingName(x)])),
+  dress:"Dresses",
   pupil_tone: "Eye colour",
   skin_tone: "Skin",
   hair_treatment_tone: "Highlights",
@@ -243,7 +215,7 @@ const titles: Record<string, string> = {
   is_tucked: "Tucked shirt",
 };
 const title = (k: string) =>
-  titles[k] || (jewellery.includes(k.split("_tone")[0])?piercingName(k.split("_tone")[0])+" colour "+k.split("_tone")[1]:"") || k.replaceAll("_", " ").replace(/^./, (x) => x.toUpperCase());
+  titles[k] || k.replaceAll("_", " ").replace(/^./, (x) => x.toUpperCase());
 const faces = [
   ...new Set([
     "pupil_tone",
@@ -262,7 +234,7 @@ const faces = [
     "brow_tone",
     ...Object.keys(catalog),
   ]),
-].filter((k) => !wardrobes.includes(k) && !jewellery.includes(k) && catalog[k]?.length);
+].filter((k) => !wardrobes.includes(k) && catalog[k]?.length);
 const lookup = new Map(codes.map((row) => [tag(row.k, row.id), row.name]));
 const archived = new Map(
   archive.map((row) => [
@@ -271,7 +243,7 @@ const archived = new Map(
   ]),
 );
 const itemName = (k: string, n: number) =>
-  jewellery.includes(k)?piercingName(k):group(k,n)==="dress"?"Dress #"+n:lookup.get(tag(k, n)) || archived.get(tag(k, n)) || label(k, n);
+  group(k,n)==="dress"?"Dress #"+n:lookup.get(tag(k, n)) || archived.get(tag(k, n)) || label(k, n);
 const readPage = () =>
   routes.indexOf(location.hash.slice(1).toLowerCase()) < 0
     ? 5
@@ -297,87 +269,6 @@ function Icon({ name, children, ...props }: any) {
     </button>
   );
 }
-const selfieKey="locker.selfie.tab."+storageStyle;
-function savedIcon(){
-  try{return selfieRender(sessionStorage.getItem(selfieKey))?.url||""}catch{return ""}
-}
-const defaultKey="locker.chat.default."+storageStyle;
-function readDefault(){
-  const empty={url:"",fit:[56,0,50,83]};
-  try{
-    const data=JSON.parse(localStorage.getItem(defaultKey)||"null");
-    const url=selfieRender(data?.url)?.url;
-    if(!url)return empty;
-    const fit=empty.fit.map((n,i)=>{const v=data.fit?.[i];return Number.isInteger(v)&&v>=[25,-22,20,45][i]&&v<=[110,35,80,100][i]?v:n});
-    return {url,fit};
-  }catch{return empty}
-}
-function SelfiePanel({icon,apply}:{icon:string;apply:(url:string)=>void}){
-  const [stored,save]=useState(readDefault);
-  const saved=stored.url;
-  const [source,setSource]=useState(()=>saved||icon);
-  const [id,setId]=useState(()=>selfieRender(source)?.id||"35648012");
-  const [active,preview]=useState(source);
-  const [editing,edit]=useState(!source);
-  const [mode,view]=useState("body");
-  const [width,size]=useState(stored.fit[0]),[top,move]=useState(stored.fit[1]),[left,shift]=useState(stored.fit[2]),[cut,crop]=useState(stored.fit[3]);
-  const fit=[width,top,left,cut];
-  const isSaved=saved===active&&fit.every((v,i)=>v===stored.fit[i]);
-  const [loaded,ready]=useState(""),[failed,fail]=useState("");
-  const [message,tell]=useState("");
-  const target=selfieRender(source,id);
-  const url=mode==="frame"?selfieRender(active,undefined,true)?.url:active;
-  const body=mode==="body";
-  function remember(value:string){
-    try{
-      if(value)localStorage.setItem(defaultKey,JSON.stringify({url:value,fit}));else localStorage.removeItem(defaultKey);
-      save(readDefault());
-      tell(value?"Default saved on this browser.":"Saved selfie removed.");
-    }catch{tell("Browser storage unavailable.")}
-  }
-  function open(value:string){
-    preview(value);ready("");fail("");tell("");
-  }
-  const inputStyle={minWidth:0,width:"100%"};
-  return <details style={{border:"1px solid currentColor",borderRadius:18,padding:16,minWidth:0}}>
-    <summary style={{cursor:"pointer",fontWeight:800}}>Chat selfie · Full body</summary>
-    <div className="row wrap" style={{marginBlock:14}}>
-      {["body","frame","circle"].map((m,i)=><button key={m} aria-pressed={mode===m} className={mode===m?"hot":""} onClick={()=>{view(m);fail("")}}>{["Full body","Full image","Chat circle"][i]}</button>)}
-    </div>
-    <div style={{position:"relative",isolation:"isolate",overflow:"hidden",borderRadius:20,background:"radial-gradient(ellipse at 50% 30%,#dce6ee,#8193a5)",margin:"0 auto",width:"100%",maxWidth:body?285:420,aspectRatio:body?"3/5":"1"}}>
-      {(body||!active)&&<img alt="Connected wardrobe avatar" src={src(live.current,0)} referrerPolicy="no-referrer" style={{position:"absolute",inset:0,width:"100%",height:"100%",objectFit:"contain"}}/>}
-      {url&&failed!==url&&<img key={url} alt="Snap expression" referrerPolicy="no-referrer" src={url} onLoad={()=>ready(url)} onError={()=>fail(url)}
-        style={{position:"absolute",left:body?left+"%":0,top:body?top+"%":0,width:body?width+"%":"100%",height:body?"auto":"100%",maxWidth:"none",objectFit:"contain",transform:body?"translateX(-50%)":"none",borderRadius:mode==="circle"?"50%":0,clipPath:body?"ellipse(48% "+cut/2+"% at 50% "+cut/2+"%)":"none"}}/>}
-    </div>
-    <p>{!active?"Your wardrobe avatar is the starting view. Add your own Snapchat render link once to use an expression.":failed===url?"Image unavailable. Try Chat circle or update the link.":body?"Mock-up · Snap selfie layered over your current wardrobe outfit. Adjust the fit below.":mode==="frame"?"Snap image without the circle request. Snap may still crop it at the waist.":"Snap chat portrait"}</p>
-    {body&&active&&<details><summary style={{cursor:"pointer"}}>Adjust head position and crop</summary>
-      {[["Size",width,size,25,110],["Height",top,move,-22,35],["Horizontal",left,shift,20,80],["Crop",cut,crop,45,100]].map(([label,value,set,min,max]:any)=>
-        <label key={label} style={{display:"grid",gap:5,marginBlock:10}}>{label} · {value}%<input style={inputStyle} type="range" min={min} max={max} value={value} onChange={e=>set(+e.target.value)}/></label>)}
-      <button onClick={()=>{size(56);move(0);shift(50);crop(83)}}>Reset fit</button>
-    </details>}
-    <form style={{display:"grid",gap:12,minWidth:0,marginBlock:12}} onSubmit={e=>{e.preventDefault();if(target){if(target.url===active){fail("");return}open(target.url);edit(false)}}}>
-      {!editing&&<button type="button" onClick={()=>edit(true)}>Change avatar link</button>}
-      {editing&&<label style={{display:"grid",gap:6,minWidth:0}}>Your Snapchat 3D render link
-        <input style={inputStyle} autoComplete="off" spellCheck={false} maxLength={4096} placeholder="https://cf-st.sc-cdn.net/3d/render/…" value={source} onChange={e=>{const v=e.target.value;setSource(v);const original=selfieRender(v);if(original)setId(original.id)}}/>
-      </label>}
-      {source&&!selfieRender(source)&&<small>Paste a 3D .webp link or the full 1x, 2x pair.</small>}
-      <label style={{display:"grid",gap:6,minWidth:0}}>Expression ID
-        <input style={inputStyle} inputMode="numeric" maxLength={15} value={id} onChange={e=>setId(e.target.value.trim())}/>
-      </label>
-      <button className="hot" disabled={!target}><Eye/>Preview selfie</button>
-    </form>
-    {active&&<small>Showing ID {selfieRender(active)?.id}</small>}
-    <div className="row wrap" style={{marginTop:12}}>
-      {active&&<button disabled={loaded!==url||failed===url||isSaved||target?.url!==active} onClick={()=>remember(active)}>{isSaved?"Default on this browser":"Set as default"}</button>}
-      {saved&&active!==saved&&<button onClick={()=>{setSource(saved);setId(selfieRender(saved)!.id);open(saved);size(stored.fit[0]);move(stored.fit[1]);shift(stored.fit[2]);crop(stored.fit[3]);edit(false)}}>Load default</button>}
-      {active&&<button disabled={loaded!==url||failed===url} onClick={()=>apply(active)}>Use as Locker icon</button>}
-      {icon&&<button onClick={()=>apply("")}>Restore Locker logo</button>}
-      {saved&&<button onClick={()=>{open("");setSource("");edit(true);remember("");if(icon)apply("")}}>Forget selfie</button>}
-    </div>
-    <p role="status">{message}</p>
-    <small>Default saves the render link and fit on this browser. The header icon lasts for this tab. Snapchat stays unchanged.</small>
-  </details>
-}
 function Art({
   v,
   k = "",
@@ -397,7 +288,7 @@ function Art({
       ? [197, 18]
       : k === "hair"
         ? [204, 20]
-        : jewellery.includes(k) || k === "glasses" || (faces.includes(k) && k !== "body")
+        : k === "glasses" || (faces.includes(k) && k !== "body")
           ? [245, 22]
           : k === "top" || k === "outerwear" || k === "bag"
             ? [166, 47]
@@ -522,7 +413,6 @@ function Colour({ value, on }: { value?: number; on: (n: number) => void }) {
 function CategoryIcon({ kind }: { kind: string }) {
   const paths: Record<string, string> = {
     dress:"M8 3v3a4 4 0 0 0 8 0V3l2 1-2 7 5 9Q12 23 3 20l5-9-2-7zM8 11h8",
-    piercings:"M14 4a8 8 0 1 1-6 0M7 4a2 2 0 1 0 4 0 2 2 0 0 0-4 0M13 4a2 2 0 1 0 4 0 2 2 0 0 0-4 0",
     hat: "M3 14v-2a8 8 0 0 1 16 0v2M12 4V3M3 14l10-2 8 3c2 1 1 3-2 3l-9-2-6 1-1-3ZM13 12c0-4-1-6-3-8",
     outfit:
       "M2 5l5-2 2 2 2-2 5 2-2 4-2-1v6H6V8L4 9 2 5ZM15 12h5l2 9h-3l-2-5-2 5h-3z",
@@ -603,13 +493,6 @@ function Switcher({
   );
 }
 export default function Locker() {
-  const [icon,setIcon]=useState(savedIcon);
-  function applyIcon(url:string){
-    setIcon(url);
-    try{if(url)sessionStorage.setItem(selfieKey,url);else sessionStorage.removeItem(selfieKey)}
-    catch{toast("Icon changed for this page only.");return}
-    toast(url?"Locker icon updated":"Locker logo restored");
-  }
   const [p, prefs] = useState(()=>({...preferences(),...live.display})),
     [issue, setIssue] = useState(null);
   function update(fields, message = "") {
@@ -656,7 +539,6 @@ export default function Locker() {
     [id, N] = useState(""),
     [channel, H] = useState("hat_tone1");
   const [focus,J]=useState("Saved");
-  const [placement,setPlacement]=useState("nosering_septum");
   const [imports, loadItems] = useState<Piece[]>([]),
     [mini, shrink] = useState(false);
   useEffect(() => {
@@ -675,8 +557,7 @@ export default function Locker() {
   const [history, G] = useState<{ text: string; fit: Fit }[]>([]),
     [raw, D] = useState(""),
     [room, O] = useState(0);
-  const pendingPack = useRef(false),
-    timer = useRef(0),
+  const timer = useRef(0),
     drag = useRef<number | null>(null),
     sync = useSync(s, true, set);
   const next = (data: Partial<Store>) => set((prev) => ({ ...prev, ...data }));
@@ -685,8 +566,7 @@ export default function Locker() {
     diff = Object.entries(delta(v)),
     face = pg === 1,
     k = category==="dress"?"top":category,
-    rings=jewellery.includes(k),
-    tab=rings?"piercings":category;
+    tab=category;
   const [dk, dn] = detail,
     detailFit = change(v, dk, dn);
   const linked = useMemo(() => {
@@ -698,7 +578,7 @@ export default function Locker() {
   const wardrobeTabs = wardrobes.concat(
     extraWearables.filter(x => !faces.includes(x) && linked.byCategory[x]?.length),
   );
-  const tabs=face?[...faces.slice(0,1),...categories.slice(1),...faces.slice(1)]:[...wardrobeTabs.slice(0,2),...categories,...wardrobeTabs.slice(2)];
+  const tabs=face?faces:[...wardrobeTabs.slice(0,2),...categories,...wardrobeTabs.slice(2)];
   const isIndexed = (k: string, id: number) =>
     lookup.has(tag(k, id)) || linked.tags.has(tag(k, id));
   const collection = useMemo(() => {
@@ -710,7 +590,7 @@ export default function Locker() {
       saved.get(category)!.push(Number(id));
     }
     for (const x of [
-      ...new Set([...wardrobes, ...jewellery, ...extraWearables, ...faces, ...Object.keys(s.extra)]),
+      ...new Set([...wardrobes, ...extraWearables, ...faces, ...Object.keys(s.extra)]),
     ]) {
       output[x] = [
         ...new Set([
@@ -755,7 +635,7 @@ export default function Locker() {
     }
   }
   function select(x: string) {
-    C(x==="piercings"?"nosering_septum":x);
+    C(x);
     F("All");
     Q("");
     L(20);
@@ -778,6 +658,7 @@ export default function Locker() {
       Z(false);
     };
     window.addEventListener("hashchange", fn);
+    try{sessionStorage.removeItem("locker.selfie.tab."+storageStyle);localStorage.removeItem("locker.chat.default."+storageStyle)}catch{}
     if (live.saved) toast("Bitmoji confirmed your changes.");
     else if (s.history.length)
       toast("Previous draft available in Looks → History.");
@@ -787,7 +668,7 @@ export default function Locker() {
     try {
       const save = (suffix: string, data: any) =>
         localStorage.setItem(key + suffix, JSON.stringify(data));
-      save("", { cards: s.cards, sound: s.sound, locks, events: s.events });
+      save("", { cards: s.cards, locks, events: s.events });
       save(".favourites", s.stars);
       save(".recent", s.recent);
       save(
@@ -875,81 +756,6 @@ export default function Locker() {
       B(false);
     }
   }
-  async function packs(album = false, tool = "") {
-    if(live.controls?.cards)return toast("Card Room is paused by Main.");
-    if (pendingPack.current) return;
-    pendingPack.current = true;
-    let lib;
-    try {
-      lib = await loadPrints();
-    } catch {
-      toast("Could not load the binder. Check your connection and try again.");
-      return;
-    } finally {
-      pendingPack.current = false;
-    }
-    if (!lib) return toast("Reload Locker to open the binder.");
-    const { openEditions } = lib;
-    const options = avatarPrints({
-      current: v,
-      notes: ([field, id]: [string, number]) =>
-        worn.has(tag(field, id))
-          ? "Recorded on this avatar"
-          : lookup.has(tag(field, id))
-            ? "Listed in the imported code index"
-            : undefined,
-      looks: s.saved,
-      catalog: all,
-      locks,
-      src,
-      change,
-      colors: (k: string, id: number) =>
-        choicesFor(live.gender, live.version, k, id),
-      photo: async (fit: Fit, r: number) =>
-        (await request("photo", fit, { rotation: String(r) })).blob(),
-      apply(fit: Fit, k: string, id: number) {
-        apply(fit, tag(k, id));
-        go("Wardrobe", k);
-      },
-    });
-    openEditions({
-      album,
-      label,
-      style: storageStyle,
-      catalog: all,
-      locks,
-      sound: s.sound,
-      options: {
-        ...options,
-        itemImage:(field:string,id:number)=>src(change(v,field,id,[]),0),
-        destination:
-tool === "Series" ? "series" : tool === "Grading"
-              ? "lab"
-              : tool === "Awards"
-                ? "awards"
-                : undefined,
-        grading: tool === "Grading",
-        pace: 1,
-        quiet: false,
-        vibrate: false,
-        toggle: (sound: boolean) => next({ sound }),
-        cloud: async (revision?: number, data?: string, restore?: number) => {
-          const res = await fetch("/studio/editions", {
-            method: "POST",
-            body: new URLSearchParams({
-              _csrf: csrf,
-              style: live.style,
-              ...(restore ? { restore: String(restore) } : {}),
-              ...(data ? { data, revision: String(revision) } : {}),
-            }),
-          });
-          if (!res.ok) throw Error(res.status === 409 ? "conflict" : "backup");
-          return res.json();
-        },
-      },
-      wear: options.wear,
-    });
-  }
   const fields = wardrobes.concat(categories,
     faces.filter((x) => !tone(x)),
     extraWearables.filter(x => !faces.includes(x)), "is_tucked",
@@ -989,7 +795,6 @@ tool === "Series" ? "series" : tool === "Grading"
         s.folders[filter.slice(2)]?.includes(tag(k, n))),
   );
   const ids=listFor(k);
-  const pierceRows=rings?jewellery.filter(x=>zone(k)===zone(x)).flatMap(x=>listFor(x).filter(n=>n>0).map(n=>({x,n}))):[];
   const fav = (x: string, n: number) => (
     <Icon
       className="heart"
@@ -1010,7 +815,7 @@ tool === "Series" ? "series" : tool === "Grading"
           title={name + " · #" + n}
           aria-pressed={active}
           aria-label={"Try " + name + " " + n}
-          onClick={() => { if(jewellery.includes(x))C(x);equip(x, n); }}
+          onClick={() => { equip(x, n); }}
         >
           <span className="shot">
             {n < 0 ? (
@@ -1066,7 +871,7 @@ tool === "Series" ? "series" : tool === "Grading"
     </>
   );
   const stage = () => {
-    const enlarged = ((face && k !== "body")||rings) !== zoom;
+    const enlarged = (face && k !== "body") !== zoom;
     return (
       <section className={"stage scene" + room + (face ? " faceSet" : " wardrobeSet")} aria-label="Your avatar">
         {face ? <div className="portraitWall" aria-hidden="true" /> : <>
@@ -1279,7 +1084,6 @@ tool === "Series" ? "series" : tool === "Grading"
             </select>
             <ChevronDown />
           </div>
-          {rings&&<div className="zones22">{positions.map((name,i)=><button key={name} aria-pressed={zone(k)===i} onClick={()=>select(jewellery.find(x=>zone(x)===i&&v[x]>0)||jewellery.find(x=>zone(x)===i))}>{name}</button>)}</div>}
           {tone(k) ? (
             <div className="tintBox">
               <div className="line">
@@ -1330,10 +1134,9 @@ tool === "Series" ? "series" : tool === "Grading"
           </div>
           <div className="line sub">
             <span>
-              {title(rings?k:tab)} <em>{rings?pierceRows.length:ids.length}</em>
+              {title(tab)} <em>{ids.length}</em>
             </span>
-            {rings&&v[k]>0&&<button disabled={locked(k)} onClick={()=>equip(k,-1)}>Remove</button>}
-            {v[k] != null && (!rings||v[k]>0) && (tab!=="dress"||v.top===dress) && (
+            {v[k] != null && (tab!=="dress"||v.top===dress) && (
               <button
                 onClick={() =>
                   tone(k) ? show("Equipped IDs") : inspect(k, v[k])
@@ -1345,7 +1148,7 @@ tool === "Series" ? "series" : tool === "Grading"
             )}
           </div>
           <div className={tone(k) ? "colours" : "grid"} key={k}>
-            {rings?pierceRows.map(({x,n})=>tile(x,n)):ids.slice(0, limit).map((n) =>
+            {ids.slice(0, limit).map((n) =>
               tone(k) ? (
                 <button
                   key={n}
@@ -1360,13 +1163,13 @@ tool === "Series" ? "series" : tool === "Grading"
               ),
             )}
           </div>
-          {!rings&&more(ids.length)}
+          {more(ids.length)}
         </section>
       </div>
     );
   }
   function vault() {
-    const seeded=live.version===5?[{k:"top",id:dress},...jewellery.map(k=>({k,id:studs[k][0]}))]:[];
+    const seeded=live.version===5?[{k:"top",id:dress}]:[];
     const index = [
       ...seeded.filter(({k,id})=>!isIndexed(k,id)),
       ...linked.rows.filter(({ k, id }) => !lookup.has(tag(k, id))),
@@ -1437,7 +1240,7 @@ tool === "Series" ? "series" : tool === "Grading"
             className="codeForm"
             onSubmit={(e) => {
               e.preventDefault();
-              if (valid) inspect(idKey==="piercings"?placement:idKey==="dress"?"top":idKey, +id);
+              if (valid) inspect(idKey==="dress"?"top":idKey, +id);
             }}
           >
             <select
@@ -1451,7 +1254,6 @@ tool === "Series" ? "series" : tool === "Grading"
                 </option>
               ))}
             </select>
-            {idKey==="piercings"&&<select aria-label="Placement" value={placement} onChange={e=>setPlacement(e.target.value)}>{jewellery.map(x=><option key={x} value={x}>{title(x)}</option>)}</select>}
             <input
               aria-label="Item ID"
               placeholder={idKey==="dress"?"Dress ID "+dress:"Enter item ID"}
@@ -1465,7 +1267,6 @@ tool === "Series" ? "series" : tool === "Grading"
             </button>
           </form>
         </div>
-        <SelfiePanel icon={icon} apply={applyIcon}/>
         <div className="line wrap vaultSearch" id="indexFilters">
           {query}
           <Switcher
@@ -1658,52 +1459,6 @@ tool === "Series" ? "series" : tool === "Grading"
       </section>
     );
   }
-  function roomPage() {
-    return (
-      <section className="room workspace">
-        <div className="collectionHero">
-          <img src="/club.svg" alt="" />
-          <div>
-            <span className="kicker">Card room　 /　 76 sets</span>
-            <h1>Card room</h1>
-            <div className="row wrap">
-              <button onClick={() => packs()}>Open packs <ArrowRight/></button>
-              <button onClick={() => packs(true)}>
-                <BookOpen /> My binder
-              </button>
-            </div>
-          </div>
-        </div>
-        <div className="stands">
-          {["Series", "Grading studio", "Awards"].map((x, i) => (
-            <button
-              key={x}
-              onClick={() =>
-                packs(false, i===0?"Series":i===1?"Grading":"Awards")
-              }
-            >
-              <div aria-hidden="true" className={"mock m" + i}>
-                {i === 0 ? (
-                  <span className="volume21">01</span>
-                ) : i === 1 ? (
-                  <>
-                    <BadgeCheck />
-                    <b>10</b><small>GEM<br/>MINT</small>
-                  </>
-                ) : (
-                  <Trophy />
-                )}
-              </div>
-              <span>
-                {x}
-                <ArrowUpRight />
-              </span>
-            </button>
-          ))}
-        </div>
-      </section>
-    );
-  }
   function panel() {
     const subject = dialog === "Colour channels" ? k : dk;
     const channels = slots.filter((t) => tone(t) && root(t) === subject)
@@ -1852,15 +1607,6 @@ tool === "Series" ? "series" : tool === "Grading"
             <a className="wide" href="/connection">
               Switch accounts · {live.profileName || "Main"} <ArrowUpRight />
             </a>
-            <div className="line">
-              <span>Card sounds</span>
-              <button
-                aria-pressed={s.sound}
-                onClick={() => next({ sound: !s.sound })}
-              >
-                {s.sound ? "On" : "Off"}
-              </button>
-            </div>
             <button className="wide" onClick={() => next({ locks: [] })}>
               Unlock all layers ({locks.length})
             </button>
@@ -1973,7 +1719,7 @@ tool === "Series" ? "series" : tool === "Grading"
         return (
           <>
             <p>
-              Paste a Locker appearance code, an L2 pack code or look JSON. Only
+              Paste a Locker appearance code, an L2 code or look JSON. Only
               supported numeric properties will be staged.
             </p>
             <textarea
@@ -2098,7 +1844,7 @@ tool === "Series" ? "series" : tool === "Grading"
                   close();
                   go(
                     faces.includes(dk) ? "Face studio" : "Wardrobe",
-                    group(dk,dn)==="dress"?"dress":wardrobeTabs.includes(dk) || faces.includes(dk)||jewellery.includes(dk)
+                    group(dk,dn)==="dress"?"dress":wardrobeTabs.includes(dk) || faces.includes(dk)
                       ? dk
                       : "hat",
                   );
@@ -2231,7 +1977,7 @@ tool === "Series" ? "series" : tool === "Grading"
             aria-label="Locker"
             onClick={() => go("Home")}
           >
-            {icon?<img src={icon} referrerPolicy="no-referrer" onError={()=>applyIcon("")} width={35} height={35} style={{borderRadius:"50%",objectFit:"contain"}} alt=""/>:<img src="/studio/mark.svg" width={35} alt="" />}
+            <img src="/studio/mark.svg" width={35} alt="" />
             <span>LOCKER</span>
           </button>
           <nav>
@@ -2247,7 +1993,7 @@ tool === "Series" ? "series" : tool === "Grading"
                   <Glyph />
                   <span>{name}</span>
                   <small>
-                    {["Fits", "Face", "Codes", "Looks", "Cards", "Home"][i]}
+                    {["Fits", "Face", "Codes", "Looks", "Friends", "Home"][i]}
                   </small>
                 </button>
               );
@@ -2278,7 +2024,7 @@ tool === "Series" ? "series" : tool === "Grading"
           <p key={n}>{n}</p>
         ))}
         {pg === 5 ? (
-          <ClubHome {...{ s, go, packs, apply, p, update, show, cover }} />
+          <ClubHome {...{ s, go, apply, p, update, show, cover }} />
         ) : pg < 2 ? (
           studio()
         ) : pg === 2 ? (
@@ -2286,7 +2032,7 @@ tool === "Series" ? "series" : tool === "Grading"
         ) : pg === 3 ? (
           looks()
         ) : (
-          roomPage()
+          <Friends/>
         )}
       </main>
       {dialog && (
@@ -2304,7 +2050,7 @@ tool === "Series" ? "series" : tool === "Grading"
     </>
   );
 }
-function ClubHome({ s, go, packs, apply, p, update, show, cover }: any) {
+function ClubHome({ s, go, apply, p, update, show, cover }: any) {
   const [day, setDay] = useState(londonDate);
   const [offset, turn] = useState(0);
   const [angle, spin] = useState(0);
@@ -2343,7 +2089,7 @@ function ClubHome({ s, go, packs, apply, p, update, show, cover }: any) {
   const [view,rotateFit]=useState(0);
   const [compareLive,baseView]=useState(false);
   const activeFit=compareLive&&Object.keys(delta(v)).length?live.current:v;
-  const fitted=activeFit.top===dress?["dress","footwear","piercings"]:activeFit.outfit>=0?["outfit","hat","piercings"]:["top","bottom","footwear"];
+  const fitted=activeFit.top===dress?["dress","footwear","hat"]:activeFit.outfit>=0?["outfit","hat","glasses"]:["top","bottom","footwear"];
   const deck=Array.from(new Set(Object.entries(activeFit).filter(([x,n])=>/_tone1$/.test(x)&&parts.includes(root(x))&&n>=0).map(([,n])=>hex(n)))).slice(0,4);
   const count=Object.keys(delta(v)).length;
   const design = p.designs[issue.date];
@@ -2452,16 +2198,14 @@ function ClubHome({ s, go, packs, apply, p, update, show, cover }: any) {
               </div>
             </div>
           </article>
-          <button className="pitPass" onClick={() => go("Card room")}>
-            <b>COLLECTOR SERIES　/　03</b>
+          <button className="pitPass" onClick={() => go("Friends")}>
+            <b>LOCKER　/　MESSAGES</b>
             <strong>
-              Motor
-              <br />
-              Club.
+              Friends.
             </strong>
             <img alt="" src="/club.svg" />
             <span>
-              Card room <ArrowRight />
+              Open inbox <ArrowRight />
             </span>
           </button>
         </div>
@@ -2582,8 +2326,8 @@ function ClubHome({ s, go, packs, apply, p, update, show, cover }: any) {
           <strong>{String(s.stars.length).padStart(2, "0")}</strong>Favourites
           <i />
         </div>
-        <button onClick={() => packs(true)}>
-          Open binder <ArrowRight />
+        <button onClick={() => go("Friends")}>
+          Open Friends <ArrowRight />
         </button>
       </aside>
     </div>

@@ -1,0 +1,147 @@
+"use strict";
+const fs=require("node:fs"),path=require("node:path"),crypto=require("node:crypto");
+const security=require("./security");
+const DAY=86400000;
+const purpose="locker-friends-v1";
+const uid=()=>crypto.randomBytes(16).toString("hex");
+const member=row=>!!row&&(row.id==="main"||!!row.login);
+const blank=()=>({open:[],pairs:[],blocks:[],reports:[],requests:[]});
+
+// Single-writer production volume, like the account registry. Never await
+// between checking the relationship and committing the next snapshot.
+function create(accounts,paused,root=process.env.DATA_DIR||"/data",now=Date.now){
+ const file=path.join(root,"friends.json");
+ let data,lastSweep=0;
+ const rates=new Map();
+ function commit(next){
+   security.atomic(file,security.seal(next,purpose));
+   data=next;
+ }
+ function read(){
+   if(!data){
+     try{data=security.unseal(JSON.parse(fs.readFileSync(file,"utf8")),purpose)}
+     catch(e){if(e.code!=="ENOENT")throw e;data=blank()}
+   }
+   if(now()-lastSweep>=3600000){
+     const next=structuredClone(data),time=now();
+     next.pairs=next.pairs.filter(p=>p.accepted||time-p.at<7*DAY);
+     for(const p of next.pairs)p.messages=p.messages.filter(m=>time-m.at<30*DAY);
+     next.reports=next.reports.filter(r=>time-r.at<30*DAY);
+     next.requests=next.requests.filter(r=>time-r.at<DAY);
+     if(JSON.stringify(next)!==JSON.stringify(data))commit(next);
+     lastSweep=time;
+   }
+   return data;
+ }
+ function erase(id){
+   const d=read();
+   commit({open:d.open.filter(x=>x!==id),pairs:d.pairs.filter(p=>!p.users.includes(id)),
+     blocks:d.blocks.filter(b=>!b.includes(id)),reports:d.reports.filter(r=>r.by!==id&&r.from!==id),
+     requests:d.requests.filter(r=>r.by!==id&&r.to!==id)});
+   rates.delete(id);
+ }
+ function limit(id,kind,max,span){
+   const t=now(),bucket=rates.get(id)||new Map();
+   rates.set(id,bucket);
+   const times=(bucket.get(kind)||[]).filter(x=>t-x<span);
+   if(times.length>=max)return false;
+   bucket.set(kind,[...times,t]);return true;
+ }
+ function run(id,form,reply){
+   const me=accounts.get(id);
+   const deny=(status=403,error="This conversation is unavailable.")=>reply(status,{error});
+   if(!member(me)||paused(id))return deny(403,"Chat is available to enabled, registered accounts only.");
+   if([...form.keys()].some(k=>form.getAll(k).length!==1))return deny(400,"Invalid request.");
+   const op=form.get("action"),time=now();
+   if(!limit(id,"all",75,60000))return deny(429,"Please wait a minute.");
+   const d=read(),handle=form.get("thread")||"";
+   const mine=p=>p.users.includes(id);
+   const peer=p=>p.users.find(x=>x!==id);
+   const blocked=x=>d.blocks.some(b=>b.includes(id)&&b.includes(x));
+   const pair=d.pairs.find(p=>p.id===handle&&mine(p));
+   const other=pair&&peer(pair);
+   const bad=()=>deny(400,"Check your selection and try again.");
+   const slow=()=>deny(429,"Too many attempts. Try again later.");
+   if(op==="list"){
+     const people=d.pairs.filter(mine).flatMap(p=>{
+       const row=accounts.get(peer(p));
+       if(!member(row)||blocked(row.id))return [];
+       return [{thread:p.id,name:row.name,state:p.accepted?"friend":p.users[0]===id?"sent":"incoming",
+         at:p.messages.at(-1)?.at||p.at,unread:p.messages.filter(m=>m.by!==id&&m.at>(p.seen[id]||0)).length}];
+     }).sort((a,b)=>b.at-a.at);
+     return reply(200,{name:me.name,open:d.open.includes(id),people,
+       blocked:d.blocks.filter(b=>b[0]===id).map(b=>accounts.get(b[1])?.name).filter(Boolean)});
+   }
+   if(op==="request"){
+     if(!limit(id,"search",6,60000))return slow();
+     const name=(form.get("name")||"").trim().replace(/^@/,"").toLowerCase();
+     if(!/^[a-z0-9_]{3,32}$/.test(name))return bad();
+     const row=accounts.all().find(x=>member(x)&&x.name.toLowerCase()===name);
+     const sent=d.requests.filter(r=>r.by===id&&time-r.at<DAY);
+     if(sent.length>=15)return slow();
+     if(row&&row.id!==id&&d.open.includes(row.id)&&!blocked(row.id)&&!paused(row.id)
+       &&!sent.some(r=>r.to===row.id)&&!d.pairs.some(p=>mine(p)&&peer(p)===row.id)
+       &&[row.id,id].every(x=>d.pairs.filter(p=>p.users.includes(x)).length<60)){
+       const p={users:[id,row.id],id:uid(),at:time,accepted:false,messages:[],seen:{}};
+       commit({...d,pairs:[...d.pairs,p],requests:[...d.requests,{by:id,to:row.id,at:time}]});
+     }
+     return reply(200,{ok:true});
+   }
+   if(op==="privacy"){
+     if(!["yes","no"].includes(form.get("open")))return bad();
+     if(!limit(id,"settings",10,60000))return slow();
+     const open=d.open.filter(x=>x!==id);
+     if(form.get("open")==="yes")open.push(id);
+     commit({...d,open,pairs:d.pairs.filter(p=>p.accepted||p.users[1]!==id||open.includes(id))});
+     return reply(200,{ok:true});
+   }
+   if(op==="unblock"){
+     const block=d.blocks.find(b=>b[0]===id&&accounts.get(b[1])?.name===form.get("name"));
+     if(!block)return deny();
+     commit({...d,blocks:d.blocks.filter(b=>b!==block)});
+     return reply(200,{ok:true});
+   }
+   if(!pair||!member(accounts.get(other))||blocked(other))return deny();
+   const replace=p=>commit({...d,pairs:d.pairs.map(x=>x===pair?p:x)});
+   if(op==="remove"||op==="block"){
+     commit({...d,pairs:d.pairs.filter(p=>p!==pair),
+       blocks:op==="block"?[...d.blocks,[id,other]]:d.blocks});
+   }else if(op==="accept"){
+     if(pair.accepted||pair.users[1]!==id||paused(other))return deny();
+     replace({...pair,accepted:true,at:time});
+   }else{
+     if(!pair.accepted)return deny();
+     if(op==="read"){
+       const last=pair.messages.at(-1)?.at||0;
+       if(last>(pair.seen[id]||0))replace({...pair,seen:{...pair.seen,[id]:last}});
+       return reply(200,{messages:pair.messages.map(m=>({id:m.id,mine:m.by===id,text:m.text,at:m.at}))});
+     }
+     if(op==="send"){
+       if(paused(other))return deny();
+       const text=(form.get("text")||"").normalize("NFC").trim();
+       if(!text||text.length>500||/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/u.test(text))
+         return deny(400,"Write a message of up to 500 characters.");
+       if(!limit(id,"burst",6,10000)||!limit(id,"minute",25,60000))return slow();
+       const at=Math.max(time,(pair.messages.at(-1)?.at||0)+1);
+       const messages=[...pair.messages,{id:uid(),by:id,text,at}].slice(-100);
+       if(d.pairs.reduce((n,p)=>n+p.messages.length,0)>=12000&&pair.messages.length<100)return slow();
+       replace({...pair,messages,seen:{...pair.seen,[id]:at}});
+     }else if(op==="report"){
+       const msg=pair.messages.find(m=>m.id===form.get("message")&&m.by===other);
+       if(!msg)return deny();
+       if(!d.reports.some(r=>r.id===msg.id)){
+         if(!limit(id,"reports",10,3600000)||d.reports.length>=500)return slow();
+         commit({...d,reports:[{id:msg.id,at:time,by:id,from:other,text:msg.text},...d.reports]});
+       }
+     }else return bad();
+   }
+   return reply(200,{ok:true});
+ }
+ function reports(esc){
+   const list=read().reports;
+   return '<section class="centre"><h3>Reported messages · '+list.length+'</h3><p>Use Profiles to pause chat for a member. Reports expire after 30 days.</p>'+
+     list.map(r=>'<details><summary>From @'+esc(accounts.get(r.from)?.name||"Deleted")+' · '+new Date(r.at).toISOString().slice(0,10)+'</summary><p>Reported by @'+esc(accounts.get(r.by)?.name||"Deleted")+'</p><blockquote style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(r.text)+'</blockquote></details>').join("")+'</section>';
+ }
+ return {run,erase,reports,sweep:read};
+}
+module.exports={create};

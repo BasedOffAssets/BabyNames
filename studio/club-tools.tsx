@@ -11,8 +11,6 @@ import {
   slots,
   match,
 } from "./model";
-import { cleanBinder } from "../src/binder-data";
-const editionKey = "locker.editions.1." + storageStyle;
 const prefKey = "locker.club.1." + storageStyle;
 const finishes = ["Signal", "Titanium", "Orchid", "Lagoon"];
 const paints = ["#ffeb1a", "#d4dbdf", "#e0baff", "#8ef5d3"];
@@ -33,22 +31,11 @@ const read = (k, fallback) => {
     return fallback;
   }
 };
-const packList = () => {
-  const packs = read(editionKey, []);
-  return Array.isArray(packs) ? packs : [];
-};
 export function preferences() {
   const p = read(prefKey, null);
   return Array.isArray(p?.pins) && p.designs && typeof p.designs === "object"
     ? p
     : { pins: [], finish: 0, room: 0, designs: {} };
-}
-function atmosphere(data = read("locker.fx.2."+storageStyle, {})) {
-  return {
-    theme: [0, 1, 2].includes(data.theme) ? data.theme : 0,
-    buzz: data.buzz === true,
-    cursor: data.cursor === true,
-  };
 }
 export function savePrefs(p) {
   localStorage.setItem(prefKey, JSON.stringify(p));
@@ -647,7 +634,7 @@ export function Pass({ s, p, update, Art }) {
   const milestones = [
     ["Stylist", s.saved.length, 1],
     ["Curator", s.stars.length, 10],
-    ["Collector", packList().length, 5],
+    ["Explorer", s.recent.length, 5],
     ["Editor", Object.keys(p.designs).length, 1],
   ];
   return (
@@ -689,25 +676,12 @@ export function Pass({ s, p, update, Art }) {
           </strong>
           <span>
             {Math.min(n, k)} / {k}{" "}
-            {["saved looks", "favourites", "packs", "saved covers"][i]}
+            {["saved looks", "favourites", "recent items", "saved covers"][i]}
           </span>
         </div>
       ))}
     </div>
   );
-}
-function binder() {
-  const packs = packList(),
-    room = read(editionKey + ".room", {});
-  return cleanBinder({
-    packs,
-    room: {
-      order: Array.from({ length: 760 }, (_, i) => i),
-      stars: [],
-      viewed: [],
-      ...room,
-    },
-  });
 }
 const union = (a, b) => [...new Set([...a, ...b])];
 function unique(a, b, key) {
@@ -790,7 +764,6 @@ export function validate(raw) {
     }),
   );
   return {
-    fx: atmosphere(raw.fx),
     p: { room, finish, pins, designs },
     folders,
     sound: !!raw.sound,
@@ -800,7 +773,6 @@ export function validate(raw) {
     cards: looks(raw.cards === undefined ? [] : raw.cards),
     saved: looks(raw.saved),
     v: clean(raw.v),
-    binder: cleanBinder(raw.binder),
   };
 }
 export function Backups({ s, p, update, next, close, toast, block }) {
@@ -814,7 +786,6 @@ export function Backups({ s, p, update, next, close, toast, block }) {
       const data = {
         style: live.style,
         version: 1,
-        fx: atmosphere(),
         p,
         v,
         stars,
@@ -824,7 +795,6 @@ export function Backups({ s, p, update, next, close, toast, block }) {
         recent,
         locks,
         sound,
-        binder: binder(),
       };
       validate(data);
       if (new Blob([JSON.stringify(data)]).size > 5000000)
@@ -843,17 +813,6 @@ export function Backups({ s, p, update, next, close, toast, block }) {
     fail("");
     const saved = [...s.saved];
     try {
-      const old = binder(),
-        a = old.room,
-        b = file.binder.room;
-      const room = {
-        ...b,
-        ...(old.packs.length ? a : {}),
-        cases: { ...b.cases, ...a.cases },
-        dates: { ...b.dates, ...a.dates },
-        stars: union(a.stars, b.stars),
-        viewed: union(a.viewed, b.viewed),
-      };
       const folders = Object.fromEntries(
         union(Object.keys(s.folders), Object.keys(file.folders)).map((k) => [
           k,
@@ -874,26 +833,8 @@ export function Backups({ s, p, update, next, close, toast, block }) {
         ).json();
         saved.push({ ...l, id });
       }
-      const writes = [
-        [editionKey, union(old.packs, file.binder.packs)],
-        [editionKey + ".room", room],
-        ["locker.fx.2."+storageStyle, { ...read("locker.fx.2."+storageStyle, {}), ...file.fx }],
-      ];
-      const previous = writes.map(([k]) => localStorage.getItem(k));
-      try {
-        writes.forEach(([k, val]) =>
-          localStorage.setItem(k, JSON.stringify(val)),
-        );
-      } catch (e) {
-        writes.forEach(([k], i) =>
-          previous[i] === null
-            ? localStorage.removeItem(k)
-            : localStorage.setItem(k, previous[i]),
-        );
-        throw e;
-      }
       if (!update({ ...file.p, designs: { ...file.p.designs, ...p.designs } }))
-        throw Error("Binder merged but studio preferences could not be saved.");
+        throw Error("Studio preferences could not be saved.");
       next({
         saved,
         ...shelf,
@@ -916,14 +857,11 @@ export function Backups({ s, p, update, next, close, toast, block }) {
     <div className="backupHub">
       <p>Portable JSON • Style {live.style} • Keep this file private.</p>
       <b>
-        {s.saved.length} looks　/　
-        {packList().length * 10} prints
+        {s.saved.length} looks · {s.stars.length} favourites
       </b>
       <p>
         Includes draft, looks, folders, favourites, recent items, pins, pass
-        finish, cover designs, sound, locks, lab effects, binder and grading
-        cases. Excludes credentials, image files, cloud history and offline
-        cache.
+        finish, cover designs and locks. Excludes messages, credentials, images and cloud history.
       </p>
       <button className="hot" onClick={backup}>
         Download studio backup
@@ -954,13 +892,13 @@ export function Backups({ s, p, update, next, close, toast, block }) {
       {file && (
         <>
           <b>
-            {file.saved.length} looks · {file.binder.packs.length} packs ·{" "}
+            {file.saved.length} looks · 
             {file.stars.length} favourites
           </b>
           <p>
             Merge collections and save missing looks to this account. Existing
-            cases and designs win conflicts. This replaces the draft, pins,
-            locks, display and sound settings. Your live Bitmoji stays
+            designs win conflicts. This replaces the draft, pins,
+            locks, display settings. Your live Bitmoji stays
             unchanged.
           </p>
           <button disabled={busy} onClick={restore}>

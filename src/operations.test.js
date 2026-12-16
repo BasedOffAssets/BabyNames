@@ -8,9 +8,9 @@ test.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
 
 test("Controls cannot pause Main and display settings belong to one profile",()=>{
  const account="a".repeat(32),accounts={get:key=>key===account};
- assert.equal(ops.change(new URLSearchParams({account:"main",cards:"yes"}),accounts),false);
- assert.equal(ops.change(new URLSearchParams({account,cards:"yes"}),accounts),true);
- assert.equal(ops.permissions(account).cards,true);
+ assert.equal(ops.change(new URLSearchParams({account:"main",chat:"yes"}),accounts),false);
+ assert.equal(ops.change(new URLSearchParams({account,chat:"yes"}),accounts),true);
+ assert.equal(ops.permissions(account).chat,true);
  assert.equal(ops.permissions(account).editing,false);
  profiles.run(account,()=>{
    fs.mkdirSync(profiles.directory(),{recursive:true});

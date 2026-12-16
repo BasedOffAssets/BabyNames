@@ -1,0 +1,144 @@
+import {useEffect,useRef,useState} from "react";
+import {ArrowLeft,ArrowUpRight,Check,MessageCircle,Send,Shield,UserPlus,Users,Flag,X,MoreHorizontal} from "lucide-react";
+import {csrf,live} from "./account";
+type Person={thread:string,name:string,state:"friend"|"incoming"|"sent",at:number,unread:number};
+type Box={name:string,open:boolean,people:Person[],blocked:string[]};
+type Msg={mine:boolean,text:string,at:number,id:string};
+const clock=(t:number)=>new Date(t).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
+async function api(action:string,fields:Record<string,string>={}){
+ const response=await fetch("/studio/friends",{method:"POST",cache:"no-store",redirect:"error",
+   body:new URLSearchParams({_csrf:csrf,action,...fields})});
+ const data=await response.json().catch(()=>null);
+ if(!response.ok||!data){
+   if(response.status===401)window.dispatchEvent(new Event("locker-expired"));
+   throw Object.assign(Error(data?.error||"Session changed. Reload Locker."),{status:response.status});
+ }
+ return data;
+}
+function Badge({name}:{name:string}){
+ return <span aria-hidden className={"friendBadge hue"+(name.charCodeAt(0)%4)}>{name.slice(0,2).toUpperCase()}</span>
+}
+export default function Friends(){
+ if(live.controls?.linked||live.controls?.chat)return <section className="panel"><h2>Friends</h2><p>{live.controls.linked?"Switch to your registered profile to open Friends.":"Messaging is paused for this account."}</p></section>;
+ return <Inbox/>;
+}
+function Inbox(){
+ const [box,setBox]=useState<Box|null>(null),[thread,select]=useState(""),[messages,setMessages]=useState<Msg[]>([]);
+ const [name,edit]=useState(""),[draft,write]=useState(""),[busy,saving]=useState(false),[note,say]=useState(""),[error,fail]=useState("");
+ const [menu,options]=useState(false),[pending,ask]=useState<{op:string,thread:string,message?:string}|null>(null);
+ const pane=useRef<HTMLElement>(null);
+ const seq=useRef(0),feed=useRef<HTMLDivElement>(null),follow=useRef(true);
+ const people=box?.people||[],friends=people.filter(x=>x.state==="friend"),active=friends.find(x=>x.thread===thread);
+ useEffect(()=>{
+   const vv=window.visualViewport;
+   const resize=()=>{if(vv&&vv.scale===1)pane.current?.style.setProperty("--viewport24",vv.height+"px")};
+   resize();vv?.addEventListener("resize",resize);
+   return ()=>vv?.removeEventListener("resize",resize);
+ },[]);
+ function open(id:string){
+   seq.current++;select(id);setMessages([]);write("");options(false);ask(null);say("");fail("");follow.current=true;
+ }
+ function problem(e:any){
+   if(e.status===401||e.status===403){setBox(null);open("")}
+   fail(e.message||"Cannot connect. Try again.");
+ }
+ async function refresh(id:string){
+   const token=++seq.current;
+   try{
+     const next:Box=await api("list");
+     if(token!==seq.current)return;
+     if(id&&!next.people.some(p=>p.thread===id&&p.state==="friend")){
+       open("");setBox(next);return;
+     }
+     if(id){
+       const data=await api("read",{thread:id});
+       if(token!==seq.current)return;
+       setMessages(data.messages);
+     }
+     setBox(next);fail("");
+   }catch(e){if(token===seq.current)problem(e)}
+ }
+ useEffect(()=>{
+   if(busy)return;
+   let timer:number,alive=true;
+   async function tick(){
+     if(!document.hidden)await refresh(thread);
+     if(alive)timer=window.setTimeout(tick,thread?4500:11000);
+   }
+   tick();
+   return ()=>{alive=false;seq.current++;clearTimeout(timer)}
+ },[thread,busy]);
+ useEffect(()=>{
+   if(feed.current&&follow.current)feed.current.scrollTop=feed.current.scrollHeight;
+ },[messages.at(-1)?.id]);
+ async function act(op:string,fields:Record<string,string>={}){
+   if(busy)return;
+   seq.current++;saving(true);fail("");say("");ask(null);
+   try{
+     await api(op,fields);
+     if(op==="send"){write("");follow.current=true}
+     if(op==="request"){edit("");say("Check Sent below. Only registered members accepting requests can receive yours.")}
+     if(op==="accept")open(fields.thread);
+     if(op==="remove"||op==="block"){open("");say(op==="block"?"Blocked.":"Removed.")}
+     if(op==="report")say("Message reported to Main.");
+     if(op==="unblock")say("Unblocked. A new request is required to chat.");
+   }catch(e){problem(e)}
+   finally{saving(false)}
+ }
+ const send=(e:any)=>{e.preventDefault();if(draft.trim()&&active)act("send",{thread,text:draft})};
+ const confirm=pending&&<div className="friendConfirm" role="alert">
+   <p>{pending.op==="report"?"Share this message and both usernames with Main for review?":pending.op==="block"?"Block this member and clear the chat for both of you?":"Remove this friend and clear the chat for both of you?"}</p>
+   <button onClick={()=>ask(null)}>Cancel</button>{" "}<button className="hot" onClick={()=>act(pending.op,{thread:pending.thread,...(pending.message?{message:pending.message}:{})})}>Confirm</button>
+ </div>;
+ return <section ref={pane} className={"friends24"+(active?" chatting":"")} aria-label="Friends">
+   <div className="friendTitle"><div><small>LOCKER / INBOX</small><h1>Friends<em>.</em></h1></div>
+    {box&&<b><Users size={16}/>{friends.length}</b>}</div>
+   {error&&<p role="alert">{error}</p>}
+   {note&&<p role="status">{note}</p>}
+   {!box&&!error&&<p role="status">Opening inbox…</p>}
+   {box&&<div className="inbox24">
+    <aside>
+     <form className="add24" onSubmit={e=>{e.preventDefault();act("request",{name})}}>
+      <label htmlFor="friendName"><UserPlus size={17}/> Add a friend</label>
+      <div><input id="friendName" placeholder="@exact_username" value={name} autoCapitalize="none" spellCheck={false} maxLength={33} onChange={e=>edit(e.target.value)}/>
+      <button className="hot" aria-label="Send friend request" disabled={busy||!/^@?[a-zA-Z0-9_]{3,32}$/.test(name.trim())}><ArrowUpRight/></button></div>
+      <label><input type="checkbox" checked={box.open} disabled={busy} onChange={()=>act("privacy",{open:box.open?"no":"yes"})}/> Allow requests to @{box.name}</label>
+      <small>{box.open?"Switching off clears incoming requests.":"Requests are off. You can still send one."}</small>
+     </form>
+     {!active&&confirm}
+     {(["incoming","friend","sent"] as const).map(state=>{
+       const rows=people.filter(p=>p.state===state);
+       if(!rows.length)return null;
+       return <section key={state}><h3>{{incoming:"Requests",friend:"Chats",sent:"Sent"}[state]} · {rows.length}</h3>
+        {rows.map(p=>state==="friend"?<button key={p.thread} className="person24" aria-pressed={thread===p.thread} disabled={busy} onClick={()=>open(p.thread)}>
+          <Badge name={p.name}/><strong>@{p.name}</strong>{p.unread>0&&p.thread!==thread?<b>{p.unread}</b>:<small>{clock(p.at)}</small>}
+        </button>:<div key={p.thread} className="req24"><strong>@{p.name}</strong>
+          {state==="incoming"&&<button disabled={busy} onClick={()=>act("accept",{thread:p.thread})}><Check size={15}/>Accept</button>}
+          <button disabled={busy} onClick={()=>act("remove",{thread:p.thread})}>{state==="sent"?"Cancel":"Decline"}</button>
+          {state==="incoming"&&<button disabled={busy} onClick={()=>ask({op:"block",thread:p.thread})}>Block</button>}</div>)}
+       </section>
+     })}
+     {!!box.blocked.length&&<details><summary>Blocked · {box.blocked.length}</summary>{box.blocked.map(n=><div className="req24" key={n}>@{n}<button disabled={busy} onClick={()=>act("unblock",{name:n})}>Unblock</button></div>)}</details>}
+     <a href="/contact">Report a safety concern ↗</a>
+    </aside>
+    {active?<article className="conversation24">
+      <div className="who24"><button disabled={busy} aria-label="Back to friends" onClick={()=>open("")}><ArrowLeft/></button>
+       <Badge name={active.name}/><strong>@{active.name}</strong><button disabled={busy} aria-expanded={menu} aria-label="Chat options" onClick={()=>options(!menu)}>{menu?<X/>:<MoreHorizontal/>}</button></div>
+      {menu&&<div className="req24"><button onClick={()=>ask({op:"remove",thread})}>Remove friend</button><button onClick={()=>ask({op:"block",thread})}>Block</button><a href="/contact">Get help ↗</a></div>}
+      {confirm}
+      <div ref={feed} className="feed24" role="log" aria-label="Messages" onScroll={e=>{const el=e.currentTarget;follow.current=el.scrollHeight-el.scrollTop-el.clientHeight<90}}>
+       <small><Shield size={15}/> Only share what you're comfortable sending. Keep passwords and account links private.</small>
+       {messages.map((m,i)=><div className={m.mine?"mine24":"theirs24"} key={m.id}>
+         {(!i||new Date(m.at).toDateString()!==new Date(messages[i-1].at).toDateString())&&<time>{new Date(m.at).toLocaleDateString("en-GB",{day:"numeric",month:"short"})}</time>}
+         <div><p dir="auto">{m.text}</p><small>{clock(m.at)}{!m.mine&&<button aria-label="Report message" title="Report message" onClick={()=>ask({op:"report",thread,message:m.id})}><Flag size={14}/></button>}</small></div>
+       </div>)}
+      </div>
+      <form className="compose24" onSubmit={send}><textarea aria-label="Message" placeholder="Message…" rows={1} maxLength={500} readOnly={busy} value={draft}
+       onChange={e=>write(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.nativeEvent.isComposing)send(e)}}/>
+       <button className="hot" aria-label="Send message" onPointerDown={e=>e.preventDefault()} disabled={!draft.trim()||busy}><Send size={18}/></button></form>
+     </article>:<div className="empty24"><div><MessageCircle/><MessageCircle/></div>
+       <h2>{friends.length?"Pick a chat":"Your inbox"}</h2><p>{friends.length?"Select a friend to open your conversation.":"Ask a friend to allow requests, then enter their Locker username. Chat starts when they accept."}</p>
+       <small>Text only · Last 100 messages · 30 days</small></div>}
+   </div>}
+ </section>
+}

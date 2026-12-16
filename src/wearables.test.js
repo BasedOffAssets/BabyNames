@@ -1,8 +1,7 @@
 const test=require("node:test"),assert=require("node:assert/strict");
-const {mergeFit,jewellery,studs,dress,fabric}=require("./wearables");
-const {changes}=require("./private-studio");
+const {mergeFit,dress,fabric}=require("./wearables");
 const code=require("esbuild").buildSync({stdin:{
- contents:'export {change,fillFabric,resolveLook} from "./studio/model";export {delta} from "./studio/account";export {paint,palette} from "./studio/palette";export {sample} from "./studio/foley";',
+ contents:'export {change,fillFabric,resolveLook} from "./studio/model";export {delta} from "./studio/account";export {paint,palette} from "./studio/palette";',
  resolveDir:require("path").join(__dirname,"..")},bundle:true,platform:"node",format:"cjs",write:false}).outputFiles[0].text;
 const m={exports:{}};
 const current={clothing_type:1,top:689,top_tone1:123,footwear:5,footwear_tone10:32,bottom:134};
@@ -36,21 +35,6 @@ test("One dress, two matching pieces and ten paired channels",()=>{
  assert.equal(paint(fit,"bottom",{bottom_tone4:0},[]).top_tone4,0);
  assert.equal(change(current,"top",dress,["bottom"]),current);
  assert.notEqual(change(fit,"bottom",134).top,dress);
-});
-test("Only confirmed piercing fields pass draft review",()=>{
- let v=current;
- for(const k of jewellery)v=change(v,k,studs[k][0]);
- const parse=x=>changes(new URLSearchParams({changes:JSON.stringify(x)}));
- assert.equal(jewellery.length,22);
- assert.deepEqual(parse(delta(v)),delta(v));
- assert.throws(()=>parse({browringL_ATop_tone8:9}));
-});
-test("Pack audio samples are bounded, audible and longer for rare reveals",()=>{
- for(const kind of ["grip","tear","snap","slide","draw","turn","tick"]){
-  const samples=sample(kind,44100);
-  assert.ok(samples.every(x=>Math.abs(x)<1)&&samples.some(x=>Math.abs(x)>.01));
- }
- assert.ok(sample("draw",48000,2).length>sample("draw",48000,1).length);
 });
 test("Missing fabric channels are filled for every garment class, without an ID list",()=>{
  for(const [key,id] of Object.entries({top:179,outerwear:531,bottom:362,footwear:574,sock:1036})){

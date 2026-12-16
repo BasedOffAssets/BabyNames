@@ -76,7 +76,7 @@ test("signed-in account, private assets, named fits, stale drafts, write confirm
     (await get("/club.svg")).headers.get("content-type"),
     "image/svg+xml",
   );
-  assert.equal((await get("/studio/prints.js")).status, 401);
+  assert.equal((await get("/studio/prints.js")).status, 404);
   const artPaths = ["/studio/suite.webp","/studio/terrace.webp","/studio/circuit.svg", "/studio/mark.svg"];
   for (const path of artPaths) assert.equal((await get(path)).status, 401);
   const login = await post("/login", { password: "test-only" });

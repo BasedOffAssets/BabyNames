@@ -1,5 +1,6 @@
 "use strict";
-const {fields}=require("./wearables");
+// Keep connected, non-editable details visible without exposing editing controls.
+const fixedDetail=/^(?:earring(?:[LR]_lobe1)?|nosering_(?:nostril[LR]|septum)|tonguering_mid|mouthring_bottomRing[12][LR]|browring[LR]_[ABC](?:Top|Bottom))(?:_tone[1-4])?$/;
 const fs = require("node:fs"),
   path = require("node:path");
 const catalog = require("./catalog.json");
@@ -9,7 +10,6 @@ const keys = new Set([
   "top", "bottom", "sock", "footwear", "outerwear",
   "clothing_type",
   "is_tucked",
-  "earring",
   "bag",
   "necklace",
   "watch",
@@ -19,8 +19,8 @@ const keys = new Set([
   "accessory",
 ]);
 const permitted = (k) =>
-  keys.has(k) || fields.has(k) ||
-  /^(top|bottom|outerwear|footwear|sock|hat|glasses|bag|earring|necklace|watch|bracelet|ring|belt)_tone(?:10|[1-9])?$/.test(
+  (!fixedDetail.test(k)&&keys.has(k)) ||
+  /^(top|bottom|outerwear|footwear|sock|hat|glasses|bag|necklace|watch|bracelet|ring|belt)_tone(?:10|[1-9])?$/.test(
     k,
   );
 const valid = (n) => Number.isSafeInteger(n) && n >= -1 && n <= 2147483647;
@@ -46,7 +46,6 @@ const assets = {};
 const {prepare}=require("./static-assets");
 for (const [file, name, type] of [
   ["dist/app.js", "app.js", "text/javascript"],
-  ["dist/prints.js", "prints.js", "text/javascript"],
   ["dist/app.css", "app.css", "text/css"],
   ["suite.webp","suite.webp","image/webp"],
   ["terrace.webp","terrace.webp","image/webp"],
@@ -59,7 +58,7 @@ for (const [file, name, type] of [
     if (e.code !== "ENOENT") throw e;
   }
 }
-const available = ["app.js","prints.js","app.css","mark.svg","circuit.svg","suite.webp","terrace.webp"].every(name => assets["/studio/"+name]);
+const available = ["app.js","app.css","mark.svg","circuit.svg","suite.webp","terrace.webp"].every(name => assets["/studio/"+name]);
 function studioState(avatar, store, revision) {
   const style = avatar.gender + "-" + avatar.style;
   const current = filter(avatar.option_ids);
@@ -113,6 +112,7 @@ function studioState(avatar, store, revision) {
     gender: avatar.gender,
     version: avatar.style,
     current,
+    fixed: Object.fromEntries(Object.entries(avatar.option_ids).filter(([k,n])=>fixedDetail.test(k)&&valid(n))),
     base: revision(avatar),
     looks,
     history,
@@ -124,7 +124,7 @@ function studioState(avatar, store, revision) {
 function html(data) {
   const payload = JSON.stringify(data).replace(/</g, "\\u003c");
   return (
-    '<!doctype html><html lang="en"><head><link rel="manifest" href="/locker.webmanifest"><link rel="apple-touch-icon" href="/locker-192.png"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101011"><title>Locker 3.0 · Avatar studio</title><link rel="icon" href="/studio/mark.svg"><link rel="stylesheet" href="/studio/app.css"></head><body><div id="studio-root"><p>Opening Locker… <a href="/studio">Reload</a></p></div><script type="application/json" id="account-view">' +
+    '<!doctype html><html lang="en"><head><link rel="manifest" href="/locker.webmanifest"><link rel="apple-touch-icon" href="/locker-192.png"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><meta name="theme-color" content="#101011"><title>Locker 3.0 · Avatar studio</title><link rel="icon" href="/studio/mark.svg"><link rel="stylesheet" href="/studio/app.css"></head><body><div id="studio-root"><p>Opening Locker… <a href="/studio">Reload</a></p></div><script type="application/json" id="account-view">' +
     payload +
     '</script><script src="/studio/app.js" defer></script></body></html>'
   );

@@ -1,4 +1,4 @@
-import {fields,jewellery,studs,clearTones,mergeFit,dress} from "../src/wearables";
+import {clearTones,mergeFit,dress} from "../src/wearables";
 import { palette, forStyle, paint, observed } from "./palette";
 import base from "./base.json";
 import { live } from "./account";
@@ -39,7 +39,6 @@ export const names: Record<string, string> = {
   sock: "Socks",
   glasses: "Glasses",
   hair: "Hair",
-  earring: "Earrings",
   necklace: "Necklaces",
   watch: "Watches",
   bracelet: "Bracelets",
@@ -91,7 +90,6 @@ for (const tag of Object.keys(forStyle(live.gender, live.version))) {
   if (!catalog[k].includes(+id)) catalog[k].push(+id);
 }
 if(live.version===5){
-  for(const key of jewellery)catalog[key]=[...new Set([studs[key][0],...(catalog[key]||[])])];
   catalog.footwear=[...new Set([0,...catalog.footwear])];
   catalog.top=[...new Set([dress,...catalog.top])];
   catalog.bottom=[...new Set([dress,10068713,...catalog.bottom])];
@@ -99,7 +97,6 @@ if(live.version===5){
 for (const key of ["outerwear", "sock"]) catalog[key].push(-1);
 export const slots = [
   ...new Set([
-    ...fields,
     ...Object.keys(names),
     ...Object.keys(catalog),
     ...Object.keys(base),
@@ -145,7 +142,7 @@ export function dna(v: Fit) {
   return (n >>> 0).toString(16).toUpperCase().padStart(8, "0");
 }
 export function src(v: Fit, r = 0) {
-  const ids = { ...v };
+  const ids = { ...v,...live.fixed };
   for (const k of ["outerwear", "sock", "outfit", "bag"])
     if (ids[k] === -1) delete ids[k];
   return (
@@ -204,12 +201,6 @@ export function change(v: Fit, k: string, n: number, locks: string[] = [], tones
   const root = k.split("_tone")[0],
     out = { ...v };
   if (locks.includes(k) || locks.includes(root)) return v;
-  if(jewellery.includes(k)){
-    if(v[k]!==n)clearTones(out,k);
-    out[k]=n;
-    if(n===studs[k][0]&&n!==v[k])studs[k].slice(1).forEach((value,i)=>out[k+"_tone"+(i+1)]=value);
-    return out;
-  }
   if((k==="top"||k==="bottom")&&n===dress){
     if(["outfit","top","bottom"].some(x=>locks.includes(x)))return v;
     delete out.outfit;out.clothing_type=1;

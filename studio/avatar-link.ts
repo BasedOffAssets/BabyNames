@@ -1,10 +1,8 @@
 // This module only parses the pasted text. Never request or persist the source URL.
-import {jewellery} from "../src/wearables";
 import { pieces } from "./closet";
 
 export const linkFolder = "Avatar links";
 export const extraWearables = [
-  "earring",
   "necklace",
   "watch",
   "bracelet",
@@ -12,7 +10,7 @@ export const extraWearables = [
   "belt",
   "accessory",
 ];
-const wearable = new Set([...pieces, ...jewellery, "hair", ...extraWearables]);
+const wearable = new Set([...pieces, "hair", ...extraWearables]);
 const aliases = new Map(
   Object.entries({
     shirt: "top",
@@ -21,7 +19,6 @@ const aliases = new Map(
     trousers: "bottom",
     shoes: "footwear",
     socks: "sock",
-    earrings: "earring",
     hairstyle: "hair",
   }),
 );
@@ -76,7 +73,7 @@ export function readAvatarLink(text: string): ItemID[] {
   const values = new Map<string, number>();
   function field(name: string, value: unknown) {
     const key = name.toLowerCase();
-    const k = jewellery.find(x=>x.toLowerCase()===key) ?? aliases.get(key) ?? key;
+    const k = aliases.get(key) ?? key;
     if (!wearable.has(k) && k !== "clothing_type") return;
     const n =
       typeof value === "string" && /^-?\d{1,10}$/.test(value)

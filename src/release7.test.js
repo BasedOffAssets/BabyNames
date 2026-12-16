@@ -15,7 +15,7 @@ test("Each public locker has a matching destination, interior and dial", () => {
     "Wardrobe",
     "Studio",
     "Vault",
-    "Collection",
+    "Friends",
   ]);
   assert.equal((html.match(/class="wheel"/g) || []).length, routes.length);
   routes.forEach((name, i) => {

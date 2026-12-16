@@ -1,6 +1,6 @@
 import type { Fit, Look } from "./model";
 type Account = {
-  controls?: {cards?: boolean; editing?: boolean};
+  controls?: {linked?: boolean; chat?: boolean; editing?: boolean};
   display?: {room:number;finish:number};
   switchable?: {id:string,name:string}[];
   profile?: string;
@@ -8,6 +8,7 @@ type Account = {
   collection: import("./sync").RecordState | null;
   saved: boolean;
   current: Fit;
+  fixed?: Fit;
   gender: number;
   version: number;
   style: string;

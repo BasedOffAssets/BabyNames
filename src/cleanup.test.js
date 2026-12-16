@@ -42,13 +42,19 @@ test("Sign-in and collection sync work independently of retired routes and worn 
   const _csrf = html.match(/name="csrf" content="([^"]+)"/)[1];
   for (const route of ["/scanner","/clothing","/results","/collection","/database"])
     assert.equal((await call(route)).status,404,route);
-  for (const route of ["/scanner","/clothing","/monitor","/studio/discover"])
+  for (const route of ["/scanner","/clothing","/monitor","/studio/discover","/studio/editions"])
     assert.equal((await call(route,{_csrf})).status,404,route);
+  assert.equal((await call("/studio/friends",{action:"list"})).status,403);
+  const inbox=await call("/studio/friends",{_csrf,action:"list"});
+  assert.equal(inbox.status,200);
+  assert.equal(inbox.headers.get("cache-control"),"no-store");
+  assert.deepEqual((await inbox.json()).people,[]);
   const data = {stars:["top:61"], folders:{Weekday:["top:61"]}, cards:[]};
   const result = await call("/studio/collection",{_csrf,style:"1-5",revision:0,data:JSON.stringify(data)});
   assert.equal(result.status,200);
   assert.deepEqual((await result.json()).folders, data.folders);
   assert.equal((await call("/backups")).status,200);
   assert.equal((await call("/logout",{_csrf})).status,303);
+  assert.equal((await call("/studio/friends",{_csrf,action:"list"})).status,401);
   assert.equal((await call("/backups")).status,401);
 });

@@ -54,7 +54,7 @@ test("showroom keeps a pinned look and rotates through the remaining archive", (
   }
   assert.equal(seen.size, 8);
 });
-test("portable backups keep binder order and reject incompatible styles and malformed entries", () => {
+test("portable backups ignore retired data and reject incompatible styles and malformed entries", () => {
   const data = {
     style: "1-5",
     version: 1,
@@ -76,14 +76,11 @@ test("portable backups keep binder order and reject incompatible styles and malf
       },
     },
   };
-  assert.equal(validate(data).binder.room.order[0], 759);
-  assert.equal(validate(data).binder.room.bookmark, 6);
-  const {cards,...withoutPortraits}=data;
-  assert.equal(validate(withoutPortraits).binder.room.bookmark,6);
+  assert.equal(validate(data).binder,undefined);
   for (const bad of [
     { version: 0 },
     { style: "2-5" },
-    { binder: {} },
+
     { cards: [{}] },
     { stars: ["invalid"] },
     { p: { ...data.p, designs: { "2026-01-01": {} } } },

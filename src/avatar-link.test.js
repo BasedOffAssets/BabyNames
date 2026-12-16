@@ -92,7 +92,6 @@ test("Encoded options, HTML separators and fragments only yield explicit wearabl
     "glasses:44",
     "necklace:12",
     "belt:13",
-    "earring:35",
     "watch:56",
     "ring:70",
     "bracelet:91",

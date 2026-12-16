@@ -38,13 +38,3 @@ const css =
   read("node_modules/tailwindcss/preflight.css") +
   read("studio/three.css").replace(/^@(import|source).*$/gm, "");
 fs.writeFileSync(dir + "/app.css", esbuild.transformSync(css, {loader:"css",minify:true,target:"es2021"}).code);
-esbuild.buildSync({
-  entryPoints: ["studio/prints-entry.js"],
-  outfile: dir + "/prints.js",
-  globalName: "LockerPrints",
-  format: "iife",
-  bundle: true,
-  platform: "browser",
-  target: "es2021",
-  minify: true,
-});

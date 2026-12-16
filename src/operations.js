@@ -9,14 +9,14 @@ let policy=read(policyFile,{maintenance:false,limits:{}});
 const status=new Map();
 function permissions(id){
  if(id==="main")return {};
- return {...policy.limits[id],maintenance:policy.maintenance};
+ const {editing,chat}=policy.limits[id]||{};return {editing,chat,maintenance:policy.maintenance};
 }
 function change(form,accounts){
  const key=form.get("account"),next={...policy,limits:{...policy.limits}};
  if(key==="site")next.maintenance=form.get("paused")==="yes";
  else {
   if(!/^[a-f0-9]{32}$/.test(key)||!accounts.get(key))return false;
-  next.limits[key]={cards:form.has("cards"),editing:form.has("editing")};
+  next.limits[key]={chat:form.has("chat"),editing:form.has("editing")};
  }
  sec.atomic(policyFile,next);policy=next;return true;
 }
@@ -49,7 +49,7 @@ function dashboard(accounts,esc,credentials,sessions,mainPortrait){
  <section class="centre"><h3><em>01</em>Profiles</h3>
  <p>Select a profile to manage access. Checked controls pause that feature.</p>
  ${rows.map(row=>{const p=permissions(row.id);return `<details><summary><i class="rosterFace" aria-hidden="true">${esc(row.name.slice(0,1).toUpperCase())}${row.token?`<img loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="" src="${row.id==="main"?esc(mainPortrait):"/security/admin/portrait/"+row.id}">`:""}</i><b>@${esc(row.name)}</b><small>${row.id==="main"?"Owner":row.login?"Member":"Linked"}</small></summary>
- <p>${connection(row)}</p>${row.id==="main"?"":form(row.id,check("editing","Pause avatar saves",p.editing)+check("cards","Pause Card Room and binder sync",p.cards))}</details>`}).join("")}</section>
+ <p>${connection(row)}</p>${row.id==="main"?"":form(row.id,check("editing","Pause avatar saves",p.editing)+check("chat","Pause friend requests and chat",p.chat))}</details>`}).join("")}</section>
  <div><section class="centre"><h3><em>02</em>Service health</h3><div class="pulse18"><b>Web online</b><span>${Math.floor(process.uptime()/60)} min uptime · ${Math.round(process.memoryUsage().rss/1048576)} MB</span></div>
  <details><summary>Maintenance · ${policy.maintenance?"On":"Off"}</summary>${form("site",check("paused","Pause member studio access",policy.maintenance)+"<p>Main and account security remain available. Open pages may still show cached content.</p>")}</details></section>
  <section class="centre"><h3><em>03</em>Registrations</h3>

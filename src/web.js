@@ -73,12 +73,12 @@ const gateFonts =
     "200 800",
   );
 const entryCSS=gateFonts+fs.readFileSync(path.join(__dirname, "entry.css"), "utf8");
+const club = fs.readFileSync(path.join(__dirname,"../studio/club.svg"));
 const pass = require("./pass");
 const dial = require("./dial");
 const dialScript = fs.readFileSync(path.join(__dirname,"dial-client.js"),"utf8");
 const dialSource = "'sha256-"+crypto.createHash("sha256").update(dialScript).digest("base64")+"'";
 
-const club = fs.readFileSync(path.join(__dirname,"../studio/club.svg"));
 const loginForm = (message, setup=false, custom=null) => {
   const icon=(path,size=20)=>'<svg aria-hidden="true" viewBox="0 0 24 24" width="'+size+'" height="'+size+'" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>';
   const lock=icon("M7 10V7a5 5 0 0 1 10 0v3M5 10h14v11H5zM12 15v2");
@@ -120,7 +120,7 @@ ${setup?"":dial.enabled()?dial.size()===10?"<small>Legacy combination · Switch 
 <input id="p" placeholder="Enter password" name="password" type="password" autocomplete="current-password" required>
 <button id="reveal" type="button" aria-label="Show password" hidden>${icon("M2 12C6 3 18 3 22 12C18 21 6 21 2 12ZM12 9a3 3 0 1 0 .01 0M4 4L20 20")}</button></div></div>
 ${security.factor()?'<label for="code">Authenticator or recovery code</label><div class="field">'+wheel+'<input name="code" id="code" placeholder="Enter code" required maxlength="32" autocapitalize="none" autocomplete="one-time-code"></div>':""}
-${setup?"":'<label for="start">Open in</label><div class="field destination">'+icon("M8 4h8l5 5v10H3V9zM8 4c0 5 8 5 8 0M8 13h8")+'<select id="start" name="start"><option value="Home">Home</option><option value="Wardrobe">Wardrobe</option><option value="Studio">Face studio</option><option value="Vault">Code index</option><option value="Collection">Card room</option></select>'+icon("m7 9 5 5 5-5")+'</div>'}
+${setup?"":'<label for="start">Open in</label><div class="field destination">'+icon("M8 4h8l5 5v10H3V9zM8 4c0 5 8 5 8 0M8 13h8")+'<select id="start" name="start"><option value="Home">Home</option><option value="Wardrobe">Wardrobe</option><option value="Studio">Face studio</option><option value="Vault">Code index</option><option value="Friends">Friends</option></select>'+icon("m7 9 5 5 5-5")+'</div>'}
 ${setup ? "" : '<label class="remember"><input type="checkbox" name="remember" value="yes">Remember me on this device for 30 days</label>'}
 <button id="unlock" ${setup?"disabled":""}><span>${setup?"Save combination":"Unlock Locker"}</span>${icon("M3 12h17m-7-7 7 7-7 7")}</button>
 <button type="button" id="mode" hidden>${wheel}<span>Try combination dial</span></button>
@@ -206,7 +206,7 @@ function startWeb({ password, port, state, persist, store }) {
       sessions.delete(id);
       return null;
     }
-    value.active = now;
+    if(req.url.split("?")[0]!=="/studio/friends")value.active = now;
     return value;
   }
   const signedIn = (req) => Boolean(session(req));
@@ -271,6 +271,7 @@ function startWeb({ password, port, state, persist, store }) {
   const otpField =
     '<label for="otp">Authenticator or recovery code</label><input id="otp" name="code" autocomplete="one-time-code" autocapitalize="none" maxlength="32" required>';
   const ops=require("./operations");
+  const friends=require("./friends").create(accounts,id=>ops.permissions(id).chat);
   const invitations=require("./invitations");
   const generated=new WeakMap();
   // Require a session explicitly issued for Main as well as the active Main profile.
@@ -310,7 +311,7 @@ function startWeb({ password, port, state, persist, store }) {
     if(!isAdmin(auth))return send(res,403,page('<a href="/security">Main account required</a>'));
     if(req.url.split("?")[0]==="/security/admin"){
       const fields=id=>passwordField.replaceAll("confirm-password","admin-"+id)+(security.factor()?otpField.replaceAll('"otp"','"otp-'+id+'"'):"");
-      return send(res,200,page(profileHeader(req,true)+ops.dashboard(accounts,esc,fields,[...sessions].filter(([,v])=>validSession(v)).length,portraits.get(auth)||"/security/portrait")+notices.office(esc,fields)));
+      return send(res,200,page(profileHeader(req,true)+ops.dashboard(accounts,esc,fields,[...sessions].filter(([,v])=>validSession(v)).length,portraits.get(auth)||"/security/portrait")+friends.reports(esc)+notices.office(esc,fields)));
     }
     const batch=generated.get(auth);
     generated.delete(auth);
@@ -511,6 +512,7 @@ function startWeb({ password, port, state, persist, store }) {
         return send(res,200,securityPage("All setup permissions revoked.",req));
       }
       if(path==="/security/delete"){
+        friends.erase(identity);
         resetSessions(identity);
         const removeCookie=access.forget(req,identity);
         accounts.remove(identity);
@@ -781,7 +783,6 @@ function startWeb({ password, port, state, persist, store }) {
       if(path==="/"||path==="/studio")return send(res,503,page('<h2>Studio maintenance</h2><p>Please try again later.</p><a href="/security">Security Centre</a>'));
       return reply(503,{error:"Studio maintenance. Try again later."});
     }
-    if(limits.cards && ["/studio/editions","/studio/prints.js"].includes(path))return reply(403,{error:"Card Room is paused."});
     if(limits.editing && path==="/studio/apply")return reply(403,{error:"Avatar saves are paused."});
     if(req.method==="GET" && path==="/locker-reader" && !signedIn(req))
       return send(res,401,page('<a href="/signin">Sign in to Locker</a>'));
@@ -825,7 +826,7 @@ function startWeb({ password, port, state, persist, store }) {
       if(profiles.id()!=="main")roster.set(accounts.get(),{until:Date.now()+120000,url:Promise.resolve(preview)});
       const view = studio.studioState(avatar, store, revision);
       view.profile = profiles.id() === "main" ? "" : profiles.id();
-      view.controls=limits;view.display=ops.prefs();
+      view.controls={...limits,linked:profiles.id()!=="main"&&!profiles.independent()};view.display=ops.prefs();
       view.switchable=allowedAccounts().map(({id,name})=>({id,name}));
       view.profileName = accounts.get().name;
       if (profiles.independent() || profiles.id()==="main") access.refresh(req,avatar);
@@ -950,7 +951,7 @@ function startWeb({ password, port, state, persist, store }) {
     }
 
     if (!signedIn(req)) return send(res, 401, loginForm("Please sign in."));
-    const form = await readForm(req, ["/studio/collection","/studio/editions"].includes(path) ? 1600000 : 10000);
+    const form = await readForm(req, path==="/studio/collection" ? 1600000 : 10000);
 
     if (!guard(req, form))
       return send(
@@ -959,7 +960,13 @@ function startWeb({ password, port, state, persist, store }) {
         page('<a href="/">Session changed. Reload Locker.</a>'),
       );
     if(path==="/studio/display")return reply(ops.prefs({room:Number(form.get("room")||NaN),finish:Number(form.get("finish")||NaN)})?200:400,{});
-    if(path==="/studio/editions")return require("./editions-backup").run(form,reply);
+    if(path==="/studio/friends"){
+      const auth=session(req);
+      if(!auth||auth.account!==profiles.id()||!validSession(auth))return reply(401,{error:"Sign in again."});
+      if(ops.permissions(auth.account).maintenance)return reply(503,{error:"Studio maintenance."});
+      if(!["list","read"].includes(form.get("action")))auth.active=Date.now();
+      return friends.run(auth.account,form,reply);
+    }
     if (path === "/studio/collection") {
       const collection = require("./collection");
       const style = form.get("style");
@@ -1185,7 +1192,7 @@ function startWeb({ password, port, state, persist, store }) {
   server.requestTimeout = 30000;
   server.keepAliveTimeout = 5000;
   server.maxRequestsPerSocket = 100;
-  const cleanCases=()=>{try{notices.prune()}catch{console.error("Privacy retention check unavailable")}};
+  const cleanCases=()=>{try{notices.prune();friends.sweep()}catch{console.error("Privacy retention check unavailable")}};
   cleanCases();
   const retention=setInterval(cleanCases,86400000);
   retention.unref();

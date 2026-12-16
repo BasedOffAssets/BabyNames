@@ -1,5 +1,5 @@
 "use strict";
-const destinations = ["Home", "Wardrobe", "Studio", "Vault", "Collection"];
+const destinations = ["Home", "Wardrobe", "Studio", "Vault", "Friends"];
 function destination(value) {
   return destinations.includes(value) && value !== "Home"
     ? "/studio#" + value.toLowerCase()

@@ -1,5 +1,5 @@
 "use strict";
-const rooms = ["Home", "Wardrobe", "Studio", "Discover", "Collection"];
+const rooms = ["Home", "Wardrobe", "Studio", "Discover", "Friends"];
 const covers = [
   ["Solar", "✦", "-12deg", "#ffed34", "#bd8e00", "01"],
   ["Orbit", "☾", "10deg", "#c2acff", "#7152dc", "02"],

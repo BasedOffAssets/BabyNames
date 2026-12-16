@@ -27,6 +27,7 @@ const sha = (s) => crypto.createHash("sha256").update(s).digest();
 const same = (a, b) => crypto.timingSafeEqual(sha(a), sha(b));
 const archive = require("./archive");
 const studio = require("./private-studio");
+const notices=require("./notices");
 const CSS = fs.readFileSync(path.join(__dirname, "services.css"), "utf8");
 
 // Bitmoji's own preview renderer draws an avatar from its item IDs. The token is not part of the address.
@@ -52,7 +53,7 @@ const page = (
 <meta name="theme-color" content="#101011"><style>${gateFonts}${CSS}</style></head><body>
 <header class="top"><div class="top-in"><a href="/studio" class="word">${entryArt}LOCKER</a><span>STUDIO SETTINGS</span></div></header>
 <main${narrow ? ' class="narrow"' : ""}>
-${body}</main><script>${uiScript}</script></body></html>`;
+${body}${notices.links}</main><script>${uiScript}</script></body></html>`;
 class FormTooLarge extends Error {}
 const entryArt = fs.readFileSync(
   path.join(__dirname, "../studio/mark.svg"),
@@ -125,7 +126,7 @@ ${setup ? "" : '<label class="remember"><input type="checkbox" name="remember" v
 <button type="button" id="mode" hidden>${wheel}<span>Try combination dial</span></button>
 ${setup?'<a href="/security">Cancel</a>':""}
 </form></div>
-<footer><span><b>03</b><em></em> MOTOR CLUB</span><time></time></footer>
+<footer>${notices.links}<time></time></footer>
 </main><div class="shutter" aria-hidden="true"><div class="brand">${entryArt}LOCKER</div></div>
 <script>${dialScript}</script></body></html>`;
   if (!custom) return html;
@@ -309,7 +310,7 @@ function startWeb({ password, port, state, persist, store }) {
     if(!isAdmin(auth))return send(res,403,page('<a href="/security">Main account required</a>'));
     if(req.url.split("?")[0]==="/security/admin"){
       const fields=id=>passwordField.replaceAll("confirm-password","admin-"+id)+(security.factor()?otpField.replaceAll('"otp"','"otp-'+id+'"'):"");
-      return send(res,200,page(profileHeader(req,true)+ops.dashboard(accounts,esc,fields,[...sessions].filter(([,v])=>validSession(v)).length,portraits.get(auth)||"/security/portrait")));
+      return send(res,200,page(profileHeader(req,true)+ops.dashboard(accounts,esc,fields,[...sessions].filter(([,v])=>validSession(v)).length,portraits.get(auth)||"/security/portrait")+notices.office(esc,fields)));
     }
     const batch=generated.get(auth);
     generated.delete(auth);
@@ -403,7 +404,7 @@ function startWeb({ password, port, state, persist, store }) {
   async function changeAccess(req, res, path, form) {
     const auth = session(req);
     const identity=owner(profiles.id());
-    const managing=["/security/controls","/security/invitation-create","/security/invitation-revoke"].includes(path);
+    const managing=["/security/privacy","/security/controls","/security/invitation-create","/security/invitation-revoke"].includes(path);
     if(managing && !isAdmin(auth))return send(res,403,securityPage("Main account required.",req));
     if(path==="/security/forget")
       return send(res,303,"",{Location:"/security","Set-Cookie":accessTools.expire("__Host-enrol")});
@@ -480,6 +481,11 @@ function startWeb({ password, port, state, persist, store }) {
       if(session(req)!==auth || (managing && !isAdmin(auth)) || !security.verify((form.get("code")||"").trim()))
         return fail("Could not confirm your identity.");
       auth.attempts=[];
+      if(path==="/security/privacy"){
+        if(!notices.update(form))return fail("Check the public operator details or request reference.");
+        archive.audit("Updated privacy administration");
+        return send(res,303,"",{Location:"/security/admin#office"});
+      }
       if(path==="/security/controls"){
         if(!ops.change(form,accounts))return fail("Unknown account.");
         archive.audit("Updated studio controls");
@@ -605,6 +611,7 @@ function startWeb({ password, port, state, persist, store }) {
         <p>Use Reconnect only for the same account. It keeps that profile’s wardrobe. Disconnect removes its token and keeps its saved looks.</p>
         ${profiles.independent() ? "" : '<label for="nickname">Name for a new account (optional)</label><input id="nickname" name="nickname" maxlength="32" placeholder="e.g. Second account" autocomplete="off">'}
         <label for="t">Bitmoji token</label>
+        <p>The Main administrator can see connected portraits. Read <a href="/privacy">Privacy</a> and the <a href="/terms">Terms</a> before connecting.</p>
         <input id="t" name="token" type="password" placeholder="Leave blank to disconnect" autocomplete="off" maxlength="6000">
         ${passwordField}${otpField}
         <button class="primary">Confirm connection</button>
@@ -762,6 +769,8 @@ function startWeb({ password, port, state, persist, store }) {
         "Content-Type": "application/json",
         "Referrer-Policy": "no-referrer",
       });
+    if(req.method==="GET"&&["/privacy","/cookies","/terms","/contact"].includes(path))
+      return send(res,200,page(notices.notice(path,esc)));
     const limits=ops.permissions(profiles.id());
     if(limits.maintenance && signedIn(req) && (path==="/"||path==="/studio"||path.startsWith("/studio/"))){
       if(path==="/"||path==="/studio")return send(res,503,page('<h2>Studio maintenance</h2><p>Please try again later.</p><a href="/security">Security Centre</a>'));
@@ -851,6 +860,13 @@ function startWeb({ password, port, state, persist, store }) {
         )
       )
         return send(res, 415, "Unsupported form");
+    }
+    if(req.method==="POST"&&path==="/contact"){
+      const form=await readForm(req,22000);
+      if(vault.limited("privacy-inbox",40))return send(res,429,page('<p>Too many requests. Please try again in ten minutes.</p>'+notices.notice(path,esc)));
+      const ref=notices.submit(form);
+      if(!ref)return send(res,ref===false?503:400,page('<p role="alert">'+(ref===false?"Inbox full. Use the published contact address.":"Check the email, topic and message.")+'</p>'+notices.notice(path,esc)));
+      return send(res,200,page(`<h2>Request received</h2><p>Locker received your message on ${new Date().toISOString().slice(0,10)}. Keep this reference for follow-up.</p><code>${ref}</code><p>The Main administrator will review it and can reply by email. Check your spam folder. No email has been sent automatically.</p>`));
     }
     if (["GET","POST"].includes(req.method) && (path === "/signin" || path === "/recover" || path === "/join" || path.startsWith("/join/")))
       return access(req,res,path);
@@ -1164,6 +1180,11 @@ function startWeb({ password, port, state, persist, store }) {
   server.requestTimeout = 30000;
   server.keepAliveTimeout = 5000;
   server.maxRequestsPerSocket = 100;
+  const cleanCases=()=>{try{notices.prune()}catch{console.error("Privacy retention check unavailable")}};
+  cleanCases();
+  const retention=setInterval(cleanCases,86400000);
+  retention.unref();
+  server.once("close",()=>clearInterval(retention));
   archive.schedule(server, () => accounts.all().slice(1).map(row => row.id));
   server.listen(port, () => console.log(`Website listening on port ${port}`));
   return server;

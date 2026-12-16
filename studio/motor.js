@@ -13,9 +13,10 @@ const fold=(side,angle)=>"perspective(1450px) rotateY("+(-side*angle)+"deg) skew
 export function lift(book,step,progress){
  const leaf=book.querySelector(step<0?".leaves":".leaves:last-child");
  if(!leaf)return;
+ leaf.getAnimations().filter(a=>a.id==="return20").forEach(a=>a.cancel());
  hinge(leaf,step);
  leaf.style.transform=fold(step,progress*78);
- leaf.style.filter="brightness("+(1-progress*.34)+")";
+
  leaf.classList.add("lift17");
  return leaf;
 }
@@ -24,39 +25,40 @@ export function settle(leaf){
  const from=leaf.style.transform;
  leaf.style.transform=leaf.style.filter="";
  leaf.classList.remove("lift17");
- move(leaf,[{transform:from},{transform:"none"}],260);
+ const bounce=move(leaf,[{transform:from},{transform:"none"}],190);if(bounce)bounce.id="return20";
 }
-export function leafTurn(root,step,old){
+export function leafTurn(root,step,old,progress=0){
  const book=root?.querySelector(".binding");
- if(!book)return;
+ if(!book)return Promise.resolve();
  const wide=book.classList.contains("facing");
  const fresh=book.querySelector(wide&&step<0?".leaves:last-child":".leaves");
- if(!fresh)return;
- const duration=old?350:0;
+ if(!fresh||!book.animate||matchMedia("(prefers-reduced-motion: reduce)").matches){
+   old?.remove();return Promise.resolve();
+ }
+ const side=wide?-step:step;
+ const duration=old?Math.round(245-145*progress):0;
+ const pending=[];
  if(old){
    const target=book.querySelector(step>0?".leaves:last-child":".leaves");
    const {offsetLeft:left,offsetTop:top,offsetWidth:width,offsetHeight:height}=target;
    hinge(old,step);
    old.inert=true;
    old.classList.add("lift17","depart17");
-   Object.assign(old.style,{position:"absolute",left:left+"px",top:top+"px",width:width+"px",height:height+"px",zIndex:1,pointerEvents:"none"});
+   Object.assign(old.style,{position:"absolute",left:left+"px",top:top+"px",width:width+"px",height:height+"px",zIndex:3,pointerEvents:"none"});
    book.append(old);
-   const exit=move(old,[{transform:old.style.transform||fold(step,0),filter:old.style.filter||"brightness(1)"},{transform:fold(step,90),filter:"brightness(.48)"}],duration,"cubic-bezier(.35,.03,.72,.53)");
-   if(exit){const cleanup=()=>old.remove();exit.onfinish=exit.oncancel=cleanup;setTimeout(cleanup,duration+120)}else old.remove();
+   const exit=move(old,[{transform:fold(step,progress*78)},{transform:fold(step,90)}],duration,"cubic-bezier(.32,.05,.73,.52)");
+   exit.effect.updateTiming({fill:"forwards"});
+   pending.push(exit.finished.catch(()=>{}).then(()=>old.remove()));
  }
- const side=wide?-step:step;
  hinge(fresh,side);
- const enter=move(fresh,[
-  {transform:fold(side,wide||!old?89:12),filter:"brightness(.54)"},
-  {transform:fold(side,16),filter:"brightness(1.12)",offset:.54},
-  {transform:fold(side,-1.6),filter:"brightness(.98)",offset:.86},
-  {transform:fold(side,0),filter:"brightness(1)"}
- ],460,"cubic-bezier(.14,.6,.28,1)");
- if(enter){
-   enter.effect.updateTiming({delay:wide?duration:0,fill:"backwards"});
-   fresh.classList.add("land17");
-   enter.onfinish=()=>fresh.classList.remove("land17");
- }
+ fresh.classList.add("land17");
+ const enter=fresh.animate([
+  {transform:fold(side,wide||!old?90:7)},
+  {transform:fold(side,-1),offset:.85},
+  {transform:fold(side,0)}
+ ],{duration:wide?310:335,delay:wide?duration:0,fill:"backwards",easing:"cubic-bezier(.18,.68,.29,1)"});
+ pending.push(enter.finished.catch(()=>{}).then(()=>fresh.classList.remove("land17")));
+ return Promise.all(pending);
 }
 export function spotlight(ui,rank){
  if(rank<2)return;
@@ -146,4 +148,49 @@ export const motorCSS=`
 .burst17 i:nth-child(even){background:white;width:4%}
 .rare17.prism17 i:nth-child(3n){background:#82ffed}
 @media(prefers-reduced-motion:reduce){.stage.rare17 .object:after{animation-iteration-count:1}}
+/* Motor Club collection */
+.room:is(.awards8,.stacks8){--acid:#ffeb1a;color:#f6f6f3;max-width:1220px;margin-inline:auto}
+.room:is(.awards8,.stacks8) .roomHeading{padding:18px 0 22px;border-bottom:1px solid #ffffff24}
+.room:is(.awards8,.stacks8) .roomHeading h1{color:#faf9f4;font:400 clamp(40px,7cqw,74px)/1.1 Anton,Impact,sans-serif;text-transform:uppercase;letter-spacing:-.02em;margin:10px 0}
+.room:is(.awards8,.stacks8) .roomHeading small{color:#ffeb1a;letter-spacing:.14em}
+.room:is(.awards8,.stacks8) .roomHeading p{color:#c5c7c5}
+.room:is(.awards8,.stacks8) :is(.index8,.roomTools){flex-wrap:wrap;gap:7px;background:none;border:none;padding:0}
+.room:is(.awards8,.stacks8) :is(.index8,.roomTools) button{padding:10px 15px;border-radius:30px;background:#252628;color:#fafafa;border:1px solid #ffffff20;min-height:44px}
+.room:is(.awards8,.stacks8) :is(.index8,.roomTools) button:is([aria-pressed=true],.primary){background:#ffeb1a;color:#131414}
+.room.awards8 .medals8 article,.room.stacks8 .shelves8 details.vol8{min-width:0;border:1px solid #ffffff21;border-radius:20px;background:linear-gradient(118deg,#27292a,#191a1b 80%);box-shadow:0 8px 20px #0002;overflow:hidden}
+.room.awards8 .medals8 article{--acid:#aaafac;min-height:168px;padding:20px 20px 18px 112px}
+.room.awards8 .medals8 article.won{--acid:#ffeb1a;border-color:#ffeb1a80;background:linear-gradient(114deg,#373728,#1e201f 60%)}
+.room.awards8 .medals8 article:after{content:"";position:absolute;top:0;right:18px;width:38px;height:8px;transform:skewX(-32deg);background:repeating-linear-gradient(90deg,var(--acid) 0 8px,transparent 8px 13px);opacity:.7}
+.room.awards8 .medals8 article .medal8{width:74px;filter:none;opacity:1;rotate:-7deg;clip-path:polygon(50% 0,99% 16%,93% 72%,50% 100%,7% 72%,1% 16%);border-radius:0;color:#dee1de;background:linear-gradient(140deg,#d6d9d9,#414648 40%,#8c9292 63%,#373a3b);box-shadow:none}
+.room.awards8 .medals8 article.won .medal8{background:linear-gradient(130deg,#fffce2,#ffec25 42%,#ad8113 64%,#fffabb);color:#ffeb1a}
+.room.awards8 .medals8 .medal8 svg{clip-path:inherit;border:none;border-radius:0;width:90%;height:90%;padding:20%;background:linear-gradient(135deg,#3b3d3d,#111213);box-shadow:none;filter:none}
+.room.awards8 .medals8 article small,.room.awards8 .medals8 article b{color:var(--acid);font:700 11px/1.4 monospace;letter-spacing:.04em}
+.room.awards8 .medals8 article h2,.room.stacks8 .vol8 summary h2{color:#fff;font:800 clamp(20px,3cqw,27px)/1.18 "Manrope Variable",system-ui;letter-spacing:-.045em;margin:6px 0}
+.room.awards8 .medals8 article p,.room.stacks8 .vol8 summary p{color:#c4c6c5;font-size:13px}
+.room:is(.awards8,.stacks8) progress{display:block;margin:12px 0 8px;width:100%;height:5px;accent-color:#ffeb1a;border:0;border-radius:9px;overflow:hidden;background:#454748}
+.room:is(.awards8,.stacks8) progress::-webkit-progress-bar{background:#454748}
+.room:is(.awards8,.stacks8) progress::-webkit-progress-value{background:#ffeb1a}
+.room.stacks8 .shelves8 details.vol8[open]{border-color:#ffeb1a80}
+.room.stacks8 .vol8 summary{grid-template-columns:24% minmax(0,1fr) 24px;gap:6%;padding:22px 5%}
+.room.stacks8 .vol8 summary small{color:#ffeb1a}
+.room.stacks8 .vol8 summary i{color:#ffeb1a;font:24px monospace}
+.room.stacks8 .vol8 .jewel8{border-radius:10px;rotate:-5deg;border:1px solid #ffffff63;box-shadow:4px 3px #303232,5px 4px #858888,9px 7px #282929,10px 8px #777,0 12px 20px #0008}
+.room.stacks8 .jewel8 b{background:#111d;color:white;border-radius:4px;padding:3px}
+.room.stacks8 .issues8 button{background:#111213;color:white;border-radius:10px;padding:12px;min-height:52px}
+.room.stacks8 .issues8 button span{color:#ffeb1a}
+.room.stacks8 .vol8[hidden]{display:none}
+.room .binding[aria-busy=true] .leaves{pointer-events:none;will-change:transform}
+.room .binding .rings{z-index:5}
+@container(max-width:480px){.room.awards8 .medals8 article{padding:18px 14px 16px 84px}.room.awards8 .medals8 article .medal8{width:56px;left:14px}.room.stacks8 .vol8 summary{gap:5%;padding:18px 12px}.room.stacks8 .issues8 button{grid-template-columns:1fr}.room.stacks8 .issues8 span{grid-area:auto}.room.stacks8 .vol8 summary small{font-size:10px}}
+
+.room.stacks8 .vol8 .jewel8{container-type:inline-size;background:linear-gradient(118deg,transparent 42%,#fff3 53%,transparent 62%),linear-gradient(120deg,#161817 35%,var(--acid) 35% 38%,#181918 38% 42%,var(--acid) 42% 72%,var(--deep) 72%)}
+.room.stacks8 .jewel8 strong{position:absolute;inset:0 0 12%;display:grid;place-items:center;font:400 72cqw/1 Anton,sans-serif;color:#fff;transform:skewX(-9deg);text-shadow:2px 3px #101112;-webkit-text-stroke:1px #131415}
+.room.stacks8 .jewel8 b{font-size:clamp(9px,14cqw,14px);letter-spacing:.17em;background:#111}
+@container(max-width:520px){
+ .room.awards8 .roomTools,.room.stacks8 .index8{display:grid;width:100%;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .room.stacks8 .index8{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .room.stacks8 .index8 .primary{grid-column:1/-1;width:100%}
+ .room.stacks8 .index8 button,.room.awards8 .roomTools button{font-size:12px;line-height:1.25;padding:8px 4px;white-space:normal}
+ .room.awards8 .roomTools button:disabled{opacity:1;background:#212122;color:#b6b7bc}
+}
 `;

@@ -2,7 +2,7 @@ import {lift,settle,move,leafTurn} from "./motor";
 import {atelierCSS} from "./atelier";
 import {museumCSS} from "./museum";
 import {reverseFace,jacket,folioCSS} from "./folio";
-import {plate} from "./lustre";
+import {plate,expose} from "./lustre";
 import { lab } from "./lab";
 import { sets, groups, groupOf, slot, layers, serial, formats, emblem } from "./series";
 import { roomCSS } from "./room-design";
@@ -32,7 +32,7 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
  const unlocked=n=>opened.has(Math.floor(n/10));
  let cover="front",onlyOwned=false;
  let page=0,selected=null,arrange=false,favOnly=false,filter=-1,inspect=0,origin="shelf",yaw=0,zoom=1,angle=0;
- let outgoing,turn=0,cleanup,hideClick=false,themeTab="cover";
+ let turning=false,queued=0,turn=0,cleanup,hideClick=false,themeTab="cover";
  const owned=()=>defaultOrder.filter(unlocked);
  const get=(k)=>Number.isInteger(data[k])&&data[k]>=0&&data[k]<=3?data[k]:0;
  const studio=lab({merge(other,empty){
@@ -81,12 +81,12 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
  function series(){
    const next=sets.findIndex((_,i)=>!opened.has(i));
    return '<main class="room stacks8">'+hero("Edition archive　/　"+groups.length+" volumes","Series library",opened.size*10+' of '+total+' prints collected')+
-   '<div class="index8">'+(next<0?'All series complete':action("pack:"+next,"Continue with "+sets[next][0]+" ↗","class=primary"))+
+   '<div class="index8">'+(next<0?'All series complete':action("pack:"+next,"Continue with "+sets[next][0]+" →","class=primary"))+
    '<button data-scope="all" aria-pressed="true">All</button><button data-scope="active">In progress</button><button data-scope="new">Unopened</button><button data-scope="done">Complete</button></div>'+
    '<div class="shelves8">'+groups.map(([name,code,count,a,b,tag,start],g)=>{
      const done=progress(g),state=done===count?"done":done?"active":"new";
-     return '<details class="vol8" data-state="'+state+'" style="--acid:'+a+';--deep:'+b+'"><summary><div class="jewel8"><canvas data-view="'+(start*10)+'" width="330" height="475"></canvas>'+emblem(start)+'<b>'+code+'</b></div><div><small>VOL. '+String(g+1).padStart(2,"0")+'　 /　'+count+' PACKS</small><h2>'+name+'</h2><p>'+tag+'</p><progress max="'+count+'" value="'+done+'"></progress><small>'+done*10+' / '+count*10+' prints</small></div><i aria-hidden="true">＋</i></summary><div class="issues8">'+sets.slice(start,start+count).map(([title,caption,ink],j)=>
-      action("pack:"+(start+j),'<b>'+title+'</b><small>'+caption+'</small><span>'+(opened.has(start+j)?"✓ Collected":"View ↗")+'</span>','style="--issue:'+ink+'" aria-label="View '+name+' '+title+'"')).join("")+'</div></details>';
+     return '<details class="vol8" data-state="'+state+'" style="--acid:'+a+';--deep:'+b+'"><summary><div class="jewel8"><strong aria-hidden="true">'+String(g+1).padStart(2,"0")+'</strong><b>'+code+'</b></div><div><small>VOL. '+String(g+1).padStart(2,"0")+'　 /　'+count+' PACKS</small><h2>'+name+'</h2><p>'+tag+'</p><progress max="'+count+'" value="'+done+'"></progress><small>'+done*10+' / '+count*10+' prints</small></div><i aria-hidden="true">+</i></summary><div class="issues8">'+sets.slice(start,start+count).map(([title,caption,ink],j)=>
+      action("pack:"+(start+j),'<b>'+title+'</b><small>'+caption+'</small><span>'+(opened.has(start+j)?"✓ Collected":"View →")+'</span>','style="--issue:'+ink+'" aria-label="View '+name+' '+title+'"')).join("")+'</div></details>';
     }).join("")+'</div><p class="no8" hidden>No series in this view yet.</p></main>';
  }
  function cardName(n){
@@ -148,6 +148,19 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
     '<div class="roomTools">'+action("wear","Try on",'class="primary" '+(enabled?"":"disabled"))+action("export","PNG ↓")+'</div>'+
     '<p class="micro" role="status">'+(!enabled?"Layer locked or unavailable for this avatar.":"Drag to spin · Pinch or zoom to inspect")+'</p></div></div></main>';
  }
+ function awardMark(i){
+   const marks=[
+    "M5 6h14v14H5zM8 3h13v14M8 10h8M8 14h5",
+    "M12 21 3 12C-2 5 7 0 12 7C17 0 26 5 21 12Z",
+    "M2 6h5v12H2zM9 3h6v18H9zM17 6h5v12h-5z",
+    "M9 3q3 6 6 0l7 4-3 5-2-1v10H7V11l-2 1-3-5z",
+    "M3 4h18v5H3zM5 9v12h14V9M10 13h4",
+    "M3 14Q4 4 12 4t9 10H3l7 5h11l-4-5M12 4v10",
+    "M7 4h10v6q0 6-5 6t-5-6zM7 6H3q0 7 5 7M17 6h4q0 7-5 7M12 16v4M8 21h8",
+    "M3 7l5 5 4-8 4 8 5-5-2 11H5zM6 21h12"
+   ];
+   return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.65"><path d="'+marks[i]+'"/></svg>';
+ }
  function awards(){
    const achievementsNow=achievements();
    const choices={cover:covers,sleeve:skins};
@@ -156,7 +169,7 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
    return '<main class="room awards8">'+hero("Personal collection","Awards",achievementsNow.filter((_,i)=>has(i)).length+' of 8 earned · Saved on this device')+
     '<div class="roomTools">'+Object.keys(choices).map(k=>action("theme:"+k,k==="cover"?"Covers":"Sleeves",'aria-pressed="'+(themeTab===k)+'"')).join("")+'</div>'+
     '<div class="roomTools">'+choices[themeTab].map((name,i)=>action("pick:"+i,name+(has(needed[themeTab][i])?"":" · Locked"),'aria-pressed="'+(get(themeTab)===i)+'" '+(has(needed[themeTab][i])?"":"disabled"))).join("")+'</div>'+
-    '<div class="badges medals8">'+achievementsNow.map(([name,n,max,reward,desc],i)=>'<article class="'+(n>=max?"won":"")+'" style="--prize:'+groups[i][3]+'"><div class="medal8" aria-hidden="true">'+emblem(groups[i][6])+'</div><small>'+(n>=max?"✓ Earned":n+" / "+max)+'</small><h2>'+name+'</h2><p>'+desc+'</p><progress max="'+max+'" value="'+n+'"></progress><b>'+reward+'</b></article>').join("")+'</div></main>';
+    '<div class="badges medals8">'+achievementsNow.map(([name,n,max,reward,desc],i)=>'<article class="'+(n>=max?"won":"")+'" style="--prize:'+groups[i][3]+'"><div class="medal8" aria-hidden="true">'+awardMark(i)+'</div><small>'+(n>=max?"✓ Earned":n+" / "+max)+'</small><h2>'+name+'</h2><p>'+desc+'</p><progress max="'+max+'" value="'+n+'"></progress><b>'+reward+'</b></article>').join("")+'</div></main>';
  }
  function pane(name,set){
    if(name==="lab")return studio.pane();
@@ -172,7 +185,7 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
    return "";
  }
  let color=-1;
- function dispose(){cleanup?.();cleanup=null}
+ function dispose(){turning=false;queued=0;cleanup?.();cleanup=null}
  function go(view){turn=0;selected=null;changePage(view)}
  function unseal(where){
    const board=ui.querySelector(".bookCase");
@@ -190,8 +203,7 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
    }else open();
  }
  function flipPage(step,progress=0){
-   if(ui.querySelector(".binding .depart17"))return;
-   const currentRoom=ui.querySelector(".bindPage"),scroll=currentRoom?.scrollTop,dialogScroll=ui.host?.closest("dialog")?.scrollTop;
+   if(turning){queued=step;return}
    if(cover){
      if((cover==="front")!==(step>0)){cover=step>0?"front":"back";render();return}
      return unseal(cover==="front"?"read":"end");
@@ -200,11 +212,28 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
      cover=step<0?"front":"back";render();return;
    }
    const book=ui.querySelector(".binding");
-   outgoing=book?lift(book,step,progress):null;
-   page+=step;turn=step;render();turn=0;
-   const nextRoom=ui.querySelector(".bindPage");
-   if(nextRoom&&scroll)nextRoom.scrollTop=scroll;
-   if(dialogScroll)ui.host.closest("dialog").scrollTop=dialogScroll;
+   if(!book){page+=step;render();return}
+   const root=book.closest(".bindPage");
+   const old=lift(book,step,progress);
+   page+=step;
+   const template=document.createElement("template");
+   template.innerHTML=binder();
+   const next=template.content;
+   const sheets=next.querySelector(".binding");
+   expose(sheets);
+   book.replaceChildren(...sheets.children);
+   root.querySelector('[data-book="page"]').value=String(page);
+   const mark=root.querySelector('[data-room="mark"]');
+   if(mark)mark.textContent=next.querySelector('[data-room="mark"]').textContent;
+   turning=true;
+   book.setAttribute("aria-busy","true");
+   leafTurn(root,step,old,progress).finally(()=>{
+     if(!book.isConnected)return;
+     book.removeAttribute("aria-busy");
+     turning=false;
+     const pending=queued;queued=0;
+     if(pending)flipPage(pending);
+   });
  }
  function swap(a,b){
    if(a===b){selected=null;render();return}
@@ -236,7 +265,7 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
    if(root)root.dataset.finish=document.documentElement.dataset.finish||"original";
    if(name==="binder"){
      const binding=root?.querySelector(".binding");
-     if(binding&&turn){leafTurn(root,turn,outgoing);outgoing=null}
+     if(binding&&turn)leafTurn(root,turn,null);
      if(!binding)move(root?.querySelector(".bookCase"),[{transform:"perspective(1100px) rotateY(56deg) scale(.91)",opacity:.25},{transform:"none",opacity:1}],530);
      if(binding)binding.onpointermove=e=>{
        const r=binding.getBoundingClientRect();
@@ -288,7 +317,7 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
    let start,drag;
    surface.onpointerdown=e=>{
      if(!e.isPrimary)return;
-     if(surface.querySelector(".depart17"))return;
+     if(turning||e.button!==0)return;
      const el=e.target.closest("[data-pos]");
      start={x:e.clientX,y:e.clientY,el};
      if(el&&arrange)el.setPointerCapture(e.pointerId);
@@ -311,6 +340,8 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
      drag=start.el;drag.style.zIndex="10";drag.style.transform="translate("+dx+"px,"+dy+"px) scale(1.07)";
    };
    surface.onpointercancel=()=>{settle(start?.leaf);if(drag){drag.style.transform="";drag.style.zIndex=""}start=drag=null};
+   surface.onlostpointercapture=()=>{if(start)surface.onpointercancel()};
+   surface.ondragstart=e=>e.preventDefault();
    surface.onpointerup=e=>{
      if(!start)return;
      const dx=e.clientX-start.x,dy=e.clientY-start.y;
@@ -336,7 +367,7 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
    if(!b.dataset.room)return false;
    const {page:name,set}=readState();
    const [act,arg]=b.dataset.room.split(":"),v=Number(arg);
-   if(hideClick){hideClick=false;return true}
+   if(hideClick&&b.closest(".binding,.bookCase")){hideClick=false;return true}
    if(["read","end","resume"].includes(act)){unseal(act);return true}
    if(["turnCover","front","backCover"].includes(act)){
      cover=act==="front"||act==="turnCover"&&cover==="back"?"front":"back";render();return true;

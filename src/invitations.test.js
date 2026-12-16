@@ -75,6 +75,21 @@ test("Parallel completion only spends one invitation and a revoked pending grant
   const dashboard=await main("/security/admin");
   assert.equal(dashboard.status,200);
   assert.match(dashboard.html,/Service health/);
+  const visitor=client();
+  for(const route of ["/privacy","/cookies","/terms","/contact"]){
+    assert.equal((await visitor(route)).status,200);
+  }
+  const ticket=await visitor("/contact",{email:"visitor@example.org",kind:"Privacy complaint",message:"Test <contact>"});
+  assert.equal(ticket.status,200);
+  const reference=ticket.html.match(/<code>([0-9a-f]+)<\/code>/)[1];
+  assert.ok(!(await visitor("/privacy")).html.includes("visitor@example.org"));
+  assert.ok(!fs.readFileSync(path.join(dir,"privacy-office.json"),"utf8").includes("visitor@example.org"));
+  assert.match((await main("/security/admin")).html,/Test &lt;contact&gt;/);
+  assert.equal((await main("/security/privacy",{ticket:reference,password})).status,403);
+  assert.equal((await main("/security/privacy",{ticket:reference,password,_csrf:csrf})).status,303);
+  assert.match((await main("/security/admin")).html,/Closed · Privacy complaint/);
+  assert.equal((await main("/security/privacy",{owner:"Test studio",email:"sample@example.org",password,_csrf:csrf})).status,303);
+  assert.match((await visitor("/privacy")).html,/sample@example.org/);
   assert.equal((await main("/security/controls",{password,account:"site",paused:"yes"})).status,403);
   assert.equal((await main("/security/controls",{_csrf:csrf,account:"site",paused:"yes"})).status,403);
   assert.equal(require("./operations").permissions("member").maintenance,false);

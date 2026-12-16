@@ -89,7 +89,7 @@ function create({vault, resetSessions, accounts, render, send, issue, readForm, 
       '<p>Enter your invitation to create a Locker account. A use counts only when you finish setup.</p>'+
       field("Setup code","invite","password")+button("Continue"),error,status);
     return view(res,"/join/token","Connect Bitmoji",
-      '<p>Step 1 of 2 · Use only your own Bitmoji token. It grants access to read and change your avatar. Never share it in messages. Locker verifies your avatar and stores the token encrypted when you finish.</p>'+
+      '<p>Step 1 of 2 · Use only your own Bitmoji token. It grants access to read and change your avatar. Never share it in messages. Locker verifies your avatar and stores the token encrypted when you finish. Main can see your name and portrait. Read <a href="/privacy">Privacy</a> and <a href="/terms">Terms</a> first.</p>'+
       field("Bitmoji token","token","password","off",'required maxlength="6000"')+button("Verify my avatar"),error,status);
   }
   function destination(req) {
@@ -179,7 +179,7 @@ function create({vault, resetSessions, accounts, render, send, issue, readForm, 
       '<small>Keep this name for signing in on other devices. It’s separate from your Snapchat username.</small>'+
       field("New Locker password · 15+ characters","password","password","new-password",'required minlength="15" maxlength="256"')+
       field("Repeat password","repeat","password","new-password",'required maxlength="256"')+
-      shortcutField(false)+remember+button("Create account"),error,status);
+      shortcutField(false)+remember+'<p>By creating an account you agree to the <a href="/terms">Terms</a>. Read our <a href="/privacy">Privacy notice</a>.</p>'+button("Create account"),error,status);
   }
   async function handle(req,res,path) {
     if(path==="/recover")return recover(req,res);

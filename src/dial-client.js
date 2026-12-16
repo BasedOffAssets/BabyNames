@@ -634,12 +634,8 @@ reveal.onclick = () => {
     poster.querySelector(".edition b").textContent = "№ 0" + (n + 1);
   }
   dial.hidden = false;
-  try {
-    const n = Number(localStorage.getItem("locker.poster"));
-    if (Number.isInteger(n) && n >= 0 && n < titles.length) choose(n);
-  } catch {}
   dial.onclick = () => {
     choose((i + 1) % titles.length);
-    try {localStorage.setItem("locker.poster",String(i))} catch {}
+
   };
 })();

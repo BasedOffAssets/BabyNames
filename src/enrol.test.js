@@ -73,6 +73,7 @@ test("private setup, direct login, optional personal MFA and isolation from Main
   await a("/security/admin",null,403);
   await a("/security/invitations",null,403);
   await a("/security/controls",{account:"site",paused:"yes",password},403);
+  await a("/security/privacy",{owner:"Member",email:"member@example.org",password},403);
   assert.equal(require("./operations").permissions("member").maintenance,false);
   const studio=await a("/studio");
   const id=studio.match(/"profile":"([a-f0-9]+)"/)[1];

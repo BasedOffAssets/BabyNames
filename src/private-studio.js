@@ -109,7 +109,6 @@ function studioState(avatar, store, revision) {
   return {
     style,
     collection: load("Collection sync", () => require("./collection").get(style), null),
-    selfie: require("./bitmoji").profileSelfie(avatar),
     gender: avatar.gender,
     version: avatar.style,
     current,

@@ -22,35 +22,17 @@ function apiError(message, status) {
   return e;
 }
 
-
-// Only read explicit selfie fields on the active avatar and its parent.
-// Keep the profile response out of save payloads and wardrobe snapshots.
-const profiles = new WeakMap();
-function profileSelfie(avatar) { return profiles.get(avatar) || null; }
-function readSelfie(node) {
-  if (!node || typeof node !== 'object') return null;
-  const s = node.current_selfie ?? node.currentSelfie ?? node.selfie;
-  const id = node.current_selfie_id ?? node.currentSelfieId ?? node.selfie_id ?? node.selfieId ?? s?.id ?? s;
-  const url = node.selfie_url ?? node.selfieUrl ?? s?.url ?? s;
-  const result = {};
-  if (['string','number'].includes(typeof id) && /^[1-9]\d{0,14}$/.test(String(id))) result.id = String(id);
-  if (typeof url === 'string' && /^https:\/\/preview\.bitmoji\.com\/[a-zA-Z0-9_./-]{1,512}$/.test(url) && !url.includes('..')) result.url = url;
-  return result.id || result.url ? result : null;
-}
-
 // Find {gender, style, option_ids} anywhere in the GET /avatar response.
-function findAvatar(node, parent = {}, capture) {
+function findAvatar(node, parent = {}) {
   if (!node || typeof node !== 'object') return null;
   if (node.option_ids && typeof node.option_ids === 'object') {
-    capture?.(readSelfie(node) || readSelfie(node.option_ids) || parent.selfie);
     return { gender: node.gender ?? parent.gender, style: node.style ?? parent.style, option_ids: node.option_ids };
   }
   if (typeof (node.hat ?? node.bottom ?? node.top) === 'number') {
-    capture?.(readSelfie(node) || parent.selfie);
     return { gender: parent.gender, style: parent.style, option_ids: node };
   }
   for (const v of Object.values(node)) {
-    const found = findAvatar(v, { gender: node.gender ?? parent.gender, style: node.style ?? parent.style, selfie: readSelfie(node) ?? parent.selfie }, capture);
+    const found = findAvatar(v, { gender: node.gender ?? parent.gender, style: node.style ?? parent.style });
     if (found) return found;
   }
   return null;
@@ -62,12 +44,9 @@ async function fetchAvatar(token) {
   if (!res.ok) throw apiError(`Bitmoji returned ${res.status} when reading your avatar.`, res.status);
   let json;
   try { json = await res.json(); } catch { throw new Error('Bitmoji sent back something that is not JSON.'); }
-  let selfie;
-  const found = findAvatar(json, {}, value => { selfie = value; });
+  const found = findAvatar(json);
   if (!found) throw new Error(`Could not find your item IDs in Bitmoji's reply.`);
-  const avatar = { gender: Number(found.gender ?? 1), style: Number(found.style ?? 5), mode: 'edit', option_ids: { ...found.option_ids } };
-  if (selfie) profiles.set(avatar, selfie);
-  return avatar;
+  return { gender: Number(found.gender ?? 1), style: Number(found.style ?? 5), mode: 'edit', option_ids: { ...found.option_ids } };
 }
 
 async function saveAvatar(payload, token) {
@@ -81,4 +60,4 @@ async function saveAvatar(payload, token) {
   try { return JSON.parse(text); } catch { return {}; }
 }
 
-module.exports = { findAvatar, fetchAvatar, saveAvatar, profileSelfie };
+module.exports = { findAvatar, fetchAvatar, saveAvatar };

@@ -279,26 +279,6 @@ function Icon({ name, children, ...props }: any) {
     </button>
   );
 }
-// Profile data is read-only. Never add selfie IDs to a wardrobe save.
-function SelfieTest(){
-  const [id,setId]=useState("35648012");
-  const [failed,fail]=useState(false);
-  const selfie=live.selfie;
-  const valid=/^[1-9]\d{0,14}$/.test(id);
-  return <details style={{padding:16,border:"1px solid currentColor",borderRadius:16,minWidth:0}}>
-    <summary style={{cursor:"pointer",fontWeight:800}}>Selfie ID test · Read only</summary>
-    <h3 style={{marginTop:16}}>Connected avatar</h3>
-    {selfie?.url && !failed && <img src={selfie.url} alt="Selfie returned with the avatar" referrerPolicy="no-referrer" onError={()=>fail(true)} style={{width:180,maxWidth:"100%",height:"auto",borderRadius:16}}/>}
-    {failed && <p>The selfie image could not load.</p>}
-    <p>{selfie?.id ? "Reported selfie ID · "+selfie.id : "Locker received no identifiable selfie ID. You can still have a selfie equipped on Snapchat."}</p>
-    <label style={{display:"grid",gap:6,marginBlock:14}}>ID to compare
-      <input inputMode="numeric" maxLength={15} value={id} style={{minWidth:0,width:"100%"}} onChange={e=>setId(e.target.value.trim())}/>
-    </label>
-    <p role="status">{!valid?"Enter a positive numeric ID.":!selfie?.id?"Cannot verify "+id+" with this connection.":selfie.id===id?"Matches the reported selfie ID.":"Different from the reported ID. This does not establish whether the other ID is valid."}</p>
-    <p>To check a change, select a selfie in Snapchat and reload Locker. This test never updates your profile.</p>
-  </details>
-}
-
 function Art({
   v,
   k = "",
@@ -1339,7 +1319,6 @@ tool === "Grading"
             </button>
           </form>
         </div>
-        <SelfieTest />
         <div className="line wrap vaultSearch">
           {query}
           <Switcher

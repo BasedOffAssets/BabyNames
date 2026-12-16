@@ -558,3 +558,20 @@ footer:has(.policyLinks){min-height:48px;flex-wrap:wrap;gap:6px;height:auto;lett
 .joinForm .useKey10{display:block;width:100%;border:1px solid #ffffff30;border-radius:44px;background:#232326;color:#fff;font:700 15px Manrope,sans-serif;padding:15px;margin:10px 0}
 .joinForm .useKey10[hidden]{display:none}
 .joinForm .useKey10:hover{border-color:#ffeb24}
+/* A consistent native input hit target, including Safari. */
+body label input[type=checkbox]:not([disabled]),body label input[type=checkbox]:disabled{
+ -webkit-appearance:none;appearance:none;box-sizing:border-box;flex:0 0 44px;
+ display:block;min-width:44px;width:44px;max-width:44px;height:26px;min-height:26px;max-height:26px;
+ padding:0;margin:0;border:1px solid #ffffff33;border-radius:99px;
+ background:#444449;box-shadow:none;cursor:pointer;position:relative;
+}
+body label input[type=checkbox]::before{
+ content:"";display:block;position:absolute;top:3px;left:3px;width:18px;height:18px;
+ background:white;border-radius:50%;border:0;transform:none
+}
+body label input[type=checkbox]:checked:not([disabled]),body label input[type=checkbox]:checked:disabled{background:#ffea21;border-color:#ffea21}
+body label input[type=checkbox]:checked::before{transform:translateX(18px);background:#101011;border:0}
+body label input[type=checkbox]:focus-visible{outline:2px solid #fff;outline-offset:3px}
+body label:has(>input[type=checkbox]){display:flex;align-items:center;gap:12px;min-height:44px;cursor:pointer;white-space:normal}
+@media(prefers-reduced-motion:no-preference){body label input[type=checkbox]::before{transition:transform .17s}}
+@media(forced-colors:active){body label input[type=checkbox]:not([disabled]),body label input[type=checkbox]:disabled{appearance:auto}body label input[type=checkbox]::before{display:none}}

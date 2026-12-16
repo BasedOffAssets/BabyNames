@@ -146,7 +146,7 @@ function Inbox({looks,current,preview,target}:any){
       <div ref={feed} className="feed24" role="log" aria-label="Messages" onScroll={e=>{const el=e.currentTarget;follow.current=el.scrollHeight-el.scrollTop-el.clientHeight<90}}>
        <small><Shield size={15}/> Only share what you're comfortable sending. Keep passwords and account links private.</small>
        <div className="hello26"><Badge name={active.name} thread={active.thread}/><h2>@{active.name}</h2><p>{messages.length?"Beginning of this chat":"You're friends. Say hello!"}</p></div>
-       {box.friend&&<section className="profile10" style={{borderColor:box.friend.accent}}>
+       {box.friend&&<section className="profile10">
         <b>@{active.name}</b><p>{box.friend.bio}</p>
         {box.friend.fits.map((fit:any,i:number)=><button key={i} onClick={()=>present({fit})}>Try featured look {i+1}</button>)}
        </section>}

@@ -1,3 +1,5 @@
+import {Face11} from "./experience";
+import {Plus,LockKeyhole,UsersRound,Star} from "lucide-react";
 import {useState,useEffect,useRef} from "react";
 import {Bell,ArrowUpRight,Shirt,X,Check} from "lucide-react";
 import {live,csrf,storageStyle} from "./account";
@@ -37,7 +39,7 @@ const clothes=(v:any)=>Object.fromEntries(Object.entries(v).filter(([k,n])=>/^(?
 export function LookSheet({mode,box,looks,current,thread,act,close,preview}:any){
  const dialog=useRef<HTMLDialogElement>(null);
  const profile=box.profile||{};
- const [bio,write]=useState(profile.bio||""),[accent,paint]=useState(profile.accent||"#ffeb24");
+ const [bio,write]=useState(profile.bio||"");
  const [visible,toggle]=useState(!!profile.visible),[fits,set]=useState<any[]>(profile.fits||[]);
  const [selected,pick]=useState(0),[pending,wait]=useState(false);
  const choices=[{name:"Current preview",v:current},...looks].map(x=>({...x,v:clothes(x.v)})).filter(x=>Object.keys(x.v).length);
@@ -47,18 +49,40 @@ export function LookSheet({mode,box,looks,current,thread,act,close,preview}:any)
  const index=fits.findIndex(x=>canon(x)===canon(fit||{}));
  useEffect(()=>{const d=dialog.current!;d.showModal();return ()=>d.close()},[]);
  const submit=async(op:string,fields:any)=>{wait(true);const ok=await act(op,fields);wait(false);if(ok)close()};
+ if(mode.edit)return <dialog ref={dialog} className="social10 pass11" aria-label="My profile" onCancel={close} onClick={e=>{if(e.target===dialog.current)close()}}>
+  <section>
+    <div className="heading11"><div><small>LOCKER / FRIENDS</small><h2>My profile</h2></div><button aria-label="Close profile" onClick={close}><X/></button></div>
+    <div className="cover11">
+     <div><small>{visible?<><UsersRound size={14}/> FRIENDS</>:<><LockKeyhole size={14}/> PRIVATE</>}</small>
+     <b>@{box.name}</b><span>{box.people.filter(x=>x.state==="friend").length} friends · {fits.length} featured</span></div>
+     <Face11 name={box.name} url={src(live.current)}/>
+    </div>
+    <label className="bio11">Bio <small>{bio.length}/100</small>
+     <input maxLength={100} placeholder="Your style in a sentence" value={bio} onChange={e=>write(e.target.value)}/>
+    </label>
+    <label className="share11"><span><b>Friends only</b><small>Show your bio and looks to accepted friends</small></span>
+      <input type="checkbox" role="switch" checked={visible} onChange={e=>toggle(e.target.checked)}/>
+    </label>
+    <div className="rail11"><h3>Featured looks</h3><small>{fits.length} / 3</small></div>
+    <div className="slots11">{[0,1,2].map(i=>{
+     const saved=fits[i];
+     return saved?<button key={i} aria-label={"Remove look "+(i+1)} onClick={()=>set(fits.filter((_,j)=>j!==i))}>
+       <Shirt size={23}/><img key={src(resolveLook(current,saved))} onError={e=>e.currentTarget.hidden=true} src={src(resolveLook(current,saved))} alt="" referrerPolicy="no-referrer"/><span>0{i+1}</span><X size={14}/>
+     </button>:<button key={i} aria-label={"Feature look in slot "+(i+1)} disabled={!fit||index>=0||i!==fits.length} onClick={()=>set([...fits,fit])}>
+       <Plus size={20}/><small>0{i+1}</small>
+     </button>
+    })}</div>
+    {choices.length>0&&<div className="pick11"><select aria-label="Choose an outfit" value={selected} onChange={e=>pick(+e.target.value)}>{choices.map((x,i)=><option key={i} value={i}>{x.name}</option>)}</select>
+      <button disabled={!fit||index>=0||fits.length>=3} onClick={()=>set([...fits,fit])}><Star size={15}/>{index>=0?"Featured":"Feature this look"}</button></div>}
+    <div className="save11"><button disabled={pending} className="hot" onClick={()=>submit("profile",{bio,visible:visible?"yes":"no",fits:JSON.stringify(fits)})}><Check size={18}/>{pending?"Saving…":"Save profile"}</button></div>
+  </section>
+ </dialog>
  return <dialog ref={dialog} className="social10" onCancel={close} onClick={e=>{if(e.target===dialog.current)close()}}><section className="sheet">
- <div className="line"><h2>{mode.edit?"My profile":mode.fit?"Try this look":"Send outfit"}</h2><button onClick={close} aria-label="Close"><X/></button></div>
- {mode.edit&&<><div className="profile10" style={{borderColor:accent}}><b>@{box.name}</b>
- <label>Bio<input maxLength={100} placeholder="Your style in a sentence" value={bio} onChange={e=>write(e.target.value)}/></label>
- <label>Accent <input type="color" value={accent} onChange={e=>paint(e.target.value)}/></label>
- <label><input type="checkbox" checked={visible} onChange={e=>toggle(e.target.checked)}/> Show bio and collection to accepted friends</label></div>
- <h3>Featured looks · {fits.length}/3</h3><div className="row">{fits.map((x,i)=><button key={i} onClick={()=>set(fits.filter(y=>y!==x))}>Remove {i+1} <X size={14}/></button>)}</div></>}
+ <div className="line"><h2>{mode.fit?"Try this look":"Send outfit"}</h2><button onClick={close} aria-label="Close"><X/></button></div>
  {!mode.fit&&!!choices.length&&<select aria-label="Choose an outfit" value={selected} onChange={e=>pick(+e.target.value)}>{choices.map((x,i)=><option key={i} value={i}>{x.name}</option>)}</select>}
  {fit?<div className="try10"><img alt="Outfit on your avatar" referrerPolicy="no-referrer" src={src(resolveLook(current,clean(fit)))}/></div>:<p>No clothing available.</p>}
  <p>{mode.fit?"Preview on your avatar. Review changes before saving.":"Only clothing and accessory IDs and colours are shared. Your face and account details stay private."}</p>
- {mode.edit?<><button disabled={!fit||index>=0||fits.length>=3} onClick={()=>set([...fits,fit])}>Feature this look</button>
- <button disabled={pending} className="hot" onClick={()=>submit("profile",{bio,accent,visible:visible?"yes":"no",fits:JSON.stringify(fits)})}>Save profile</button></>:mode.fit?
+ {mode.fit?
  <button className="hot" disabled={!fit} onClick={()=>preview(fit)}>Preview in Wardrobe</button>:
  <button className="hot" disabled={!fit||pending} onClick={()=>submit("send",{thread,fit:JSON.stringify(fit)})}><Shirt/> Send to @{mode.name}</button>}
  </section></dialog>

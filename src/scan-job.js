@@ -47,13 +47,23 @@ function create(tester,root=process.env.DATA_DIR||"/data",authority=null){
      if(job.retry>Date.now())return schedule(Math.min(60000,job.retry-Date.now()));
      job.retry=0;job.message="";
      const keys=job.keys;
+     const skip=(key,id)=>known(job.style,key,id)?"known":tester.recent?.(job.style,key,id)?"cached":null;
+     // Advance local hits in bounded chunks and yield between checkpoints.
+     for(let i=0;i<256&&job.pos<job.total;i++){
+       const hit=skip(keys[job.pos%keys.length],job.first+Math.floor(job.pos/keys.length));
+       if(!hit)break;
+       if(hit==="known")job.skipped++;else job.cached=(job.cached||0)+1;
+       job.pos++;
+     }
      const group=Array.from({length:Math.min(3,job.total-job.pos)},(_,i)=>{
        const at=job.pos+i;
        const key=keys[at%keys.length],id=job.first+Math.floor(at/keys.length);
        return {key,id};
      });
-     const results=await Promise.all(group.map(({key,id})=>known(job.style,key,id)?{status:"known"}:
-       tester.check(new URLSearchParams({style:job.style,key,id:String(id)}),guard)));
+     const results=await Promise.all(group.map(({key,id})=>{
+       const status=skip(key,id);
+       return status?{status}:tester.check(new URLSearchParams({style:job.style,key,id:String(id)}),guard);
+     }));
      if(closed)return;
      for(const [i,result] of results.entries()){
        if(result.status==="found"){
@@ -70,7 +80,7 @@ function create(tester,root=process.env.DATA_DIR||"/data",authority=null){
          }
          return end(result.error);
        }
-       if(result.status==="known")job.skipped++;else job.tested++;
+       if(result.status==="known")job.skipped++;else if(result.status==="cached")job.cached=(job.cached||0)+1;else job.tested++;
        job.pos++;
      }
      if(job.pos===job.total){job.done=true;return end("Range complete.")}

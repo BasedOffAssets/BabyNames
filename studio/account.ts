@@ -4,7 +4,7 @@ type Account = {
   itemFinds?: Record<string,number[]>;
   controls?: {linked?: boolean; chat?: boolean; editing?: boolean};
   display?: {room:number;finish:number};
-  switchable?: {id:string,name:string}[];
+  switchable?: {id:string,name:string,connected:boolean}[];
   profile?: string;
   profileName?: string;
   collection: import("./sync").RecordState | null;

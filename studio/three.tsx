@@ -352,9 +352,9 @@ function Modal({
       aria-label={name}
     >
       <div className="sheet">
-        <button className="pull10" aria-label="Dismiss sheet" onClick={close}
+        <div className="pull10" aria-hidden="true"
          onTouchStart={e=>{swipe.current=e.touches[0].clientY}}
-         onTouchEnd={e=>{if(e.changedTouches[0].clientY-swipe.current>55)close()}}><i/></button>
+         onTouchEnd={e=>{if(e.changedTouches[0].clientY-swipe.current>55)close()}}><i/></div>
         <div className="line">
           <h2>{name}</h2>
           <Icon name="Close" onClick={close}>
@@ -1190,11 +1190,13 @@ export default function Locker() {
               tone(k) ? (
                 <button
                   key={n}
+                  title={n<0?"None":colours(n)}
+                  aria-label={n<0?"No colour":colours(n)}
                   aria-pressed={v[k] === n}
                   onClick={() => equip(k, n)}
                 >
                   <i aria-hidden="true" className={n<0?"noTone":""} style={n<0?undefined:{background:hex(n)}} />
-                  <span>{n < 0 ? "None" : colours(n)}</span>
+
                 </button>
               ) : (
                 tile(k, n)

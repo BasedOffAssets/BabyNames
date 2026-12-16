@@ -48,10 +48,14 @@ export default function Tester({keys,names,found,inspect}){
    const timer=setTimeout(()=>command("status"),cool?5000:2400);
    return ()=>clearTimeout(timer);
  },[active,loading,job,error,cool,round]);
- const results=Object.entries(live.itemFinds||{}).flatMap(([key,ids])=>ids.map(id=>({key,id})));
+ const results:{key:string,id:number}[]=[];
+ for(const [key,ids] of Object.entries(live.itemFinds||{})){
+   for(const id of ids.slice(0,8-results.length))results.push({key,id});
+   if(results.length===8)break;
+ }
  return <section className="idRunner" aria-label="ID tester">
    <div className="runHeading"><ScanLine size={26}/><h2>ID tester</h2><small>{cool?"Cooling down":active?"Testing":complete?"Finished":match?"Paused":"Ready"}</small></div>
-   <p>Each find needs a visible change from two angles. Progress saves on the server. You can close this tab while your administrator session stays valid.</p>
+   <p>Each find needs a visible change from two angles. Progress saves on the server. Repeat runs reuse unchanged previews for five minutes. You can close this tab.</p>
    <div className="runInputs">
      <label>Category<select disabled={active||loading} value={scope} onChange={e=>choose(e.target.value)}>
        <option value="all">All categories ({keys.length})</option>
@@ -71,12 +75,12 @@ export default function Tester({keys,names,found,inspect}){
      <div className="runMeter"><strong>{complete?"Range complete":names((shown?.keys||list)[pos%(shown?.keys||list).length])+" · #"+currentId}</strong>
      <span>{pos} / {continuous?"∞":shown?.total??Number(length)*list.length}</span></div>
      {!continuous&&<progress aria-label="Test progress" value={pos} max={shown?.total??Number(length)*list.length}/>}
-     <div className="runMeter"><span>{shown?.tested||0} tested · {shown?.skipped||0} known · {shown?.added||0} added</span><span>{speed&&shown?speed+" checks/min":"— checks/min"}</span></div>
+     <div className="runMeter"><span>{shown?.tested||0} tested · {shown?.skipped||0} known · {shown?.cached||0} cached · {shown?.added||0} added</span><span>{speed&&shown?speed+" checks/min":"— checks/min"}</span></div>
    </>}
    {shown?.message&&<p role="status">{shown.message} {cool?"Retry at "+new Date(job.retry).toLocaleTimeString():""}</p>}
    {job&&!match&&!active&&!job.done&&<p>Starting a different scan replaces the saved checkpoint at #{job.first+Math.floor(job.pos/job.keys.length)}.</p>}
    {error&&<p role="alert">{error} <button onClick={()=>command("status",true)}>Refresh status</button></p>}
-   {results.length>0&&<div className="runResults">{results.slice(0,8).map(({key,id})=>
+   {results.length>0&&<div className="runResults">{results.map(({key,id})=>
      <button key={key+":"+id} onClick={()=>inspect(key,id)}>{names(key)} #{id}<ArrowUpRight size={15}/></button>)}</div>}
  </section>
 }

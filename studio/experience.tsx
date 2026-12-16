@@ -1,3 +1,4 @@
+import {X,ArrowUpRight,UserRoundPlus,Check,ArrowRightLeft} from "lucide-react";
 import {src} from "./model";
 import {useRef,useEffect,useState} from "react";
 import {live,csrf,storageStyle} from "./account";
@@ -13,6 +14,7 @@ export function syncDisplay(p,notify){
 }
 export function AccountBar({sync}){
  const [online,set]=useState(navigator.onLine),[expired,expire]=useState(false);
+ const [switching,choose]=useState(false);
  const sheet=useRef<HTMLDialogElement>(null);
  useEffect(()=>{
    const update=()=>set(navigator.onLine),end=()=>expire(true);
@@ -28,21 +30,39 @@ export function AccountBar({sync}){
    return ()=>{window.removeEventListener("online",update);window.removeEventListener("offline",update);window.removeEventListener("locker-expired",end)}
  },[]);
  return <div className="accountBar16">
-   <button onClick={()=>sheet.current?.showModal()} aria-label={"Switch profile · "+(live.profileName||"Profile")}><span className="mini18"><img alt="" referrerPolicy="no-referrer" src={src(live.current,0)}/></span><b>@{live.profileName||"Profile"}</b> ⇄</button>
+   <button onClick={()=>{choose(true);sheet.current?.showModal()}} aria-label={"Switch profile · "+(live.profileName||"Profile")}><span className="mini18"><img alt="" referrerPolicy="no-referrer" src={src(live.current,0)}/></span><b>@{live.profileName||"Profile"}</b> ⇄</button>
    <a href="/security">Security</a>
    {!live.profile&&<a href="/security/admin">Admin</a>}
    <a href="/privacy" target="_blank" rel="noopener">Privacy &amp; terms</a>
    <small role="status">{online?sync:"Offline · changes on this device"}</small>
    {expired&&<aside role="alert">Session expired. <a href="/" target="_blank" rel="noopener">Sign in ↗</a><button onClick={()=>expire(false)}>Dismiss</button></aside>}
-   <dialog ref={sheet} className="switch16" aria-label="Switch profile">
-    <button onClick={()=>sheet.current.close()}>Close</button>
-    <h2>Switch profile</h2>
-    <p>Save your look before switching.</p>
-    {live.switchable?.map(row=><form key={row.id} method="post" action="/accounts/switch">
-      <input type="hidden" name="_csrf" value={csrf}/><input type="hidden" name="account" value={row.id}/>
-      <button disabled={row.id===(live.profile||"main")}>{row.name}　{row.id===(live.profile||"main")?"Selected":"→"}</button>
-    </form>)}
-    <a href="/connection">Manage connections ↗</a>
+   <dialog ref={sheet} className="switch16 pass11" aria-label="Switch profile" onClose={()=>choose(false)} onClick={e=>{if(e.target===sheet.current)sheet.current.close()}}>
+    {switching&&<section>
+     <div className="heading11"><div><small>LOCKER / ACCOUNTS</small><h2>Switch profile</h2></div><button aria-label="Close switcher" onClick={()=>sheet.current?.close()}><X/></button></div>
+     <div className="cover11">
+       <div><small><Check size={14}/> ACTIVE</small><b>@{live.profileName}</b><span>{live.profile?(live.controls?.linked?"Linked profile":"Member"):"Administrator"}</span></div>
+       <Face11 name={live.profileName||"L"} url={src(live.current)}/>
+     </div>
+     {live.switchable?.some(r=>r.id!==(live.profile||"main"))&&<>
+       <h3>Linked profiles</h3>
+       {live.switchable.filter(r=>r.id!==(live.profile||"main")).map(row=><form key={row.id} method="post" action="/accounts/switch">
+        <input type="hidden" name="_csrf" value={csrf}/><input type="hidden" name="account" value={row.id}/>
+        <button className="member11">
+         <Face11 name={row.name} url={row.connected?"/security/linked-portrait/"+row.id:""}/>
+         <span><strong>@{row.name}</strong><small>{row.connected?"Switch to this profile":"Reconnect needed"}</small></span><ArrowRightLeft size={18}/>
+        </button>
+       </form>)}</>}
+     <div className="links11">
+       <a href="/signin?switch=1"><ArrowRightLeft size={19}/>Sign in to another account<ArrowUpRight size={17}/></a>
+       <a href="/connection"><UserRoundPlus size={19}/>Manage connections<ArrowUpRight size={17}/></a>
+     </div>
+     <p>Save your look before switching.</p>
+    </section>}
    </dialog>
  </div>
+}
+export function Face11({url,name}:{url:string,name:string}){
+ const [ready,show]=useState("");
+ return <span aria-hidden className="face11">{(!url||ready!==url)&&name.slice(0,2).toUpperCase()}
+ {url&&<img src={url} alt="" referrerPolicy="no-referrer" onLoad={()=>show(url)} style={{opacity:ready===url?1:0}}/>}</span>
 }

@@ -50,6 +50,9 @@ test("owner devices survive restarts until revoked, even without remember", asyn
   const status = async cookie => (await request("/security",cookie)).status;
   assert.equal(await status(ordinary),200);
   assert.equal(await status(second),200);
+  assert.equal((await request("/session/current",first)).status,204);
+  assert.equal((await request("/signin",first)).headers.get("location"),"/studio");
+  assert.equal((await request("/signin?switch=1",first)).status,200);
   const html = await (await request("/security", first)).text();
   const _csrf = html.match(/name="csrf" content="(\w+)"/)[1];
   const ref = html.match(/name="ref" value="(\w+)"/)[1];
@@ -59,6 +62,7 @@ test("owner devices survive restarts until revoked, even without remember", asyn
   assert.equal((await request("/logout",first,{_csrf})).status,303);
   await boot();
   assert.equal(await status(first),401);
+  assert.equal((await request("/session/current",first)).status,200);
   const third = await login(true);
   const home=await (await request("/security",third)).text();
   const proof=home.match(/name="csrf" content="(\w+)"/)[1];

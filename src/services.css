@@ -366,18 +366,6 @@ main:has(.vaultHead){max-width:1080px;margin:0 auto 70px;padding:0;background:no
   display:flex; align-items:center; gap:12px; min-height:48px; margin:6px 0;
   line-height:1.4; cursor:pointer; text-wrap:pretty;
 }
-.ops label input[type=checkbox] {
-  -webkit-appearance:none; appearance:none; display:grid; place-content:center;
-  flex:0 0 23px; inline-size:23px; min-width:23px; height:23px; min-height:23px;
-  padding:0; margin:0; border:1.5px solid #909095; background:#131315;
-  border-radius:7px; cursor:pointer; box-shadow:none;
-}
-.ops label input[type=checkbox]:checked {background:#ffeb1a;border-color:#ffeb1a}
-.ops label input[type=checkbox]:checked::before {
-  content:""; width:11px; height:6px; border:solid #101012; border-width:0 0 3px 3px;
-  transform:translateY(-1px) rotate(-45deg);
-}
-.ops label input[type=checkbox]:focus-visible {outline:2px solid white;outline-offset:4px}
 .memberPass b,.ops summary b {overflow-wrap:anywhere}
 @media(forced-colors:active){.ops label input[type=checkbox]{appearance:auto}}
 
@@ -397,3 +385,20 @@ main:has(.vaultHead){max-width:1080px;margin:0 auto 70px;padding:0;background:no
 .bars10 small{font:10px monospace}
 @media(max-width:740px){.trends10{grid-template-columns:minmax(0,1fr);gap:8px}.centre .part details{max-width:100%}}
 @media(prefers-reduced-motion:no-preference){.centre summary:hover{color:var(--gold10)}.centre button{transition:filter .2s,background-color .2s}}
+/* A consistent native input hit target, including Safari. */
+body label input[type=checkbox]:not([disabled]),body label input[type=checkbox]:disabled{
+ -webkit-appearance:none;appearance:none;box-sizing:border-box;flex:0 0 44px;
+ display:block;min-width:44px;width:44px;max-width:44px;height:26px;min-height:26px;max-height:26px;
+ padding:0;margin:0;border:1px solid #ffffff33;border-radius:99px;
+ background:#444449;box-shadow:none;cursor:pointer;position:relative;
+}
+body label input[type=checkbox]::before{
+ content:"";display:block;position:absolute;top:3px;left:3px;width:18px;height:18px;
+ background:white;border-radius:50%;border:0;transform:none
+}
+body label input[type=checkbox]:checked:not([disabled]),body label input[type=checkbox]:checked:disabled{background:#ffea21;border-color:#ffea21}
+body label input[type=checkbox]:checked::before{transform:translateX(18px);background:#101011;border:0}
+body label input[type=checkbox]:focus-visible{outline:2px solid #fff;outline-offset:3px}
+body label:has(>input[type=checkbox]){display:flex;align-items:center;gap:12px;min-height:44px;cursor:pointer;white-space:normal}
+@media(prefers-reduced-motion:no-preference){body label input[type=checkbox]::before{transition:transform .17s}}
+@media(forced-colors:active){body label input[type=checkbox]:not([disabled]),body label input[type=checkbox]:disabled{appearance:auto}body label input[type=checkbox]::before{display:none}}

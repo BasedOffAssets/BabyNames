@@ -100,7 +100,7 @@ function create({locked, vault, resetSessions, accounts, render, send, issue, re
     const req=res.req;
     const rows=showShortcuts?shortcuts(req).map(x=>accounts.get(x.id)):[];
     const params=new URL(req.url,"https://locker.invalid").searchParams;
-    const suffix=destination(req)==="studio"?"":"&amp;next="+destination(req);
+    const suffix=(params.has("switch")?"&amp;switch=1":"")+(destination(req)==="studio"?"":"&amp;next="+destination(req));
     const selected=rows[Number(params.get("pick")||0)] || rows[0];
     const usePicker=selected && !params.has("manual");
     const picker=usePicker ? `<div class="profileChoices" aria-label="Saved on this browser">

@@ -170,3 +170,25 @@ for(const button of document.querySelectorAll("[data-key-login],[data-key-add]")
  };
  if(add)form.onsubmit=e=>{e.preventDefault();button.click()};
 }
+
+// A restored sign-in page or a cross-site navigation can omit the Strict cookie.
+// Recheck same-origin, retaining all server-side validation and revocation.
+(()=>{
+ const url=new URL(location.href);
+ if(!document.querySelector('form[action^="/signin"] #join-password')||url.searchParams.has("switch")||
+   !["/","/signin","/studio","/security","/security/admin","/security/invitations","/connection"].includes(url.pathname))return;
+ let checking=false;
+ async function resume(){
+   if(checking||document.hidden)return;
+   checking=true;
+   try{
+     const res=await fetch("/session/current",{credentials:"same-origin",cache:"no-store",redirect:"error"});
+     if(res.status===204&&!document.querySelector("#join-password").value){
+       if(url.pathname==="/signin")location.replace("/studio");
+       else location.replace(url.href);
+     }
+   }catch{}finally{checking=false}
+ }
+ window.addEventListener("pageshow",resume);
+ document.addEventListener("visibilitychange",resume);
+})();

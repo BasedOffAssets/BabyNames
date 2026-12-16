@@ -170,7 +170,7 @@ export function Swatches({
                           inks.map((ink,j)=>ink+" "+(100*j/inks.length)+"% "+(100*(j+1)/inks.length)+"%").join(",") + ")",
                   }}
                 />
-                <span>{row.ink.toUpperCase()}</span>
+
               </button>
             );
           })}

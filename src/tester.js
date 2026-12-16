@@ -108,12 +108,29 @@ function create(root=process.env.DATA_DIR||"/data",preview=render,interval=800){
     if(style.endsWith("-5")&&row.hat?.includes(2009))return {...row,hat:row.hat.filter(id=>id!==2009)};
     return row;
   }
+  // Only background jobs reuse a recent visual comparison. Manual tests stay fresh.
+  const misses=new Map();
+  function recent(style,key,id){
+    const tag=style+":"+key+":"+id;
+    if(misses.get(tag)>Date.now())return true;
+    misses.delete(tag);
+    return false;
+  }
   async function check(form,allowed){
     const style=form.get("style"),k=form.get("key"),raw=form.get("id"),id=Number(raw);
     if(!allowed()||!keys(style).includes(k)||!/^\d{1,10}$/.test(raw)||id>(k==="bag"?2147483647:16777215))
       return {error:"Choose a supported category and ID."};
     if(busy>=3)return {error:"Another test is running."};
     if(cooldown>Date.now())return {retry:cooldown,error:"Preview cooling down. Try later."};
+    const tag=style+":"+k+":"+id;
+    function miss(candidate){
+      if(candidate&&allowed()){
+        if(misses.size>=4096)misses.delete(misses.keys().next().value);
+        misses.set(tag,Date.now()+300000);
+      }
+      return {status:"miss"};
+    }
+    misses.delete(tag);
     busy++;
     async function image(key,n,angle,cache=false){
       const address=url(style,key,n,angle);
@@ -145,15 +162,15 @@ function create(root=process.env.DATA_DIR||"/data",preview=render,interval=800){
         const plain=await image(k,null,angle,true);
         if(!plain)throw Error("Could not load the reference avatar.");
         const candidate=await image(k,id,angle);
-        if(!visible(candidate,plain,k))return {status:"miss"};
+        if(!visible(candidate,plain,k))return miss(candidate);
         const fallback=await image(k,2147483647,angle,true);
         // Some renderer versions reject nonexistent IDs with HTTP 400.
         // Others return a default avatar which must not become a discovery.
-        if(fallback&&!visible(candidate,fallback,k))return {status:"miss"};
+        if(fallback&&!visible(candidate,fallback,k))return miss(candidate);
         if(k==="dress"){
           for(const part of ["top","bottom"]){
             const single=await image(part,id,angle);
-            if(single&&!distinct(candidate,single))return {status:"miss"};
+            if(single&&!distinct(candidate,single))return miss(candidate);
           }
         }
       }
@@ -170,6 +187,6 @@ function create(root=process.env.DATA_DIR||"/data",preview=render,interval=800){
       return {retry:cooldown>Date.now()?cooldown:0,error:/^(Preview |Unsupported preview|Session ended|Could not load)/.test(e.message)?e.message:"Preview or storage unavailable. Retry this ID."};
     }finally{busy--}
   }
-  return {items,keys,check};
+  return {items,keys,check,recent};
 }
 module.exports={create,sample,distinct,visible,url};

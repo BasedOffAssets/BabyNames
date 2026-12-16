@@ -21,6 +21,7 @@ function create(accounts,paused,root=process.env.DATA_DIR||"/data",now=Date.now)
    if(!data){
      try{data=security.unseal(JSON.parse(fs.readFileSync(file,"utf8")),purpose)}
      catch(e){if(e.code!=="ENOENT")throw e;data=blank()}
+     for(const profile of Object.values(data.profiles||{}))delete profile.accent;
    }
    if(now()-lastSweep>=3600000){
      const next=structuredClone(data),time=now();
@@ -98,11 +99,11 @@ function create(accounts,paused,root=process.env.DATA_DIR||"/data",now=Date.now)
    const slow=()=>deny(429,"Too many attempts. Try again later.");
    if(op==="profile"){
      if(!limit(id,"profile",10,60000))return slow();
-     const bio=(form.get("bio")||"").trim(),accent=form.get("accent");
-     if(bio.length>100||/[\p{Cc}\p{Cf}]/u.test(bio)||!/^#[a-f0-9]{6}$/i.test(accent))return bad();
+     const bio=(form.get("bio")||"").trim();
+     if(bio.length>100||/[\p{Cc}\p{Cf}]/u.test(bio))return bad();
      let fits;
      try{fits=JSON.parse(form.get("fits")||"[]");if(!Array.isArray(fits)||fits.length>3)return bad();fits=fits.map(f=>outfit(JSON.stringify(f)))}catch{return bad()}
-     const profile={bio,accent,fits,visible:form.get("visible")==="yes"};
+     const profile={bio,fits,visible:form.get("visible")==="yes"};
      commit({...d,profiles:{...d.profiles,[id]:profile}});
      return reply(200,{ok:true});
    }

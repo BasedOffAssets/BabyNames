@@ -271,9 +271,10 @@ function startWeb({ password, port, state, persist, store }) {
     if(!url||session(req)!==auth||!validSession(auth)||friends.portrait(id,thread)?.token!==row.token)return send(res,404,"");
     return send(res,302,"",{Location:url,"Cache-Control":"private, no-store","Referrer-Policy":"no-referrer"});
   }
-  async function memberPortrait(req,res,id){
+  async function memberPortrait(req,res,id,linked=false){
     const auth=session(req);
-    if(!isAdmin(auth))return send(res,auth?403:401,"");
+    const allowed=()=>linked ? !!auth&&owner(auth.account)===owner(id)&&!!accounts.get(id) : isAdmin(auth);
+    if(!allowed())return send(res,auth?403:401,"");
     const row=accounts.get(id);
     if(!row?.token)return send(res,404,"");
     // A new connection creates a new registry row. Coalesce concurrent thumbnail requests.
@@ -283,8 +284,8 @@ function startWeb({ password, port, state, persist, store }) {
       roster.set(row,cached);
     }
     const url=await cached.url;
-    if(session(req)!==auth||!isAdmin(auth))return send(res,403,"");
-    if(!url||accounts.get(id)!==row||roster.get(row)!==cached)return send(res,404,"");
+    if(session(req)!==auth||!allowed())return send(res,403,"");
+    if(!url||accounts.get(id)?.token!==row.token||roster.get(row)!==cached)return send(res,404,"");
     return send(res,302,"",{Location:url,"Referrer-Policy":"no-referrer"});
   }
   const portraitUrl=avatar=>previewUrl({...avatar,option_ids:studio.filter(avatar.option_ids)});
@@ -685,7 +686,7 @@ function startWeb({ password, port, state, persist, store }) {
     return page(
       '<a href="/studio">← Locker</a><h2>Accounts</h2>' + note(message) +
       '<p class="intro">Switching reloads this device. Use a separate sign-in for accounts with their own password.</p>' +
-      list + '<a href="/signin">Sign in to another account</a> · <a href="/join">Create account</a>' + controls +
+      list + '<a href="/signin?switch=1">Sign in to another account</a> · <a href="/join">Create account</a>' + controls +
       '<a href="/security">Sign-in &amp; security</a><form method="post" action="/logout"><button>Sign out</button></form>',
       { narrow: true },
     );
@@ -819,7 +820,7 @@ function startWeb({ password, port, state, persist, store }) {
     res.end(html);
   };
   const cookie = (value, maxAge) =>
-    `__Host-locker=${value}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=${maxAge}`;
+    `__Host-locker=${value}; HttpOnly; Secure; SameSite=Strict; Path=/; Expires=${new Date(maxAge?Date.now()+maxAge*1000:0).toUTCString()}; Max-Age=${maxAge}`;
 
   const readForm = (req, limit = 10000) =>
     new Promise((resolve, reject) => {
@@ -854,6 +855,10 @@ function startWeb({ password, port, state, persist, store }) {
       });
     if(req.method==="GET"&&["/privacy","/cookies","/terms","/contact"].includes(path))
       return send(res,200,page(notices.notice(path,esc)));
+    if(req.method==="GET"&&path==="/session/current")
+      return send(res,session(req)?.account==="main"?204:200,"");
+    if(req.method==="GET"&&path==="/signin"&&!new URL(req.url,"https://locker.invalid").searchParams.has("switch")&&session(req)?.account==="main")
+      return send(res,303,"",{Location:"/studio"});
     const limits=ops.permissions(profiles.id());
     if(limits.maintenance && signedIn(req) && (path==="/"||path==="/studio"||path.startsWith("/studio/"))){
       if(path==="/"||path==="/studio")return send(res,503,page('<h2>Studio maintenance</h2><p>Please try again later.</p><a href="/security">Security Centre</a>'));
@@ -905,7 +910,7 @@ function startWeb({ password, port, state, persist, store }) {
       view.profile = profiles.id() === "main" ? "" : profiles.id();
       view.notices.push(...ops.notices(profiles.id()));
       view.controls={...limits,linked:profiles.id()!=="main"&&!profiles.independent()};view.display=ops.prefs();
-      view.switchable=allowedAccounts().map(({id,name})=>({id,name}));
+      view.switchable=allowedAccounts().map(({id,name,token})=>({id,name,connected:!!token}));
       view.profileName = accounts.get().name;
       if (profiles.independent() || profiles.id()==="main") access.refresh(req,avatar);
       const viewer = session(req);
@@ -978,6 +983,8 @@ function startWeb({ password, port, state, persist, store }) {
       return access(req,res,path);
     const friendPath=path.match(/^\/studio\/friend-portrait\/([a-f0-9]{32})$/);
     if(req.method==="GET"&&friendPath)return friendPortrait(req,res,friendPath[1]);
+    const linkedPath=path.match(/^\/security\/linked-portrait\/(main|[a-f0-9]{32})$/);
+    if(req.method==="GET"&&linkedPath)return memberPortrait(req,res,linkedPath[1],true);
     const rosterPath=path.match(/^\/security\/admin\/portrait\/([a-f0-9]{32})$/);
     if(req.method==="GET"&&rosterPath)return memberPortrait(req,res,rosterPath[1]);
     if(req.method==="GET" && path==="/security/portrait"){

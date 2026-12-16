@@ -104,3 +104,26 @@ test("Continuous tester checkpoints the exact cooldown, recovers and pauses on s
  assert.ok(copy.command(command("resume"),allowed).running);
  assert.equal(copy.command(command("pause"),allowed).running,false);
 });
+
+test("repeat jobs reuse only matching visual misses and manual checks stay fresh",async t=>{
+  const dir=tmp(t);
+  let calls=0;
+  const tester=create(dir,async()=>{calls++;return plain},0);
+  const runner=require("./scan-job").create(tester,dir);
+  t.after(()=>runner.close());
+  async function run(){
+    const form=new URLSearchParams({action:"start",style:"1-5",scope:"hat",first:"11000000",length:"30"});
+    assert.ok(runner.command(form,allow).running);
+    for(let i=0;i<500&&runner.status().running;i++)await new Promise(r=>setTimeout(r,5));
+    assert.ok(runner.status().job.done);
+    return runner.status().job;
+  }
+  assert.equal((await run()).tested,30);
+  const before=calls;
+  assert.equal(tester.recent("2-5","hat",11000000),false);
+  assert.equal(tester.recent("1-5","bag",11000000),false);
+  assert.equal((await run()).cached,30);
+  assert.equal(calls,before);
+  assert.equal((await tester.check(request(11000000),allow)).status,"miss");
+  assert.ok(calls>before);
+});

@@ -1,3 +1,4 @@
+import {Alerts} from "./social";
 import {jewels} from "../src/jewellery";
 import {Gem,Cloud,RefreshCw,Shield,LogOut,Unlock,Users} from "lucide-react";
 import Tester from "./tester";
@@ -332,6 +333,7 @@ function Modal({
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const swipe=useRef(0);
   useEffect(() => {
     const el = ref.current!;
     el.showModal();
@@ -350,6 +352,9 @@ function Modal({
       aria-label={name}
     >
       <div className="sheet">
+        <button className="pull10" aria-label="Dismiss sheet" onClick={close}
+         onTouchStart={e=>{swipe.current=e.touches[0].clientY}}
+         onTouchEnd={e=>{if(e.changedTouches[0].clientY-swipe.current>55)close()}}><i/></button>
         <div className="line">
           <h2>{name}</h2>
           <Icon name="Close" onClick={close}>
@@ -540,6 +545,7 @@ export default function Locker() {
     [limit, L] = useState(20),
     [rotation, R] = useState(0),
     [zoom, Z] = useState(false);
+  const [target,setTarget]=useState<any>(null);
   const [dialog, show] = useState(""),
     [message, M] = useState(""),
     [busy, B] = useState(false),
@@ -2026,6 +2032,7 @@ export default function Locker() {
             })}
           </nav>
           <div className="row">
+            <Alerts go={go} select={setTarget}/>
             <Icon
               name="Studio settings"
               onClick={() => show("Studio settings")}
@@ -2043,7 +2050,21 @@ export default function Locker() {
           </div>
         </div>
       </header>
-      <main className="shell" key={pg}>
+      <main className="shell" key={pg} onTouchStart={e=>{
+        e.currentTarget.ontouchend=null;
+        if(e.touches.length!==1||e.target.closest("button,input,select,textarea,a,dialog,.rail,.feed24,.stage,.friends24,.row"))return;
+        const {clientX:x,clientY:y}=e.touches[0],node=e.currentTarget;
+        for(let el=e.target;el&&el!==node;el=el.parentElement)if(el.scrollWidth>el.clientWidth+5&&["auto","scroll"].includes(getComputedStyle(el).overflowX))return;
+        node.ontouchend=ev=>{
+          node.ontouchend=null;
+          const t=ev.changedTouches[0],dx=t.clientX-x,dy=t.clientY-y;
+          if(!dialog&&innerWidth<=820&&Math.abs(dx)>100&&Math.abs(dx)>3*Math.abs(dy)){
+            const order=[5,0,1,2,3,4],page=order[order.indexOf(pg)+(dx<0?1:-1)];
+            if(page!==undefined)go(pages[page]);
+          }
+        };
+        node.ontouchcancel=()=>{node.ontouchend=null};
+      }}>
         <AccountBar sync={sync.status}/>
         {live.controls?.editing&&<p role="status">Avatar saves are paused. You can still preview outfits.</p>}
         {live.notices?.map((n) => (
@@ -2058,7 +2079,7 @@ export default function Locker() {
         ) : pg === 3 ? (
           looks()
         ) : (
-          <Friends/>
+          <Friends current={v} looks={s.saved} target={target} preview={(fit:Fit)=>{go("Wardrobe");apply(resolveLook(v,fit))}}/>
         )}
       </main>
       {dialog && (

@@ -2533,3 +2533,61 @@ dialog.switch16{position:fixed;inset:0;margin:auto;width:min(440px,100%);max-hei
  .toneHeader button:not(.tonePortrait){font-size:11px;padding-inline:7px}
  .colours button{scroll-margin-block:140px 100px}
 }
+
+/* Shared interaction and layout rules */
+:root{--paper10:#1c1c1f;--edge10:#ffffff20;--gold10:#ffeb24;--curve10:18px}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--gold10);outline-offset:3px}
+.sheet :is(input:not([type=checkbox],[type=color]),select,textarea),.friends24 :is(input:not([type=checkbox]),textarea){font-size:16px;border-radius:14px;border:1px solid var(--edge10);background:#111113;color:#fafafa;padding:12px;min-width:0}
+.bell10{position:relative;display:grid;place-items:center;width:42px;height:42px;padding:0;border-radius:50%;border:1px solid var(--edge10);background:#242426}
+.bell10 b{position:absolute;top:-4px;right:-4px;border-radius:12px;background:var(--gold10);color:#141414;font:bold 10px/18px monospace;min-width:18px}
+dialog.social10{padding:0;width:min(94%,490px);text-align:left;white-space:normal;overflow:auto}
+.social10 .sheet{display:grid;gap:14px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.social10 .sheet button,.profile10 button{min-height:44px;white-space:normal;overflow-wrap:anywhere}
+.social10 p{color:#ccccd1;font:500 14px/1.55 Manrope,sans-serif;margin:0}
+.social10 .line{display:flex;align-items:center;justify-content:space-between}
+.social10 .line h2{font-size:clamp(22px,6vw,32px);letter-spacing:-.045em}
+.social10 .event10{display:grid;grid-template-columns:minmax(0,1fr) auto;text-align:left;justify-content:start;border:1px solid var(--edge10);border-radius:var(--curve10);padding:16px;gap:6px;background:#27272a;color:white}
+.event10 small{font-size:11px;color:#bababf;grid-column:1/-1}
+.event10[data-new=true] small{color:var(--gold10)}
+.event10[data-new=true]{box-shadow:inset 3px 0 var(--gold10)}
+.profile10{border:1px solid;border-left-width:5px;background:#262629;border-radius:var(--curve10);padding:16px;display:grid;gap:10px;overflow-wrap:anywhere;margin:6px 0}
+.profile10 label{display:flex;align-items:center;gap:10px;font-size:14px}
+.profile10 label input[type=checkbox]{accent-color:var(--gold10);width:22px;height:22px;flex:none}
+.profile10 input[type=color]{height:44px;width:72px;padding:2px}
+.try10{display:grid;place-items:center;min-height:170px;background:radial-gradient(circle at 50% 38%,#575861,#28282d 60%,#151518);border-radius:22px}
+.try10 img{height:clamp(170px,32dvh,320px);max-width:100%;object-fit:contain}
+.feed24 .hot{margin:8px 0;min-height:40px}
+.feed24 .profile10{flex:none}
+.edit .grid{grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px}
+.tile .product{border-radius:20px}
+.tile .product .shot{aspect-ratio:1/1.16}
+.skeleton10,.shot:has(>img:not([data-ready])){background:linear-gradient(110deg,#29292f 20%,#404047 40%,#29292f 60%);background-size:250% 100%;animation:gleam10 1.4s linear infinite}
+.skeleton10{padding:22px;border-radius:20px;min-height:105px;color:#eaeaec}
+@keyframes gleam10{to{background-position:-170% 0}}
+.pull10{display:none}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ .product .shot img{transition:scale .26s ease;transform-origin:50% 50%}
+ .tile:hover .product .shot img{scale:1.05}
+ .tile .product,.sheet button{transition:border-color .18s,background-color .18s,translate .18s}
+ .tile:hover .product{translate:0 -2px;border-color:#ffeb2470}
+}
+@media(max-width:820px){
+ .edit .panel .grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,145px),1fr));gap:10px}
+ .tile .product .description{padding:8px 12px 12px}.tile .product strong{font-size:13px}
+ .top .dock nav{padding-inline:6px;box-shadow:0 -4px 24px #0004;background:#171719f7}
+ .top .dock nav button{min-height:52px;touch-action:manipulation}
+ .top .dock nav button[aria-current]{border-radius:18px}
+ .top .dock>.row{gap:5px}
+ .top .dock>.row>button[aria-label]{width:40px;height:42px;min-width:0;padding:8px}
+ dialog:not(:has(.fitting)):not(.switch16),dialog.social10{margin:auto auto 0;max-height:89dvh;width:100%;max-width:100%;border-radius:26px 26px 0 0;overscroll-behavior:contain}
+ .sheet{padding:14px 16px calc(22px + env(safe-area-inset-bottom))}
+ .sheet .pull10{display:grid;place-items:center;margin:-12px auto 2px;width:100%;height:34px;min-height:34px;background:none;border:none;touch-action:none;padding:0}
+ .pull10 i{display:block;width:44px;height:5px;background:#ffffff4a;border-radius:9px}
+ .sheet button,.friends24 .compose24 button{min-height:44px}
+ .friends24 .compose24{gap:6px}.friends24 .compose24 button{width:42px;padding:6px}
+ .friends24 .feed24 button.hot{font-size:13px}
+}
+@media(max-width:420px){.top .brand span{display:none}.top .dock .row button.review{font-size:12px;padding:10px}}
+@media(prefers-reduced-motion:reduce){.skeleton10,.shot:has(>img:not([data-ready])),dialog,.tile{animation:none}}
+.friends24 .who24 .view10{background:transparent;border:0;display:block;font-size:12px;min-height:24px;width:auto;padding:0;color:var(--gold10)}
+.social10 .event10:disabled{opacity:1;cursor:default}

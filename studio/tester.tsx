@@ -65,8 +65,8 @@ export default function Tester({keys,names,found,inspect}){
        else command(match?"resume":"start");
      }}>{active?<Pause/>:<Play/>}{job?.stopping?"Pausing…":active?"Pause":complete?"Next range":match?"Resume":"Start testing"}</button>
    </div>
-   <label className="auto26"><input type="checkbox" checked={continuous} disabled={active||loading} onChange={e=>auto(e.target.checked)}/>Run until paused</label>
-   {continuous&&<p>For overnight runs use Remember me on a private device. Signing out or session expiry pauses the test.</p>}
+   <label className="auto26"><input type="checkbox" checked={continuous} disabled={active||loading} onChange={e=>auto(e.target.checked)}/>Run for up to 12 hours</label>
+   <p>One background job at a time · up to 12 hours per run. Jobs resume after restarts. Pause here before signing out if you want to stop.</p>
    {!valid?<p>Choose a valid starting ID and a batch of 1–1,000 IDs per category.</p>:<>
      <div className="runMeter"><strong>{complete?"Range complete":names((shown?.keys||list)[pos%(shown?.keys||list).length])+" · #"+currentId}</strong>
      <span>{pos} / {continuous?"∞":shown?.total??Number(length)*list.length}</span></div>

@@ -15,7 +15,7 @@ const field = (label, name, type="text", auto="off", extra="required") =>
   `<label for="join-${name}">${label}</label><div class="field"><input id="join-${name}" name="${name}" type="${type}" autocomplete="${auto}" ${extra}></div>`;
 const nameField = field("Locker username","username","text","username",'required minlength="1" maxlength="128" pattern="[a-zA-Z0-9_]{1,128}" autocapitalize="none"');
 const remember = '<label class="remember"><input name="remember" type="checkbox" value="yes">Remember me for 30 days</label>';
-function create({vault, resetSessions, accounts, render, send, issue, readForm, session, previewUrl, esc}) {
+function create({locked, vault, resetSessions, accounts, render, send, issue, readForm, session, previewUrl, esc}) {
   const purpose = "locker-profile-picker-v1";
   const cookie = "__Host-locker-profiles";
   const cookieAttrs = "; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=";
@@ -73,7 +73,7 @@ function create({vault, resetSessions, accounts, render, send, issue, readForm, 
   let running = 0;
   function allowed(req) {
     const ticket = /(?:^|;\s*)__Host-enrol=([a-f0-9]+)(?:;|$)/.exec(req.headers.cookie || "")?.[1];
-    if (!ticket) return false;
+    if (!ticket || locked())return false;
     try {
       const data = sec.unseal({box:Buffer.from(ticket,"hex").toString("base64")},grantPurpose);
       return data.until>Date.now() && (data.epoch||"")===auth.epoch() && accounts.available(data.id) && data;
@@ -117,6 +117,7 @@ function create({vault, resetSessions, accounts, render, send, issue, readForm, 
       (usePicker?"":'<p>Enter your Locker username and password.</p>')+
       picker+field("Locker password","password","password","current-password")+
       shortcutField(usePicker)+remember+button("Continue")+forget+
+      '<button class="useKey10" data-key-login type="button">Sign in with a passkey</button><small role="status"></small>'+
       '<a class="joinLink" href="/recover">Forgot name or password?</a>'+'<a class="joinLink" href="/join">Create account</a>',error,status);
   }
   // A pending check grants no studio access. Keep only the selected account
@@ -143,6 +144,22 @@ function create({vault, resetSessions, accounts, render, send, issue, readForm, 
     if(id==="main")return profiles.run("main",()=>issue(req,res,target,options.get("remember")==="yes","main",false,pickerCookie(req,options,id)));
     return profiles.run(id,()=>issue(req,res,target,options.get("remember")==="yes",
       id,false,pickerCookie(req,options,id)),true);
+  }
+  function verified(req,res,row,form){
+        const factor=profiles.run(row.id,()=>sec.factor(),row.id!=="main");
+        form.set("destination",destination(req));
+        if (!factor) return complete(req,res,row.id,form);
+        const raw=sec.random(), key=digest(raw);
+        const options=new URLSearchParams({destination:destination(req)});
+        for(const name of ["remember","showProfile"])
+          if(form.get(name)==="yes") options.set(name,"yes");
+        const check={id:row.id, credential:vault.get(row.id), nonce:sec.random(), factor:digest(factor.secret),
+          options, until:Date.now()+300000, failures:0};
+        if(checks.size>=100) checks.delete(checks.keys().next().value);
+        checks.set(key,check);
+        setTimeout(()=>checks.delete(key),300000).unref();
+        res.setHeader("Set-Cookie","__Host-locker-check="+raw+cookieAttrs+"300");
+        return askCode(res,check);
   }
   function verifyCheck(req,res,form,now) {
     const key=checkKey(req), check=checks.get(key);
@@ -222,22 +239,10 @@ function create({vault, resetSessions, accounts, render, send, issue, readForm, 
           return login(res,"Check your username and password.",401);
         }
         vault.clear(scope);
-        const factor=profiles.run(row.id,()=>sec.factor(),row.id!=="main");
-        form.set("destination",destination(req));
-        if (!factor) return complete(req,res,row.id,form);
-        const raw=sec.random(), key=digest(raw);
-        const options=new URLSearchParams({destination:destination(req)});
-        for(const name of ["remember","showProfile"])
-          if(form.get(name)==="yes") options.set(name,"yes");
-        const check={id:row.id, credential:vault.get(row.id), nonce:sec.random(), factor:digest(factor.secret),
-          options, until:Date.now()+300000, failures:0};
-        if(checks.size>=100) checks.delete(checks.keys().next().value);
-        checks.set(key,check);
-        setTimeout(()=>checks.delete(key),300000).unref();
-        res.setHeader("Set-Cookie","__Host-locker-check="+raw+cookieAttrs+"300");
-        return askCode(res,check);
+        return verified(req,res,row,form);
       }
       if (path==="/join/access") {
+        if(locked())return send(res,503,"Registrations paused.");
         if(vault.limited("setup:"+req.socket.remoteAddress,30))return send(res,429,"Please wait before trying again.");
         const row=accounts.lookup(form.get("invite")||"");
         if (!row)return signup(req,res,"Invalid, expired or unavailable setup code.",403);
@@ -259,6 +264,7 @@ function create({vault, resetSessions, accounts, render, send, issue, readForm, 
 
           return signup(req,res,"Avatar verification failed. Nothing was saved.",400);
         }
+        if(locked())return send(res,503,"Registrations paused.");
         if(accounts.all().some(r=>r.token===token))
           return signup(req,res,"Already linked. Use the existing login.",409);
         const nonce=sec.random();
@@ -278,7 +284,7 @@ function create({vault, resetSessions, accounts, render, send, issue, readForm, 
         return finish(res,nonce,"Choose an available username with 3–32 letters, digits or underscores and matching passwords of at least 15 characters.",400);
       const loginData=await auth.credential(value), newKey=auth.key();
       loginData.recovery=digest(newKey);
-      if(!allowed(req) || !pending.has(nonce) || record.until<=Date.now() || accounts.all().some(r=>r.token===record.token))
+      if(locked() || !allowed(req) || !pending.has(nonce) || record.until<=Date.now() || accounts.all().some(r=>r.token===record.token))
         return signup(req,res,"Setup expired or already used.",409);
       if(accounts.taken(name))
         return finish(res,nonce,"Choose another Locker username.",409);
@@ -303,6 +309,7 @@ function create({vault, resetSessions, accounts, render, send, issue, readForm, 
     if(req.method==="GET")return recoveryForm(res);
     const form=await readForm(req);
     const id=vault.find(form.get("key"));
+    if(locked()&&id!=="main")return send(res,503,"Member recovery paused.");
     if(vault.limited("recovery:"+(id||req.socket.remoteAddress),10))return send(res,429,"Wait ten minutes and try again.");
     const failure=()=>recoveryForm(res,"Check the recovery key and any verification code.",400);
     if(!id)return failure();
@@ -313,7 +320,7 @@ function create({vault, resetSessions, accounts, render, send, issue, readForm, 
       return recoveryForm(res,"Choose matching, unique passwords of 15 or more characters.",400);
     const login=await auth.credential(password);
     return profiles.run(id,()=>{
-      if(vault.find(form.get("key"))!==id || !sec.verify((form.get("code")||"").trim()))return failure();
+      if((locked()&&id!=="main")||vault.find(form.get("key"))!==id || !sec.verify((form.get("code")||"").trim()))return failure();
       resetSessions(id);
       const next=vault.replace(id,login);
       vault.audit(id,"Password reset");
@@ -321,6 +328,7 @@ function create({vault, resetSessions, accounts, render, send, issue, readForm, 
     },id!=="main");
   }
   handle.login=login;
+  handle.passkey=(req,res)=>profiles.run("main",()=>verified(req,res,accounts.get("main"),new URLSearchParams()));
   handle.cancel=id=>{
     for(const [key,c] of checks)if(c.id===id)checks.delete(key);
   };

@@ -380,3 +380,20 @@ main:has(.vaultHead){max-width:1080px;margin:0 auto 70px;padding:0;background:no
 .ops label input[type=checkbox]:focus-visible {outline:2px solid white;outline-offset:4px}
 .memberPass b,.ops summary b {overflow-wrap:anywhere}
 @media(forced-colors:active){.ops label input[type=checkbox]{appearance:auto}}
+
+:root{--gold10:#ffeb24;--edge10:#ffffff20;--surface10:#1b1b1e}
+.centre,.securityGrid .centre,.adminGrid .centre{background:var(--surface10);border:1px solid var(--edge10);border-radius:22px;min-width:0}
+.centre :is(summary,button){min-height:44px;align-content:center;cursor:pointer;touch-action:manipulation}
+.centre :is(input:not([type=checkbox]),select,textarea){font-size:16px;min-height:46px;background:#101012;border:1px solid #ffffff26;border-radius:13px}
+.centre input[type=checkbox]{padding:0;accent-color:var(--gold10)}
+.centre .part details{margin:0;padding:0 10px}
+.centre .part form{min-width:0}
+.centre .part span{overflow-wrap:anywhere}
+.trends10{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-block:18px}
+.trends10>div{min-width:0}
+.bars10{display:flex;align-items:flex-end;gap:6px;min-height:130px}
+.bars10 div{flex:1;text-align:center}
+.bars10 i{display:block;margin:7px auto;background:linear-gradient(#ffef53,#cfad19);border-radius:6px;width:72%}
+.bars10 small{font:10px monospace}
+@media(max-width:740px){.trends10{grid-template-columns:minmax(0,1fr);gap:8px}.centre .part details{max-width:100%}}
+@media(prefers-reduced-motion:no-preference){.centre summary:hover{color:var(--gold10)}.centre button{transition:filter .2s,background-color .2s}}

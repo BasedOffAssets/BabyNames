@@ -1,9 +1,10 @@
+import {LookSheet} from "./social";
 import {useEffect,useRef,useState} from "react";
-import {ArrowLeft,ArrowUpRight,Check,MessageCircle,Send,Shield,UserPlus,Users,Flag,Reply,X,MoreHorizontal} from "lucide-react";
+import {Shirt,ArrowLeft,ArrowUpRight,Check,MessageCircle,Send,Shield,UserPlus,Users,Flag,Reply,X,MoreHorizontal} from "lucide-react";
 import {csrf,live} from "./account";
 type Person={thread:string,name:string,state:"friend"|"incoming"|"sent",at:number,unread:number,preview?:string};
-type Box={name:string,open:boolean,people:Person[],blocked:string[]};
-type Msg={mine:boolean,text:string,at:number,reply?:string,id:string};
+type Box={friend?:any,profile?:any,name:string,open:boolean,people:Person[],blocked:string[]};
+type Msg={fit?:any,mine:boolean,text:string,at:number,reply?:string,id:string};
 const clock=(t:number)=>new Date(t).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
 async function api(action:string,fields:Record<string,string>={}){
  const response=await fetch("/studio/friends",{method:"POST",cache:"no-store",redirect:"error",
@@ -20,11 +21,13 @@ function Badge({name,thread}:{name:string,thread:string}){
  const [failed,fail]=useState(-1);
  return <span aria-hidden className={"friendBadge hue"+(name.charCodeAt(0)%4)}>{name.slice(0,2).toUpperCase()}{failed!==version&&<img alt="" loading="lazy" referrerPolicy="no-referrer" src={"/studio/friend-portrait/"+thread+"?v="+version} onError={()=>fail(version)}/>}</span>
 }
-export default function Friends(){
+export default function Friends(props:any){
  if(live.controls?.linked||live.controls?.chat)return <section className="panel"><h2>Friends</h2><p>{live.controls.linked?"Switch to your registered profile to open Friends.":"Messaging is paused for this account."}</p></section>;
- return <Inbox/>;
+ return <Inbox {...props}/>;
 }
-function Inbox(){
+function Inbox({looks,current,preview,target}:any){
+ const [sheet,present]=useState<any>(null);
+ useEffect(()=>{if(target)open(target.id)},[target]);
  const [box,setBox]=useState<Box|null>(null),[thread,select]=useState(""),[messages,setMessages]=useState<Msg[]>([]);
  const [name,edit]=useState(""),[draft,write]=useState(""),[busy,saving]=useState(false),[note,say]=useState(""),[error,fail]=useState("");
  const [menu,options]=useState(false),[pending,ask]=useState<{op:string,thread:string,message?:string}|null>(null);
@@ -43,7 +46,7 @@ function Inbox(){
  function open(id:string){
    if(thread&&thread!==id)drafts.current.set(thread,draft);
    if(id===thread&&id){options(false);return}
-   replyTo(null);seq.current++;select(id);setMessages([]);write(drafts.current.get(id)||"");options(false);ask(null);say("");fail("");follow.current=true;
+   present(null);replyTo(null);seq.current++;select(id);setMessages([]);write(drafts.current.get(id)||"");options(false);ask(null);say("");fail("");follow.current=true;
  }
  function problem(e:any){
    if(e.status===401||e.status===403){setBox(null);open("")}
@@ -82,13 +85,15 @@ function Inbox(){
    seq.current++;saving(true);fail("");say("");ask(null);
    try{
      const result=await api(op,fields);
-     if(op==="send"){drafts.current.delete(thread);write("");follow.current=true}
+     if(op==="send"&&!fields.fit){drafts.current.delete(thread);write("");follow.current=true}
      if(op==="request"){edit("");say(result.sent?"Request sent to @"+fields.name.trim().replace(/^@/,"")+".":"No new request. Check the name, pending requests and whether your friend allows requests.")}
+     if(op==="profile")say("Profile saved.");
      if(op==="accept"){find("");open(fields.thread)}
      if(op==="remove"||op==="block"){if(thread===fields.thread)open("");drafts.current.delete(fields.thread);say(op==="block"?"Blocked.":"Removed.")}
      if(op==="report")say("Message reported to the administrator.");
      if(op==="unblock")say("Unblocked. A new request is required to chat.");
-   }catch(e){problem(e)}
+   return true;
+   }catch(e){problem(e);present(null);return false}
    finally{saving(false)}
  }
  useEffect(()=>{if(!draft){const el=pane.current?.querySelector("textarea");if(el)el.style.height=""}},[draft]);
@@ -99,10 +104,13 @@ function Inbox(){
  </div>;
  return <section ref={pane} className={"friends24"+(active?" chatting":"")} aria-label="Friends">
    <div className="friendTitle"><div><small>LOCKER MESSAGES</small><h1>Friends<em>.</em></h1></div>
+    {box&&<button onClick={()=>present({edit:true})}>My profile</button>}
+
     {box&&<b><Users size={16}/>{friends.length}</b>}</div>
+   {sheet&&box&&<LookSheet {...{box,looks,current,thread,act,preview}} mode={sheet} close={()=>present(null)}/>}
    {error&&<p role="alert">{error} <button onClick={()=>fail("")}>Dismiss</button></p>}
    {note&&<p role="status">{note}</p>}
-   {!box&&!error&&<p role="status">Opening inbox…</p>}
+   {!box&&!error&&<div className="skeleton10" role="status">Opening inbox…</div>}
    {box&&<div className="inbox24">
     <aside>
      <form className="add24" onSubmit={e=>{e.preventDefault();act("request",{name})}}>
@@ -132,26 +140,30 @@ function Inbox(){
     </aside>
     {active?<article className="conversation24">
       <div className="who24"><button disabled={busy} aria-label="Back to friends" onClick={()=>open("")}><ArrowLeft/></button>
-       <Badge name={active.name} thread={active.thread}/><span className="friendMeta26"><strong>@{active.name}</strong><small>Private chat</small></span><button disabled={busy} aria-expanded={menu} aria-label="Chat options" onClick={()=>options(!menu)}>{menu?<X/>:<MoreHorizontal/>}</button></div>
+       <Badge name={active.name} thread={active.thread}/><span className="friendMeta26"><strong>@{active.name}</strong>{box.friend?<button className="view10" onClick={()=>feed.current?.querySelector(".profile10")?.scrollIntoView({block:"center"})}>View profile ↗</button>:<small>Private chat</small>}</span><button disabled={busy} aria-expanded={menu} aria-label="Chat options" onClick={()=>options(!menu)}>{menu?<X/>:<MoreHorizontal/>}</button></div>
       {menu&&!pending&&<div className="req24"><button onClick={()=>ask({op:"remove",thread})}>Remove friend</button><button onClick={()=>ask({op:"block",thread})}>Block</button><a href="/contact">Get help ↗</a></div>}
       {pending?.thread===thread&&confirm}
       <div ref={feed} className="feed24" role="log" aria-label="Messages" onScroll={e=>{const el=e.currentTarget;follow.current=el.scrollHeight-el.scrollTop-el.clientHeight<90}}>
        <small><Shield size={15}/> Only share what you're comfortable sending. Keep passwords and account links private.</small>
        <div className="hello26"><Badge name={active.name} thread={active.thread}/><h2>@{active.name}</h2><p>{messages.length?"Beginning of this chat":"You're friends. Say hello!"}</p></div>
+       {box.friend&&<section className="profile10" style={{borderColor:box.friend.accent}}>
+        <b>@{active.name}</b><p>{box.friend.bio}</p>
+        {box.friend.fits.map((fit:any,i:number)=><button key={i} onClick={()=>present({fit})}>Try featured look {i+1}</button>)}
+       </section>}
        {messages.map((m,i)=><div className={m.mine?"mine24":"theirs24"} key={m.id}>
          {(!i||new Date(m.at).toDateString()!==new Date(messages[i-1].at).toDateString())&&<time>{new Date(m.at).toLocaleDateString("en-GB",{day:"numeric",month:"short"})}</time>}
          <div>{m.reply&&<blockquote dir="auto">{messages.find(x=>x.id===m.reply)?.text||"Original message unavailable"}</blockquote>}
-         <p dir="auto">{m.text}</p><small>{clock(m.at)}
+         <p dir="auto">{m.text}</p>{m.fit&&<button className="hot" onClick={()=>present({fit:m.fit})}>Try outfit ↗</button>}<small>{clock(m.at)}
          <button aria-label="Reply to message" onClick={()=>{replyTo(m);pane.current?.querySelector("textarea")?.focus()}}><Reply size={15}/></button>{!m.mine&&<button aria-label="Report message" title="Report message" onClick={()=>ask({op:"report",thread,message:m.id})}><Flag size={14}/></button>}</small></div>
        </div>)}
       </div>
       {quote&&<div className="reply26"><div><strong>Replying to {quote.mine?"yourself":"@"+active.name}</strong><span>{quote.text}</span></div><button aria-label="Cancel reply" onClick={()=>replyTo(null)}><X size={16}/></button></div>}
-      <form className="compose24" onSubmit={send}><textarea aria-label="Message" placeholder="Write a message…" rows={1} maxLength={500} readOnly={busy} value={draft}
+      <form className="compose24" onSubmit={send}><button type="button" aria-label="Send outfit" disabled={busy} onClick={()=>present({name:active.name})}><Shirt size={19}/></button><textarea aria-label="Message" placeholder="Write a message…" rows={1} maxLength={500} readOnly={busy} value={draft}
        onChange={e=>{write(e.target.value);e.target.style.height="auto";e.target.style.height=Math.min(112,e.target.scrollHeight+2)+"px"}} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.nativeEvent.isComposing)send(e)}}/>
        <button className="hot" aria-label="Send message" onPointerDown={e=>e.preventDefault()} disabled={!draft.trim()||busy}><Send size={18}/></button></form>
      </article>:<div className="empty24"><div><MessageCircle/><MessageCircle/></div>
        <h2>{friends.length?"Your chats":"Your inbox"}</h2><p>{friends.length?"Select a friend to open your conversation.":"Ask a friend to allow requests, then enter their Locker username. Chat starts when they accept."}</p>
-       <small>Text only · Last 100 messages · 30 days</small></div>}
+       <small>Text & outfits · Last 100 messages · 30 days</small></div>}
    </div>}
  </section>
 }

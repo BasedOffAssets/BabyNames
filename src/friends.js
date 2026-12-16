@@ -35,7 +35,8 @@ function create(accounts,paused,root=process.env.DATA_DIR||"/data",now=Date.now)
  }
  function erase(id){
    const d=read();
-   commit({open:d.open.filter(x=>x!==id),pairs:d.pairs.filter(p=>!p.users.includes(id)),
+   const profiles={...d.profiles};delete profiles[id];
+   commit({profiles,open:d.open.filter(x=>x!==id),pairs:d.pairs.filter(p=>!p.users.includes(id)),
      blocks:d.blocks.filter(b=>!b.includes(id)),reports:d.reports.filter(r=>r.by!==id&&r.from!==id),
      requests:d.requests.filter(r=>r.by!==id&&r.to!==id)});
    rates.delete(id);
@@ -55,6 +56,31 @@ function create(accounts,paused,root=process.env.DATA_DIR||"/data",now=Date.now)
    const row=accounts.get(other);
    return member(row)?row:null;
  }
+ function notifications(id){
+   if(!member(accounts.get(id))||paused(id))return [];
+   const d=read(),items=[];
+   for(const pair of d.pairs){
+     if(!pair.users.includes(id))continue;
+     const peer=pair.users.find(x=>x!==id),row=accounts.get(peer);
+     if(!member(row)||paused(peer)||d.blocks.some(b=>b.includes(peer)&&b.includes(id)))continue;
+     if(!pair.accepted){
+       if(pair.users[1]===id)items.push({kind:"Friends",text:"@"+row.name+" sent a friend request",at:pair.at});
+     }else{
+       const unread=pair.messages.filter(m=>m.by===peer&&m.at>(pair.seen[id]||0));
+       if(unread.length)items.push({kind:"Messages",text:"@"+row.name+" · "+unread.length+" unread",at:unread.at(-1).at,thread:pair.id});
+     }
+   }
+   return items;
+ }
+ function outfit(raw){
+   if(!raw)return;
+   const data=JSON.parse(raw);
+   const fields=Object.entries(data);
+   if(fields.length<1||fields.length>110||fields.some(([key,n])=>
+     !/^(?:(?:top|bottom|outfit|outerwear|sock|hat|glasses|footwear|bag|watch|belt|necklace|bracelet|ring|accessory)(?:_tone(?:[1-9]|10))?|clothing_type|is_tucked)$/.test(key)||
+     !Number.isSafeInteger(n)||n< -1||n>(key==="bag"?2147483647:16777215)))throw Error();
+   return Object.fromEntries(fields);
+ }
  function run(id,form,reply){
    const me=accounts.get(id);
    const deny=(status=403,error="This conversation is unavailable.")=>reply(status,{error});
@@ -70,6 +96,16 @@ function create(accounts,paused,root=process.env.DATA_DIR||"/data",now=Date.now)
    const other=pair&&peer(pair);
    const bad=()=>deny(400,"Check your selection and try again.");
    const slow=()=>deny(429,"Too many attempts. Try again later.");
+   if(op==="profile"){
+     if(!limit(id,"profile",10,60000))return slow();
+     const bio=(form.get("bio")||"").trim(),accent=form.get("accent");
+     if(bio.length>100||/[\p{Cc}\p{Cf}]/u.test(bio)||!/^#[a-f0-9]{6}$/i.test(accent))return bad();
+     let fits;
+     try{fits=JSON.parse(form.get("fits")||"[]");if(!Array.isArray(fits)||fits.length>3)return bad();fits=fits.map(f=>outfit(JSON.stringify(f)))}catch{return bad()}
+     const profile={bio,accent,fits,visible:form.get("visible")==="yes"};
+     commit({...d,profiles:{...d.profiles,[id]:profile}});
+     return reply(200,{ok:true});
+   }
    if(op==="list"){
      const active=pair?.accepted&&member(accounts.get(other))&&!blocked(other)&&!paused(other)?pair:null;
      const last=active?.messages.at(-1)?.at;
@@ -84,8 +120,8 @@ function create(accounts,paused,root=process.env.DATA_DIR||"/data",now=Date.now)
          preview:p.accepted&&!paused(row.id)&&p.messages.length?((p.messages.at(-1).by===id?"You · ":"")+p.messages.at(-1).text.slice(0,80)):"",
          at:p.messages.at(-1)?.at||p.at,unread:p===active?0:p.messages.filter(m=>m.by!==id&&m.at>(p.seen[id]||0)).length}];
      }).sort((a,b)=>b.at-a.at);
-     return reply(200,{name:me.name,
-       ...(active?{messages:active.messages.map(m=>({id:m.id,mine:m.by===id,text:m.text,at:m.at,reply:m.reply}))}:{}),open:d.open.includes(id),people,
+     return reply(200,{name:me.name,profile:d.profiles?.[id],friend:active&&d.profiles?.[other]?.visible?d.profiles[other]:undefined,
+       ...(active?{messages:active.messages.map(m=>({id:m.id,mine:m.by===id,text:m.text,at:m.at,reply:m.reply,fit:m.fit}))}:{}),open:d.open.includes(id),people,
        blocked:d.blocks.filter(b=>b[0]===id).map(b=>accounts.get(b[1])?.name).filter(Boolean)});
    }
    if(op==="request"){
@@ -133,18 +169,20 @@ function create(accounts,paused,root=process.env.DATA_DIR||"/data",now=Date.now)
      if(op==="read"){
        const last=pair.messages.at(-1)?.at||0;
        if(last>(pair.seen[id]||0))replace({...pair,seen:{...pair.seen,[id]:last}});
-       return reply(200,{messages:pair.messages.map(m=>({id:m.id,mine:m.by===id,text:m.text,at:m.at,reply:m.reply}))});
+       return reply(200,{messages:pair.messages.map(m=>({id:m.id,mine:m.by===id,text:m.text,at:m.at,reply:m.reply,fit:m.fit}))});
      }
      if(op==="send"){
        if(paused(other))return deny();
        const target=form.get("reply");
        if(target&&!pair.messages.some(m=>m.id===target))return deny(400,"Original message unavailable. Clear the reply and try again.");
-       const text=(form.get("text")||"").normalize("NFC").trim();
+       let fit;
+       try{fit=outfit(form.get("fit"))}catch{return bad()}
+       const text=fit?"Shared an outfit":(form.get("text")||"").normalize("NFC").trim();
        if(!text||text.length>500||/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/u.test(text))
          return deny(400,"Write a message of up to 500 characters.");
        if(!limit(id,"burst",6,10000)||!limit(id,"minute",25,60000))return slow();
        const at=Math.max(time,(pair.messages.at(-1)?.at||0)+1);
-       const messages=[...pair.messages,{id:uid(),by:id,text,at,...(target?{reply:target}:{})}].slice(-100);
+       const messages=[...pair.messages,{id:uid(),by:id,text,at,fit,...(target?{reply:target}:{})}].slice(-100);
        if(d.pairs.reduce((n,p)=>n+p.messages.length,0)>=12000&&pair.messages.length<100)return slow();
        replace({...pair,messages,seen:{...pair.seen,[id]:at}});
      }else if(op==="report"){
@@ -176,6 +214,6 @@ function create(accounts,paused,root=process.env.DATA_DIR||"/data",now=Date.now)
    <input type="hidden" name="report" value="${r.id}"><input type="hidden" name="status" value="${r.closed?"reopen":"resolve"}">
    ${fields("report-"+r.id)}<button>${r.closed?"Reopen":"Resolve"} report</button></form></details>`).join("")+"</section>";
  }
- return {review,run,portrait,erase,reports,sweep:read};
+ return {review,run,notifications,portrait,erase,reports,sweep:read};
 }
 module.exports={create};

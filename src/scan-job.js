@@ -5,26 +5,45 @@ const refs=require("../studio/refs.json");
 const codes=new Set(require("../studio/dispatch.json").map(r=>r.k+":"+r.id));
 const colours=require("../studio/colours.json").items;
 const known=(style,k,id)=>style.endsWith("-5")&&(codes.has(k+":"+id)||Object.hasOwn(refs[k]||{},id)||Object.hasOwn(colours[style[0]]||{},k+":"+id));
-function create(tester,root=process.env.DATA_DIR||"/data"){
+function create(tester,root=process.env.DATA_DIR||"/data",authority=null){
  const file=path.join(root,"scan-progress.json");
+ let closed=false,lease=null;
  let job=null,timer=null,running=false,guard=null,stopping=false,working=false;
  try{
-   job=JSON.parse(fs.readFileSync(file,"utf8"));
+   const saved=JSON.parse(fs.readFileSync(file,"utf8"));
+   if(saved.box){
+     const state=require("./security").unseal(saved,"background-job");
+     job=state.job;lease=state.lease;
+   }else job=saved;
    if(job&&!job.done)job.message="Saved checkpoint. Resume when ready.";
  }catch(e){if(e.code!=="ENOENT")console.warn("Scan checkpoint unavailable")}
  const status=()=>({running,stopping,job});
  function schedule(delay){
    clearTimeout(timer);timer=setTimeout(tick,delay);timer.unref?.();
  }
- function save(){atomic(file,job)}
+ function save(){
+   if(!closed)atomic(file,authority?require("./security").seal({job,lease},"background-job"):job)
+ }
+ function validLease(){
+   return !closed&&!!lease&&Date.now()<lease.until&&!!authority()&&authority()===lease.binding;
+ }
+ function pause(){
+   if(!job||!running)return;
+   if(working){lease=null;stopping=true;save()}
+   else end("Progress saved.");
+ }
+ function close(){closed=true;clearTimeout(timer);running=false}
+ if(authority&&job&&!job.done&&validLease()){
+   guard=validLease;running=true;job.message="Resuming checkpoint";schedule(5000);
+ }
  function end(message){
-   clearTimeout(timer);guard=null;running=stopping=false;
+   clearTimeout(timer);lease=null;guard=null;running=stopping=false;
    job.message=message;save();
  }
  async function tick(){
    working=true;
    try{
-     if(!guard?.())return end("Session ended. Sign in and resume.");
+     if(!guard?.())return end("Authorisation ended. Resume when ready.");
      if(job.retry>Date.now())return schedule(Math.min(60000,job.retry-Date.now()));
      job.retry=0;job.message="";
      const keys=job.keys;
@@ -35,6 +54,7 @@ function create(tester,root=process.env.DATA_DIR||"/data"){
      });
      const results=await Promise.all(group.map(({key,id})=>known(job.style,key,id)?{status:"known"}:
        tester.check(new URLSearchParams({style:job.style,key,id:String(id)}),guard)));
+     if(closed)return;
      for(const [i,result] of results.entries()){
        if(result.status==="found"){
          job.recent=[group[i],...job.recent].slice(0,12);
@@ -55,20 +75,21 @@ function create(tester,root=process.env.DATA_DIR||"/data"){
      }
      if(job.pos===job.total){job.done=true;return end("Range complete.")}
      if(stopping)return end("Progress saved.");
-     if(!guard())return end("Session ended. Sign in and resume.");
+     if(!guard())return end("Authorisation ended. Resume when ready.");
      save();
      schedule(job.retry?Math.min(60000,Math.max(1,job.retry-Date.now())):40);
    }catch{
-     running=stopping=false;guard=null;
+     lease=null;running=stopping=false;guard=null;
      job.message="Test paused. Check storage and retry.";
    }finally{working=false}
  }
  function command(form,allowed){
    const action=form.get("action");
    if(!allowed())return {error:"Access denied."};
+   if(authority&&!authority()&&action!=="status"&&action!=="pause")return {error:"Testing is paused."};
    if(action==="status")return status();
    if(action==="pause"&&running){
-     if(working)stopping=true;else end("Progress saved.");
+     pause();
      return status();
    }
    if(running)return {error:"A scan is already running."};
@@ -82,10 +103,15 @@ function create(tester,root=process.env.DATA_DIR||"/data"){
      job={first,length:continuous?null:length,style,scope,continuous,keys,pos:0,total:keys.length*(continuous?max-first+1:length),
        added:0,skipped:0,tested:0,recent:[],done:false,retry:0,message:""};
    }else if(action!=="resume"||!job||job.done)return {error:"Select a new range."};
+   if(authority){
+     const binding=authority();
+     if(!binding)return {error:"Testing is paused. Check the connection or lockdown."};
+     lease={binding,until:Date.now()+12*3600000};
+   }
    job.message="";save();
-   guard=allowed;running=true;schedule(0);
+   guard=authority?validLease:allowed;running=true;schedule(0);
    return status();
  }
- return {command,status};
+ return {command,status,pause,close};
 }
 module.exports={create};

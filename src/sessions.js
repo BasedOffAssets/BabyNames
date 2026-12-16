@@ -41,8 +41,8 @@ class Sessions extends Map {
     for (const [id, value] of rows) {
       if (!value.remember || !valid(value)) continue;
       // Exclude temporary MFA enrollment data and any future session fields.
-      const { device, ref, created, active, expiry, csrf, account } = value;
-      devices.push([id, { device, ref, created, active, expiry, csrf, account, remember: true }]);
+      const { device, label, ref, created, active, expiry, csrf, account } = value;
+      devices.push([id, { device, label, ref, created, active, expiry, csrf, account, remember: true }]);
     }
     if (devices.length) security.atomic(this.file, security.seal(devices, this.purpose));
     else fs.rmSync(this.file, { force: true });

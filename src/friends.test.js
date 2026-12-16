@@ -124,3 +124,26 @@ test("Quoted replies are scoped to the current accepted thread",t=>{
  assert.equal(run("lou","list",{thread}).messages.at(-1).reply,msg.id);
  assert.equal(run("main","list",{thread}).messages,undefined);
 });
+
+test("Private profiles and clothing-only attachments require a live mutual friendship",t=>{
+ const {db,run,invite}=setup(t);
+ const thread=invite(),outfit={top:25,top_tone1:100,hat:3,bag:-1};
+ const profile={visible:"yes",bio:"Favourite fit",accent:"#ffeb11",fits:JSON.stringify([outfit])};
+ assert.equal(run("jess","profile",profile).status,200);
+ assert.equal(run("lou","list",{thread}).friend,undefined);
+ assert.equal(db.notifications("jess")[0].kind,"Friends");
+ assert.equal(run("lou","send",{thread,fit:JSON.stringify(outfit)}).status,403);
+ run("jess","accept",{thread});
+ assert.deepEqual(run("lou","list",{thread}).friend.fits,[outfit]);
+ for(const bad of [{hair:1},{token:5},{top:"bad"},{top:-9},{__bad:1}]){
+   assert.equal(run("lou","send",{thread,fit:JSON.stringify(bad)}).status,400);
+ }
+ assert.equal(run("lou","send",{thread,fit:JSON.stringify(outfit)}).status,200);
+ assert.equal(db.notifications("jess")[0].kind,"Messages");
+ assert.deepEqual(run("jess","list",{thread}).messages[0].fit,outfit);
+ assert.equal(db.notifications("jess").length,0);
+ run("jess","profile",{...profile,visible:"no"});
+ assert.equal(run("lou","list",{thread}).friend,undefined);
+ run("jess","block",{thread});
+ assert.equal(run("lou","send",{thread,fit:JSON.stringify(outfit)}).status,403);
+});

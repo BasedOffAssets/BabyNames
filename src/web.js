@@ -108,7 +108,12 @@ function startWeb({ password, port, state, persist, store }) {
   const accounts = profiles.registry(state, persist);
   const enrol = require("./enrol");
   const vault=accessTools.create(accounts,password);
+  const centre=require("./centre").create();
+  const passkeys=require("./passkeys").create(vault);
+  const restores=require("./restore");
+  const locked=()=>centre.get().locked;
   function resetSessions(id) {
+    if(id==="main")scans.pause();
     access.cancel(id);
     for(const [key,auth] of sessions)if(owner(auth.account)===id)sessions.delete(key);
   }
@@ -164,15 +169,16 @@ function startWeb({ password, port, state, persist, store }) {
     const value = sessions.get(id);
     const now = Date.now();
     if (!value || !accounts.get(value.account || "main")) return null;
-    if (!validSession(value, now)||ops.permissions(value.account).suspended) {
+    if ((locked()&&value.account!=="main")||!validSession(value, now)||ops.permissions(value.account).suspended) {
       sessions.delete(id);
       return null;
     }
-    if(!/^\/studio\/(friends|scan-job|friend-portrait)(?:[/?]|$)/.test(req.url))value.active = now;
+    if(!/^\/studio\/(friends|scan-job|friend-portrait|inbox)(?:[/?]|$)/.test(req.url))value.active = now;
     return value;
   }
   const signedIn = (req) => Boolean(session(req));
   function issue(req, res, location = "/", remember = false, account = profiles.id(), fresh = false, shortcut = null, newKey = null) {
+    if(locked()&&account!=="main")return send(res,503,page('<p>Member access is paused.</p><a href="/signin">Back to sign-in</a>'));
     if(ops.permissions(account).suspended){
       const reason=ops.notices(account)[0];
       return send(res,403,page('<h2>Access suspended</h2><p>'+esc(reason)+'</p><a href="/contact">Request a review</a> · <a href="/signin?manual">Sign in to another account</a>'));
@@ -200,6 +206,7 @@ function startWeb({ password, port, state, persist, store }) {
               ? "Linux"
               : "Browser";
     const identity=owner(account);
+    if(fresh)centre.count("joins");
     const browser=accessTools.browser(req,identity);
     vault.audit(identity,"Signed in · "+device);
     if(!browser.known){
@@ -210,7 +217,7 @@ function startWeb({ password, port, state, persist, store }) {
     sessions.set(sha(id).toString("hex"), {
       newKey,
       remember, account, fresh,
-      device,
+      device:device+" · "+(/Edg/.test(agent)?"Edge":/Firefox|FxiOS/.test(agent)?"Firefox":/Chrome|CriOS/.test(agent)?"Chrome":/Safari/.test(agent)?"Safari":"Web"),
       ref: security.random(),
       created: now,
       expiry: permanent ? Number.MAX_SAFE_INTEGER : now + duration,
@@ -235,7 +242,10 @@ function startWeb({ password, port, state, persist, store }) {
   const ops=require("./operations");
   const friends=require("./friends").create(accounts,id=>ops.permissions(id).chat);
   const tester=require("./tester").create();
-  const scans=require("./scan-job").create(tester);
+  const scans=require("./scan-job").create(tester,undefined,()=>{
+    const token=accounts.get("main").token;
+    return locked()||!token?null:security.digest(JSON.stringify([token,vault.get("main").binding,vault.get("main").hash])).toString("hex");
+  });
   function jobAccess(sid,auth,token){
     return ()=>sessions.get(sid)===auth&&auth.account==="main"&&validSession(auth)&&accounts.get("main")?.token===token&&!!token;
   }
@@ -295,7 +305,7 @@ function startWeb({ password, port, state, persist, store }) {
     if(!isAdmin(auth))return send(res,403,page('<a href="/security">Access denied</a>'));
     if(req.url.split("?")[0]==="/security/admin"){
       const fields=id=>passwordField.replaceAll("confirm-password","admin-"+id)+(security.factor()?otpField.replaceAll('"otp"','"otp-'+id+'"'):"");
-      return send(res,200,page(profileHeader(req,true)+ops.dashboard(accounts,esc,fields,[...sessions].filter(([,v])=>validSession(v)).map(([,v])=>v),portraits.get(auth)||"/security/portrait")+friends.reports(esc,fields)+notices.office(esc,fields)));
+      return send(res,200,page(profileHeader(req,true)+centre.dashboard(esc,fields)+ops.dashboard(accounts,esc,fields,[...sessions].filter(([,v])=>validSession(v)).map(([,v])=>v),portraits.get(auth)||"/security/portrait")+friends.reports(esc,fields)+notices.office(esc,fields)));
     }
     const batch=generated.get(auth);
     generated.delete(auth);
@@ -310,11 +320,12 @@ function startWeb({ password, port, state, persist, store }) {
       .map(
         ([id, v]) =>
           '<div class="part"><span>' +
-          v.device +
+          esc(v.label?v.label+" · "+v.device:v.device) +
           (v.expiry===Number.MAX_SAFE_INTEGER ? " · Until signed out" : v.remember ? " · Remembered until " + new Date(v.expiry).toISOString().slice(0,10) : "") +
           " · Last active " +
           new Date(v.active).toISOString().slice(0, 16).replace("T", " ") +
           " UTC</span>" +
+          '<details><summary>Rename device</summary><form method="post" action="/security/device"><input type="hidden" name="deviceRef" value="'+v.ref+'"><label>Device name<input name="label" maxlength="40" required value="'+esc(v.label||"")+'"></label><button>Save name</button></form></details>'+
           (req && sessionId(req) === id
             ? " · This session"
             : '<form method="post" action="/security/revoke"><input type="hidden" name="ref" value="' +
@@ -374,11 +385,18 @@ function startWeb({ password, port, state, persist, store }) {
       group("02","Two-factor sign-in",
         (factor?`<p>Enabled · ${count} recovery codes left</p>`:'<p>Optional. Scan a QR code with your authenticator.</p>')+
         (factor?action("codes","Regenerate recovery codes","<p>Replaces all existing backup codes.</p>")+action("disable","Disable two-factor sign-in","",true):action("start","Set up authenticator")))+
+      (isAdmin(req&&session(req))?group("PK","Passkeys",
+        '<p>Use a device passkey instead of your password at sign-in. Two-factor verification stays on if enabled. Changing or resetting your password clears enrolled keys.</p>'+
+        passkeys.list().map(key=>action("passkey-remove","Remove "+esc(key.label)+' · '+new Date(key.created).toISOString().slice(0,10),'<input type="hidden" name="id" value="'+esc(key.id)+'">',true)).join("")+
+        '<details><summary>Add a passkey</summary><form method="post" action="/security/passkey-start"><label>Device name<input name="label" required maxlength="40" placeholder="My phone"></label>'+passwordField+(factor?otpField:"")+'<button type="button" class="primary" data-key-add>Register passkey</button><p role="status"></p></form></details>'):"")+
       group("03","Active sessions",
-        "<p>30 minutes idle or eight hours total. Remembered browsers stay signed in for up to 30 days.</p>"+devices+
+        (id==="main"?"<p>Owner devices stay signed in until revoked or signed out.</p>":"<p>30 minutes idle or eight hours total. Remembered browsers stay signed in for up to 30 days.</p>")+devices+
         '<form method="post" action="/security/end"><button>Sign out on all devices</button></form>')+
       group("04","Recent security events",events||"<p>No recent activity.</p>")+
-      group("05","Privacy & access",
+      group("05","Encrypted backups",
+        "<p>Daily on this server, up to seven days. Close other tabs before restoring. Restore affects this profile only. You can undo the last restore per category.</p>"+
+        action("backup","Back up now","<p>Updates today’s restore point for this profile.</p>")+action("restore","Restore a backup",'<label>Restore point<select required name="point"><option value="">Choose a date and category</option>'+restores.points().map(x=>'<option value="'+x.id+'">'+x.label+'</option>').join("")+'</select></label><label><input required type="checkbox" name="confirm" value="yes"> Replace this category with its saved version</label>',true))+
+      group("06","Privacy & access",
         '<form method="post" action="/security/forget"><button>Revoke setup on this browser</button></form>'+
         (id==="main"?action("revoke-setup","Revoke all setup permissions","<p>Revokes all active invitations and unfinished setups. Existing accounts stay active.</p>"):"")+
         '<a href="/connection">Manage Bitmoji connection ↗</a>'+
@@ -391,9 +409,16 @@ function startWeb({ password, port, state, persist, store }) {
   async function changeAccess(req, res, path, form) {
     const auth = session(req);
     const identity=owner(profiles.id());
-    const managing=["/security/moderate","/security/report-status","/security/privacy","/security/controls","/security/invitation-create","/security/invitation-revoke"].includes(path);
+    const managing=["/security/passkey-start","/security/passkey-remove","/security/announce","/security/lockdown","/security/moderate","/security/report-status","/security/privacy","/security/controls","/security/invitation-create","/security/invitation-revoke"].includes(path);
     if(managing && !isAdmin(auth))return send(res,403,securityPage("Access denied.",req));
     if([...form.keys()].some(k=>form.getAll(k).length!==1))return send(res,400,"Invalid form.");
+    if(path==="/security/device"){
+      const name=(form.get("label")||"").trim();
+      const entry=[...sessions].find(([,v])=>sameOwner(v)&&v.ref===form.get("deviceRef"));
+      if(!entry||!name||name.length>40||/[\p{Cc}\p{Cf}]/u.test(name))return send(res,400,securityPage("Check the device name.",req));
+      const [key,v]=entry;v.label=name;sessions.set(key,v);
+      return send(res,303,"",{Location:"/security"});
+    }
     if(path==="/security/forget")
       return send(res,303,"",{Location:"/security","Set-Cookie":accessTools.expire("__Host-enrol")});
     if(path==="/security/clear"){
@@ -412,7 +437,7 @@ function startWeb({ password, port, state, persist, store }) {
       archive.audit("Signed out on all devices");
       endSessions();
       access.cancel(identity);
-      if(identity==="main")accessTools.revoke();
+      if(identity==="main"){accessTools.revoke();scans.pause();}
       return logout(res);
     }
     auth.attempts = auth.attempts.filter(
@@ -457,7 +482,7 @@ function startWeb({ password, port, state, persist, store }) {
     if ((!onboarding && !await checkPassword(form.get("password") || "")) || session(req)!==auth)
       return send(res, 403, securityPage("Could not confirm your identity."));
     auth.fresh = false;
-    if(managing || ["/security/username","/security/password","/security/key","/security/codes","/security/delete","/security/revoke-setup"].includes(path)){
+    if(managing || ["/security/backup","/security/restore","/security/username","/security/password","/security/key","/security/codes","/security/delete","/security/revoke-setup"].includes(path)){
       const fail=message=>send(res,400,securityPage(message,req));
       const value=form.get("next");
       if(path==="/security/username"){
@@ -475,6 +500,44 @@ function startWeb({ password, port, state, persist, store }) {
       if(session(req)!==auth || (managing && !isAdmin(auth)) || !security.verify((form.get("code")||"").trim()))
         return fail("Could not confirm your identity.");
       auth.attempts=[];
+      if(path==="/security/passkey-start"){
+        const label=(form.get("label")||"").trim();
+        if(!label||label.length>40||/[\p{Cc}\p{Cf}]/u.test(label)||passkeys.list().length>=10)return fail("Add a name or remove an older passkey.");
+        const result=await passkeys.begin(req,auth,accounts.get().name,label);
+        return send(res,200,JSON.stringify(result),{"Content-Type":"application/json"});
+      }
+      if(path==="/security/passkey-remove"){
+        if(!passkeys.remove(form.get("id")))return fail("Passkey unavailable.");
+        access.cancel("main");archive.audit("Passkey removed");
+        return send(res,303,"",{Location:"/security"});
+      }
+      if(path==="/security/backup"||path==="/security/restore"){
+        if(busy)return fail("Finish saving before changing backups.");
+        if(path==="/security/backup"){
+          archive.checkpoint(true);
+          return send(res,200,securityPage("Backup checked. Restore points appear after you save a look or sync your collection.",req));
+        }
+        if(form.get("confirm")!=="yes"||!restores.restore(form.get("point")))return fail("This category is unavailable at that restore point.");
+        archive.audit("Restored wardrobe backup");
+        return send(res,200,securityPage("Category restored. Reopen the studio to see it.",req));
+      }
+      if(path==="/security/lockdown"||path==="/security/announce"){
+        if(path==="/security/announce"){
+          const notice=(form.get("message")||"").trim();
+          if(notice.length>280)return fail("Shorten the announcement.");
+          centre.change({notice,at:Date.now()});archive.audit("Updated announcement");
+        }else{
+          if(!["on","off"].includes(form.get("state")))return fail("Choose a state.");
+          centre.change({locked:form.get("state")==="on"});
+          if(locked()){
+            scans.pause();accessTools.revoke();
+            for(const row of accounts.all())if(row.id!=="main")access.cancel(row.id);
+            for(const [key,v] of sessions)if(v.account!=="main")sessions.delete(key);
+          }
+          archive.audit(locked()?"Lockdown enabled":"Lockdown lifted");
+        }
+        return send(res,303,"",{Location:"/security/admin"});
+      }
       if(path==="/security/username"){
         if(!accounts.rename(identity,form.get("handle")))return fail("Choose a different username. That name is invalid, reserved or taken.");
         access.cancel(identity);
@@ -738,6 +801,7 @@ function startWeb({ password, port, state, persist, store }) {
       sessions.set(sessionId(res.req),auth);
       extra={...extra,"Set-Cookie":cookie(rawSession(res.req),OWNER_COOKIE_SECONDS)};
     }
+    if(status>=500&&!locked()&&!ops.permissions(profiles.id()).maintenance)centre.count("errors");
     res.writeHead(status, {
       "Strict-Transport-Security": "max-age=31536000",
       "Permissions-Policy":
@@ -778,7 +842,7 @@ function startWeb({ password, port, state, persist, store }) {
     });
 
   const access = enrol.create({
-    accounts, send, issue, readForm, session, previewUrl, esc, vault, resetSessions,
+    locked, accounts, send, issue, readForm, session, previewUrl, esc, vault, resetSessions,
     render: (action,title,body,message) => loginForm(message,{action,title,body}),
   });
   async function handle(req, res) {
@@ -848,6 +912,8 @@ function startWeb({ password, port, state, persist, store }) {
       if(viewer.alert){view.notices.push(viewer.alert);delete viewer.alert;}
       view.saved = !!viewer.studioSaved;
       delete viewer.studioSaved;
+      centre.count("visits");
+      if(profiles.independent())centre.count("active",profiles.id());
       return send(res, 200, studio.html(view), {
         "Content-Security-Policy": studio.csp,
         "Referrer-Policy": "same-origin",
@@ -881,6 +947,26 @@ function startWeb({ password, port, state, persist, store }) {
       )
         return send(res, 415, "Unsupported form");
     }
+    if(req.method==="POST"&&path.startsWith("/passkey/")){
+      const form=await readForm(req,48000);
+      if(path==="/passkey/options"){
+        if(vault.limited("key-options:"+req.socket.remoteAddress,100))return reply(429,{});
+        return reply(200,await passkeys.begin(req,null));
+      }
+      if(path==="/passkey/login"&&await passkeys.finish(req,null,form)){
+        return access.passkey(req,res);
+      }
+      if(path==="/passkey/finish"){
+        const a=session(req);
+        if(isAdmin(a)&&guard(req,form)&&await passkeys.finish(req,a,form,()=>session(req)===a&&isAdmin(a))){
+          archive.audit("Passkey enrolled");
+          return send(res,303,"",{Location:"/security"});
+        }
+        return send(res,400,page('<a href="/security">Setup expired. Return to Security.</a>'));
+      }
+      return access.login(res,"Passkey unavailable. Sign in with your password.",401,false);
+    }
+    if(locked()&&(path==="/join"||path.startsWith("/join/")))return send(res,503,page('<p>Registration paused.</p><a href="/signin">Sign in</a>'));
     if(req.method==="POST"&&path==="/contact"){
       const form=await readForm(req,22000);
       if(vault.limited("privacy-inbox",40))return send(res,429,page('<p>Too many requests. Please try again in ten minutes.</p>'+notices.notice(path,esc)));
@@ -948,6 +1034,14 @@ function startWeb({ password, port, state, persist, store }) {
       if(!allowed())return reply(403,{error:"Access denied."});
       const result=await tester.check(form,allowed);
       return reply(result.error?400:200,result);
+    }
+    if(path==="/studio/inbox"){
+      const id=profiles.id(),state=centre.get();
+      const items=friends.notifications(id);
+      if(state.notice)items.push({kind:"Studio",text:state.notice,at:state.at});
+      for(const event of archive.events().filter(e=>/^(New device|Password|Two-factor|Recovery|Account username|Passkey|Session revoked|Restored)/.test(e.action)).slice(0,8))
+        items.push({kind:"Security",text:event.action,at:event.time});
+      return reply(200,{items:items.sort((a,b)=>b.at-a.at)});
     }
     if(path==="/studio/friends"){
       const auth=session(req);
@@ -1183,6 +1277,8 @@ function startWeb({ password, port, state, persist, store }) {
   server.maxRequestsPerSocket = 100;
   const cleanCases=()=>{try{notices.prune();friends.sweep();ops.prune()}catch{console.error("Privacy retention check unavailable")}};
   cleanCases();
+  const rollup=setInterval(centre.flush,60000);rollup.unref();
+  server.once("close",()=>{clearInterval(rollup);centre.flush();scans.close()});
   const retention=setInterval(cleanCases,86400000);
   retention.unref();
   server.once("close",()=>clearInterval(retention));

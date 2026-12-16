@@ -1,0 +1,47 @@
+"use strict";
+const test=require("node:test"),assert=require("node:assert/strict");
+const fs=require("node:fs"),os=require("node:os"),path=require("node:path"),crypto=require("node:crypto");
+const dir=fs.mkdtempSync(path.join(os.tmpdir(),"locker-release-"));
+process.env.DATA_DIR=dir;process.env.LOCKER_STORAGE_KEY=crypto.randomBytes(32).toString("hex");
+test.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+test("Restore, undo and collection conflict safety are scoped to the active profile",()=>{
+ const store=require("./store"),archive=require("./archive"),restore=require("./restore"),shelf=require("./collection");
+ const first=[{name:"Private outfit",v:{hat:65}}],second=[{name:"Second"}];
+ const data=n=>JSON.stringify({stars:["hat:"+n],cards:[],folders:{}});
+ store.saveLooks(first);
+ assert.equal(shelf.put("1-5",0,data(1)),200);
+ archive.checkpoint();
+ store.saveLooks(second);
+ assert.equal(shelf.put("1-5",1,data(2)),200);
+ const point=kind=>restore.points().find(p=>p.kind===kind&&!p.undo).id;
+ const id=point("looks");
+ require("./profiles").run("a".repeat(32),()=>assert.equal(restore.restore(id),false),true);
+ assert.ok(restore.restore(id));
+ assert.deepEqual(store.looks(),first);
+ assert.ok(restore.restore(restore.points().find(p=>p.undo&&p.kind==="looks").id));
+ assert.deepEqual(store.looks(),second);
+ assert.ok(restore.restore(point("collection")));
+ assert.deepEqual(shelf.get("1-5").stars,["hat:1"]);
+ assert.equal(shelf.put("1-5",2,data(9)),409);
+ assert.ok(!fs.readFileSync(path.join(dir,"undo-looks.json"),"utf8").includes("Private outfit"));
+});
+test("Authorised jobs resume once after restart and stay paused after cancellation",()=>{
+ const mock={keys:()=>["hat"]},jobs=require("./scan-job");
+ const authority=()=>"active";const create=()=>jobs.create(mock,dir,authority);
+ const first=create();
+ assert.ok(first.command(new URLSearchParams({action:"start",first:1,length:2,style:"2-5",scope:"hat"}),()=>true).running);
+ first.close();
+ const changed=jobs.create(mock,dir,()=>"different");
+ assert.equal(changed.status().running,false);changed.close();
+ const second=create();assert.ok(second.status().running);
+ second.pause();second.close();
+ const last=create();assert.equal(last.status().running,false);last.close();
+});
+test("Service controls and daily aggregates survive restart and exclude raw handles",()=>{
+ const service=require("./centre").create();
+ service.change({locked:true});service.count("active","member-fixture");service.count("active","member-fixture");service.flush();
+ const next=require("./centre").create();
+ assert.equal(next.get().locked,true);
+ assert.match(next.dashboard(x=>x,()=>""),/<b>1<\/b><i style="height:70px/);
+ assert.ok(!fs.readFileSync(path.join(dir,"trends.json"),"utf8").includes("member-fixture"));
+});

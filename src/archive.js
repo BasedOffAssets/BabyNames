@@ -40,10 +40,10 @@ function pin(id,on){
   entry.pinned=on;write(state);return true;
 }
 // Rotate only local catalogue files. No credentials or browser storage.
-function checkpoint(){
+function checkpoint(force=false){
   const now=new Date();
   const target=path.join(directory(),'collection-day-'+now.getUTCDay()+'.json');
-  if(fs.existsSync(target)&&fs.statSync(target).mtime.toISOString().slice(0,10)===now.toISOString().slice(0,10))return;
+  if(force!==true&&fs.existsSync(target)&&fs.statSync(target).mtime.toISOString().slice(0,10)===now.toISOString().slice(0,10))return;
   const data={};
   for(const name of ['studio-collection.json','looks.json','seen-ids.json','wardrobe-history.json']){
     const file=path.join(directory(),name);
@@ -100,4 +100,4 @@ async function change(token,changes,source,stillCurrent,api){
   }catch(err){audit(source+' · update not confirmed');throw err;}
   finally{busy=false;}
 }
-module.exports={checkpoint,schedule,snapshot,pin,report,change,audit};
+module.exports={events:()=>read().events,checkpoint,schedule,snapshot,pin,report,change,audit};

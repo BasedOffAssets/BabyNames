@@ -137,3 +137,36 @@ document.querySelector("[data-copy-codes]")?.addEventListener("click",async even
    update();
  }
 })();
+
+for(const button of document.querySelectorAll("[data-key-login],[data-key-add]")){
+ const form=button.form, add=button.hasAttribute("data-key-add");
+ const note=button.nextElementSibling;
+ if(!window.PublicKeyCredential?.parseCreationOptionsFromJSON||!PublicKeyCredential.prototype.toJSON){
+   button.hidden=true;
+   if(add)note.textContent="Passkey setup needs a newer browser with WebAuthn support.";
+   continue;
+ }
+ button.onclick=async()=>{
+   if(add&&!form.reportValidity())return;
+   button.disabled=true;
+   try{
+     note.textContent="Waiting for device verification…";
+     const body=add?new URLSearchParams(new FormData(form)):new URLSearchParams();
+     const res=await fetch(add?"/security/passkey-start":"/passkey/options",{method:"POST",body,redirect:"error"});
+     if(!res.ok)throw Error();
+     const {ticket,options}=await res.json();
+     const result=add?await navigator.credentials.create({publicKey:PublicKeyCredential.parseCreationOptionsFromJSON(options)}):
+       await navigator.credentials.get({publicKey:PublicKeyCredential.parseRequestOptionsFromJSON(options)});
+     const post=document.createElement("form");
+     post.action=add?"/passkey/finish":"/passkey/login";post.method="post";
+     const fields={credential:JSON.stringify(result.toJSON()),ticket};
+     if(add)fields._csrf=body.get("_csrf");
+     for(const [name,value] of Object.entries(fields)){
+       const input=document.createElement("input");input.type="hidden";input.name=name;input.value=value;post.append(input);
+     }
+     document.body.append(post);post.submit();
+   }catch{note.textContent=add?"Setup cancelled or details invalid. Check your password and use a fresh verification code.":"Passkey unavailable. Try again or use your password."}
+   finally{button.disabled=false}
+ };
+ if(add)form.onsubmit=e=>{e.preventDefault();button.click()};
+}

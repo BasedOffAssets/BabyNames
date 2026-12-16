@@ -38,6 +38,13 @@ export const names: Record<string, string> = {
   sock: "Socks",
   glasses: "Glasses",
   hair: "Hair",
+  earring: "Earrings",
+  necklace: "Necklaces",
+  watch: "Watches",
+  bracelet: "Bracelets",
+  ring: "Rings",
+  belt: "Belts",
+  accessory: "Accessories",
   outfit: "Outfits",
 };
 export const refs: Record<string, Record<string, string>> = {

@@ -2267,3 +2267,149 @@ dialog.switch16{position:fixed;inset:0;margin:auto;width:min(440px,100%);max-hei
 .mini18 img{width:100%;height:100%;object-fit:cover;object-position:center top;transform:scale(2.25);transform-origin:50% 5%}
 .accountBar16>button{gap:8px;padding-block:4px;max-width:100%}
 .accountBar16>button b{max-width:clamp(78px,24vw,270px);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+
+/* Code index · avatar links */
+.linkPanel {
+  margin: 24px 0 16px;
+  padding: clamp(17px, 2.1vw, 30px);
+  border-radius: 23px;
+  background: linear-gradient(110deg, #262628, #1b1b1d 62%);
+  border: 1px solid var(--frame);
+  display: grid;
+  grid-template-columns: minmax(285px, 1fr) minmax(375px, 1.15fr);
+  align-items: center;
+  gap: 18px 32px;
+}
+.linkPanel + .consoleBox {
+  margin-top: 16px;
+}
+.linkHead,
+.linkPanel form,
+.linkReport strong {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.linkGlyph {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 15px;
+  background: #ffeb1a11;
+  color: var(--ice);
+  border: 1px solid #ffeb1a32;
+}
+.linkHead h2 {
+  font-size: clamp(18px, 1.6vw, 24px);
+  margin: 0;
+  letter-spacing: -0.03em;
+}
+.linkPanel p {
+  margin: 4px 0 0;
+  color: var(--dim);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.linkPanel form {
+  min-width: 0;
+  gap: 9px;
+}
+.linkPanel input {
+  flex: 1;
+  width: 100%;
+  min-height: 48px;
+  background: #111113;
+  font-size: 14px;
+}
+.linkPanel form button {
+  min-height: 48px;
+  flex: none;
+}
+.linkPanel > p,
+.linkReport {
+  grid-column: 1/-1;
+}
+.linkPanel p[role="alert"] {
+  color: #ffc6b3;
+}
+.linkReport {
+  border-top: 1px solid var(--frame);
+  padding-top: 14px;
+  min-width: 0;
+}
+.linkReport strong {
+  gap: 7px;
+}
+.linkReport strong svg {
+  color: var(--ice);
+  flex: none;
+}
+.linkReport button {
+  font-size: 13px;
+  padding: 8px 12px;
+}
+.linkReport ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  list-style: none;
+  padding: 0;
+  margin: 12px 0;
+}
+.linkReport li {
+  display: block;
+  padding: 6px 10px;
+  font:
+    12px/1.45 ui-monospace,
+    monospace;
+  border-radius: 9px;
+  background: #ffffff09;
+  color: #cacace;
+}
+.linkReport li[data-added="true"] {
+  color: #fff294;
+  background: #ffeb1a13;
+}
+#indexFilters {
+  scroll-margin-top: 100px;
+}
+#indexFilters .strip {
+  min-width: 0;
+}
+@media (max-width: 950px) {
+  .linkPanel {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .linkPanel input {
+    font-size: 16px;
+  }
+}
+@media (max-width: 570px) {
+  .linkPanel {
+    margin-top: 16px;
+    border-radius: 19px;
+  }
+  .linkPanel form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .linkHead {
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .linkGlyph {
+    height: 37px;
+    width: 37px;
+    border-radius: 11px;
+  }
+  .linkPanel .line {
+    gap: 10px;
+  }
+  .linkReport button {
+    font-size: 12px;
+    padding-inline: 9px;
+  }
+}

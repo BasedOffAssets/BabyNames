@@ -1,6 +1,8 @@
 import {AccountBar,syncDisplay} from "./experience";
 import { storageStyle } from "./account";
 import { selfieRender } from "./selfie-render";
+import { LinkPanel } from "./link-panel";
+import { extraWearables, linkFolder, linkItems } from "./avatar-link";
 import {
   Press,
   Receipt,
@@ -549,8 +551,10 @@ function Switcher({
   items,
   value,
   on,
+  withIcons = false,
 }: {
   items: string[];
+  withIcons?: boolean;
   value: string;
   on: (i: string) => void;
 }) {
@@ -575,9 +579,7 @@ function Switcher({
             on(i);
           }}
         >
-          {(items === faces || items === wardrobes) && (
-            <CategoryIcon kind={i} />
-          )}
+          {withIcons && <CategoryIcon kind={i} />}
           {title(i)}
         </button>
       ))}
@@ -671,21 +673,37 @@ export default function Locker() {
     k = category;
   const [dk, dn] = detail,
     detailFit = change(v, dk, dn);
+  const linked = useMemo(() => {
+    const rows = linkItems(s.folders[linkFolder] || []);
+    const byCategory: Record<string, number[]> = {};
+    for (const { k, id } of rows) (byCategory[k] ||= []).push(id);
+    return { rows, byCategory, tags: new Set(rows.map(({ k, id }) => tag(k, id))) };
+  }, [s.folders]);
+  const wardrobeTabs = wardrobes.concat(
+    extraWearables.filter(x => !faces.includes(x) && linked.byCategory[x]?.length),
+  );
+  const isIndexed = (k: string, id: number) =>
+    lookup.has(tag(k, id)) || linked.tags.has(tag(k, id));
   const collection = useMemo(() => {
     const output: Record<string, number[]> = {};
+    const saved = new Map<string, number[]>();
+    for (const t of [...s.stars, ...Object.values(s.folders).flat()]) {
+      const [category, id] = t.split(":");
+      if (!saved.has(category)) saved.set(category, []);
+      saved.get(category)!.push(Number(id));
+    }
     for (const x of [
-      ...new Set([...wardrobes, ...faces, ...Object.keys(s.extra)]),
+      ...new Set([...wardrobes, ...extraWearables, ...faces, ...Object.keys(s.extra)]),
     ]) {
       output[x] = [
         ...new Set([
+          ...(linked.byCategory[x] || []),
           ...(live.version === 5
             ? codes.filter((r) => r.k === x).map((r) => r.id)
             : []),
           ...(s.extra[x] || []),
           ...(catalog[x] || []),
-          ...[...s.stars, ...Object.values(s.folders).flat()]
-            .filter((t) => t.startsWith(x + ":"))
-            .map((t) => +t.split(":")[1]),
+          ...(saved.get(x) || []),
           ...(x === "bag" ? bagIds(s) : []),
           ...(live.current[x] != null ? [live.current[x]] : []),
           ...s.recent
@@ -695,7 +713,7 @@ export default function Locker() {
       ].filter(Number.isInteger);
     }
     return output;
-  }, [s.recent, s.extra, s.stars, s.saved, s.cards, s.folders, s.v.bag]);
+  }, [s.recent, s.extra, s.stars, s.saved, s.cards, s.folders, s.v.bag, linked]);
   const all = collection;
   const worn = new Set([
     ...Object.entries(live.extra).flatMap(([key, ids]) =>
@@ -917,16 +935,7 @@ tool === "Grading"
   }
   const fields = wardrobes.concat(
     faces.filter((x) => !tone(x)),
-    [
-      "earring",
-      "necklace",
-      "watch",
-      "bracelet",
-      "ring",
-      "belt",
-      "accessory",
-      "is_tucked",
-    ],
+    extraWearables.filter(x => !faces.includes(x)), "is_tucked",
   );
   const found = (x: string, n: number) =>
     [
@@ -957,7 +966,7 @@ tool === "Grading"
       (filter === "All" ||
         (filter === "Favourites" && s.stars.includes(tag(k, n))) ||
         (filter === "Worn" && worn.has(tag(k, n))) ||
-        (filter === "Imported" && lookup.has(tag(k, n))) ||
+        (filter === "Imported" && isIndexed(k, n)) ||
         (filter === "Recent" && s.recent.includes(tag(k, n))) ||
         s.folders[filter.slice(2)]?.includes(tag(k, n))),
   );
@@ -1238,13 +1247,13 @@ tool === "Grading"
             </div>
           </div>
           <div className="rail">
-            <Switcher items={face ? faces : wardrobes} value={k} on={select} />
+            <Switcher withIcons items={face ? faces : wardrobeTabs} value={k} on={select} />
             <select
               aria-label="All categories"
               value={k}
               onChange={(e) => select(e.target.value)}
             >
-              {(face ? faces : wardrobes).map((x) => (
+              {(face ? faces : wardrobeTabs).map((x) => (
                 <option key={x} value={x}>
                   {title(x)}
                 </option>
@@ -1335,10 +1344,19 @@ tool === "Grading"
       </div>
     );
   }
-  const codeRows = codes.filter(
-    (r) => (filter === "All" || r.k === filter) && found(r.k, r.id),
-  );
   function vault() {
+    const index = [
+      ...linked.rows.filter(({ k, id }) => !lookup.has(tag(k, id))),
+      ...codes,
+    ];
+    const codeRows = (filter === linkFolder ? linked.rows : index).filter(
+      (r) => (filter === "All" || filter === linkFolder || r.k === filter) && found(r.k, r.id),
+    );
+    const known = (k: string, id: number) =>
+      isIndexed(k, id) || all[k]?.includes(id) ||
+      archived.has(tag(k, id)) || worn.has(tag(k, id)) ||
+      s.saved.some((l) => l.v[k] === id) || s.cards.some((l) => l.v[k] === id);
+
     const valid =
       /^\d+$/.test(id) &&
       Number(id) <=
@@ -1352,8 +1370,25 @@ tool === "Grading"
             <span className="kicker">Item library</span>
             <h1>Code index</h1>
           </div>
-          <small>{codes.length} imported</small>
+          <small>{index.length} imported</small>
         </div>
+        <LinkPanel
+          store={s}
+          status={sync.status}
+          known={known}
+          save={(folders) => {
+            next({ folders });
+            Q("");
+            F("All");
+            L(20);
+          }}
+          view={() => {
+            Q("");
+            F(linkFolder);
+            L(20);
+            document.getElementById("indexFilters")?.scrollIntoView({block:"start"});
+          }}
+        />
         <div className="consoleBox">
           <div>
             <h2>Try an item by ID</h2>
@@ -1408,10 +1443,13 @@ tool === "Grading"
           </form>
         </div>
         <SelfiePanel icon={icon} apply={applyIcon}/>
-        <div className="line wrap vaultSearch">
+        <div className="line wrap vaultSearch" id="indexFilters">
           {query}
           <Switcher
-            items={["All", "hat", "outfit", "top", "footwear", "glasses"]}
+            items={[
+              "All", linkFolder,
+              ...new Set(["hat", "outfit", "top", "footwear", "glasses", ...linked.rows.map((r) => r.k)]),
+            ]}
             value={filter}
             on={(x) => {
               F(x);
@@ -1422,7 +1460,9 @@ tool === "Grading"
         <div className="grid index">
           {codeRows.slice(0, limit).map((r) => tile(r.k, r.id))}
         </div>
-        {more(codeRows.length)}
+        {!codeRows.length && filter===linkFolder && !q.trim()
+          ? <p className="empty">Paste an avatar URL above to add new items here.</p>
+          : more(codeRows.length)}
       </section>
     );
   }
@@ -1710,7 +1750,7 @@ tool === "Grading"
         return (
           <Receipt
             {...{ s, title, itemName, inspect, go, close }}
-            fields={wardrobes}
+            fields={wardrobeTabs}
           />
         );
       case "Fitting room":
@@ -2093,6 +2133,8 @@ tool === "Grading"
                   {title(dk)} · #{dn} ·{" "}
                   {worn.has(tag(dk, dn))
                     ? "Previously worn"
+                    : linked.tags.has(tag(dk,dn))
+                      ? "Avatar link · unverified"
                     : lookup.has(tag(dk, dn))
                       ? "Imported label · unverified"
                       : "Check preview"}
@@ -2118,7 +2160,7 @@ tool === "Grading"
                   close();
                   go(
                     faces.includes(dk) ? "Face studio" : "Wardrobe",
-                    wardrobes.includes(dk) || faces.includes(dk)
+                    wardrobeTabs.includes(dk) || faces.includes(dk)
                       ? dk
                       : "hat",
                   );

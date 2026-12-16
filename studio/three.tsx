@@ -284,47 +284,81 @@ const selfieKey="locker.selfie.tab."+live.style;
 function savedIcon(){
   try{return selfieRender(sessionStorage.getItem(selfieKey))?.url||""}catch{return ""}
 }
+const defaultKey="locker.chat.default."+live.style;
+function readDefault(){
+  const empty={url:"",fit:[56,0,50,83]};
+  try{
+    const data=JSON.parse(localStorage.getItem(defaultKey)||"null");
+    const url=selfieRender(data?.url)?.url;
+    if(!url)return empty;
+    const fit=empty.fit.map((n,i)=>{const v=data.fit?.[i];return Number.isInteger(v)&&v>=[25,-22,20,45][i]&&v<=[110,35,80,100][i]?v:n});
+    return {url,fit};
+  }catch{return empty}
+}
 function SelfiePanel({icon,apply}:{icon:string;apply:(url:string)=>void}){
-  const [source,setSource]=useState(icon);
-  const [id,setId]=useState("35648012");
-  const [pair,setPair]=useState<string[]>([]);
-  const [status,setStatus]=useState(["",""]);
-  const [attempt,retry]=useState(0);
-  const base=selfieRender(source),target=selfieRender(source,id);
-  function clear(){setPair([]);setStatus(["",""])}
+  const [stored,save]=useState(readDefault);
+  const saved=stored.url;
+  const [source,setSource]=useState(()=>saved||icon);
+  const [id,setId]=useState(()=>selfieRender(source)?.id||"35648012");
+  const [active,preview]=useState(source);
+  const [editing,edit]=useState(!source);
+  const [mode,view]=useState("body");
+  const [width,size]=useState(stored.fit[0]),[top,move]=useState(stored.fit[1]),[left,shift]=useState(stored.fit[2]),[cut,crop]=useState(stored.fit[3]);
+  const fit=[width,top,left,cut];
+  const isSaved=saved===active&&fit.every((v,i)=>v===stored.fit[i]);
+  const [loaded,ready]=useState(""),[failed,fail]=useState("");
+  const [message,tell]=useState("");
+  const target=selfieRender(source,id);
+  const url=mode==="frame"?selfieRender(active,undefined,true)?.url:active;
+  const body=mode==="body";
+  function remember(value:string){
+    try{
+      if(value)localStorage.setItem(defaultKey,JSON.stringify({url:value,fit}));else localStorage.removeItem(defaultKey);
+      save(readDefault());
+      tell(value?"Default saved on this browser.":"Saved selfie removed.");
+    }catch{tell("Browser storage unavailable.")}
+  }
+  function open(value:string){
+    preview(value);ready("");fail("");tell("");
+  }
+  const inputStyle={minWidth:0,width:"100%"};
   return <details style={{border:"1px solid currentColor",borderRadius:18,padding:16,minWidth:0}}>
-    <summary style={{cursor:"pointer",fontWeight:800}}>Chat selfie · Change ID</summary>
-    <p>Paste your own Snapchat 3D image link or the full 1x, 2x pair. Only the expression number changes. Preview loads both images from Snap.</p>
-    <form style={{display:"grid",gap:12,minWidth:0}} onSubmit={e=>{
-      e.preventDefault();
-      if(!base||!target)return;
-      retry(n=>n+1);setStatus(["loading","loading"]);setPair([base.url,target.url]);
-    }}>
-      <label style={{display:"grid",gap:6,minWidth:0}}>Your selfie render URL
-        <input style={{minWidth:0,width:"100%"}} autoComplete="off" spellCheck={false} maxLength={4096} placeholder="https://cf-st.sc-cdn.net/3d/render/…" value={source} onChange={e=>{clear();setSource(e.target.value)}}/>
+    <summary style={{cursor:"pointer",fontWeight:800}}>Chat selfie · Full body</summary>
+    <div className="row wrap" style={{marginBlock:14}}>
+      {["body","frame","circle"].map((m,i)=><button key={m} aria-pressed={mode===m} className={mode===m?"hot":""} onClick={()=>{view(m);fail("")}}>{["Full body","Full image","Chat circle"][i]}</button>)}
+    </div>
+    <div style={{position:"relative",isolation:"isolate",overflow:"hidden",borderRadius:20,background:"radial-gradient(ellipse at 50% 30%,#dce6ee,#8193a5)",margin:"0 auto",width:"100%",maxWidth:body?285:420,aspectRatio:body?"3/5":"1"}}>
+      {(body||!active)&&<img alt="Connected wardrobe avatar" src={src(live.current,0)} referrerPolicy="no-referrer" style={{position:"absolute",inset:0,width:"100%",height:"100%",objectFit:"contain"}}/>}
+      {url&&failed!==url&&<img key={url} alt="Snap expression" referrerPolicy="no-referrer" src={url} onLoad={()=>ready(url)} onError={()=>fail(url)}
+        style={{position:"absolute",left:body?left+"%":0,top:body?top+"%":0,width:body?width+"%":"100%",height:body?"auto":"100%",maxWidth:"none",objectFit:"contain",transform:body?"translateX(-50%)":"none",borderRadius:mode==="circle"?"50%":0,clipPath:body?"ellipse(48% "+cut/2+"% at 50% "+cut/2+"%)":"none"}}/>}
+    </div>
+    <p>{!active?"Your wardrobe avatar is the starting view. Add your own Snapchat render link once to use an expression.":failed===url?"Image unavailable. Try Chat circle or update the link.":body?"Mock-up · Snap selfie layered over your current wardrobe outfit. Adjust the fit below.":mode==="frame"?"Snap image without the circle request. Snap may still crop it at the waist.":"Snap chat portrait"}</p>
+    {body&&active&&<details><summary style={{cursor:"pointer"}}>Adjust head position and crop</summary>
+      {[["Size",width,size,25,110],["Height",top,move,-22,35],["Horizontal",left,shift,20,80],["Crop",cut,crop,45,100]].map(([label,value,set,min,max]:any)=>
+        <label key={label} style={{display:"grid",gap:5,marginBlock:10}}>{label} · {value}%<input style={inputStyle} type="range" min={min} max={max} value={value} onChange={e=>set(+e.target.value)}/></label>)}
+      <button onClick={()=>{size(56);move(0);shift(50);crop(83)}}>Reset fit</button>
+    </details>}
+    <form style={{display:"grid",gap:12,minWidth:0,marginBlock:12}} onSubmit={e=>{e.preventDefault();if(target){if(target.url===active){fail("");return}open(target.url);edit(false)}}}>
+      {!editing&&<button type="button" onClick={()=>edit(true)}>Change avatar link</button>}
+      {editing&&<label style={{display:"grid",gap:6,minWidth:0}}>Your Snapchat 3D render link
+        <input style={inputStyle} autoComplete="off" spellCheck={false} maxLength={4096} placeholder="https://cf-st.sc-cdn.net/3d/render/…" value={source} onChange={e=>{const v=e.target.value;setSource(v);const original=selfieRender(v);if(original)setId(original.id)}}/>
+      </label>}
+      {source&&!selfieRender(source)&&<small>Paste a 3D .webp link or the full 1x, 2x pair.</small>}
+      <label style={{display:"grid",gap:6,minWidth:0}}>Expression ID
+        <input style={inputStyle} inputMode="numeric" maxLength={15} value={id} onChange={e=>setId(e.target.value.trim())}/>
       </label>
-      {source&&!base&&<small>Use a Snapchat 3D render link ending in .webp with an avatar revision.</small>}
-      <label style={{display:"grid",gap:6,minWidth:0}}>New expression ID
-        <input style={{minWidth:0,width:"100%"}} inputMode="numeric" maxLength={15} value={id} onChange={e=>{clear();setId(e.target.value.trim())}}/>
-      </label>
-      {!/^[1-9]\d{0,14}$/.test(id)&&<small>Enter a positive number without leading zeros.</small>}
       <button className="hot" disabled={!target}><Eye/>Preview selfie</button>
     </form>
-    {pair.length>0&&<div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:10,marginBlock:16}} aria-live="polite">
-      {pair.map((url,i)=>{
-        const mark=(value:string)=>setStatus(old=>old.map((x,j)=>i===j?value:x));
-        return <figure key={attempt+"-"+i} style={{margin:0,textAlign:"center",minWidth:0}}>
-          <figcaption style={{overflowWrap:"anywhere"}}>{i?"Preview":"Original"} · {i?id:base?.id}</figcaption>
-          <img referrerPolicy="no-referrer" src={url} alt={i?"Requested expression":"Original expression"} onLoad={()=>mark("loaded")} onError={()=>mark("failed")} style={{display:status[i]==="failed"?"none":"block",width:"100%",maxWidth:200,margin:"10px auto",aspectRatio:"1",borderRadius:"50%",objectFit:"contain",background:"#80889929"}}/>
-          {status[i]==="loading"?"Loading…":status[i]==="failed"?"Snap image unavailable":null}
-        </figure>
-      })}
-    </div>}
+    {active&&<small>Showing ID {selfieRender(active)?.id}</small>}
     <div className="row wrap" style={{marginTop:12}}>
-      {pair.length>0&&<button disabled={status.some(x=>x!=="loaded")} onClick={()=>apply(pair[1])}>Use as Locker icon</button>}
-      {icon&&<button onClick={()=>{apply("");setSource("");clear()}}>Restore Locker logo</button>}
+      {active&&<button disabled={loaded!==url||failed===url||isSaved||target?.url!==active} onClick={()=>remember(active)}>{isSaved?"Default on this browser":"Set as default"}</button>}
+      {saved&&active!==saved&&<button onClick={()=>{setSource(saved);setId(selfieRender(saved)!.id);open(saved);size(stored.fit[0]);move(stored.fit[1]);shift(stored.fit[2]);crop(stored.fit[3]);edit(false)}}>Load default</button>}
+      {active&&<button disabled={loaded!==url||failed===url} onClick={()=>apply(active)}>Use as Locker icon</button>}
+      {icon&&<button onClick={()=>apply("")}>Restore Locker logo</button>}
+      {saved&&<button onClick={()=>{open("");setSource("");edit(true);remember("");if(icon)apply("")}}>Forget selfie</button>}
     </div>
-    <p>Applies to the Locker header in this tab only. Snapchat chat selfies are managed in Snapchat.</p>
+    <p role="status">{message}</p>
+    <small>Default saves the render link and fit on this browser. The header icon lasts for this tab. Snapchat stays unchanged.</small>
   </details>
 }
 

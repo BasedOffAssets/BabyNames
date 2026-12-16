@@ -76,6 +76,9 @@ test("Parallel completion only spends one invitation and a revoked pending grant
   const dashboard=await main("/security/admin");
   assert.equal(dashboard.status,200);
   assert.match(dashboard.html,/Service health/);
+  assert.equal((await main("/security/controls",{password,account:"site",paused:"yes"})).status,403);
+  assert.equal((await main("/security/controls",{_csrf:csrf,account:"site",paused:"yes"})).status,403);
+  assert.equal(require("./operations").permissions("member").maintenance,false);
   assert.equal((await main("/security/controls",{_csrf:csrf,password,account:"site",paused:"yes"})).status,303);
   assert.equal(require("./operations").permissions("main").maintenance,undefined);
   assert.equal(require("./operations").permissions("member").maintenance,true);

@@ -68,6 +68,11 @@ test("profiles isolate identical avatars, persist selection and reject stale edi
   const second=await a.get();
   assert.notEqual(second.base,base);
   assert.equal(second.profileName,"Second");
+  assert.match(await a.get("/security/admin"),/Main account required/);
+  assert.equal(await a.post("/security/controls",{...auth,account:"site",paused:"yes"}),403);
+  assert.match(await b.get("/security/admin"),/Service health/);
+  assert.equal(await b.post("/security/controls",{password,code:"invalid",account:"site",paused:"yes"}),400);
+  assert.equal(require("./operations").permissions(second.profile).maintenance,false);
   assert.equal((await b.get()).profileName,"Main");
   const apply={_base:base,reviewed:"yes",changes:'{"top":33}'};
   assert.equal(await a.post("/studio/apply",{...apply,_csrf:old}),403);

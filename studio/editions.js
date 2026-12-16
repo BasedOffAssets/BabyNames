@@ -1,4 +1,4 @@
-import {move,packIn,throwCard,motorCSS} from "./motor";
+import {spotlight,move,packIn,throwCard,motorCSS} from "./motor";
 import {pressCSS} from "./press";
 import {reverseFace} from "./folio";
 import {plate,expose,finishCSS} from "./lustre";
@@ -411,6 +411,7 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
       if(img.complete&&!img.naturalWidth)img.onerror();
     }
     if(extra)room.mount(page,set);
+    if(page==="card" && index<10 && fullMotion)spotlight(ui,printInfo(set,index).rank);
     dialog.scrollTop=0;
     const obj=ui.querySelector(".object");
     if(obj){gestures(obj);if(page==="shelf"){swipeShelf(obj);printShelf(obj);ui.querySelectorAll(".side").forEach(el=>printShelf(el,Number(el.dataset.set)))}}
@@ -527,7 +528,7 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
       else{index+=d;fx()}
       render();
       const fresh=ui.querySelector(".reveal .object");
-      if(fresh&&fullMotion)move(fresh,[{translate:"0 5%",scale:".91",rotate:"3deg"},{translate:"0 -1%",scale:"1.01",offset:.75},{scale:"1",rotate:"0deg"}],340);
+      if(fresh&&fullMotion&&!fresh.closest(".rare17"))move(fresh,[{translate:"0 5%",scale:".91",rotate:"3deg"},{translate:"0 -1%",scale:"1.01",offset:.75},{scale:"1",rotate:"0deg"}],340);
     },fullMotion?355:0);
   }
   dialog.onkeydown=e=>{

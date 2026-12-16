@@ -1041,7 +1041,7 @@ tool === "Grading"
     const enlarged = (face && k !== "body") !== zoom;
     return (
       <section className={"stage scene" + room + (face ? " faceSet" : " wardrobeSet")} aria-label="Your avatar">
-        <div className="location" aria-hidden="true">{face&&<div className="pit16"><span>MC　 /　 PORTRAIT BAY　　01</span></div>}</div>
+        <div className="location" aria-hidden="true"/>
         <div className="glow" aria-hidden="true" />
         <div className="floor" aria-hidden="true" />
         <div className="line stageTitle">

@@ -272,10 +272,12 @@ function startWeb({ password, port, state, persist, store }) {
   const ops=require("./operations");
   const invitations=require("./invitations");
   const generated=new WeakMap();
+  // Require a session explicitly issued for Main as well as the active Main profile.
+  const isAdmin = auth => auth?.account === "main" && profiles.id()==="main" && !profiles.independent();
   function manager(req,res){
     const auth=session(req);
     if(!auth)return access.login(res,"Sign in to Main to manage invitations.",401);
-    if(profiles.id()!=="main")return send(res,403,page('<a href="/security">Main account required</a>'));
+    if(!isAdmin(auth))return send(res,403,page('<a href="/security">Main account required</a>'));
     if(req.url.split("?")[0]==="/security/admin"){
       const fields=id=>passwordField.replaceAll("confirm-password","admin-"+id)+(security.factor()?otpField.replaceAll('"otp"','"otp-'+id+'"'):"");
       return send(res,200,page(ops.dashboard(accounts,esc,fields,dailyArt,[...sessions].filter(([,v])=>validSession(v)).length)));
@@ -371,7 +373,7 @@ function startWeb({ password, port, state, persist, store }) {
     const auth = session(req);
     const identity=owner(profiles.id());
     const managing=["/security/controls","/security/invitation-create","/security/invitation-revoke"].includes(path);
-    if(managing && profiles.id()!=="main")return send(res,403,securityPage("Main account required.",req));
+    if(managing && !isAdmin(auth))return send(res,403,securityPage("Main account required.",req));
     if(path==="/security/forget")
       return send(res,303,"",{Location:"/security","Set-Cookie":accessTools.expire("__Host-enrol")});
     if(path==="/security/clear"){
@@ -444,7 +446,7 @@ function startWeb({ password, port, state, persist, store }) {
         return fail("Check the confirmation text and finish any pending save.");
       if(path==="/security/revoke-setup" && identity!=="main")return fail("Only Main manages all setup permissions.");
       const next=path==="/security/password"?await accessTools.credential(value):null;
-      if(session(req)!==auth || !security.verify((form.get("code")||"").trim()))
+      if(session(req)!==auth || (managing && !isAdmin(auth)) || !security.verify((form.get("code")||"").trim()))
         return fail("Could not confirm your identity.");
       auth.attempts=[];
       if(path==="/security/controls"){

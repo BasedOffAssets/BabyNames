@@ -1,4 +1,4 @@
-import {move,leafTurn} from "./motor";
+import {lift,settle,move,leafTurn} from "./motor";
 import {atelierCSS} from "./atelier";
 import {museumCSS} from "./museum";
 import {reverseFace,jacket,folioCSS} from "./folio";
@@ -32,7 +32,7 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
  const unlocked=n=>opened.has(Math.floor(n/10));
  let cover="front",onlyOwned=false;
  let page=0,selected=null,arrange=false,favOnly=false,filter=-1,inspect=0,origin="shelf",yaw=0,zoom=1,angle=0;
- let turn=0,cleanup,hideClick=false,themeTab="cover";
+ let outgoing,turn=0,cleanup,hideClick=false,themeTab="cover";
  const owned=()=>defaultOrder.filter(unlocked);
  const get=(k)=>Number.isInteger(data[k])&&data[k]>=0&&data[k]<=3?data[k]:0;
  const studio=lab({merge(other,empty){
@@ -189,7 +189,9 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
      board.classList.add("unseal");const t=setTimeout(open,560);const before=cleanup;cleanup=()=>{before?.();clearTimeout(t)};
    }else open();
  }
- function flipPage(step){
+ function flipPage(step,progress=0){
+   if(ui.querySelector(".binding .depart17"))return;
+   const currentRoom=ui.querySelector(".bindPage"),scroll=currentRoom?.scrollTop,dialogScroll=ui.host?.closest("dialog")?.scrollTop;
    if(cover){
      if((cover==="front")!==(step>0)){cover=step>0?"front":"back";render();return}
      return unseal(cover==="front"?"read":"end");
@@ -197,7 +199,12 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
    if(page+step<0||(page+step)*span()>=filtered().length){
      cover=step<0?"front":"back";render();return;
    }
+   const book=ui.querySelector(".binding");
+   outgoing=book?lift(book,step,progress):null;
    page+=step;turn=step;render();turn=0;
+   const nextRoom=ui.querySelector(".bindPage");
+   if(nextRoom&&scroll)nextRoom.scrollTop=scroll;
+   if(dialogScroll)ui.host.closest("dialog").scrollTop=dialogScroll;
  }
  function swap(a,b){
    if(a===b){selected=null;render();return}
@@ -229,7 +236,7 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
    if(root)root.dataset.finish=document.documentElement.dataset.finish||"original";
    if(name==="binder"){
      const binding=root?.querySelector(".binding");
-     if(binding&&turn)leafTurn(root,turn);
+     if(binding&&turn){leafTurn(root,turn,outgoing);outgoing=null}
      if(!binding)move(root?.querySelector(".bookCase"),[{transform:"perspective(1100px) rotateY(56deg) scale(.91)",opacity:.25},{transform:"none",opacity:1}],530);
      if(binding)binding.onpointermove=e=>{
        const r=binding.getBoundingClientRect();
@@ -281,21 +288,36 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
    let start,drag;
    surface.onpointerdown=e=>{
      if(!e.isPrimary)return;
+     if(surface.querySelector(".depart17"))return;
      const el=e.target.closest("[data-pos]");
      start={x:e.clientX,y:e.clientY,el};
      if(el&&arrange)el.setPointerCapture(e.pointerId);
    };
    surface.onpointermove=e=>{
-     if(!start||!start.el||!arrange)return;
+     if(!start)return;
+     if(!arrange&&!cover){
+       const dx=e.clientX-start.x,dy=e.clientY-start.y,step=dx<0?1:-1;
+       if(!start.leaf&&(Math.abs(dx)<8||Math.abs(dx)<Math.abs(dy)))return;
+       if(start.step!==step)settle(start.leaf);
+       if(!surface.hasPointerCapture(e.pointerId))surface.setPointerCapture(e.pointerId);
+       start.step=step;
+       start.progress=Math.min(.95,Math.abs(dx)/surface.clientWidth*(wide.matches?2:1.15));
+       start.leaf=lift(surface,step,start.progress);
+       return;
+     }
+     if(!start.el||!arrange)return;
      const dx=e.clientX-start.x,dy=e.clientY-start.y;
      if(!drag&&Math.hypot(dx,dy)<7)return;
      drag=start.el;drag.style.zIndex="10";drag.style.transform="translate("+dx+"px,"+dy+"px) scale(1.07)";
    };
-   surface.onpointercancel=()=>{if(drag){drag.style.transform="";drag.style.zIndex=""}start=drag=null};
+   surface.onpointercancel=()=>{settle(start?.leaf);if(drag){drag.style.transform="";drag.style.zIndex=""}start=drag=null};
    surface.onpointerup=e=>{
      if(!start)return;
      const dx=e.clientX-start.x,dy=e.clientY-start.y;
-     const moved=drag;surface.onpointercancel();
+     const moved=drag,progress=start.progress||0;
+     const swipe=(cover||!arrange)&&Math.abs(dx)>52&&Math.abs(dx)>Math.abs(dy);
+     if(swipe)start.leaf=null;
+     surface.onpointercancel();
      if(moved){
        hideClick=true;setTimeout(()=>hideClick=false,200);
        const target=ui.elementFromPoint(e.clientX,e.clientY);
@@ -303,8 +325,8 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
          const dest=target?.closest("[data-pos]");
          if(dest)swap(+moved.dataset.pos,+dest.dataset.pos);
        }
-     }else if((cover||!arrange)&&name==="binder"&&Math.abs(dx)>52&&Math.abs(dx)>Math.abs(dy)){
-       hideClick=true;setTimeout(()=>hideClick=false,180);flipPage(dx<0?1:-1);
+     }else if(swipe){
+       hideClick=true;setTimeout(()=>hideClick=false,180);flipPage(dx<0?1:-1,progress);
      }
    };
    surface.style.touchAction=arrange?"none":"pan-y";

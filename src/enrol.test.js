@@ -71,6 +71,10 @@ test("private setup, direct login, optional personal MFA and isolation from Main
   await a("/join/finish",{...login,nonce,repeat:"mismatch"},400);
   await a("/join/finish",{...login,nonce,repeat:password},303);
   assert.match(await a("/join/security"),/Skip for now/);
+  await a("/security/admin",null,403);
+  await a("/security/invitations",null,403);
+  await a("/security/controls",{account:"site",paused:"yes",password},403);
+  assert.equal(require("./operations").permissions("member").maintenance,false);
   const studio=await a("/studio");
   const id=studio.match(/"profile":"([a-f0-9]+)"/)[1];
   assert.doesNotMatch(await main("/connection"),/alt_1/);

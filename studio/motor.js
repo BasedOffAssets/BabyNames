@@ -139,15 +139,17 @@ export const motorCSS=`
 .stage.rare17{--shine:linear-gradient(116deg,transparent 36%,var(--tint) 46%,white 50%,var(--tint) 54%,transparent 64%)}
 .rare17.gold17{--shine:linear-gradient(116deg,transparent 30%,#ffc13e 42%,#fffce1 46%,#fbae1a 49%,white 52%,transparent 68%)}
 .rare17.prism17{--shine:linear-gradient(116deg,transparent 30%,cyan 42%,#fe84ff 46%,#fff 49%,#ffe86c 53%,transparent 67%)}
-.stage.rare17 .object:after{content:"";position:absolute;inset:0;border-radius:5%;z-index:7;pointer-events:none;background:var(--shine) 130% 0/340% 100%;mix-blend-mode:screen;opacity:.56;animation:gloss17 3.6s .38s ease-in-out infinite}
-@keyframes gloss17{0%{background-position:130% 0}42%,100%{background-position:-30% 0}}
+.stage.rare17 .surface.plate{overflow:hidden;isolation:isolate}
+.stage.rare17 .surface.plate:after{display:block;content:"";position:absolute;inset:-10% -30%;z-index:9;pointer-events:none;background:var(--shine);opacity:0;transform:translate3d(-105%,0,0);animation:gloss17 3.65s .46s linear infinite;will-change:transform;mix-blend-mode:screen}
+.stage.rare17 .surface.plate :is(.spectrum,.varnish){animation:none;transition:background-position .22s ease-out}
+@keyframes gloss17{0%{transform:translate3d(-105%,0,0);opacity:0}10%{opacity:.34}30%{opacity:.48}53%{opacity:.3}65%,100%{transform:translate3d(105%,0,0);opacity:0}}
 .stage.rare17 .object{box-shadow:0 0 30px var(--tint),0 22px 48px #0009;border-radius:5%}
 .stage.rare17 .halo,.stage.rare17 .sparks{display:none}
 .burst17{position:absolute;inset:0;pointer-events:none;z-index:10}
 .burst17 i{position:absolute;opacity:0;width:7%;aspect-ratio:1;background:var(--tint);clip-path:polygon(50% 0,60% 39%,100% 50%,61% 60%,50% 100%,39% 60%,0 50%,39% 39%)}
 .burst17 i:nth-child(even){background:white;width:4%}
 .rare17.prism17 i:nth-child(3n){background:#82ffed}
-@media(prefers-reduced-motion:reduce){.stage.rare17 .object:after{animation-iteration-count:1}}
+@media(prefers-reduced-motion:reduce){.stage.rare17 .surface.plate:after{animation-iteration-count:1}}
 /* Motor Club collection */
 .room:is(.awards8,.stacks8){--acid:#ffeb1a;color:#f6f6f3;max-width:1220px;margin-inline:auto}
 .room:is(.awards8,.stacks8) .roomHeading{padding:18px 0 22px;border-bottom:1px solid #ffffff24}

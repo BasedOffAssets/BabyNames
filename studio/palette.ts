@@ -1,3 +1,4 @@
+import {dress,fabric} from "../src/wearables";
 import data from "./colours.json";
 import type { Fit } from "./model";
 type Link = { groups: number[]; default: number[] };
@@ -13,6 +14,8 @@ export function palette(gender: number, style: number, k: string, id: number) {
   return cache.get(key)!;
 }
 function buildPalette(gender: number, style: number, k: string, id: number) {
+  if(style===5&&id===dress&&(k==="top"||k==="bottom"))
+    return [{primary:fabric[0],default:true, values:Object.fromEntries(fabric.map((n,i)=>[k+"_tone"+(i+1),n])) as Fit}];
   const link = forStyle(gender, style)[k + ":" + id];
   if (!link) return [];
   const seen = new Set<string>();
@@ -35,6 +38,12 @@ function buildPalette(gender: number, style: number, k: string, id: number) {
     });
 }
 export function paint(v: Fit, k: string, values: Fit, locks: string[]) {
+  if(v.top===dress&&v.bottom===dress&&(k==="top"||k==="bottom")){
+    const other=k==="top"?"bottom":"top";
+    if(locks.includes(other))return v;
+    values={...values};
+    for(const [key,val] of Object.entries(values))if(key.startsWith(k+"_tone"))values[other+key.slice(k.length)]=val;
+  }
   if (
     locks.includes(k) ||
     Object.keys(values).some(

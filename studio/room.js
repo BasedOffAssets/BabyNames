@@ -188,19 +188,42 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
  function dispose(){turning=false;queued=0;cleanup?.();cleanup=null}
  function go(view){turn=0;selected=null;changePage(view)}
  function unseal(where){
-   const board=ui.querySelector(".bookCase");
-   if(board?.classList.contains("unseal"))return;
-   const open=()=>{
-     if(board&&!board.isConnected)return;
-     if(where==="resume"&&bookmark()!=null){
-       filter=-1;favOnly=onlyOwned=false;page=Math.floor(order.indexOf(bookmark())/span());
-     }else page=where==="end"?Math.max(0,Math.ceil(filtered().length/span())-1):0;
-     cover="";turn=where==="end"?-1:1;render();turn=0;
-   };
-   if(board&&board.closest('[data-motion=full]')){
-     move(board.querySelector(".board"),[{transform:"rotateY(0)"},{transform:"rotateY(-108deg)",opacity:0}],540);
-     board.classList.add("unseal");const t=setTimeout(open,560);const before=cleanup;cleanup=()=>{before?.();clearTimeout(t)};
-   }else open();
+   const jacket=ui.querySelector(".bookCase");
+   const rect=jacket?.getBoundingClientRect();
+   const back=where==="end";
+   if(where==="resume"&&bookmark()!=null){
+     filter=-1;favOnly=onlyOwned=false;page=Math.floor(order.indexOf(bookmark())/span());
+   }else page=back?Math.max(0,Math.ceil(filtered().length/span())-1):0;
+   cover="";turn=0;render();
+   const book=ui.querySelector(".binding");
+   if(!jacket||!book||!book.animate||matchMedia("(prefers-reduced-motion:reduce)").matches)return;
+   const sheet=book.querySelector(back?".leaves":".leaves:last-child");
+   const target=sheet.getBoundingClientRect();
+   const sign=back?1:-1;
+   const offset=rect.left-target.left,dy=rect.top-target.top;
+   const start="translate3d("+offset+"px,"+dy+"px,0) scale("+rect.width/target.width+","+rect.height/target.height+")";
+   jacket.inert=true;
+   Object.assign(jacket.style,{position:"absolute",left:sheet.offsetLeft+"px",top:sheet.offsetTop+"px",width:sheet.offsetWidth+"px",height:sheet.offsetHeight+"px",margin:"0",transformOrigin:"0 0",zIndex:12,animation:"none",transform:"none",pointerEvents:"none",perspective:"1500px"});
+   const coverBoard=jacket.querySelector(".board");
+   Object.assign(coverBoard.style,{animation:"none",transformOrigin:back?"right center":"left center",backfaceVisibility:"hidden"});
+   book.append(jacket);
+   const duration=910;
+   const motion=(el,frames)=>el?.animate(frames,{duration,fill:"both",easing:"cubic-bezier(.32,.05,.18,1)"});
+   motion(jacket,[{transform:start},{transform:"none",offset:.61},{transform:"none"}]);
+   motion(jacket.querySelector(".zip"),[{opacity:1},{opacity:0,offset:.27},{opacity:0}]);
+   motion(book.querySelector(".rings"),[{opacity:0},{opacity:1,offset:.7},{opacity:1}]);
+   for(const leaf of book.querySelectorAll(".leaves")){
+     leaf.style.animation="none";
+     motion(leaf,[{opacity:0,transform:"scale(.94)"},{opacity:0,offset:.23},{opacity:1,transform:"scale(1)",offset:.73},{opacity:1,transform:"none"}]);
+   }
+   const swing=motion(coverBoard,[{transform:"rotateY(0deg)"},{transform:"rotateY("+sign*9+"deg)",offset:.3},{transform:"rotateY("+sign*86+"deg)",offset:.82},{transform:"rotateY("+sign*104+"deg)"}]);
+   turning=true;
+   swing.finished.then(()=>{
+     jacket.remove();
+     if(!book.isConnected)return;
+     for(const leaf of book.querySelectorAll(".leaves"))leaf.getAnimations().forEach(a=>a.cancel());
+     turning=false;const pending=queued;queued=0;if(pending)flipPage(pending);
+   }).catch(()=>jacket.remove());
  }
  function flipPage(step,progress=0){
    if(turning){queued=step;return}
@@ -266,7 +289,7 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
    if(name==="binder"){
      const binding=root?.querySelector(".binding");
      if(binding&&turn)leafTurn(root,turn,null);
-     if(!binding)move(root?.querySelector(".bookCase"),[{transform:"perspective(1100px) rotateY(56deg) scale(.91)",opacity:.25},{transform:"none",opacity:1}],530);
+     
      if(binding)binding.onpointermove=e=>{
        const r=binding.getBoundingClientRect();
        binding.style.setProperty("--sheen",((e.clientX-r.left)/r.width*86+7)+"%");

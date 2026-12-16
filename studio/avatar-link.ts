@@ -1,4 +1,5 @@
 // This module only parses the pasted text. Never request or persist the source URL.
+import {jewellery} from "../src/wearables";
 import { pieces } from "./closet";
 
 export const linkFolder = "Avatar links";
@@ -11,7 +12,7 @@ export const extraWearables = [
   "belt",
   "accessory",
 ];
-const wearable = new Set([...pieces, "hair", ...extraWearables]);
+const wearable = new Set([...pieces, ...jewellery, "hair", ...extraWearables]);
 const aliases = new Map(
   Object.entries({
     shirt: "top",
@@ -39,7 +40,7 @@ function valid(k: string, id: number) {
 export function linkItems(tags: string[]): ItemID[] {
   const rows: ItemID[] = [];
   for (const tag of new Set(tags)) {
-    const match = /^([a-z]+):([1-9]\d{0,9})$/.exec(tag);
+    const match = /^([a-zA-Z0-9_]+):([1-9]\d{0,9})$/.exec(tag);
     if (match && valid(match[1], +match[2]))
       rows.push({ k: match[1], id: +match[2] });
   }
@@ -75,7 +76,7 @@ export function readAvatarLink(text: string): ItemID[] {
   const values = new Map<string, number>();
   function field(name: string, value: unknown) {
     const key = name.toLowerCase();
-    const k = aliases.get(key) ?? key;
+    const k = jewellery.find(x=>x.toLowerCase()===key) ?? aliases.get(key) ?? key;
     if (!wearable.has(k) && k !== "clothing_type") return;
     const n =
       typeof value === "string" && /^-?\d{1,10}$/.test(value)
@@ -106,7 +107,7 @@ export function readAvatarLink(text: string): ItemID[] {
         if (!list || typeof list !== "object" || Array.isArray(list))
           throw Error("The item list is incomplete. Copy the full avatar URL.");
         for (const [k, n] of Object.entries(list)) field(k, n);
-      } else field(/^option_ids\[([a-z_]+)\]$/i.exec(key)?.[1] ?? key, value);
+      } else field(/^option_ids\[([a-z0-9_]+)\]$/i.exec(key)?.[1] ?? key, value);
     }
   }
   // An explicit clothing mode identifies inactive layers. Without it,

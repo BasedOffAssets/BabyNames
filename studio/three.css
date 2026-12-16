@@ -1995,7 +1995,7 @@ button.hot,.strip button,.switcher button{border-radius:40px}
 .clubLine,.coverControls,.coverControls div,.pitPass span,.receipt div{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .clubLine{margin:40px 0 18px}
 .clubLine:first-child{margin:0 0 22px}
-.clubLine:first-child,.clubSide>b,.raceCover>b,.pitPass>b,.garage b,.film b,.clubLine>b,.printing a{font:700 11px/1.4 monospace;letter-spacing:.1em}
+.clubLine:first-child,.clubSide>b,.raceCover>b,.pitPass>b,.film b,.clubLine>b,.printing a{font:700 11px/1.4 monospace;letter-spacing:.1em}
 .clubLine i{display:inline-block;width:8px;height:8px;margin-right:8px;background:#a3fa56;border-radius:50%;box-shadow:0 0 14px #a3fa5699}
 .clubLine h2{font-size:clamp(31px,3vw,54px)}
 .clubLine em{font-style:normal;color:var(--ice)}
@@ -2020,16 +2020,7 @@ button.hot,.strip button,.switcher button{border-radius:40px}
 .pitPass img{position:absolute;width:96%;bottom:0;right:-5%;filter:drop-shadow(-3px -3px white) drop-shadow(3px -2px white);transition:.4s}
 .pitPass:hover img{scale:1.06;rotate:-4deg}
 .pitPass span{top:auto;bottom:7%;background:white;padding:12px 16px;border-radius:55px;font:800 14px Manrope Variable,sans-serif;letter-spacing:0}
-.garage,.pitLinks,.printing{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}
-.garage button{display:block;overflow:hidden;text-align:left;padding:0 0 14px;border-radius:19px;border:none;background:#1f1f21}
-.garage .shot{background:#d0baff;border-radius:0;aspect-ratio:1/1.12}
-.garage button:nth-child(2) .shot{background:#ff8965}
-.garage button:nth-child(3) .shot{background:#9edbff}
-.garage button:nth-child(4) .shot{background:#cafa7e}
-.garage .shot img{top:0;transform:translate(-50%,-3%)!important}
-.garage b{position:absolute;left:8%;top:8%;color:black}
-.garage span,.garage small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:10px 13px 0}
-.garage small{margin-top:3px;color:var(--ice)}
+.pitLinks,.printing{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}
 .pitLinks button{white-space:normal;justify-content:flex-start;text-align:left}
 .pitLinks button svg:last-child{margin-left:auto;color:var(--ice)}
 .printing{grid-template-columns:repeat(auto-fit,minmax(100px,1fr))}
@@ -2069,7 +2060,7 @@ button.hot,.strip button,.switcher button{border-radius:40px}
  .pitPass img{width:45%;max-width:205px;right:1%}
  .pitPass strong{top:28%;left:5%;font-size:min(9cqw,38px);line-height:1;white-space:normal}
  .pitPass>b{left:5%;top:11%;font-size:9px}.pitPass span{left:auto;right:5%;bottom:8%;font-size:12px}
- .garage,.pitLinks{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .pitLinks{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
  .clubLine{margin:26px 0 14px}.clubLine:first-child{margin-top:0}
  .clubLine h2{font-size:clamp(23px,6vw,37px)}.clubLine button{font-size:12px;padding:8px 12px}
  .panel h1,.workspace h1{font-size:clamp(27px,7vw,45px)}
@@ -2100,7 +2091,6 @@ button.hot,.strip button,.switcher button{border-radius:40px}
  .clubLine i{animation:breathe 2s infinite alternate}
  .film,.sleeve,.passClub{transition:transform .35s}
  .film:hover,.sleeve:hover,.passClub:hover{transform:rotate(0) translateY(-4px)}
- .garage button:hover img{scale:1.05}
  .rotateClub:hover svg{transition:rotate .6s;rotate:135deg}
 }
 
@@ -2148,8 +2138,6 @@ button.hot,.strip button,.switcher button{border-radius:40px}
 .mobileClub button:first-child{background:#ffeb1a;color:#141414}
 .mobileClub button:first-child svg{color:inherit}
 @media(min-width:1280px){.mobileClub{display:none}}
-.garage.garage1 button .shot{background:linear-gradient(135deg,#b5bac5,#ffffff,#686e7c)}
-.garage.garage2 button .shot{background:radial-gradient(circle at 50% 62%,#ffef9d 34%,transparent 34.5%),linear-gradient(#cfadef,#ff8851 75%,#331f4a 76%)}
 .archiveItem{display:block;border-radius:17px;padding:7px 7px 11px;font:700 12px monospace}
 .archiveItem img{aspect-ratio:1.65;object-fit:cover}
 .clubSide .receipt button{color:white;background:#171719;font:700 11px monospace;min-height:34px;margin:10px 0;width:100%;padding:4px}
@@ -2413,3 +2401,19 @@ dialog.switch16{position:fixed;inset:0;margin:auto;width:min(440px,100%);max-hei
     padding-inline: 9px;
   }
 }
+
+.styles21,.inks21{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.styles21 button,.volume21{padding:10px 14px;border:1px solid #ffffff26;border-radius:16px;font-weight:700;background:#ffffff0c}
+.styles21 button[aria-pressed=true],.styles21 button.hot,.volume21{color:#171717;background:#ffed21}
+.volume21{font:800 26px monospace;transform:rotate(-8deg)}
+.inks21 button{border:2px solid #ffffff40;width:36px;height:36px;border-radius:50%}
+.itemColours summary{cursor:pointer;padding:12px 0;font-size:13px}
+.resume21{margin:26px 0}
+.pair21{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0 20px}
+.pair21 button{display:grid;text-align:left;align-content:start;min-width:0;gap:6px;background:#1b1b1d;border:1px solid #ffffff21;border-radius:20px;padding:10px 10px 16px;overflow-wrap:anywhere}
+.pair21 button:hover{border-color:#ffed21}
+.pair21 .shot{display:block;width:100%;height:clamp(160px,25vw,268px);position:relative;overflow:hidden;border-radius:12px;background:radial-gradient(ellipse at 50% 90%,#715836,#2c261f)}
+.pair21 button:nth-child(even) .shot{background:radial-gradient(ellipse at 50% 90%,#365e61,#20292d)}
+.pair21 b,.pair21 small{padding:0 5px}
+.pair21 small{color:#e5e3dc}
+.pair21 button{grid-template-columns:minmax(0,1fr);white-space:normal}.pair21 button>*{min-width:0}

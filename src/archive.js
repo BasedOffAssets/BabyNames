@@ -90,11 +90,11 @@ async function change(token,changes,source,stillCurrent,api){
     const avatar=await api.fetchAvatar(token);
     if(!stillCurrent())throw Error('Account changed');
     try{snapshot(avatar,source);}catch{throw Object.assign(Error('Backup unavailable'),{backup:true});}
-    const payload={...avatar,option_ids:{...avatar.option_ids,...changes}};
+    const payload={...avatar,option_ids:require("./wearables").mergeFit(avatar.option_ids,changes)};
     const result=await api.saveAvatar(payload,token);
     await new Promise(resolve=>setTimeout(resolve,1500));
     const after=(await api.fetchAvatar(token)).option_ids;
-    const missed=Object.keys(changes).filter(k=>after[k]!==changes[k]);
+    const missed=Object.keys(changes).filter(k=>after[k]!==changes[k]&&!(changes[k]===-1&&after[k]==null));
     audit(source+(missed.length?' · partial update':' · confirmed update'));
     return {result,after};
   }catch(err){audit(source+' · update not confirmed');throw err;}

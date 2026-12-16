@@ -1,3 +1,4 @@
+import {play} from "./foley";
 import {spotlight,move,packIn,throwCard,motorCSS} from "./motor";
 import {pressCSS} from "./press";
 import {reverseFace} from "./folio";
@@ -129,30 +130,10 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
     if(!options.sound || !window.AudioContext) return;
     try {
       audio ||= new AudioContext();
-      const ctx=audio, t=ctx.currentTime;
-      if(ctx.state==="suspended") ctx.resume().catch(()=>{});
-      if(rip){
-        const src=ctx.createBufferSource(), buf=ctx.createBuffer(1,ctx.sampleRate*(rip==="snap" ? .13 : .99)|0,ctx.sampleRate);
-        const data=buf.getChannelData(0);
-        for(let i=0;i<data.length;i++){
-          const u=i/data.length;
-          const pulse=Math.pow(Math.abs(Math.sin(102*u+2*Math.sin(28*u))),9);
-          const amp=rip==="snap" ? .49*Math.exp(-6*u):(.06+.22*pulse)*Math.sin(PI*Math.sqrt(u));
-          data[i]=(Math.random()-.5)*amp;
-        }
-        src.buffer=buf;
-        const filter=ctx.createBiquadFilter();
-        filter.type="highpass"; filter.frequency.value=rip==="snap"?730:1900;
-        src.connect(filter).connect(ctx.destination);src.start();if(opening) opening.source=src;
-      } else for(const ratio of (index>=7 && index<10 ? [1,1.25,1.5,2] : [1,1.5])){
-        const rank=index<10?printInfo(set,index).rank:0;
-        const osc=ctx.createOscillator(), g=ctx.createGain(), at=t+(ratio-1)*.21;
-        osc.type=rank>4?"triangle":"sine";
-        osc.frequency.value=(1+rank*.028+groupOf[set]*.014)*[330,370,415,440,494,554,622,659,740,830,440,330][index]*ratio;
-        g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(.055,at+.012);
-        g.gain.exponentialRampToValueAtTime(.0001,at+.5);
-        osc.connect(g).connect(ctx.destination);osc.start(at);osc.stop(at+.52);
-      }
+      if(audio.state==="suspended")audio.resume().catch(()=>{});
+      const rank=page==="card"&&index<10?printInfo(set,index).rank:0;
+      const source=play(audio,rip===true?"tear":rip||(page==="card"?"draw":"tick"),rank);
+      if(opening)opening.source=source;
     } catch { /* Silent fallback for browsers that restrict audio. */ }
   }
 
@@ -215,7 +196,7 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
     if(options.sound && window.AudioContext)try{audio ||= new AudioContext();audio.resume().catch(()=>{})}catch{}
     const previous=ui.querySelector(".shelf")?.getBoundingClientRect?.();
     openedAt=performance.now();page="tearing";index=0;
-    const token=opening={drag};
+    const token=opening={drag};fx("grip");
     ui.querySelector("nav")?.remove();
     const done=()=>{if(opening===token)finishOpening()};
     const main=ui.querySelector("main");
@@ -271,6 +252,7 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
     });
     const dir=drag?(drag.reverse?-1:1):sequence==="swing"?-1:1;
     const pulling=drag?.active;
+    let lifted=false;
     let time=pulling?330:0,last=null,snapped=false,sounded=false;
     timer=setTimeout(done,drag?12500:7200);
     function frame(now){
@@ -316,6 +298,7 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
       turn.style.transform=swing?`rotateX(${dir*180*(1-flip)}deg) rotateZ(${180*(1-flip)}deg)`:`rotateY(${dir*180*(1-flip)}deg)`;
       if(time>=330&&!sounded){sounded=true;fx(true)}
       if(time>=1320&&!snapped){snapped=true;fx("snap")}
+      if(time>=1680&&!lifted){lifted=true;fx("slide")}
       if(time<=2730)drawWrapper(time,cut,dir);
       else sleeve.hidden=true;
       const phase=time<1320?"Tearing foil":flip===0?"Lifting cards":"Turning first card";
@@ -337,7 +320,7 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
         const url=options.itemImage?.(slot(id),id)||options.image?.([[slot(id),id]],0);
         const inside=`<span class="piece16 ${["hat","glasses"].includes(slot(id))?"":"body16"}"><em>${url?"":"No preview"}</em>${url?'<img referrerpolicy="no-referrer" draggable="false" alt="" src="'+url.replaceAll("&","&amp;").replaceAll('"',"&quot;")+'">':""}</span><b>${num(j)} · ${item(id)}</b><small style="color:${p.tint}">${p.title}</small><small>${p.finish}</small>`;
         return checklist?`<div class="entry">${inside}</div>`:`<button data-item="${i}-${j}">${inside}</button>`;
-      }).join("")+`<div class="extras">${checklist?"Includes a colour palette and a Fit DNA code":`<button data-item="${i}-10">Colour energy</button><button data-item="${i}-11">Fit DNA</button><button data-replay="${i}">Replay pack</button>`}</div>`:
+      }).join("")+`<div class="extras">${checklist?"Includes a colour palette and a Fit DNA code":`<button data-item="${i}-10">Colour energy</button><button data-item="${i}-11">Fit DNA</button><button data-replay="${i}">Open Pack</button>`}</div>`:
         `<button data-set="${i}">View pack →</button>`)+`</article>`;
   }
   function wrapper(i){
@@ -354,7 +337,7 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
       <button class="tear" data-action="open" aria-label="Tear foil">✂ ┄ ┄ ┄ ┄ ┄ ┄ ┄ ┄ ┄ ┄ →</button></div></div>
       <h1>${name}</h1><button class="link" data-action="contents">See all 10 prints + 2 inserts →</button>
       <div class="actions"><button data-set="${wrap(set-1)}" aria-label="Previous pack">←</button>
-      <button class="primary" data-action="open">${opened.has(set)?"Replay":"Open"} pack</button>
+      <button class="primary" data-action="open">Open Pack</button>
       <button data-set="${wrap(set+1)}" aria-label="Next pack">→</button></div>
       <small>Drag across the seam or tap to open</small>
       </main>`;
@@ -514,7 +497,7 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
   }
   function flip(){
     if(page!=="card"||busy)return;
-    flipped=!flipped;
+    flipped=!flipped;fx("turn");
     ui.querySelector(".turn").classList.toggle("flipped",flipped);
     ui.querySelector('[data-action="flip"]').textContent=flipped?"Show front":"Flip card";
   }
@@ -548,7 +531,8 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
       if(a==="skip"&&performance.now()-openedAt>380)finishOpening();
       return;
     }
-    if(b.dataset.room||b.dataset.lab)room.studio.feedback();
+    if(b.dataset.lab==="sound"&&options.sound){audio?.close().catch(()=>{});audio=null}
+    else if(b.dataset.room||b.dataset.lab)room.studio.feedback();
     if(room.handle(b))return;
     if(a==="inspect"){room.inspectCard(set*10+index,"card");return}
     if(b.dataset.replay!=null){set=+b.dataset.replay;page="shelf";return open()}

@@ -645,8 +645,8 @@ function startWeb({ password, port, state, persist, store }) {
   async function applyChanges(form, changes) {
     if (!activeToken()) return "Add your token first.";
     const token = activeToken();
+    let submitted = false, accepted = false;
     try {
-      let submitted = false;
       const expected = { ...changes };
 
       if (!Object.keys(changes).length)
@@ -663,10 +663,10 @@ function startWeb({ password, port, state, persist, store }) {
               throw Object.assign(Error(conflict), { stale: true });
             return avatar;
           },
-          saveAvatar(payload, t) {
+          async saveAvatar(payload, t) {
             // A tone readback alone cannot confirm that the intended item is still equipped.
             for (const field of Object.keys(changes)) {
-              const root = field.match(/^([a-z_]+)_tone(?:10|[1-9])$/)?.[1];
+              const root = field.match(/^([a-zA-Z0-9_]+)_tone(?:10|[1-9])$/)?.[1];
               if (root && payload.option_ids[root] >= 0) {
                 expected[root] = payload.option_ids[root];
                 for (const [key, value] of Object.entries(payload.option_ids)) {
@@ -676,7 +676,7 @@ function startWeb({ password, port, state, persist, store }) {
               }
             }
             submitted = true;
-            return saveAvatar(payload, t);
+            const result=await saveAvatar(payload,t); accepted=true;return result;
           },
         },
       );
@@ -684,7 +684,7 @@ function startWeb({ password, port, state, persist, store }) {
       for(const auth of sessions.values())if(auth.account===profiles.id())portraits.delete(auth);
       store.logToken(token, "ok");
       const missed = Object.entries(expected)
-        .filter(([k, v]) => after[k] !== v)
+        .filter(([k, v]) => after[k] !== v && !(v===-1 && after[k]==null))
         .map(([k, v]) => `${k} (wanted ${v}, now ${after[k]})`);
       return missed.length
         ? `Bitmoji accepted the save but did NOT apply: ${missed.join(", ")}.`
@@ -693,8 +693,13 @@ function startWeb({ password, port, state, persist, store }) {
       if (e.stale) return conflict;
       if (e.backup)
         return "No changes made. Check storage before saving again.";
-      if (!e.auth)
-        return "Could not save. Check the item values and try again.";
+      if(accepted)return "Bitmoji accepted the update but verification failed. Reload before trying another save.";
+      if(e.status===429)return "Bitmoji is rate limiting requests. Wait before trying again.";
+      if(!e.auth){
+        if(!submitted)return "Could not check your current Bitmoji. No changes were sent. Reload to reconnect.";
+        if([400,422].includes(e.status))return "Bitmoji rejected this combination (HTTP "+e.status+"). Try the default colours or remove the last item. Your draft is still here.";
+        return "Save could not be confirmed"+(e.status?" (HTTP "+e.status+")":"")+". Reload to check your avatar before retrying.";
+      }
       store.logToken(token, "rejected", e.status);
       if (activeToken() === token) {
         ops.record("Save rejected · check connection");
@@ -998,7 +1003,7 @@ function startWeb({ password, port, state, persist, store }) {
         stale(form, avatar)
       )
         return reply(409, { error: conflict });
-      const values = { ...avatar.option_ids, ...delta };
+      const values = require("./wearables").mergeFit(avatar.option_ids,delta);
       if (path === "/studio/photo") {
         const rotation = Number(form.get("rotation"));
         if (!Number.isInteger(rotation) || rotation < 0 || rotation > 7)

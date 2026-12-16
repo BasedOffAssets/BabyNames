@@ -735,7 +735,7 @@ export function validate(raw) {
     list(
       a,
       10000,
-      (t) => typeof t === "string" && /^[a-z0-9_]{1,50}:-?\d{1,10}$/.test(t),
+      (t) => typeof t === "string" && /^[a-zA-Z0-9_]{1,50}:-?\d{1,10}$/.test(t),
     );
   const look = (l) =>
     typeof l.name === "string" &&
@@ -797,7 +797,7 @@ export function validate(raw) {
     locks: list(raw.locks, 500, (k) => slots.includes(k)),
     recent: tags(raw.recent),
     stars: tags(raw.stars),
-    cards: looks(raw.cards),
+    cards: looks(raw.cards === undefined ? [] : raw.cards),
     saved: looks(raw.saved),
     v: clean(raw.v),
     binder: cleanBinder(raw.binder),
@@ -810,7 +810,7 @@ export function Backups({ s, p, update, next, close, toast, block }) {
     [busy, setBusy] = useState(false);
   function backup() {
     try {
-      const { v, stars, saved, folders, cards, recent, locks, sound } = s;
+      const { v, stars, saved, folders, recent, locks, sound } = s;
       const data = {
         style: live.style,
         version: 1,
@@ -820,7 +820,7 @@ export function Backups({ s, p, update, next, close, toast, block }) {
         stars,
         saved,
         folders,
-        cards,
+
         recent,
         locks,
         sound,
@@ -863,7 +863,7 @@ export function Backups({ s, p, update, next, close, toast, block }) {
       const shelf = {
         folders,
         stars: union(s.stars, file.stars),
-        cards: unique(s.cards, file.cards, (c) => canon(c.v) + c.color),
+        cards: s.cards,
       };
       if (new Blob([JSON.stringify(shelf)]).size > 500000)
         throw Error("The combined collection exceeds the sync limit.");
@@ -916,7 +916,7 @@ export function Backups({ s, p, update, next, close, toast, block }) {
     <div className="backupHub">
       <p>Portable JSON • Style {live.style} • Keep this file private.</p>
       <b>
-        {s.saved.length} looks　/　{s.cards.length} portraits　/　
+        {s.saved.length} looks　/　
         {packList().length * 10} prints
       </b>
       <p>

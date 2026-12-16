@@ -22,7 +22,7 @@ function tags(a) {
   return (
     Array.isArray(a) &&
     a.every(
-      (t) => typeof t === "string" && /^[a-z_0-9]{1,50}:-?\d{1,10}$/.test(t),
+      (t) => typeof t === "string" && /^[a-zA-Z_0-9]{1,50}:-?\d{1,10}$/.test(t),
     )
   );
 }

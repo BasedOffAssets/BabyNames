@@ -1,3 +1,4 @@
+import {fields,jewellery,studs,clearTones,mergeFit,dress} from "../src/wearables";
 import { palette, forStyle, paint } from "./palette";
 import base from "./base.json";
 import { live } from "./account";
@@ -89,9 +90,16 @@ for (const tag of Object.keys(forStyle(live.gender, live.version))) {
   catalog[k] ||= [];
   if (!catalog[k].includes(+id)) catalog[k].push(+id);
 }
+if(live.version===5){
+  for(const key of jewellery)catalog[key]=[...new Set([studs[key][0],...(catalog[key]||[])])];
+  catalog.footwear=[...new Set([0,...catalog.footwear])];
+  catalog.top=[...new Set([dress,...catalog.top])];
+  catalog.bottom=[...new Set([dress,10068713,...catalog.bottom])];
+}
 for (const key of ["outerwear", "sock"]) catalog[key].push(-1);
 export const slots = [
   ...new Set([
+    ...fields,
     ...Object.keys(names),
     ...Object.keys(catalog),
     ...Object.keys(base),
@@ -153,7 +161,7 @@ export function src(v: Fit, r = 0) {
 }
 // Complete looks may omit layers that were taken off. Partial codes only replace supplied fields.
 export function resolveLook(current: Fit, look: Fit): Fit {
-  const next = { ...current, ...look };
+  const next = mergeFit(current,look);
   if (look.clothing_type === 1 && look.top >= 0 && look.bottom >= 0) {
     for (const k of ["outfit", "outerwear", "sock"]) {
       if (look[k] === undefined && current[k] >= 0) next[k] = -1;
@@ -170,6 +178,30 @@ export function change(v: Fit, k: string, n: number, locks: string[] = []) {
   const root = k.split("_tone")[0],
     out = { ...v };
   if (locks.includes(k) || locks.includes(root)) return v;
+  if(jewellery.includes(k)){
+    if(v[k]!==n)clearTones(out,k);
+    out[k]=n;
+    if(n===studs[k][0]&&n!==v[k])studs[k].slice(1).forEach((value,i)=>out[k+"_tone"+(i+1)]=value);
+    return out;
+  }
+  if((k==="top"||k==="bottom")&&n===dress){
+    if(["outfit","top","bottom"].some(x=>locks.includes(x)))return v;
+    delete out.outfit;out.clothing_type=1;
+    if(!(out.footwear>=0))out.footwear=0;
+    if(v.top===dress&&v.bottom===dress)return out;
+    for(const part of ["top","bottom"]){
+      clearTones(out,part);
+      out[part]=dress;
+      Object.assign(out,palette(live.gender,live.version,part,dress)[0]?.values);
+    }
+    return out;
+  }
+  if((k==="top"||k==="bottom")&&v.top===dress&&v.bottom===dress){
+    const other=k==="top"?"bottom":"top";
+    if(locks.includes(other))return v;
+    clearTones(out,other);out[other]=base[other];
+    Object.assign(out,palette(live.gender,live.version,other,base[other])[0]?.values);
+  }
   if (k === "outfit" && n >= 0) {
     if (locks.some((x) => parts.includes(x.split("_tone")[0]))) return v;
     for (const key in out)
@@ -180,13 +212,18 @@ export function change(v: Fit, k: string, n: number, locks: string[] = []) {
     delete out.outfit;
     out.clothing_type = 1;
     for (const key of ["top", "bottom", "footwear"] as const)
-      if (!(out[key] >= 0))
-        out[key] = live.current[key] >= 0 ? live.current[key] : base[key];
+      if (!(out[key] >= 0)){ clearTones(out,key);
+        out[key] = live.current[key] >= 0 ? live.current[key] : base[key]; }
+  }
+  if(parts.includes(k)&&v[k]!==n){
+    if(locks.some(x=>x.startsWith(k+"_tone")&&x in v))return v;
+    clearTones(out,k);
   }
   if (n === -1 && ["outfit", "outerwear", "sock"].includes(k)) delete out[k];
   else out[k] = n;
   if (parts.includes(k) && n >= 0 && v[k] !== n) {
-    const first = palette(live.gender, live.version, k, n)[0];
+    const current=live.current[k]===n?Object.fromEntries(Object.entries(live.current).filter(([key])=>key.startsWith(k+"_tone"))):{};
+    const first = Object.keys(current).length?{values:current}:palette(live.gender, live.version, k, n)[0];
     if (first) {
       const result = paint(out, k, first.values, locks);
       if (result === out) return v;
@@ -198,6 +235,7 @@ export function change(v: Fit, k: string, n: number, locks: string[] = []) {
 export function match(v: Fit, hue: number, locks: string[]) {
   let out = v;
   for (const k of ["top", "outerwear", "bottom", "footwear"]) {
+    if(k==="bottom"&&v.top===dress&&v.bottom===dress)continue;
     if (v[k] == null || v[k] < 0 || v.outfit >= 0) continue;
     const target =
       k === "bottom" ? 0x202127 : k === "footwear" ? 0xf7f5e9 : hue;

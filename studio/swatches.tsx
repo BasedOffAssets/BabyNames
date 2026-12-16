@@ -180,7 +180,7 @@ export function Swatches({
           ? listed+" preview-matched IDs. Swatches are approximate. Choose one to switch items."
           : listed
             ? "Bitmoji catalogue · " + listed + " sets for this item."
-            : "Bitmoji lists no swatch set for this item."}
+            : "No verified palette stored for this ID. Some pieces use fixed artwork."}
         {rows.length > listed
           ? " Also showing tones recorded with this ID. Check the preview for a visible change."
           : ""}
@@ -193,6 +193,15 @@ export function Swatches({
               rows[selected].ink.toUpperCase()
             : ""}
       </p>
+      {parts.includes(k) && !family && live.version===5 && <details>
+        <summary>Custom colours · experimental</summary>
+        <p>Repaint all channels together. Check the preview before applying. Some items ignore custom tones.</p>
+        <div className="inks21">{["faf8f2","222127","79838f","b48a62","be3141","007854","3366cc"].map(code=>{
+          const values=Object.fromEntries(Array.from({length:k==="sock"?4:10},(_,i)=>[k+"_tone"+(i+1),parseInt(code,16)]));
+          const next=paint(v,k,values,locks);
+          return <button key={code} aria-label={"Try #"+code} style={{background:"#"+code}} disabled={next===v} onClick={()=>apply(next)}/>;
+        })}</div>
+      </details>}
       {comparable && (
         <Check
           key={canon(previous) + "/" + canon(v)}

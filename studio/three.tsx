@@ -1,3 +1,13 @@
+import {jewellery,studs,dress} from "../src/wearables";
+function piercingName(key:string){
+ if(key==="nosering_septum")return "Septum";
+ if(key==="tonguering_mid")return "Tongue";
+ const side=/L(_|$)/.test(key)?"Left":"Right";
+ if(key.startsWith("earring"))return side+" earlobe";
+ if(key.startsWith("nosering"))return side+" nostril";
+ if(key.startsWith("mouthring"))return side+" lower lip "+key.slice(-2,-1);
+ return side+" brow "+key.split("_")[1].replace(/(Top|Bottom)/," · $1");
+}
 import {AccountBar,syncDisplay} from "./experience";
 import { storageStyle } from "./account";
 import { selfieRender } from "./selfie-render";
@@ -12,7 +22,6 @@ import {
   preferences,
   savePrefs,
   seasonal,
-  showroom,
   Front,
 } from "./club-tools";
 import { House, ChevronLeft, ChevronRight } from "lucide-react";
@@ -94,7 +103,7 @@ import { live, csrf, request, delta } from "./account";
 import { Swatches } from "./swatches";
 import { hydrate, useSync } from "./sync";
 import { avatarPrints } from "./avatar-prints";
-import { choicesFor } from "./palette";
+import { choicesFor, paint } from "./palette";
 import codes from "./dispatch.json";
 import archive from "./archive.json";
 import { inspect as inspectCloset, type Piece } from "./closet";
@@ -363,7 +372,6 @@ function SelfiePanel({icon,apply}:{icon:string;apply:(url:string)=>void}){
     <small>Default saves the render link and fit on this browser. The header icon lasts for this tab. Snapchat stays unchanged.</small>
   </details>
 }
-
 function Art({
   v,
   k = "",
@@ -617,7 +625,7 @@ export default function Locker() {
     const pins = toggle(p.pins, dna(look.v)).slice(0, 4);
     update(
       { pins },
-      pins.includes(dna(look.v)) ? "Pinned to your showroom" : "Unpinned",
+      pins.includes(dna(look.v)) ? "Pinned to Home" : "Unpinned",
     );
   }
   const [s, set] = useState<Store>(localState),
@@ -641,7 +649,7 @@ export default function Locker() {
     [channel, H] = useState("hat_tone1");
   const [focus, J] = useState("Saved"),
     [refKey, V] = useState("nosering_septum"),
-    [testId, Y] = useState(""),
+    [testId, Y] = useState("29"),
     [testTone, W] = useState(14027008);
   const [imports, loadItems] = useState<Piece[]>([]),
     [mini, shrink] = useState(false);
@@ -906,7 +914,7 @@ export default function Locker() {
         ...options,
         itemImage:(field:string,id:number)=>src(change(v,field,id,[]),0),
         destination:
-tool === "Grading"
+tool === "Series" ? "series" : tool === "Grading"
               ? "lab"
               : tool === "Awards"
                 ? "awards"
@@ -965,6 +973,7 @@ tool === "Grading"
       found(k, n) &&
       (filter === "All" ||
         (filter === "Favourites" && s.stars.includes(tag(k, n))) ||
+        (filter === "With swatches" && choicesFor(live.gender,live.version,k,n).length>0) ||
         (filter === "Worn" && worn.has(tag(k, n))) ||
         (filter === "Imported" && isIndexed(k, n)) ||
         (filter === "Recent" && s.recent.includes(tag(k, n))) ||
@@ -1246,6 +1255,10 @@ tool === "Grading"
               ) : null}
             </div>
           </div>
+          {!face&&live.version===5&&<div className="styles21">
+            <button aria-pressed={v.top===dress&&v.bottom===dress} onClick={()=>show("Dresses")}>Dresses</button>
+            {parts.includes(k)&&v[k]>=0&&!(v.outfit>=0)&&<button onClick={()=>{H(k+"_tone1");show("Colour channels")}}>Colours & styles · #{v[k]}</button>}
+          </div>}
           <div className="rail">
             <Switcher withIcons items={face ? faces : wardrobeTabs} value={k} on={select} />
             <select
@@ -1298,6 +1311,7 @@ tool === "Grading"
                 "All",
                 "Favourites",
                 "Worn",
+                ...(!face ? ["With swatches"] : []),
                 "Recent",
                 "Imported",
                 ...Object.keys(s.folders).map((n) => "› " + n),
@@ -1355,8 +1369,7 @@ tool === "Grading"
     const known = (k: string, id: number) =>
       isIndexed(k, id) || all[k]?.includes(id) ||
       archived.has(tag(k, id)) || worn.has(tag(k, id)) ||
-      s.saved.some((l) => l.v[k] === id) || s.cards.some((l) => l.v[k] === id);
-
+      s.saved.some((l) => l.v[k] === id);
     const valid =
       /^\d+$/.test(id) &&
       Number(id) <=
@@ -1475,7 +1488,6 @@ tool === "Grading"
         ...live.history,
       ],
       Presets: presets,
-      Cards: s.cards,
     };
     const list = groups[focus];
     return (
@@ -1542,8 +1554,6 @@ tool === "Grading"
         <p>
           {focus === "History"
             ? "Recent edits in this session, device drafts and account backups."
-            : focus === "Cards"
-              ? "Personal portrait cards. Open the Card room for your binder."
               : focus === "Favourites"
                 ? sync.status
                 : "Select a look to stage it in the wardrobe."}
@@ -1553,7 +1563,6 @@ tool === "Grading"
             {list.map((look, i) => (
               <article
                 key={i}
-                className={focus === "Cards" ? "mini" : ""}
                 style={{ "--ink": look.color || "#65deff" } as any}
               >
                 <div className="shot">
@@ -1567,7 +1576,7 @@ tool === "Grading"
                   >
                     {p.pins.includes(dna(look.v))
                       ? "★ Pinned"
-                      : "☆ Pin to showroom"}
+                      : "☆ Pin to Home"}
                   </button>
                 )}
                 <div className="line">
@@ -1592,21 +1601,16 @@ tool === "Grading"
                   >
                     <SplitSquareHorizontal />
                   </Icon>
-                  {(focus === "Saved" || focus === "Cards") && (
+                  {(focus === "Saved") && (
                     <Icon
                       name="Remove look"
                       onClick={() => {
                         if (confirm("Remove " + look.name + "?"))
                           task(async () => {
-                            if (focus === "Saved") {
                               if (look.id)
                                 await request("remove", v, { id: look.id });
                               next({
                                 saved: s.saved.filter((l) => l !== look),
-                              });
-                            } else
-                              next({
-                                cards: s.cards.filter((l) => l !== look),
                               });
                           });
                       }}
@@ -1634,8 +1638,6 @@ tool === "Grading"
               No{" "}
               {focus === "History"
                 ? "edits yet"
-                : focus === "Cards"
-                  ? "portraits yet"
                   : "saved looks yet"}
             </h3>
             <button onClick={() => J("Presets")}>
@@ -1663,20 +1665,16 @@ tool === "Grading"
           </div>
         </div>
         <div className="stands">
-          {["Portrait press", "Grading studio", "Awards"].map((x, i) => (
+          {["Series", "Grading studio", "Awards"].map((x, i) => (
             <button
               key={x}
               onClick={() =>
-                i
-                  ? packs(false, i === 1 ? "Grading" : "Awards")
-                  : show("Portrait press")
+                packs(false, i===0?"Series":i===1?"Grading":"Awards")
               }
             >
               <div aria-hidden="true" className={"mock m" + i}>
                 {i === 0 ? (
-                  <div className="shot">
-                    <Art v={v} />
-                  </div>
+                  <span className="volume21">01</span>
                 ) : i === 1 ? (
                   <>
                     <BadgeCheck />
@@ -1696,20 +1694,6 @@ tool === "Grading"
       </section>
     );
   }
-  const ringKeys = [
-    "nosering_septum",
-    "nosering_nostrilL",
-    "nosering_nostrilR",
-    "tonguering_mid",
-    ...["L", "R"].flatMap((side) =>
-      [1, 2].map((n) => "mouthring_bottomRing" + n + side),
-    ),
-    ...["L", "R"].flatMap((side) =>
-      ["A", "B", "C"].flatMap((pos) =>
-        ["Top", "Bottom"].map((end) => "browring" + side + "_" + pos + end),
-      ),
-    ),
-  ];
   function panel() {
     const subject = dialog === "Colour channels" ? k : dk;
     const channels = slots.filter((t) => tone(t) && root(t) === subject);
@@ -1847,7 +1831,7 @@ tool === "Grading"
               Backup centre
             </button>
             <button className="wide" onClick={() => sync.again()}>
-              Sync favourites and cards
+              Sync favourites
             </button>
             <a className="wide" href="/security">
               Sign-in & security <ArrowUpRight />
@@ -2011,9 +1995,7 @@ tool === "Grading"
             </button>
           </>
         );
-      case "Save look":
-      case "Portrait press": {
-        const card = dialog === "Portrait press";
+      case "Save look": {
         return (
           <form
             onSubmit={(e) => {
@@ -2022,29 +2004,17 @@ tool === "Grading"
               const name = String(form.get("name")).trim() || "My look",
                 color = String(form.get("color") || "#65deff");
               task(async () => {
-                if (card) {
-                  if (
-                    s.cards.some(
-                      (c) => canon(c.v) === canon(v) && c.color === color,
-                    )
-                  )
-                    throw Error("This portrait is already in Looks.");
-                  next({ cards: [{ name, v, color }, ...s.cards] });
-                  J("Cards");
-                } else {
                   const { id } = await (
                     await request("fit", v, { name })
                   ).json();
                   next({ saved: [{ id, name, v, color }, ...s.saved] });
                   J("Saved");
-                }
                 show("");
-                toast(card ? "Portrait saved to Looks" : "Saved to Looks");
-                if (card) go("Looks");
+                toast("Saved to Looks");
               });
             }}
           >
-            <div className={"print " + (card ? "mini" : "")}>
+            <div className="print">
               <div className="shot">
                 <Art v={v} />
               </div>
@@ -2052,67 +2022,42 @@ tool === "Grading"
             </div>
             <input
               required
-              placeholder={card ? "Portrait title" : "Name your look"}
+              placeholder={"Name your look"}
               aria-label="Name"
               name="name"
               maxLength={40}
             />
-            {card && (
-              <label className="line">
-                Foil colour
-                <input
-                  name="color"
-                  type="color"
-                  defaultValue="#65deff"
-                  onChange={(e) =>
-                    e.currentTarget.form
-                      ?.querySelector<HTMLElement>(".print")
-                      ?.style.setProperty("--ink", e.target.value)
-                  }
-                />
-              </label>
-            )}
             <button className="wide hot" disabled={busy}>
-              {card ? "Print to Looks" : "Save to Looks"}
+              {"Save to Looks"}
             </button>
           </form>
         );
       }
+      case "Dresses": {
+        const fit=change(v,"top",dress);
+        return <><div className="shot detail"><Art v={fit}/></div><h3>Dress #{dress}</h3>
+        <p>One garment across both layers. Change its colour from Shirts or Bottoms.</p>
+        <button className="hot wide" onClick={()=>{if(apply(change(v,"top",dress,locks))!==false){select("top");close()}}}>Try dress</button></>;
+      }
       case "Piercing lab": {
-        const valid = /^\d{1,8}$/.test(testId) && +testId <= 16777215;
+        const valid = /^[1-9][0-9]{0,7}$/.test(testId) && +testId <= 16777215;
+        const options=[...new Set([studs[refKey][0],...(linked.byCategory[refKey]||[]),...(live.extra[refKey]||[]),v[refKey]])].filter(n=>n>0);
+        const trial=valid?{...change(v,refKey,+testId),[refKey+"_tone1"]:testTone}:v;
+        const choose=(key,id)=>{
+          V(key);Y(String(id));W(v[key]===id?v[key+"_tone1"]??studs[key][1]:studs[key][1]);
+        };
         return (
           <>
-            <p>
-              Preview only. These fields appear in the builder screenshot. A
-              renderer may ignore an ID or colour. They stay out of your draft.
-            </p>
-            <div className="shot detail">
-              <Art
-                k="glasses"
-                v={
-                  valid
-                    ? { ...v, [refKey]: +testId, [refKey + "_tone1"]: testTone }
-                    : v
-                }
-              />
-            </div>
-            <select
-              aria-label="Piercing position"
-              value={refKey}
-              onChange={(e) => V(e.target.value)}
-            >
-              {ringKeys.map((x) => (
-                <option key={x}>{x}</option>
-              ))}
+            <p>Choose a placement and style. Add it to your draft, then review before saving.</p>
+            <div className="shot detail"><Art k="glasses" v={trial}/></div>
+            <select aria-label="Piercing position" value={refKey} onChange={e=>{const k=e.target.value;choose(k,v[k]>0?v[k]:studs[k][0])}}>
+              {jewellery.map(x=><option key={x} value={x}>{piercingName(x)}{v[x]>0?" · on":""}</option>)}
             </select>
-            <input
-              placeholder="Piercing ID"
-              aria-label="Piercing ID"
-              inputMode="numeric"
-              value={testId}
-              onChange={(e) => Y(e.target.value)}
-            />
-            <Colour key={testTone} value={testTone} on={W} />
+            <div className="styles21">{options.map(id=><button key={id} aria-pressed={+testId===id} onClick={()=>choose(refKey,id)}>#{id}</button>)}</div>
+            <input placeholder="Piercing ID" aria-label="Piercing ID" inputMode="numeric" value={testId} onChange={e=>Y(e.target.value)}/>
+            <label className="line">Metal colour<input type="color" value={hex(testTone)} onChange={e=>W(parseInt(e.target.value.slice(1),16))}/></label>
+            <div className="styles21"><button className="hot" disabled={!valid||locked(refKey)} onClick={()=>{if(apply(trial)!==false)close()}}>Add to draft</button>
+            <button disabled={!(v[refKey]>0)||locked(refKey)} onClick={()=>{if(apply(change(v,refKey,-1))!==false)close()}}>Remove</button></div>
           </>
         );
       }
@@ -2206,7 +2151,7 @@ tool === "Grading"
                     on={(n) => {
                       if (locked(subject) || locked(inkKey))
                         return E("Unlock the layer first.");
-                      apply({ ...fit, [inkKey]: n });
+                      apply(paint(fit,subject,{[inkKey]:n},locks));
                       close();
                     }}
                   />
@@ -2361,7 +2306,6 @@ tool === "Grading"
     </>
   );
 }
-
 function ClubHome({ s, go, packs, apply, p, update, show, cover }: any) {
   const [day, setDay] = useState(londonDate);
   const [offset, turn] = useState(0);
@@ -2397,7 +2341,9 @@ function ClubHome({ s, go, packs, apply, p, update, show, cover }: any) {
     "--shade": issue.colors[1],
   } as React.CSSProperties;
   const spec = seasonal(issue.date);
-  const lineup = showroom(s, p, seasonal(day).day);
+  const pinned=p.pins.map(id=>s.saved.find(l=>dna(l.v)===id)).filter(Boolean);
+  const changes=Object.keys(delta(v)).filter(k=>!tone(k)&&k!=="clothing_type");
+  const count=Object.keys(delta(v)).length;
   const design = p.designs[issue.date];
   useEffect(() => {
     spin(0);
@@ -2541,47 +2487,17 @@ function ClubHome({ s, go, packs, apply, p, update, show, cover }: any) {
             ),
           )}
         </div>
-        <div className="clubLine">
-          <h2>
-            {s.saved.length ? "Showroom" : "The lineup"}
-            <em>.</em>
-          </h2>
-          <button onClick={() => go("Looks")}>
-            All looks <ArrowRight />
-          </button>
-        </div>
-        <div className="roomSelect">
-          {["Club", "Chrome", "Sunset"].map((x, i) => (
-            <button
-              key={x}
-              aria-pressed={p.room === i}
-              onClick={() => update({ room: i })}
-            >
-              {x}
-            </button>
-          ))}
-        </div>
-        <div className={"garage garage" + p.room}>
-          {lineup.map((l, i) => (
-            <button
-              key={i}
-              onClick={() => {
-                if (apply(resolveLook(v, l.v)) !== false) go("Wardrobe");
-              }}
-            >
-              <div className="shot">
-                <Art v={l.v} />
-                <b>
-                  {p.pins.includes(dna(l.v)) ? "★ " : ""}0{i + 1}
-                </b>
-              </div>
-              <span>{l.name}</span>
-              <small>
-                {s.saved.includes(l) ? "Saved" : "Preset"} · Try on ↗
-              </small>
-            </button>
-          ))}
-        </div>
+        <section className="resume21">
+          <div className="clubLine"><h2>{count?"Review your fit":"Your wardrobe"}<em>.</em></h2>
+            <button onClick={()=>go("Looks")}>All looks <ArrowRight/></button></div>
+          <div className="pair21">
+            <button onClick={()=>go("Wardrobe")}><span className="shot"><Art v={live.current}/></span><b>On Bitmoji</b><small>Edit wardrobe →</small></button>
+            {count ? <button onClick={()=>show("Review changes")}><span className="shot"><Art v={v}/></span><b>Unsaved draft</b>
+              <small>{changes.map(title).slice(0,3).join(" · ")||"Colour edits"} · Review →</small></button>
+            : <button onClick={()=>go("Face studio")}><span className="shot"><Art v={v} k="glasses"/></span><b>Face studio</b><small>Hair, piercings & more →</small></button>}
+          </div>
+          {!!pinned.length&&<><h3>Quick changes</h3><div className="pair21">{pinned.map(l=><button key={dna(l.v)} onClick={()=>{if(apply(resolveLook(v,l.v))!==false)go("Wardrobe")}}><span className="shot"><Art v={l.v}/></span><b>{l.name}</b><small>Try on →</small></button>)}</div></>}
+        </section>
         <div className="clubLine">
           <h2>
             Studio tools<em>.</em>

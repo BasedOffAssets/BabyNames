@@ -78,6 +78,8 @@ test("portable backups keep binder order and reject incompatible styles and malf
   };
   assert.equal(validate(data).binder.room.order[0], 759);
   assert.equal(validate(data).binder.room.bookmark, 6);
+  const {cards,...withoutPortraits}=data;
+  assert.equal(validate(withoutPortraits).binder.room.bookmark,6);
   for (const bad of [
     { version: 0 },
     { style: "2-5" },

@@ -1,4 +1,5 @@
 "use strict";
+const {fields}=require("./wearables");
 const fs = require("node:fs"),
   path = require("node:path");
 const catalog = require("./catalog.json");
@@ -18,7 +19,7 @@ const keys = new Set([
   "accessory",
 ]);
 const permitted = (k) =>
-  keys.has(k) ||
+  keys.has(k) || fields.has(k) ||
   /^(top|bottom|outerwear|footwear|sock|hat|glasses|bag|earring|necklace|watch|bracelet|ring|belt)_tone(?:10|[1-9])?$/.test(
     k,
   );
@@ -33,7 +34,7 @@ function changes(form) {
     !data ||
     Array.isArray(data) ||
     typeof data !== "object" ||
-    Object.keys(data).length > 125
+    Object.keys(data).length > 220
   )
     throw Error("Malformed appearance");
   const clean = filter(data);

@@ -27,7 +27,7 @@ export const csrf =
 export function delta(v: Fit) {
   const result: Fit = {};
   for (const [k, n] of Object.entries(v))
-    if (live.current[k] !== n) result[k] = n;
+    if (live.current[k] !== n || (k.includes("_tone") && v[k.split("_tone")[0]] !== live.current[k.split("_tone")[0]])) result[k] = n;
   for (const k of ["outerwear", "sock", "outfit"]) {
     if (k !== "outfit" && v.outfit >= 0) continue;
     if (v[k] === undefined && live.current[k] >= 0) result[k] = -1;

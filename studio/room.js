@@ -196,34 +196,52 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
    }else page=back?Math.max(0,Math.ceil(filtered().length/span())-1):0;
    cover="";turn=0;render();
    const book=ui.querySelector(".binding");
-   if(!jacket||!book||!book.animate||matchMedia("(prefers-reduced-motion:reduce)").matches)return;
-   const sheet=book.querySelector(back?".leaves":".leaves:last-child");
-   const target=sheet.getBoundingClientRect();
-   const sign=back?1:-1;
-   const offset=rect.left-target.left,dy=rect.top-target.top;
-   const start="translate3d("+offset+"px,"+dy+"px,0) scale("+rect.width/target.width+","+rect.height/target.height+")";
-   jacket.inert=true;
-   Object.assign(jacket.style,{position:"absolute",left:sheet.offsetLeft+"px",top:sheet.offsetTop+"px",width:sheet.offsetWidth+"px",height:sheet.offsetHeight+"px",margin:"0",transformOrigin:"0 0",zIndex:12,animation:"none",transform:"none",pointerEvents:"none",perspective:"1500px"});
-   const coverBoard=jacket.querySelector(".board");
-   Object.assign(coverBoard.style,{animation:"none",transformOrigin:back?"right center":"left center",backfaceVisibility:"hidden"});
-   book.append(jacket);
-   const duration=910;
-   const motion=(el,frames)=>el?.animate(frames,{duration,fill:"both",easing:"cubic-bezier(.32,.05,.18,1)"});
-   motion(jacket,[{transform:start},{transform:"none",offset:.61},{transform:"none"}]);
-   motion(jacket.querySelector(".zip"),[{opacity:1},{opacity:0,offset:.27},{opacity:0}]);
-   motion(book.querySelector(".rings"),[{opacity:0},{opacity:1,offset:.7},{opacity:1}]);
-   for(const leaf of book.querySelectorAll(".leaves")){
-     leaf.style.animation="none";
-     motion(leaf,[{opacity:0,transform:"scale(.94)"},{opacity:0,offset:.23},{opacity:1,transform:"scale(1)",offset:.73},{opacity:1,transform:"none"}]);
+   if(!jacket||!book||!book.animate)return;
+   if(matchMedia("(prefers-reduced-motion:reduce)").matches){
+     book.animate([{opacity:.25},{opacity:1}],{duration:210});return;
    }
-   const swing=motion(coverBoard,[{transform:"rotateY(0deg)"},{transform:"rotateY("+sign*9+"deg)",offset:.3},{transform:"rotateY("+sign*86+"deg)",offset:.82},{transform:"rotateY("+sign*104+"deg)"}]);
+   const sheet=book.querySelector(back?".leaves":".leaves:last-child");
+   const board=jacket.querySelector(".board");
+   if(!sheet||!board||!rect.width)return;
+   const target=sheet.getBoundingClientRect(),sign=back?1:-1;
+   if(!target.width||!target.height)return;
+   // Keep the moving cover outside the reflowing grid and its perspective.
+   const overlay=document.createElement("div");
+   overlay.className="binderOpening";
+   overlay.style.cssText="position:fixed;inset:0;display:block;width:100%;height:100%;max-width:none;z-index:100;padding:0;margin:0;pointer-events:none;overflow:hidden;background:none";
+   overlay.inert=true;
+   ui.append(overlay);overlay.append(jacket);
+   Object.assign(jacket.style,{position:"absolute",left:rect.left+"px",top:rect.top+"px",width:rect.width+"px",height:rect.height+"px",margin:"0",transformOrigin:"0 0",animation:"none",transform:"none",pointerEvents:"none",perspective:"1600px",filter:"none"});
+   const origin=back?"right center":"left center";
+   Object.assign(board.style,{animation:"none",transformOrigin:origin,backfaceVisibility:"hidden",boxShadow:"0 10px 25px #0008,0 3px 0 #999"});
+   const lining=document.createElement("div");
+   lining.style.cssText="position:absolute;inset:0;backface-visibility:hidden;border:1px solid #ffffff44;border-radius:5%;background:linear-gradient(120deg,#ffffff1c,transparent 52%),repeating-linear-gradient(45deg,#fff1 0 1px,transparent 1px 4px),var(--leather);box-shadow:inset 0 0 0 10px #1117,inset 0 0 0 12px #eee3";
+   lining.style.transformOrigin=origin;
+   jacket.append(lining);
+   const duration=1560;
+   const motion=(el,frames)=>el?.animate(frames,{duration,fill:"both",easing:"linear"});
+   const frame=(r,t)=>"translate3d("+(r.left-t.left)+"px,"+(r.top-t.top)+"px,0) scale("+(r.width/t.width)+","+(r.height/t.height)+")";
+   const ease="cubic-bezier(.42,0,.16,1)";
+   motion(jacket,[{transform:"none",easing:ease},{transform:frame(target,rect),offset:.82},{transform:frame(target,rect)}]);
+   motion(jacket.querySelector(".zip"),[{opacity:1},{opacity:0,offset:.24},{opacity:0}]);
+   const spread=book.getBoundingClientRect();
+   book.style.transformOrigin=(target.left-spread.left)+"px "+(target.top-spread.top)+"px";
+   const pageMotion=motion(book,[{opacity:0,transform:frame(rect,target),easing:ease},{opacity:1,offset:.3},{opacity:1,transform:"none",offset:.82},{opacity:1,transform:"none"}]);
+   const hinge=inside=>[0,6,39,91,154,179.8].map((deg,i)=>({
+     offset:[0,.21,.42,.61,.82,1][i],
+     transform:"rotateY("+(sign*deg+(inside?180:0))+"deg)"+(inside?" translateX("+(back?"100%":"-100%")+")":""),
+     filter:"brightness("+[1,1.12,.94,.68,.95,.86][i]+")",
+     opacity:inside?[1,1,1,1,.92,0][i]:1,
+     easing:["ease-in","ease-in","linear","ease-out","ease-out","linear"][i]
+   }));
+   motion(lining,hinge(true));
+   const swing=motion(board,hinge(false));
    turning=true;
-   swing.finished.then(()=>{
-     jacket.remove();
+   swing.finished.catch(()=>{}).then(()=>{
+     overlay.remove();pageMotion.cancel();book.style.transformOrigin="";
      if(!book.isConnected)return;
-     for(const leaf of book.querySelectorAll(".leaves"))leaf.getAnimations().forEach(a=>a.cancel());
      turning=false;const pending=queued;queued=0;if(pending)flipPage(pending);
-   }).catch(()=>jacket.remove());
+   });
  }
  function flipPage(step,progress=0){
    if(turning){queued=step;return}

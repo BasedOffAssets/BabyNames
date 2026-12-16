@@ -556,6 +556,11 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
   });
   history.pushState({...history.state,lockerSheet:true},"",location.href);
   dialog.showModal();render();
+  if(album&&page==="binder"&&fullMotion){
+    const cover=ui.querySelector(".board[data-room=read]");
+    // Wait for the entrance before hinging the cover. A manual open wins.
+    setTimeout(()=>{if(dialog.open&&cover?.isConnected&&!cover.closest("[inert]"))cover.click()},620);
+  }
 }
 const css=`
 :host{display:block;color:white;font:650 15px/1.35 "Manrope Variable",Arial,sans-serif}

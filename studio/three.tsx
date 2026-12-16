@@ -221,8 +221,14 @@ const wardrobes = [
   "bag",
   "hair",
 ];
+const positions=["Nose","Ears","Brows","Lips","Tongue"];
+const zone=(x:string)=>x.startsWith("nose")?0:x.startsWith("ear")?1:x.startsWith("brow")?2:x.startsWith("mouth")?3:4;
+const categories=live.version===5?["dress","piercings"]:[];
+const group=(x:string,n?:number)=>jewellery.includes(x)?"piercings":(x==="top"||x==="bottom")&&n===dress?"dress":x;
 const titles: Record<string, string> = {
   ...names,
+  dress:"Dresses",piercings:"Piercings",
+  ...Object.fromEntries(jewellery.map(x=>[x,piercingName(x)])),
   pupil_tone: "Eye colour",
   skin_tone: "Skin",
   hair_treatment_tone: "Highlights",
@@ -237,7 +243,7 @@ const titles: Record<string, string> = {
   is_tucked: "Tucked shirt",
 };
 const title = (k: string) =>
-  titles[k] || k.replaceAll("_", " ").replace(/^./, (x) => x.toUpperCase());
+  titles[k] || (jewellery.includes(k.split("_tone")[0])?piercingName(k.split("_tone")[0])+" colour "+k.split("_tone")[1]:"") || k.replaceAll("_", " ").replace(/^./, (x) => x.toUpperCase());
 const faces = [
   ...new Set([
     "pupil_tone",
@@ -256,7 +262,7 @@ const faces = [
     "brow_tone",
     ...Object.keys(catalog),
   ]),
-].filter((k) => !wardrobes.includes(k) && catalog[k]?.length);
+].filter((k) => !wardrobes.includes(k) && !jewellery.includes(k) && catalog[k]?.length);
 const lookup = new Map(codes.map((row) => [tag(row.k, row.id), row.name]));
 const archived = new Map(
   archive.map((row) => [
@@ -265,7 +271,7 @@ const archived = new Map(
   ]),
 );
 const itemName = (k: string, n: number) =>
-  lookup.get(tag(k, n)) || archived.get(tag(k, n)) || label(k, n);
+  jewellery.includes(k)?piercingName(k):group(k,n)==="dress"?"Dress #"+n:lookup.get(tag(k, n)) || archived.get(tag(k, n)) || label(k, n);
 const readPage = () =>
   routes.indexOf(location.hash.slice(1).toLowerCase()) < 0
     ? 5
@@ -391,7 +397,7 @@ function Art({
       ? [197, 18]
       : k === "hair"
         ? [204, 20]
-        : k === "glasses" || (faces.includes(k) && k !== "body")
+        : jewellery.includes(k) || k === "glasses" || (faces.includes(k) && k !== "body")
           ? [245, 22]
           : k === "top" || k === "outerwear" || k === "bag"
             ? [166, 47]
@@ -515,6 +521,8 @@ function Colour({ value, on }: { value?: number; on: (n: number) => void }) {
 }
 function CategoryIcon({ kind }: { kind: string }) {
   const paths: Record<string, string> = {
+    dress:"M8 3v3a4 4 0 0 0 8 0V3l2 1-2 7 5 9Q12 23 3 20l5-9-2-7zM8 11h8",
+    piercings:"M14 4a8 8 0 1 1-6 0M7 4a2 2 0 1 0 4 0 2 2 0 0 0-4 0M13 4a2 2 0 1 0 4 0 2 2 0 0 0-4 0",
     hat: "M3 14v-2a8 8 0 0 1 16 0v2M12 4V3M3 14l10-2 8 3c2 1 1 3-2 3l-9-2-6 1-1-3ZM13 12c0-4-1-6-3-8",
     outfit:
       "M2 5l5-2 2 2 2-2 5 2-2 4-2-1v6H6V8L4 9 2 5ZM15 12h5l2 9h-3l-2-5-2 5h-3z",
@@ -647,10 +655,8 @@ export default function Locker() {
     [idKey, K] = useState("hat"),
     [id, N] = useState(""),
     [channel, H] = useState("hat_tone1");
-  const [focus, J] = useState("Saved"),
-    [refKey, V] = useState("nosering_septum"),
-    [testId, Y] = useState("29"),
-    [testTone, W] = useState(14027008);
+  const [focus,J]=useState("Saved");
+  const [placement,setPlacement]=useState("nosering_septum");
   const [imports, loadItems] = useState<Piece[]>([]),
     [mini, shrink] = useState(false);
   useEffect(() => {
@@ -678,7 +684,9 @@ export default function Locker() {
     locks = s.locks,
     diff = Object.entries(delta(v)),
     face = pg === 1,
-    k = category;
+    k = category==="dress"?"top":category,
+    rings=jewellery.includes(k),
+    tab=rings?"piercings":category;
   const [dk, dn] = detail,
     detailFit = change(v, dk, dn);
   const linked = useMemo(() => {
@@ -690,6 +698,7 @@ export default function Locker() {
   const wardrobeTabs = wardrobes.concat(
     extraWearables.filter(x => !faces.includes(x) && linked.byCategory[x]?.length),
   );
+  const tabs=face?[...faces.slice(0,1),...categories.slice(1),...faces.slice(1)]:[...wardrobeTabs.slice(0,2),...categories,...wardrobeTabs.slice(2)];
   const isIndexed = (k: string, id: number) =>
     lookup.has(tag(k, id)) || linked.tags.has(tag(k, id));
   const collection = useMemo(() => {
@@ -701,7 +710,7 @@ export default function Locker() {
       saved.get(category)!.push(Number(id));
     }
     for (const x of [
-      ...new Set([...wardrobes, ...extraWearables, ...faces, ...Object.keys(s.extra)]),
+      ...new Set([...wardrobes, ...jewellery, ...extraWearables, ...faces, ...Object.keys(s.extra)]),
     ]) {
       output[x] = [
         ...new Set([
@@ -746,7 +755,7 @@ export default function Locker() {
     }
   }
   function select(x: string) {
-    C(x);
+    C(x==="piercings"?"nosering_septum":x);
     F("All");
     Q("");
     L(20);
@@ -846,7 +855,7 @@ export default function Locker() {
   }
   function inspect(x: string, n: number) {
     I([x, n]);
-    H(x + "_tone1");
+    H("all");
     show("Item study");
   }
   function spin(n: number) {
@@ -941,7 +950,7 @@ tool === "Series" ? "series" : tool === "Grading"
       wear: options.wear,
     });
   }
-  const fields = wardrobes.concat(
+  const fields = wardrobes.concat(categories,
     faces.filter((x) => !tone(x)),
     extraWearables.filter(x => !faces.includes(x)), "is_tucked",
   );
@@ -962,7 +971,7 @@ tool === "Series" ? "series" : tool === "Grading"
           .toLowerCase()
           .replace(/^#(?=\d+$)/, ""),
       );
-  const ids = (
+  const listFor = (k:string) => (
     filter === "Recent"
       ? s.recent
           .filter((t) => t.startsWith(k + ":"))
@@ -970,7 +979,7 @@ tool === "Series" ? "series" : tool === "Grading"
       : all[k] || []
   ).filter(
     (n) =>
-      found(k, n) &&
+      (tab==="dress"?n===dress:group(k,n)!=="dress") && found(k, n) &&
       (filter === "All" ||
         (filter === "Favourites" && s.stars.includes(tag(k, n))) ||
         (filter === "With swatches" && choicesFor(live.gender,live.version,k,n).length>0) ||
@@ -979,6 +988,8 @@ tool === "Series" ? "series" : tool === "Grading"
         (filter === "Recent" && s.recent.includes(tag(k, n))) ||
         s.folders[filter.slice(2)]?.includes(tag(k, n))),
   );
+  const ids=listFor(k);
+  const pierceRows=rings?jewellery.filter(x=>zone(k)===zone(x)).flatMap(x=>listFor(x).filter(n=>n>0).map(n=>({x,n}))):[];
   const fav = (x: string, n: number) => (
     <Icon
       className="heart"
@@ -999,13 +1010,13 @@ tool === "Series" ? "series" : tool === "Grading"
           title={name + " · #" + n}
           aria-pressed={active}
           aria-label={"Try " + name + " " + n}
-          onClick={() => equip(x, n)}
+          onClick={() => { if(jewellery.includes(x))C(x);equip(x, n); }}
         >
           <span className="shot">
             {n < 0 ? (
               <X />
             ) : (
-              <Art v={change(v, x, n)} k={x} />
+              <Art v={change(v, x, n)} k={group(x,n)==="dress"?"":x} />
             )}
           </span>
           <span className="description">
@@ -1055,7 +1066,7 @@ tool === "Series" ? "series" : tool === "Grading"
     </>
   );
   const stage = () => {
-    const enlarged = (face && k !== "body") !== zoom;
+    const enlarged = ((face && k !== "body")||rings) !== zoom;
     return (
       <section className={"stage scene" + room + (face ? " faceSet" : " wardrobeSet")} aria-label="Your avatar">
         {face ? <div className="portraitWall" aria-hidden="true" /> : <>
@@ -1240,13 +1251,11 @@ tool === "Series" ? "series" : tool === "Grading"
               >
                 <Shuffle />
               </Icon>
-              {face ? (
-                <button onClick={() => show("Piercing lab")}>Piercings</button>
-              ) : slots.some((t) => tone(t) && root(t) === k) ? (
+              {slots.some((t) => tone(t) && root(t) === k) ? (
                 <Icon
                   name="Edit colour channels"
                   onClick={() => {
-                    H(k === "hair" ? "hair_tone" : k + "_tone1");
+                    H("all");
                     show("Colour channels");
                   }}
                 >
@@ -1255,18 +1264,14 @@ tool === "Series" ? "series" : tool === "Grading"
               ) : null}
             </div>
           </div>
-          {!face&&live.version===5&&<div className="styles21">
-            <button aria-pressed={v.top===dress&&v.bottom===dress} onClick={()=>show("Dresses")}>Dresses</button>
-            {parts.includes(k)&&v[k]>=0&&!(v.outfit>=0)&&<button onClick={()=>{H(k+"_tone1");show("Colour channels")}}>Colours & styles · #{v[k]}</button>}
-          </div>}
           <div className="rail">
-            <Switcher withIcons items={face ? faces : wardrobeTabs} value={k} on={select} />
+            <Switcher withIcons items={tabs} value={tab} on={select} />
             <select
               aria-label="All categories"
-              value={k}
+              value={tab}
               onChange={(e) => select(e.target.value)}
             >
-              {(face ? faces : wardrobeTabs).map((x) => (
+              {tabs.map((x) => (
                 <option key={x} value={x}>
                   {title(x)}
                 </option>
@@ -1274,6 +1279,7 @@ tool === "Series" ? "series" : tool === "Grading"
             </select>
             <ChevronDown />
           </div>
+          {rings&&<div className="zones22">{positions.map((name,i)=><button key={name} aria-pressed={zone(k)===i} onClick={()=>select(jewellery.find(x=>zone(x)===i&&v[x]>0)||jewellery.find(x=>zone(x)===i))}>{name}</button>)}</div>}
           {tone(k) ? (
             <div className="tintBox">
               <div className="line">
@@ -1324,9 +1330,10 @@ tool === "Series" ? "series" : tool === "Grading"
           </div>
           <div className="line sub">
             <span>
-              {title(k)} <em>{ids.length}</em>
+              {title(rings?k:tab)} <em>{rings?pierceRows.length:ids.length}</em>
             </span>
-            {v[k] != null && (
+            {rings&&v[k]>0&&<button disabled={locked(k)} onClick={()=>equip(k,-1)}>Remove</button>}
+            {v[k] != null && (!rings||v[k]>0) && (tab!=="dress"||v.top===dress) && (
               <button
                 onClick={() =>
                   tone(k) ? show("Equipped IDs") : inspect(k, v[k])
@@ -1338,7 +1345,7 @@ tool === "Series" ? "series" : tool === "Grading"
             )}
           </div>
           <div className={tone(k) ? "colours" : "grid"} key={k}>
-            {ids.slice(0, limit).map((n) =>
+            {rings?pierceRows.map(({x,n})=>tile(x,n)):ids.slice(0, limit).map((n) =>
               tone(k) ? (
                 <button
                   key={n}
@@ -1353,25 +1360,27 @@ tool === "Series" ? "series" : tool === "Grading"
               ),
             )}
           </div>
-          {more(ids.length)}
+          {!rings&&more(ids.length)}
         </section>
       </div>
     );
   }
   function vault() {
+    const seeded=live.version===5?[{k:"top",id:dress},...jewellery.map(k=>({k,id:studs[k][0]}))]:[];
     const index = [
+      ...seeded.filter(({k,id})=>!isIndexed(k,id)),
       ...linked.rows.filter(({ k, id }) => !lookup.has(tag(k, id))),
       ...codes,
     ];
     const codeRows = (filter === linkFolder ? linked.rows : index).filter(
-      (r) => (filter === "All" || filter === linkFolder || r.k === filter) && found(r.k, r.id),
+      (r) => (filter === "All" || filter === linkFolder || group(r.k,r.id) === filter) && found(r.k, r.id),
     );
     const known = (k: string, id: number) =>
       isIndexed(k, id) || all[k]?.includes(id) ||
       archived.has(tag(k, id)) || worn.has(tag(k, id)) ||
       s.saved.some((l) => l.v[k] === id);
     const valid =
-      /^\d+$/.test(id) &&
+      (idKey!=="dress"||Number(id)===dress) && /^\d+$/.test(id) &&
       Number(id) <=
         (idKey === "bag"
           ? 2147483647
@@ -1428,13 +1437,13 @@ tool === "Series" ? "series" : tool === "Grading"
             className="codeForm"
             onSubmit={(e) => {
               e.preventDefault();
-              if (valid) inspect(idKey, +id);
+              if (valid) inspect(idKey==="piercings"?placement:idKey==="dress"?"top":idKey, +id);
             }}
           >
             <select
               aria-label="ID category"
               value={idKey}
-              onChange={(e) => K(e.target.value)}
+              onChange={(e) => {K(e.target.value);N(e.target.value==="dress"?String(dress):"")}}
             >
               {fields.map((x) => (
                 <option key={x} value={x}>
@@ -1442,9 +1451,10 @@ tool === "Series" ? "series" : tool === "Grading"
                 </option>
               ))}
             </select>
+            {idKey==="piercings"&&<select aria-label="Placement" value={placement} onChange={e=>setPlacement(e.target.value)}>{jewellery.map(x=><option key={x} value={x}>{title(x)}</option>)}</select>}
             <input
               aria-label="Item ID"
-              placeholder="Enter item ID"
+              placeholder={idKey==="dress"?"Dress ID "+dress:"Enter item ID"}
               inputMode="numeric"
               value={id}
               onChange={(e) => N(e.target.value.trim())}
@@ -1461,7 +1471,7 @@ tool === "Series" ? "series" : tool === "Grading"
           <Switcher
             items={[
               "All", linkFolder,
-              ...new Set(["hat", "outfit", "top", "footwear", "glasses", ...linked.rows.map((r) => r.k)]),
+              ...new Set(["hat", "outfit", ...categories, "top", "footwear", "glasses", ...linked.rows.map((r) => group(r.k,r.id))]),
             ]}
             value={filter}
             on={(x) => {
@@ -1696,7 +1706,9 @@ tool === "Series" ? "series" : tool === "Grading"
   }
   function panel() {
     const subject = dialog === "Colour channels" ? k : dk;
-    const channels = slots.filter((t) => tone(t) && root(t) === subject);
+    const channels = slots.filter((t) => tone(t) && root(t) === subject)
+      .sort((a,b)=>a.localeCompare(b,"en",{numeric:true}));
+    const whole=channel==="all"&&channels.length>1;
     const inkKey = channels.includes(channel) ? channel : channels[0];
     function list(rows: [string, number][]) {
       return (
@@ -1875,7 +1887,15 @@ tool === "Series" ? "series" : tool === "Grading"
               IDs may be ignored. Locker checks the returned values after
               saving.
             </p>
-            {list(diff)}
+            {list(diff.filter(([x])=>!tone(x)))}
+            {Array.from(new Set(diff.filter(([x])=>tone(x)).map(([x])=>root(x)))).map(key=>{
+              const edits=diff.filter(([x])=>tone(x)&&root(x)===key);
+              return <details key={key} className="tones22">
+                <summary>{title(key)} · {edits.length} colour {edits.length===1?"change":"changes"}{" "}
+                  {Array.from(new Set(edits.map(([,n])=>n))).map(n=><i key={n} className="dot" style={{background:hex(n)}}/>)}
+                </summary>{list(edits)}
+              </details>
+            })}
             <button
               className="hot wide"
               disabled={busy || !diff.length}
@@ -2033,34 +2053,6 @@ tool === "Series" ? "series" : tool === "Grading"
           </form>
         );
       }
-      case "Dresses": {
-        const fit=change(v,"top",dress);
-        return <><div className="shot detail"><Art v={fit}/></div><h3>Dress #{dress}</h3>
-        <p>One garment across both layers. Change its colour from Shirts or Bottoms.</p>
-        <button className="hot wide" onClick={()=>{if(apply(change(v,"top",dress,locks))!==false){select("top");close()}}}>Try dress</button></>;
-      }
-      case "Piercing lab": {
-        const valid = /^[1-9][0-9]{0,7}$/.test(testId) && +testId <= 16777215;
-        const options=[...new Set([studs[refKey][0],...(linked.byCategory[refKey]||[]),...(live.extra[refKey]||[]),v[refKey]])].filter(n=>n>0);
-        const trial=valid?{...change(v,refKey,+testId),[refKey+"_tone1"]:testTone}:v;
-        const choose=(key,id)=>{
-          V(key);Y(String(id));W(v[key]===id?v[key+"_tone1"]??studs[key][1]:studs[key][1]);
-        };
-        return (
-          <>
-            <p>Choose a placement and style. Add it to your draft, then review before saving.</p>
-            <div className="shot detail"><Art k="glasses" v={trial}/></div>
-            <select aria-label="Piercing position" value={refKey} onChange={e=>{const k=e.target.value;choose(k,v[k]>0?v[k]:studs[k][0])}}>
-              {jewellery.map(x=><option key={x} value={x}>{piercingName(x)}{v[x]>0?" · on":""}</option>)}
-            </select>
-            <div className="styles21">{options.map(id=><button key={id} aria-pressed={+testId===id} onClick={()=>choose(refKey,id)}>#{id}</button>)}</div>
-            <input placeholder="Piercing ID" aria-label="Piercing ID" inputMode="numeric" value={testId} onChange={e=>Y(e.target.value)}/>
-            <label className="line">Metal colour<input type="color" value={hex(testTone)} onChange={e=>W(parseInt(e.target.value.slice(1),16))}/></label>
-            <div className="styles21"><button className="hot" disabled={!valid||locked(refKey)} onClick={()=>{if(apply(trial)!==false)close()}}>Add to draft</button>
-            <button disabled={!(v[refKey]>0)||locked(refKey)} onClick={()=>{if(apply(change(v,refKey,-1))!==false)close()}}>Remove</button></div>
-          </>
-        );
-      }
       case "Item study":
       case "Colour channels": {
         const lens = dialog === "Item study",
@@ -2092,7 +2084,7 @@ tool === "Series" ? "series" : tool === "Grading"
             <div className="shot detail">
               <Art
                 v={fit}
-                k={subject === "outfit" ? "" : subject}
+                k={subject === "outfit"||group(subject,fit[subject])==="dress" ? "" : subject}
                 priority
               />
             </div>
@@ -2105,7 +2097,7 @@ tool === "Series" ? "series" : tool === "Grading"
                   close();
                   go(
                     faces.includes(dk) ? "Face studio" : "Wardrobe",
-                    wardrobeTabs.includes(dk) || faces.includes(dk)
+                    group(dk,dn)==="dress"?"dress":wardrobeTabs.includes(dk) || faces.includes(dk)||jewellery.includes(dk)
                       ? dk
                       : "hat",
                   );
@@ -2133,16 +2125,16 @@ tool === "Series" ? "series" : tool === "Grading"
                 fit.outfit < 0) && (
                 <>
                   <p>
-                    Custom channels are experimental. Some items ignore
-                    them.
+                    {channels.length>1?"Whole item changes every editable colour. Fixed artwork can stay the same.":"This item has one editable colour."}
                   </p>
                   <select
                     aria-label="Colour channel"
-                    value={inkKey}
+                    value={whole?"all":inkKey}
                     onChange={(e) => H(e.target.value)}
                   >
-                    {channels.map((t) => (
-                      <option key={t}>{t}</option>
+                    {channels.length>1&&<option value="all">Whole item · all colours</option>}
+                    {channels.map((t,i) => (
+                      <option key={t} value={t}>Detail {i+1}</option>
                     ))}
                   </select>
                   <Colour
@@ -2151,7 +2143,9 @@ tool === "Series" ? "series" : tool === "Grading"
                     on={(n) => {
                       if (locked(subject) || locked(inkKey))
                         return E("Unlock the layer first.");
-                      apply(paint(fit,subject,{[inkKey]:n},locks));
+                      const painted=paint(fit,subject,Object.fromEntries((whole?channels:[inkKey]).map(t=>[t,n])),locks);
+                      if(painted===fit)return E("Unlock the affected colour channels first.");
+                      apply(painted);
                       close();
                     }}
                   />
@@ -2342,7 +2336,11 @@ function ClubHome({ s, go, packs, apply, p, update, show, cover }: any) {
   } as React.CSSProperties;
   const spec = seasonal(issue.date);
   const pinned=p.pins.map(id=>s.saved.find(l=>dna(l.v)===id)).filter(Boolean);
-  const changes=Object.keys(delta(v)).filter(k=>!tone(k)&&k!=="clothing_type");
+  const [view,rotateFit]=useState(0);
+  const [compareLive,baseView]=useState(false);
+  const activeFit=compareLive&&Object.keys(delta(v)).length?live.current:v;
+  const fitted=activeFit.top===dress?["dress","footwear","piercings"]:activeFit.outfit>=0?["outfit","hat","piercings"]:["top","bottom","footwear"];
+  const deck=Array.from(new Set(Object.entries(activeFit).filter(([x,n])=>/_tone1$/.test(x)&&parts.includes(root(x))&&n>=0).map(([,n])=>hex(n)))).slice(0,4);
   const count=Object.keys(delta(v)).length;
   const design = p.designs[issue.date];
   useEffect(() => {
@@ -2487,16 +2485,23 @@ function ClubHome({ s, go, packs, apply, p, update, show, cover }: any) {
             ),
           )}
         </div>
-        <section className="resume21">
-          <div className="clubLine"><h2>{count?"Review your fit":"Your wardrobe"}<em>.</em></h2>
-            <button onClick={()=>go("Looks")}>All looks <ArrowRight/></button></div>
-          <div className="pair21">
-            <button onClick={()=>go("Wardrobe")}><span className="shot"><Art v={live.current}/></span><b>On Bitmoji</b><small>Edit wardrobe →</small></button>
-            {count ? <button onClick={()=>show("Review changes")}><span className="shot"><Art v={v}/></span><b>Unsaved draft</b>
-              <small>{changes.map(title).slice(0,3).join(" · ")||"Colour edits"} · Review →</small></button>
-            : <button onClick={()=>go("Face studio")}><span className="shot"><Art v={v} k="glasses"/></span><b>Face studio</b><small>Hair, piercings & more →</small></button>}
+        <section className="fit22" aria-label="Fit check">
+          <div className="model22">
+            <span aria-hidden="true">{String(view+1).padStart(2,"0")}</span>
+            <Art v={activeFit} r={view}/>
+            <div><button aria-label="Rotate left" onClick={()=>rotateFit((view+7)%8)}>←</button>
+              <small>{view*45}°</small><button aria-label="Rotate right" onClick={()=>rotateFit((view+1)%8)}>→</button></div>
           </div>
-          {!!pinned.length&&<><h3>Quick changes</h3><div className="pair21">{pinned.map(l=><button key={dna(l.v)} onClick={()=>{if(apply(resolveLook(v,l.v))!==false)go("Wardrobe")}}><span className="shot"><Art v={l.v}/></span><b>{l.name}</b><small>Try on →</small></button>)}</div></>}
+          <div className="fitInfo22">
+            <div className="flag22"><i/>{count&&!compareLive?"Draft":"On Bitmoji"}</div>
+            <h2>Fit check<em>.</em></h2>
+            <div className="ink22">{deck.map(ink=><span key={ink} style={{background:ink}}/>)}<small>#{dna(activeFit)}</small></div>
+            <div className="layers22">{fitted.map(x=><button key={x} onClick={()=>go("Wardrobe",x)}>
+              <CategoryIcon kind={x}/><span>{title(x)}</span><ArrowUpRight/></button>)}</div>
+            <div className="fitActions22"><button className="hot" onClick={()=>count?show("Review changes"):go("Wardrobe")}>{count?"Review changes":"Edit fit"} <ArrowRight/></button>
+            {count?<button onClick={()=>baseView(!compareLive)}>{compareLive?"See draft":"Compare"}</button>:<button onClick={()=>go("Looks")}>Saved looks</button>}</div>
+          </div>
+          {!!pinned.length&&<div className="pinned22">{pinned.map(l=><button key={dna(l.v)} onClick={()=>{if(apply(resolveLook(v,l.v))!==false)go("Wardrobe")}}><span className="shot"><Art v={l.v}/></span>{l.name}</button>)}</div>}
         </section>
         <div className="clubLine">
           <h2>

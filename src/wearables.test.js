@@ -18,8 +18,14 @@ test("Switch from a full outfit to separate pieces without contradictory fields"
 });
 test("Unlisted items drop old colours but keep explicitly reapplied channels",()=>{
  const fit=change(change(current,"top",509),"footwear",892);
- assert.equal(fit.top_tone1,undefined);
- assert.equal(fit.footwear_tone10,undefined);
+ assert.notEqual(fit.top_tone1,current.top_tone1);
+ assert.notEqual(fit.footwear_tone10,current.footwear_tone10);
+ for(const key of ["top","footwear"])for(let i=1;i<=10;i++)assert.equal(fit[key+"_tone"+i],0xf4f3ed);
+ const fresh=change(current,"footwear",760);
+ const red=paint(fresh,"footwear",Object.fromEntries(Array.from({length:10},(_,i)=>["footwear_tone"+(i+1),0xff0000])),[]);
+ const payload=mergeFit(current,delta(red));
+ for(let i=1;i<=10;i++)assert.equal(payload["footwear_tone"+i],0xff0000);
+ assert.equal(change(fit,"footwear",745).footwear_tone10,undefined);
  const painted=paint(fit,"top",{top_tone1:123},[]);
  assert.deepEqual(mergeFit(current,delta(painted)),painted);
 });

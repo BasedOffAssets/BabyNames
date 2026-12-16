@@ -174,6 +174,11 @@ export function resolveLook(current: Fit, look: Fit): Fit {
   }
   return next;
 }
+// These styles render green when the builder receives no fabric colours.
+// Keep this fallback separate from the original Bitmoji swatches.
+const greenDefaults:Record<string,number[]>={
+  footwear:[760,892],top:[689,509,510,10001015,1032,886,305,1094269]
+};
 export function change(v: Fit, k: string, n: number, locks: string[] = []) {
   const root = k.split("_tone")[0],
     out = { ...v };
@@ -224,6 +229,9 @@ export function change(v: Fit, k: string, n: number, locks: string[] = []) {
   if (parts.includes(k) && n >= 0 && v[k] !== n) {
     const current=live.current[k]===n?Object.fromEntries(Object.entries(live.current).filter(([key])=>key.startsWith(k+"_tone"))):{};
     const first = Object.keys(current).length?{values:current}:palette(live.gender, live.version, k, n)[0];
+    if (!first && live.version===5 && greenDefaults[k]?.includes(n)) {
+      for(let i=1;i<=10;i++)out[k+"_tone"+i]=0xf4f3ed;
+    }
     if (first) {
       const result = paint(out, k, first.values, locks);
       if (result === out) return v;

@@ -36,7 +36,7 @@ function prefs(value){
  if(room>2||finish>3||![room,finish].every(v=>Number.isInteger(v)&&v>=0&&v<=50))return false;
  sec.atomic(file,{room,finish});return true;
 }
-function dashboard(accounts,esc,credentials,sessions){
+function dashboard(accounts,esc,credentials,sessions,mainPortrait){
  const rows=accounts.all(),inv=accounts.invitations(),{status:state}=require("./invitations");
  const uses=inv.flatMap(i=>i.uses.map(u=>({...u,label:i.label}))).sort((a,b)=>b.at-a.at);
  const form=(id,body)=>`<form method="post" action="/security/controls"><input type="hidden" name="account" value="${id}">${body}${credentials(id)}<button>Save controls</button></form>`;
@@ -48,7 +48,7 @@ function dashboard(accounts,esc,credentials,sessions){
  <div class="adminGrid">
  <section class="centre"><h3><em>01</em>Profiles</h3>
  <p>Select a profile to manage access. Checked controls pause that feature.</p>
- ${rows.map(row=>{const p=permissions(row.id);return `<details><summary><i>${esc(row.name.slice(0,1).toUpperCase())}</i><b>@${esc(row.name)}</b><small>${row.id==="main"?"Owner":row.login?"Member":"Linked"}</small></summary>
+ ${rows.map(row=>{const p=permissions(row.id);return `<details><summary><i class="rosterFace" aria-hidden="true">${esc(row.name.slice(0,1).toUpperCase())}${row.token?`<img loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="" src="${row.id==="main"?esc(mainPortrait):"/security/admin/portrait/"+row.id}">`:""}</i><b>@${esc(row.name)}</b><small>${row.id==="main"?"Owner":row.login?"Member":"Linked"}</small></summary>
  <p>${connection(row)}</p>${row.id==="main"?"":form(row.id,check("editing","Pause avatar saves",p.editing)+check("cards","Pause Card Room and binder sync",p.cards))}</details>`}).join("")}</section>
  <div><section class="centre"><h3><em>02</em>Service health</h3><div class="pulse18"><b>Web online</b><span>${Math.floor(process.uptime()/60)} min uptime · ${Math.round(process.memoryUsage().rss/1048576)} MB</span></div>
  <details><summary>Maintenance · ${policy.maintenance?"On":"Off"}</summary>${form("site",check("paused","Pause member studio access",policy.maintenance)+"<p>Main and account security remain available. Open pages may still show cached content.</p>")}</details></section>

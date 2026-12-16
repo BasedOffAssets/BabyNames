@@ -52,7 +52,7 @@ test("profiles isolate identical avatars, persist selection and reject stale edi
       if(route!=="/studio")return html;
       return JSON.parse(html.match(/id="account-view">([^<]+)</)[1]);
     }
-    return {post,get,csrf:()=>csrf};
+    return {post,get,csrf:()=>csrf,portrait:id=>fetch(url+"/security/admin/portrait/"+id,{headers:{cookie},redirect:"manual"})};
   }
   const a=browser(), b=browser();
   const auth={password,code:"valid",remember:"yes"};
@@ -69,7 +69,15 @@ test("profiles isolate identical avatars, persist selection and reject stale edi
   assert.equal(second.profileName,"Second");
   assert.match(await a.get("/security/admin"),/Main account required/);
   assert.equal(await a.post("/security/controls",{...auth,account:"site",paused:"yes"}),403);
-  assert.match(await b.get("/security/admin"),/Service health/);
+  const dashboard=await b.get("/security/admin");
+  assert.match(dashboard,/Service health/);
+  assert.equal(dashboard.match(/class="rosterFace"/g).length,2);
+  assert.ok(dashboard.includes("/security/admin/portrait/"+second.profile));
+  assert.equal((await a.portrait(second.profile)).status,403);
+  const thumb=await b.portrait(second.profile);
+  assert.equal(thumb.status,302);
+  assert.ok(thumb.headers.get("location").startsWith("https://preview.bitmoji.com/"));
+  assert.ok(!thumb.headers.get("location").includes(extra));
   assert.equal(await b.post("/security/controls",{password,code:"invalid",account:"site",paused:"yes"}),400);
   assert.equal(require("./operations").permissions(second.profile).maintenance,false);
   assert.equal((await b.get()).profileName,"Main");

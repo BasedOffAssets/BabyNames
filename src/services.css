@@ -312,3 +312,8 @@ main:has(.vaultHead){max-width:1080px;margin:0 auto 70px;padding:0;background:no
  .vaultHead nav a{padding-inline:12px}
  .securityGrid .centre h3,.adminGrid .centre h3{font-size:19px}
 }
+.ops summary .rosterFace{position:relative;overflow:hidden;width:46px;height:46px;border:1px solid #ffffff30;box-shadow:0 0 0 2px #141617;font:800 16px Manrope,sans-serif}
+.rosterFace img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center top;transform:scale(2.2);transform-origin:50% 6%;opacity:0}
+.rosterFace img.loaded{opacity:1;background:radial-gradient(circle,#fff6bd,#ffeb1a)}
+.ops .centre summary:has(.rosterFace){padding-block:12px}
+@media(max-width:420px){.ops .centre summary:has(.rosterFace){display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:0 10px}.rosterFace,.ops summary:has(.rosterFace):after{grid-row:1/3}.ops summary:has(.rosterFace):after{grid-column:3}.ops summary:has(.rosterFace) small{grid-column:2}}

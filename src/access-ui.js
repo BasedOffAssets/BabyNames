@@ -1,5 +1,10 @@
 (() => {
   const all = selector => Array.from(document.querySelectorAll(selector));
+  for(const image of all(".rosterFace img")){
+    const reveal=()=>image.classList.toggle("loaded",image.naturalWidth>0);
+    image.addEventListener("load",reveal);
+    if(image.complete)reveal();
+  }
   const erased=document.querySelector("[data-erased]")?.dataset.erased;
   if(erased && /^[a-f0-9]{32}$/.test(erased)){
     try {

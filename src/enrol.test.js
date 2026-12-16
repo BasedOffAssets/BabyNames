@@ -77,6 +77,8 @@ test("private setup, direct login, optional personal MFA and isolation from Main
   const studio=await a("/studio");
   const id=studio.match(/"profile":"([a-f0-9]+)"/)[1];
   assert.doesNotMatch(await main("/connection"),/alt_1/);
+  await a("/security/admin/portrait/"+id,null,403);
+  await main("/security/admin/portrait/"+id,null,302);
   await main("/accounts/switch",{account:id},409);
   await a("/accounts/switch",{account:"main"},409);
   await a("/security/dial",{password},303);

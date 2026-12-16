@@ -274,7 +274,23 @@ function startWeb({ password, port, state, persist, store }) {
   const generated=new WeakMap();
   // Require a session explicitly issued for Main as well as the active Main profile.
   const isAdmin = auth => auth?.account === "main" && profiles.id()==="main" && !profiles.independent();
-  const portraits=new WeakMap();
+  const portraits=new WeakMap(), roster=new WeakMap();
+  async function memberPortrait(req,res,id){
+    const auth=session(req);
+    if(!isAdmin(auth))return send(res,auth?403:401,"");
+    const row=accounts.get(id);
+    if(!row?.token)return send(res,404,"");
+    // A new connection creates a new registry row. Coalesce concurrent thumbnail requests.
+    let cached=roster.get(row);
+    if(!cached||cached.until<=Date.now()){
+      cached={until:Date.now()+120000,url:fetchAvatar(row.token).then(portraitUrl).catch(()=>null)};
+      roster.set(row,cached);
+    }
+    const url=await cached.url;
+    if(session(req)!==auth||!isAdmin(auth))return send(res,403,"");
+    if(!url||accounts.get(id)!==row||roster.get(row)!==cached)return send(res,404,"");
+    return send(res,302,"",{Location:url,"Referrer-Policy":"no-referrer"});
+  }
   const portraitUrl=avatar=>previewUrl({...avatar,option_ids:studio.filter(avatar.option_ids)});
   function profileHeader(req,admin){
     const auth=req&&session(req),profile=accounts.get(),main=isAdmin(auth);
@@ -293,7 +309,7 @@ function startWeb({ password, port, state, persist, store }) {
     if(!isAdmin(auth))return send(res,403,page('<a href="/security">Main account required</a>'));
     if(req.url.split("?")[0]==="/security/admin"){
       const fields=id=>passwordField.replaceAll("confirm-password","admin-"+id)+(security.factor()?otpField.replaceAll('"otp"','"otp-'+id+'"'):"");
-      return send(res,200,page(profileHeader(req,true)+ops.dashboard(accounts,esc,fields,[...sessions].filter(([,v])=>validSession(v)).length)));
+      return send(res,200,page(profileHeader(req,true)+ops.dashboard(accounts,esc,fields,[...sessions].filter(([,v])=>validSession(v)).length,portraits.get(auth)||"/security/portrait")));
     }
     const batch=generated.get(auth);
     generated.delete(auth);
@@ -657,6 +673,7 @@ function startWeb({ password, port, state, persist, store }) {
           },
         },
       );
+      roster.delete(accounts.get());
       for(const auth of sessions.values())if(auth.account===profiles.id())portraits.delete(auth);
       store.logToken(token, "ok");
       const missed = Object.entries(expected)
@@ -789,7 +806,9 @@ function startWeb({ password, port, state, persist, store }) {
             '<a href="/studio">Retry</a> · <a href="/connection">Account connection</a> · <a href="/security">Security Centre</a><form method="post" action="/logout"><button>Sign out</button></form>',
           ),
         );
-      portraits.set(session(req),portraitUrl(avatar));
+      const preview=portraitUrl(avatar);
+      portraits.set(session(req),preview);
+      if(profiles.id()!=="main")roster.set(accounts.get(),{until:Date.now()+120000,url:Promise.resolve(preview)});
       const view = studio.studioState(avatar, store, revision);
       view.profile = profiles.id() === "main" ? "" : profiles.id();
       view.controls=limits;view.display=ops.prefs();
@@ -835,6 +854,8 @@ function startWeb({ password, port, state, persist, store }) {
     }
     if (["GET","POST"].includes(req.method) && (path === "/signin" || path === "/recover" || path === "/join" || path.startsWith("/join/")))
       return access(req,res,path);
+    const rosterPath=path.match(/^\/security\/admin\/portrait\/([a-f0-9]{32})$/);
+    if(req.method==="GET"&&rosterPath)return memberPortrait(req,res,rosterPath[1]);
     if(req.method==="GET" && path==="/security/portrait"){
       const auth=session(req),token=activeToken();
       if(!auth||auth.account!==profiles.id())return send(res,401,"");

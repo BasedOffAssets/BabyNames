@@ -114,8 +114,51 @@ function create({accounts, render, send, issue, readForm, session, previewUrl, e
     const target=usePicker ? "/signin?pick="+rows.indexOf(selected) : "/signin?manual";
     return view(res,target,"Sign in",
       picker+field("Locker password","password","password","current-password")+
-      field("Authenticator or recovery code, if enabled","code","text","one-time-code",'maxlength="32"')+
-      shortcutField(usePicker)+remember+button("Open Locker")+'<a class="joinLink" href="/join">Create account</a>',error,status);
+      shortcutField(usePicker)+remember+button("Continue")+'<a class="joinLink" href="/join">Create account</a>',error,status);
+  }
+  // A pending check grants no studio access. Keep only the selected account
+  // and sign-in preferences, never the password, until verification succeeds.
+  const checks = new Map();
+  function checkKey(req) {
+    const raw = /(?:^|;\s*)__Host-locker-check=([a-f0-9]{64})(?:;|$)/.exec(req.headers.cookie || "")?.[1];
+    return raw && digest(raw);
+  }
+  function askCode(res,check,error="") {
+    return view(res,"/signin","Verify sign-in",
+      '<p>Enter the six-digit code from your authenticator or a single-use recovery code.</p>'+
+      `<input type="hidden" name="challenge" value="${check.nonce}">`+
+      field("Authenticator or recovery code","code","text","one-time-code",
+        'required autofocus maxlength="32" autocapitalize="none" spellcheck="false"')+
+      button("Open Locker")+'<a class="joinLink" href="/signin">Back to sign-in</a>',
+      error,error ? 401 : 200);
+  }
+  function complete(req,res,id,options) {
+    return profiles.run(id,()=>issue(req,res,"/studio",options.get("remember")==="yes",
+      id,false,pickerCookie(req,options,id)),true);
+  }
+  function verifyCheck(req,res,form,now) {
+    const key=checkKey(req), check=checks.get(key);
+    const expired=()=>login(res,"Please sign in again to request a new check.",401);
+    if (!check || !sec.same(check.nonce,form.get("challenge")||"")) return expired();
+    const row=accounts.get(check.id);
+    if (now>=check.until || !row?.login || !profiles.run(check.id,()=>{
+      const factor=sec.factor();
+      return factor && digest(factor.secret)===check.factor;
+    },true)) {
+      checks.delete(key);
+      return expired();
+    }
+    const code=(form.get("code")||"").trim();
+    if (!code || !profiles.run(check.id,()=>sec.verify(code),true)) {
+      attempts.push(now);
+      if (++check.failures>=5) {
+        checks.delete(key);
+        return expired();
+      }
+      return askCode(res,check,"That code didn’t work. Try a fresh code.");
+    }
+    checks.delete(key);
+    return complete(req,res,check.id,check.options);
   }
   function finish(res,nonce,error="",status=200) {
     const {avatar,suggestion}=pending.get(nonce);
@@ -150,14 +193,27 @@ function create({accounts, render, send, issue, readForm, session, previewUrl, e
     running++;
     try {
       if (path==="/signin") {
+        if(form.has("challenge")) return verifyCheck(req,res,form,now);
+        checks.delete(checkKey(req));
         const row=accounts.all().find(r=>r.login && r.name===username(form));
         attempts.push(now);
-        if (!await matches(row,form.get("password")||"") ||
-            !profiles.run(row.id,()=>sec.verify((form.get("code")||"").trim()),true))
-          return login(res,"Check your username, password and authenticator code.",401);
+        if (!await matches(row,form.get("password")||""))
+          return login(res,"Check your username and password.",401);
         const index=attempts.indexOf(now);
         if (index>=0) attempts.splice(index,1);
-        return profiles.run(row.id,()=>issue(req,res,"/studio",form.get("remember")==="yes",row.id,false,pickerCookie(req,form,row.id)),true);
+        const factor=profiles.run(row.id,()=>sec.factor(),true);
+        if (!factor) return complete(req,res,row.id,form);
+        const raw=sec.random(), key=digest(raw);
+        const options=new URLSearchParams();
+        for(const name of ["remember","showProfile"])
+          if(form.get(name)==="yes") options.set(name,"yes");
+        const check={id:row.id, nonce:sec.random(), factor:digest(factor.secret),
+          options, until:Date.now()+300000, failures:0};
+        if(checks.size>=100) checks.delete(checks.keys().next().value);
+        checks.set(key,check);
+        setTimeout(()=>checks.delete(key),300000).unref();
+        res.setHeader("Set-Cookie","__Host-locker-check="+raw+cookieAttrs+"300");
+        return askCode(res,check);
       }
       if (path==="/join/access") {
         if (!invite() || !sec.same(digest((form.get("invite")||"").trim()),invite())) {

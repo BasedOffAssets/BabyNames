@@ -72,6 +72,7 @@ test("private setup, direct login, optional personal MFA and isolation from Main
   await a("/logout",{},303);
   const picker=await a("/signin");
   assert.match(picker,/class="profileChoices"/);
+  assert.doesNotMatch(picker,/name="code"/);
   assert.match(picker,/alt_1/);
   assert.match(picker,/https:\/\/preview\.bitmoji\.com/);
   assert.doesNotMatch(await other("/signin"),/alt_1/);
@@ -92,8 +93,18 @@ test("private setup, direct login, optional personal MFA and isolation from Main
   await main("/security");
   await a("/security/end",{},303);
   await main("/security");
-  await a("/signin",login,401);
-  await a("/signin",{...login,code:recovery},303);
+  assert.doesNotMatch(await a("/signin?manual"),/name="code"/);
+  assert.doesNotMatch(await a("/signin",{...login,password:"incorrect"},401),/name="code"/);
+  const step=await a("/signin",{...login,code:recovery});
+  assert.match(step,/name="code"/);
+  assert.doesNotMatch(step,/name="password"/);
+  const challenge=step.match(/name="challenge" value="(\w+)"/)[1];
+  await a("/security",null,401);
+  await other("/signin",{challenge,code:recovery},401);
+  assert.match(await a("/signin",{challenge,code:"wrong"},401),/name="code"/);
+  await a("/signin",{challenge,code:recovery},303);
+  await a("/signin",{challenge,code:recovery},401);
+  await boot();
   assert.match(await a("/studio"),/alt_1/);
   assert.ok(!fs.readFileSync(path.join(dir,"accounts.json"),"utf8").includes(password));
 });

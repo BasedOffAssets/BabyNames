@@ -251,8 +251,6 @@ const archived = new Map(
     row.collection + " · " + row.title,
   ]),
 );
-const removed = (k: string, n: number) =>
-  lookup.get(tag(k, n))?.includes("(Removed)");
 const itemName = (k: string, n: number) =>
   lookup.get(tag(k, n)) || archived.get(tag(k, n)) || label(k, n);
 const readPage = () =>
@@ -691,7 +689,7 @@ export default function Locker() {
             .filter((t) => t.startsWith(x + ":"))
             .map((t) => Number(t.split(":")[1])),
         ]),
-      ].filter((n) => Number.isInteger(n) && !removed(x, n));
+      ].filter(Number.isInteger);
     }
     return output;
   }, [s.recent, s.extra, s.stars, s.saved, s.cards, s.folders, s.v.bag]);
@@ -814,7 +812,6 @@ export default function Locker() {
     );
   }
   function equip(x: string, n: number) {
-    if (removed(x, n)) return;
     const fit = change(v, x, n, locks);
     apply(fit, tag(x, n));
   }
@@ -948,7 +945,6 @@ tool === "Grading"
       ? s.recent
           .filter((t) => t.startsWith(k + ":"))
           .map((t) => Number(t.split(":")[1]))
-          .filter((n) => !removed(k, n))
       : all[k] || []
   ).filter(
     (n) =>
@@ -972,7 +968,6 @@ tool === "Grading"
   );
   function tile(x: string, n: number) {
     const active = v[x] === n,
-      dead = removed(x, n),
       name = itemName(x, n);
     return (
       <article className={"tile" + (active ? " active" : "")} key={tag(x, n)}>
@@ -981,13 +976,10 @@ tool === "Grading"
           title={name + " · #" + n}
           aria-pressed={active}
           aria-label={"Try " + name + " " + n}
-          disabled={!!dead}
           onClick={() => equip(x, n)}
         >
           <span className="shot">
-            {dead ? (
-              <small>Removed</small>
-            ) : n < 0 ? (
+            {n < 0 ? (
               <X />
             ) : (
               <Art v={change(v, x, n)} k={x} />
@@ -1000,7 +992,7 @@ tool === "Grading"
             </small>
           </span>
         </button>
-        {!dead && fav(x, n)}
+        {fav(x, n)}
         <Icon
           name={"Inspect " + name + " " + n}
           className="magnify"
@@ -1359,8 +1351,7 @@ tool === "Grading"
           <div>
             <h2>Try an item by ID</h2>
             <p>
-              Preview a code on your avatar. Two retired items are listed for
-              reference only.
+              Preview any listed ID, including items marked (Removed). Availability depends on Bitmoji.
             </p>
             <div className="row wrap">
               <button onClick={() => show("Wardrobe file")}>
@@ -1785,9 +1776,7 @@ tool === "Grading"
                 loadItems([]);
                 try {
                   if (f.size > 8388608) throw Error();
-                  const rows = inspectCloset(await f.text()).items.filter(
-                    (row) => !removed(row.key, row.id),
-                  );
+                  const rows = inspectCloset(await f.text()).items;
                   if (!rows.length)
                     return E("No explicit wardrobe entries found.");
                   loadItems(rows);
@@ -2131,7 +2120,7 @@ tool === "Grading"
       case "Colour channels": {
         const lens = dialog === "Item study",
           fit = lens ? detailFit : v;
-        const blocked = locked(subject) || !!removed(dk, dn);
+        const blocked = locked(subject);
         return (
           <>
             {lens && (
@@ -2153,138 +2142,134 @@ tool === "Grading"
                 )}
               </>
             )}
-            {(!lens || !removed(dk, dn)) && (
-              <>
-                <div className="shot detail">
-                  <Art
-                    v={fit}
-                    k={subject === "outfit" ? "" : subject}
-                    priority
-                  />
-                </div>
-                {lens && (
-                  <button
-                    className="wide hot"
-                    disabled={blocked}
-                    onClick={() => {
-                      equip(dk, dn);
+            <div className="shot detail">
+              <Art
+                v={fit}
+                k={subject === "outfit" ? "" : subject}
+                priority
+              />
+            </div>
+            {lens && (
+              <button
+                className="wide hot"
+                disabled={blocked}
+                onClick={() => {
+                  equip(dk, dn);
+                  close();
+                  go(
+                    faces.includes(dk) ? "Face studio" : "Wardrobe",
+                    wardrobes.includes(dk) || faces.includes(dk)
+                      ? dk
+                      : "hat",
+                  );
+                }}
+              >
+                {blocked ? "Locked" : "Try in wardrobe"}
+                <ArrowRight />
+              </button>
+            )}
+            <Swatches
+              k={subject}
+              v={fit}
+              locks={locks}
+              previous={back[0]}
+              saved={s.saved}
+              apply={(f, item) => {
+                if (locked(subject)) return E("Unlock the layer first.");
+                apply(f, item);
+                close();
+              }}
+            />
+            {channels.length > 0 &&
+              (!parts.includes(subject) ||
+                fit.outfit == null ||
+                fit.outfit < 0) && (
+                <>
+                  <p>
+                    Custom channels are experimental. Some items ignore
+                    them.
+                  </p>
+                  <select
+                    aria-label="Colour channel"
+                    value={inkKey}
+                    onChange={(e) => H(e.target.value)}
+                  >
+                    {channels.map((t) => (
+                      <option key={t}>{t}</option>
+                    ))}
+                  </select>
+                  <Colour
+                    key={inkKey + fit[inkKey]}
+                    value={fit[inkKey]}
+                    on={(n) => {
+                      if (locked(subject) || locked(inkKey))
+                        return E("Unlock the layer first.");
+                      apply({ ...fit, [inkKey]: n });
                       close();
-                      go(
-                        faces.includes(dk) ? "Face studio" : "Wardrobe",
-                        wardrobes.includes(dk) || faces.includes(dk)
-                          ? dk
-                          : "hat",
-                      );
+                    }}
+                  />
+                  <button
+                    className="wide"
+                    onClick={() => {
+                      apply(match(fit, fit[inkKey] ?? 0x65deff, locks));
+                      close();
                     }}
                   >
-                    {blocked ? "Locked" : "Try in wardrobe"}
-                    <ArrowRight />
+                    Match clothing to this tone
                   </button>
-                )}
-                <Swatches
-                  k={subject}
-                  v={fit}
-                  locks={locks}
-                  previous={back[0]}
-                  saved={s.saved}
-                  apply={(f, item) => {
-                    if (locked(subject)) return E("Unlock the layer first.");
-                    apply(f, item);
+                </>
+              )}
+            {lens && (
+              <>
+                <form
+                  className="line"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const name = String(
+                      new FormData(e.currentTarget).get("folder"),
+                    ).trim();
+                    if (!name || name in Object.prototype) return;
+                    next({
+                      folders: {
+                        ...s.folders,
+                        [name]: [
+                          ...new Set([
+                            ...(s.folders[name] || []),
+                            tag(dk, dn),
+                          ]),
+                        ],
+                      },
+                    });
                     close();
+                    toast("Added to " + name);
                   }}
-                />
-                {channels.length > 0 &&
-                  (!parts.includes(subject) ||
-                    fit.outfit == null ||
-                    fit.outfit < 0) && (
-                    <>
-                      <p>
-                        Custom channels are experimental. Some items ignore
-                        them.
-                      </p>
-                      <select
-                        aria-label="Colour channel"
-                        value={inkKey}
-                        onChange={(e) => H(e.target.value)}
-                      >
-                        {channels.map((t) => (
-                          <option key={t}>{t}</option>
-                        ))}
-                      </select>
-                      <Colour
-                        key={inkKey + fit[inkKey]}
-                        value={fit[inkKey]}
-                        on={(n) => {
-                          if (locked(subject) || locked(inkKey))
-                            return E("Unlock the layer first.");
-                          apply({ ...fit, [inkKey]: n });
-                          close();
-                        }}
-                      />
-                      <button
-                        className="wide"
-                        onClick={() => {
-                          apply(match(fit, fit[inkKey] ?? 0x65deff, locks));
-                          close();
-                        }}
-                      >
-                        Match clothing to this tone
-                      </button>
-                    </>
-                  )}
-                {lens && (
-                  <>
-                    <form
-                      className="line"
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        const name = String(
-                          new FormData(e.currentTarget).get("folder"),
-                        ).trim();
-                        if (!name || name in Object.prototype) return;
+                >
+                  <input
+                    name="folder"
+                    placeholder="Folder name"
+                    maxLength={35}
+                    required
+                  />
+                  <button>Add to folder</button>
+                </form>
+                <div className="row wrap">
+                  {Object.keys(s.folders).map((x) => (
+                    <button
+                      key={x}
+                      aria-pressed={s.folders[x].includes(tag(dk, dn))}
+                      onClick={() =>
                         next({
                           folders: {
                             ...s.folders,
-                            [name]: [
-                              ...new Set([
-                                ...(s.folders[name] || []),
-                                tag(dk, dn),
-                              ]),
-                            ],
+                            [x]: toggle(s.folders[x], tag(dk, dn)),
                           },
-                        });
-                        close();
-                        toast("Added to " + name);
-                      }}
+                        })
+                      }
                     >
-                      <input
-                        name="folder"
-                        placeholder="Folder name"
-                        maxLength={35}
-                        required
-                      />
-                      <button>Add to folder</button>
-                    </form>
-                    <div className="row wrap">
-                      {Object.keys(s.folders).map((x) => (
-                        <button
-                          key={x}
-                          aria-pressed={s.folders[x].includes(tag(dk, dn))}
-                          onClick={() =>
-                            next({
-                              folders: {
-                                ...s.folders,
-                                [x]: toggle(s.folders[x], tag(dk, dn)),
-                              },
-                            })
-                          }
-                        >
-                          {x}
-                        </button>
-                      ))}
-                    </div>
-                  </>
-                )}
+                      {x}
+                    </button>
+                  ))}
+                </div>
               </>
             )}
           </>

@@ -1,3 +1,4 @@
+import { selfieRender } from "./selfie-render";
 import {
   Press,
   Receipt,
@@ -279,6 +280,54 @@ function Icon({ name, children, ...props }: any) {
     </button>
   );
 }
+const selfieKey="locker.selfie.tab."+live.style;
+function savedIcon(){
+  try{return selfieRender(sessionStorage.getItem(selfieKey))?.url||""}catch{return ""}
+}
+function SelfiePanel({icon,apply}:{icon:string;apply:(url:string)=>void}){
+  const [source,setSource]=useState(icon);
+  const [id,setId]=useState("35648012");
+  const [pair,setPair]=useState<string[]>([]);
+  const [status,setStatus]=useState(["",""]);
+  const [attempt,retry]=useState(0);
+  const base=selfieRender(source),target=selfieRender(source,id);
+  function clear(){setPair([]);setStatus(["",""])}
+  return <details style={{border:"1px solid currentColor",borderRadius:18,padding:16,minWidth:0}}>
+    <summary style={{cursor:"pointer",fontWeight:800}}>Chat selfie · Change ID</summary>
+    <p>Paste your own Snapchat 3D image link or the full 1x, 2x pair. Only the expression number changes. Preview loads both images from Snap.</p>
+    <form style={{display:"grid",gap:12,minWidth:0}} onSubmit={e=>{
+      e.preventDefault();
+      if(!base||!target)return;
+      retry(n=>n+1);setStatus(["loading","loading"]);setPair([base.url,target.url]);
+    }}>
+      <label style={{display:"grid",gap:6,minWidth:0}}>Your selfie render URL
+        <input style={{minWidth:0,width:"100%"}} autoComplete="off" spellCheck={false} maxLength={4096} placeholder="https://cf-st.sc-cdn.net/3d/render/…" value={source} onChange={e=>{clear();setSource(e.target.value)}}/>
+      </label>
+      {source&&!base&&<small>Use a Snapchat 3D render link ending in .webp with an avatar revision.</small>}
+      <label style={{display:"grid",gap:6,minWidth:0}}>New expression ID
+        <input style={{minWidth:0,width:"100%"}} inputMode="numeric" maxLength={15} value={id} onChange={e=>{clear();setId(e.target.value.trim())}}/>
+      </label>
+      {!/^[1-9]\d{0,14}$/.test(id)&&<small>Enter a positive number without leading zeros.</small>}
+      <button className="hot" disabled={!target}><Eye/>Preview selfie</button>
+    </form>
+    {pair.length>0&&<div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:10,marginBlock:16}} aria-live="polite">
+      {pair.map((url,i)=>{
+        const mark=(value:string)=>setStatus(old=>old.map((x,j)=>i===j?value:x));
+        return <figure key={attempt+"-"+i} style={{margin:0,textAlign:"center",minWidth:0}}>
+          <figcaption style={{overflowWrap:"anywhere"}}>{i?"Preview":"Original"} · {i?id:base?.id}</figcaption>
+          <img referrerPolicy="no-referrer" src={url} alt={i?"Requested expression":"Original expression"} onLoad={()=>mark("loaded")} onError={()=>mark("failed")} style={{display:status[i]==="failed"?"none":"block",width:"100%",maxWidth:200,margin:"10px auto",aspectRatio:"1",borderRadius:"50%",objectFit:"contain",background:"#80889929"}}/>
+          {status[i]==="loading"?"Loading…":status[i]==="failed"?"Snap image unavailable":null}
+        </figure>
+      })}
+    </div>}
+    <div className="row wrap" style={{marginTop:12}}>
+      {pair.length>0&&<button disabled={status.some(x=>x!=="loaded")} onClick={()=>apply(pair[1])}>Use as Locker icon</button>}
+      {icon&&<button onClick={()=>{apply("");setSource("");clear()}}>Restore Locker logo</button>}
+    </div>
+    <p>Applies to the Locker header in this tab only. Snapchat chat selfies are managed in Snapchat.</p>
+  </details>
+}
+
 function Art({
   v,
   k = "",
@@ -502,6 +551,13 @@ function Switcher({
   );
 }
 export default function Locker() {
+  const [icon,setIcon]=useState(savedIcon);
+  function applyIcon(url:string){
+    setIcon(url);
+    try{if(url)sessionStorage.setItem(selfieKey,url);else sessionStorage.removeItem(selfieKey)}
+    catch{toast("Icon changed for this page only.");return}
+    toast(url?"Locker icon updated":"Locker logo restored");
+  }
   const [p, prefs] = useState(preferences),
     [issue, setIssue] = useState(null);
   function update(fields, message = "") {
@@ -1319,6 +1375,7 @@ tool === "Grading"
             </button>
           </form>
         </div>
+        <SelfiePanel icon={icon} apply={applyIcon}/>
         <div className="line wrap vaultSearch">
           {query}
           <Switcher
@@ -2210,7 +2267,7 @@ tool === "Grading"
             aria-label="Locker"
             onClick={() => go("Home")}
           >
-            <img src="/studio/mark.svg" width={35} alt="" />
+            {icon?<img src={icon} referrerPolicy="no-referrer" onError={()=>applyIcon("")} width={35} height={35} style={{borderRadius:"50%",objectFit:"contain"}} alt=""/>:<img src="/studio/mark.svg" width={35} alt="" />}
             <span>LOCKER</span>
           </button>
           <nav>

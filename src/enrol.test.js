@@ -38,8 +38,7 @@ test("private setup, direct login, optional personal MFA and isolation from Main
       const res=await fetch(url+route,{redirect:"manual",method:body?"POST":"GET",
         headers:{cookie:[...jar.values()].join("; "),origin:url.replace("http:","https:")},
         body:body && new URLSearchParams({_csrf:csrf,...body})});
-      const cookie=res.headers.get("set-cookie");
-      if(cookie)jar.set(cookie.split("=")[0],cookie.split(";")[0]);
+      for(const cookie of res.headers.getSetCookie()) jar.set(cookie.split("=")[0],cookie.split(";")[0]);
       const html=await res.text();
       assert.equal(res.status,status,route);
       assert.ok(!html.includes(token) && !html.includes(password) && !html.includes(invite));
@@ -57,8 +56,10 @@ test("private setup, direct login, optional personal MFA and isolation from Main
   await a("/join/token",{token:"invalid"},400);
   await a("/join/token",{token:"original"},409);
   const verify=await a("/join/token",{token});
+  assert.match(verify,/https:\/\/preview\.bitmoji\.com/);
+  assert.match(verify,/name="username"[^>]*value="[a-z]+_\d+"/);
   const nonce=verify.match(/name="nonce" value="(\w+)"/)[1];
-  const login={username:"alt_1",password,remember:"yes"};
+  const login={username:"alt_1",password,remember:"yes",showProfile:"yes"};
   await a("/join/finish",{...login,nonce,repeat:"mismatch"},400);
   await a("/join/finish",{...login,nonce,repeat:password},303);
   assert.match(await a("/join/security"),/Skip for now/);
@@ -69,6 +70,14 @@ test("private setup, direct login, optional personal MFA and isolation from Main
   await a("/accounts/switch",{account:"main"},409);
   await a("/security/dial",{password},303);
   await a("/logout",{},303);
+  const picker=await a("/signin");
+  assert.match(picker,/class="profileChoices"/);
+  assert.match(picker,/alt_1/);
+  assert.match(picker,/https:\/\/preview\.bitmoji\.com/);
+  assert.doesNotMatch(await other("/signin"),/alt_1/);
+  assert.doesNotMatch(await a("/signin?manual"),/class="profileChoices"/);
+  await a("/signin",{forget:"yes"},303);
+  assert.doesNotMatch(await a("/signin"),/alt_1/);
   await a("/signin",{...login,password:"primary"},401);
   await a("/signin",login,303);
   await boot();

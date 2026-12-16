@@ -192,7 +192,7 @@ function startWeb({ password, port, state, persist, store }) {
     return value;
   }
   const signedIn = (req) => Boolean(session(req));
-  function issue(req, res, location = "/", remember = false, account = profiles.id(), fresh = false) {
+  function issue(req, res, location = "/", remember = false, account = profiles.id(), fresh = false, shortcut = null) {
     const duration = remember ? REMEMBER_MS : SESSION_MS;
     const id = security.random(),
       now = Date.now();
@@ -231,7 +231,7 @@ function startWeb({ password, port, state, persist, store }) {
     }
     return send(res, 303, "", {
       Location: location,
-      "Set-Cookie": cookie(id, duration / 1000),
+      "Set-Cookie": shortcut ? [cookie(id, duration / 1000), shortcut] : cookie(id, duration / 1000),
     });
   }
   function guard(req, form) {
@@ -589,7 +589,7 @@ function startWeb({ password, port, state, persist, store }) {
     });
 
   const access = enrol.create({
-    accounts, send, issue, readForm, session,
+    accounts, send, issue, readForm, session, previewUrl, esc,
     render: (action,title,body,message) => loginForm(message,false,{action,title,body}),
   });
   async function handle(req, res) {
@@ -645,6 +645,7 @@ function startWeb({ password, port, state, persist, store }) {
       const view = studio.studioState(avatar, store, revision);
       view.profile = profiles.id() === "main" ? "" : profiles.id();
       view.profileName = accounts.get().name;
+      if (profiles.independent()) access.refresh(req,avatar);
       try{view.prints=dailyArt.list()}catch{view.prints=[]}
       const viewer = session(req);
       view.saved = !!viewer.studioSaved;

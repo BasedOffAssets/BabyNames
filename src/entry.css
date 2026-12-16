@@ -791,3 +791,22 @@ main{max-width:1760px;margin:auto;padding:26px 5vw;gap:24px}
 .profileChoices a[aria-current] {color:#ffed36;border-color:#ffed36}
 .profileChoices a:focus-visible {outline:2px solid white}
 .clearChoices {padding:6px 0;color:#ccc;background:none;font-size:13px;text-decoration:underline}
+
+.joinForm .field .secretWrap {width:100%;display:flex;align-items:center;gap:6px;min-width:0}
+.joinForm .field .secretWrap input {flex:1;min-width:0}
+.joinForm .field .revealSecret,.forget button {padding:8px;color:#fff169;font-size:13px;background:none;position:static;width:auto;height:auto;flex:none}
+.joinForm .forget {display:flex;justify-content:space-between;flex-wrap:wrap;margin-top:8px}
+.joinForm .forget button {color:#bfbfc4}
+.joinForm .strength:empty {display:none}
+.joinForm .strength[data-good=true] {color:#90efa4}
+.joinForm .saveKey {margin:14px 0;padding:18px;background:#202023;border:1px solid #fff3;border-radius:18px}
+.saveKey code {display:block;color:#ffed36;overflow-wrap:anywhere;margin-top:12px;user-select:all}
+.joinForm [data-until] {color:#ffed36;margin-bottom:12px;font:600 13px monospace}
+.joinForm input {min-width:0}
+.joinForm button,.joinForm a {touch-action:manipulation}
+.joinForm button:focus-visible,.joinForm a:focus-visible {outline:2px solid #ffed36;outline-offset:3px}
+@media(prefers-reduced-motion:no-preference){
+ .joinForm {animation:enterAccount .23s ease-out}
+ @keyframes enterAccount {from{opacity:.3;transform:translateY(7px)}}
+}
+.findName {font:inherit;font-size:14px;margin:10px 0;color:#ffeb1a;background:transparent}

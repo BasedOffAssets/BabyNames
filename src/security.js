@@ -88,5 +88,12 @@ function verify(code){
   saveFactor(data);
   return true;
 }
+function renew(){
+  const data=factor();
+  if(!data)throw Error("No authenticator");
+  const codes=Array.from({length:8},()=>crypto.randomBytes(10).toString("hex"));
+  saveFactor({...data,backups:codes.map(c=>digest(c).toString('hex'))});
+  return codes;
+}
 function disable(){fs.unlinkSync(factorPath());}
-module.exports={atomic,seal,unseal,same,random,digest,base32,totp,factor,enable,verify,disable};
+module.exports={atomic,seal,unseal,same,random,digest,base32,totp,factor,enable,verify,disable,renew};

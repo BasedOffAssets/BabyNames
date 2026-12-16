@@ -53,6 +53,16 @@ function registry(state, persist) {
     commit([...extra, {id:key, name, token, login}]);
     return key;
   }
-  return {all, get, add, update};
+  function setLogin(key,login) {
+    if(!get(key)?.login)throw Error("Unknown independent account");
+    commit(extra.map(row=>row.id===key?{...row,login}:row));
+  }
+  function remove(key) {
+    if(!get(key)?.login || key!==id() || !independent())throw Error("Wrong profile");
+    const folder=directory();
+    commit(extra.filter(row=>row.id!==key));
+    fs.rmSync(folder,{recursive:true,force:true});
+  }
+  return {all, get, add, update, setLogin, remove};
 }
 module.exports = {run, id, directory, registry, independent};

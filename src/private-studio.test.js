@@ -60,7 +60,7 @@ test("signed-in account, private assets, named fits, stale drafts, write confirm
     });
   assert.equal((await get("/studio/app.js")).status, 401);
   assert.ok(!(await (await get("/studio")).text()).includes("account-view"));
-  const home = await get("/");
+  const home = await get("/main-login");
   const form = await home.text();
   assert.match(form, /name="start"/);
   assert.match(form, /src="\/club.svg"/);

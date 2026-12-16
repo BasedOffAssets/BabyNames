@@ -36,7 +36,7 @@ test("remembered devices survive restarts, but normal sessions and revoked cooki
     const res = await request("/login", "", { password, remember: remember ? "yes" : "" },
       remember ? "application/json" : "text/html");
     assert.equal(res.status, remember ? 200 : 303);
-    const raw = res.headers.get("set-cookie");
+    const raw = res.headers.getSetCookie()[0];
     assert.ok(raw.endsWith("Max-Age=" + (remember ? 2592000 : 28800)));
     return raw.split(";")[0];
   }

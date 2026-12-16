@@ -212,3 +212,32 @@ main:has(.profileRow) {background:#151516;--line:#ffffff20}
 .profileRow button {flex:none;background:#303033}
 .profileEditor input {background:#202024}
 .profileEditor button.primary {background:#ffeb1a;color:#111;border-radius:28px}
+body {--line:#ffffff20;--ice:#ffeb1a;background:#101011}
+body:before {background:radial-gradient(ellipse at 15% 0%,#ffeb1a0d,transparent 60%)}
+header.top {background:#131314}
+main {background:#161617;max-width:760px}
+h2 {font:400 clamp(36px,6vw,62px)/1.12 Anton;letter-spacing:-.02em;text-transform:uppercase;margin:10px 0 24px}
+.serviceMark {letter-spacing:.16em;font:bold 11px monospace;margin:27px 0 12px;color:#bbb}
+.centre,.identity,.msg,.part,details {border-radius:18px;background:#202023;border:1px solid var(--line)}
+.centre,.identity {padding:clamp(14px,3vw,24px);margin:16px 0}
+.centre h3 {display:flex;align-items:center;gap:12px;margin:0 0 12px;letter-spacing:-.04em;font-size:22px}
+.centre h3 em {font:bold 12px monospace;padding:7px;border-radius:7px;background:#ffeb1a;color:#111}
+.identity,.part {display:flex;align-items:center;gap:14px;justify-content:space-between;flex-wrap:wrap}
+.identity small {display:block}
+.centre summary {margin:0}
+.centre .part {padding:12px;font-size:14px;margin-top:10px}
+.centre p,.sub,small {color:#c4c4ca;font-size:14px}
+input:not([type=checkbox]),select,button {background:#141415;border-color:#ffffff25;font-size:16px}
+.centre button,button.primary {border-radius:24px}
+button.primary {background:#ffeb1a;color:#111}
+.centre button.danger {background:#53262b;color:#ffcccc}
+.qr {margin:20px auto;width:min(100%,250px);padding:8px;border-radius:18px;background:#fff}
+.qr svg {display:block;width:100%;height:auto}
+code,pre {display:block;padding:14px;background:#09090a;color:#ffee77;font-size:15px;border-radius:12px;overflow-wrap:anywhere;user-select:all}
+.secretWrap {position:relative;min-width:0}
+.secretWrap input {padding-right:76px}
+.secretWrap button.revealSecret {position:absolute;top:50%;transform:translateY(-50%);right:5px;width:auto;background:none;color:#ffeb1a;border:none;font-size:13px;padding:10px;margin:0}
+.strength[data-good=true] {color:#90efa4}
+@media(prefers-reduced-motion:no-preference){details[open] form{animation:openDetail .18s ease-out}@keyframes openDetail{from{opacity:.25;transform:translateY(5px)}}}
+.identity img {height:64px;width:64px;object-fit:cover;object-position:center top;border-radius:50%;background:#ffeb1a}
+.identity div {flex:1;min-width:100px}

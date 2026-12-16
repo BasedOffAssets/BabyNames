@@ -1,0 +1,75 @@
+(() => {
+  const all = selector => Array.from(document.querySelectorAll(selector));
+  const erased=document.querySelector("[data-erased]")?.dataset.erased;
+  if(erased && /^[a-f0-9]{32}$/.test(erased)){
+    try {
+      for(const store of [localStorage,sessionStorage])
+        for(const k of Object.keys(store))if(k.includes(erased))store.removeItem(k);
+      if(indexedDB.databases)indexedDB.databases().then(dbs=>{
+        for(const db of dbs)if(db.name?.startsWith("locker-poses-"+erased+"."))indexedDB.deleteDatabase(db.name);
+      }).catch(()=>{});
+    } catch {}
+  }
+  // Offline prints are private to the signed-in browsing period.
+  if (erased || document.querySelector('form[action^="/signin"],form[action^="/join/"],form[action="/recover"]')) {
+    try {
+      localStorage.removeItem("locker.reader");
+      localStorage.removeItem("locker.offline.owner");
+      for(const key of Object.keys(localStorage))
+        if(key.startsWith("locker.offline.thumb."))localStorage.removeItem(key);
+      new BroadcastChannel("locker-privacy").postMessage("signed-out");
+    } catch {}
+  }
+  for (const input of all('input[type="password"]')) {
+    const wrap=document.createElement("div");
+    wrap.className="secretWrap";
+    input.before(wrap);
+    wrap.append(input);
+    const toggle=document.createElement("button");
+    toggle.type="button";
+    toggle.className="revealSecret";
+    toggle.textContent="Show";
+    toggle.setAttribute("aria-pressed","false");
+    toggle.onclick=()=>{
+      const visible=input.type==="password";
+      input.type=visible?"text":"password";
+      toggle.textContent=visible?"Hide":"Show";
+      toggle.setAttribute("aria-pressed",String(visible));
+      input.focus();
+    };
+    wrap.append(toggle);
+    if (input.autocomplete==="new-password" && input.name!=="repeat") {
+      const output=document.createElement("small");
+      output.className="strength";
+      output.setAttribute("aria-live","polite");
+      const location=wrap.closest(".field")||wrap;
+      location.after(output);
+      input.addEventListener("input",()=>{
+        const value=input.value.trim();
+        const weak=new Set(value.toLowerCase()).size<6 || /^(password|qwerty|12345|letmein)/i.test(value);
+        output.textContent=!value?"":value.length<15?(15-value.length)+" more characters needed":
+          weak?"Easy to guess · try unrelated words":value.length>=20?"Strong length · keep it unique":"Good length · a longer phrase is stronger";
+        output.dataset.good=String(value.length>=15&&!weak);
+      });
+    }
+  }
+  for (const counter of all("[data-until]")) {
+    const deadline=Number(counter.dataset.until);
+    function tick(){
+      const left=Math.max(0,Math.ceil((deadline-Date.now())/1000));
+      counter.textContent=left?"Time left · "+Math.floor(left/60)+":"+String(left%60).padStart(2,"0"):"Expired · start again";
+      if(left)setTimeout(tick,1000);
+    }
+    tick();
+  }
+  const first=all('.joinForm input:not([type=hidden]):not([type=checkbox])').find(n=>!n.value);
+  if(first && !matchMedia("(pointer: coarse)").matches) first.focus({preventScroll:true});
+  for(const input of all('input[name="repeat"]')){
+    const original=input.form.querySelector('[autocomplete="new-password"]');
+    if(!original)continue;
+    const compare=()=>input.setCustomValidity(input.value && input.value!==original.value?"Passwords do not match.":"");
+    input.addEventListener("input",compare);
+    original.addEventListener("input",compare);
+  }
+  window.addEventListener("pageshow",event=>{if(event.persisted)location.reload()});
+})();

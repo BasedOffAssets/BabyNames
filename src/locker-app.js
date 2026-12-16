@@ -13,7 +13,7 @@ for(const size of [192,512]){
 }
 assets.set("/locker.webmanifest",["application/manifest+json",JSON.stringify({name:"Locker 3.0 • Avatar Studio",short_name:"Locker",id:"/",start_url:"/studio",scope:"/",display:"standalone",theme_color:"#070e1c",background_color:"#070e1c",icons:[192,512].map(n=>({src:"/locker-"+n+".png",sizes:n+"x"+n,type:"image/png"}))})]);
 assets.set("/locker-reader-worker.js",["text/javascript",`
-const version="locker-reader-night1";
+const version="locker-reader-private2";
 self.addEventListener("install",e=>e.waitUntil(caches.open(version).then(c=>c.addAll(["/locker-reader","/locker-reader.js"]))));
 self.addEventListener("activate",e=>e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch",e=>{
@@ -25,7 +25,8 @@ self.addEventListener("fetch",e=>{
 `]);
 assets.set("/locker-reader",["text/html; charset=utf-8",`<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Locker • Offline</title><style>body{background:#070e1c;color:white;font:16px system-ui;margin:6vw}h1,a,b{color:#74f5ff}main{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(135px,1fr))}article{padding:18px 10px;border:1px solid #ffffff25;background:linear-gradient(145deg,#203963,#0e1a31);border-radius:14px;overflow-wrap:anywhere}small{display:block;margin-top:16px;color:#ccc}</style><a href="/studio">Reconnect ↗</a><h1>Locker · Offline binder</h1><p>Enable offline access in Packs → Lab on this device.</p><main></main><script src="/locker-reader.js"></script></html>`]);
 assets.set("/locker-reader.js",["text/javascript",`
-const list=JSON.parse(localStorage.getItem("locker.reader")||"null");
+if("BroadcastChannel" in window)new BroadcastChannel("locker-privacy").onmessage=()=>location.reload();
+const list=localStorage.getItem("locker.offline.owner") && JSON.parse(localStorage.getItem("locker.reader")||"null");
 if(Array.isArray(list)){
  document.querySelector("p").textContent=list.length+" saved prints · Read only";
  for(const [number,name,info,star,key] of list){

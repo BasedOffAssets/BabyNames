@@ -1,3 +1,4 @@
+import {move,packIn,throwCard,motorCSS} from "./motor";
 import {pressCSS} from "./press";
 import {reverseFace} from "./folio";
 import {plate,expose,finishCSS} from "./lustre";
@@ -323,6 +324,8 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
       requestAnimationFrame(frame);
     }
     if(!fullMotion) {done();return}
+    move(sleeve,[{filter:"brightness(.65)"},{filter:"brightness(1.21)",offset:.42},{filter:"brightness(1)"}],560);
+    move(stack,[{opacity:0},{opacity:1}],440);
     frame(performance.now());
   }
   function section(i,kind){
@@ -331,7 +334,8 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
     return `<article style="${theme(i)}"><h2>${title}</h2>`+
       (available||checklist?ids.map((id,j)=>{
         const p=printInfo(i,j);
-        const inside=`<span>${i<4?illustration(id,"a"+i):emblem(i)}</span><b>${num(j)} · ${item(id)}</b><small style="color:${p.tint}">${p.title}</small><small>${p.finish}</small>`;
+        const url=options.itemImage?.(slot(id),id)||options.image?.([[slot(id),id]],0);
+        const inside=`<span class="piece16 ${["hat","glasses"].includes(slot(id))?"":"body16"}"><em>${url?"":"No preview"}</em>${url?'<img referrerpolicy="no-referrer" draggable="false" alt="" src="'+url.replaceAll("&","&amp;").replaceAll('"',"&quot;")+'">':""}</span><b>${num(j)} · ${item(id)}</b><small style="color:${p.tint}">${p.title}</small><small>${p.finish}</small>`;
         return checklist?`<div class="entry">${inside}</div>`:`<button data-item="${i}-${j}">${inside}</button>`;
       }).join("")+`<div class="extras">${checklist?"Includes a colour palette and a Fit DNA code":`<button data-item="${i}-10">Colour energy</button><button data-item="${i}-11">Fit DNA</button><button data-replay="${i}">Replay pack</button>`}</div>`:
         `<button data-set="${i}">View pack →</button>`)+`</article>`;
@@ -397,11 +401,15 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
         <p>${page==="contents"?"Fixed set · 4 commons, 3 uncommons and 3 foils":"10 prints + 2 inserts · Select a print to revisit it"}</p>
         ${section(set,page)}
         <button class="primary" data-action="back">Back to packs</button></main>`);
-    ui.innerHTML=`<style>${css}${room.css}${finishCSS}${pressCSS}</style><section data-glow="${room.studio.theme()}" data-motion="${fullMotion?"full":"gentle"}" style="${theme(set)}">
+    ui.innerHTML=`<style>${css}${room.css}${finishCSS}${pressCSS}${motorCSS}</style><section data-glow="${room.studio.theme()}" data-motion="${fullMotion?"full":"gentle"}" style="${theme(set)}">
       <header><button data-action="back">${page==="shelf"?"← Locker":"← Packs"}</button><b><img src="/studio/mark.svg" alt="">LOCKER</b>
       <button data-action="album">Binder ${opened.size*10}/760</button></header>${room.nav(page)}${content}</section>`;
     if(!persistent)ui.querySelector("main")?.insertAdjacentHTML("afterbegin",'<p role="alert">Pack storage unavailable. New prints are temporary until you can save on this device.</p>');
     expose(ui);
+    for(const img of ui.querySelectorAll(".piece16 img")){
+      img.onerror=()=>{img.hidden=true;img.previousElementSibling.textContent="Preview unavailable"};
+      if(img.complete&&!img.naturalWidth)img.onerror();
+    }
     if(extra)room.mount(page,set);
     dialog.scrollTop=0;
     const obj=ui.querySelector(".object");
@@ -430,7 +438,7 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
       shelf.onpointercancel();
       if(!move)return;
       set=wrap(set+(dx<0?1:-1));render();
-      if(fullMotion)ui.querySelector(".shelf .object")?.animate([{translate:(dx<0?68:-68)+"% 0"},{translate:"0 0"}],{duration:370,easing:"cubic-bezier(.17,.8,.24,1)"});
+      if(fullMotion)packIn(ui.querySelector(".shelf .object"),dx<0?1:-1);
     };
   }
   function gestures(obj){
@@ -490,7 +498,7 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
           idle=setTimeout(release,700);
           open(drag);
         }else if(p>=1){origin=null;open()}
-      }else obj.style.translate=dx+"px";
+      }else {obj.style.translate=dx+"px";obj.style.rotate=dx/23+"deg"}
     };
     obj.onpointerleave=()=>{if(origin==null)obj.removeAttribute("style")};
     obj.onpointercancel=()=>{origin=null;obj.removeAttribute("style");tear?.removeAttribute("style")};
@@ -499,7 +507,7 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
       const dx=e.clientX-origin;
       origin=null;obj.removeAttribute("style");tear?.removeAttribute("style");
       if(tear){if(Math.abs(dx)<6)open();return}
-      if(Math.abs(dx)>40)advance(dx<0?1:-1);
+      if(Math.abs(dx)>40)advance(dx<0?1:-1,dx);
       else if(Math.abs(dx)<6)flip();
     };
   }
@@ -509,15 +517,18 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
     ui.querySelector(".turn").classList.toggle("flipped",flipped);
     ui.querySelector('[data-action="flip"]').textContent=flipped?"Show front":"Flip card";
   }
-  function advance(d){
+  function advance(d,drag=0){
     if(page!=="card"||busy||index+d<0)return;
     busy=true;
-    ui.querySelector(".object").classList.add(d===1?"away":"returning");
+    const old=ui.querySelector(".object");
+    if(fullMotion)throwCard(old,d,drag);
     timer=setTimeout(()=>{
       if(index+d===12)page="summary";
       else{index+=d;fx()}
       render();
-    },fullMotion?210:0);
+      const fresh=ui.querySelector(".reveal .object");
+      if(fresh&&fullMotion)move(fresh,[{translate:"0 5%",scale:".91",rotate:"3deg"},{translate:"0 -1%",scale:"1.01",offset:.75},{scale:"1",rotate:"0deg"}],340);
+    },fullMotion?355:0);
   }
   dialog.onkeydown=e=>{
     if(["INPUT","SELECT"].includes(e.composedPath()[0]?.tagName))return;
@@ -554,7 +565,8 @@ export function openEditions({label,style,catalog,locks,wear,sound,options,album
     if(a==="album")page="binder";
     else if(["summary","contents"].includes(a))page=a;
     else if(b.dataset.item){[set,index]=b.dataset.item.split("-").map(Number);page="card";fx()}
-    else {if(b.dataset.set!=null)set=+b.dataset.set;page="shelf";index=0}
+    else {const old=set;if(b.dataset.set!=null)set=+b.dataset.set;page="shelf";index=0;
+      if(set!==old){render();packIn(ui.querySelector(".shelf .object"),set===wrap(old+1)?1:-1);return}}
     render();
   });
   history.pushState({...history.state,lockerSheet:true},"",location.href);
@@ -600,7 +612,7 @@ em{font-size:9cqw;color:white}
 .seal{top:auto}
 .tear{position:absolute;top:1%;width:100%;height:13%;left:0;z-index:2;cursor:ew-resize;touch-action:none;border-radius:0;padding:0;border:none;font:700 calc(var(--w)*.052)/1 monospace;background:linear-gradient(90deg,var(--acid) var(--cut,0%),transparent 0) 0 50%/100% 4px no-repeat;text-shadow:0 1px 4px black;white-space:nowrap}
 
-.card .object{transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));animation:deal .6s cubic-bezier(.2,.8,.2,1)}
+.reveal .object{transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));animation:deal .6s cubic-bezier(.2,.8,.2,1)}
 .card .surface{border-radius:6% / 4%;overflow:hidden}
 .card .print{inset:2%;border-radius:5% / 3%;background:repeating-conic-gradient(from 12deg at center,#fff2 0 6deg,transparent 6deg 12deg),radial-gradient(var(--deep),#10111b 71%)}
 .card .print strong{font-size:15cqw;top:14%}
@@ -647,7 +659,7 @@ h2{color:var(--acid);font-size:32px;margin-right:auto}
 .fanLeaf{position:absolute;inset:0;opacity:0;transform-origin:50% 90%;pointer-events:none}
 .opening [data-sequence=orbit]:before{animation:orbitLight 3.45s both}
 @keyframes orbitLight{0%,46%,100%{opacity:.35}73%{opacity:1;transform:scale(1.28);filter:hue-rotate(85deg)}}
-.opening .object,.card .object.dealt:not(.away):not(.returning){animation:none}
+.opening .object,.reveal .object.dealt:not(.away):not(.returning){animation:none}
 .opening .object{perspective:1000px}
 .opening .object,.opening .turn{transition:none}
 .opening .turn{transform:rotateY(180deg)}
@@ -668,14 +680,14 @@ h2{color:var(--acid);font-size:32px;margin-right:auto}
 .sparks i:nth-child(odd){background:white}
 
 .stack{transform:translate(4%,1%) rotate(4deg);opacity:.84}
-.card .object{touch-action:pan-y;cursor:grab;animation:land .37s ease-out;transition:transform .16s,translate .14s;user-select:none}
-.card .object:active{cursor:grabbing}
+.reveal .object{touch-action:pan-y;cursor:grab;animation:land .37s ease-out;transition:transform .16s,translate .14s;user-select:none}
+.reveal .object:active{cursor:grabbing}
 .turn{transform-style:preserve-3d;transition:transform .52s cubic-bezier(.2,.65,.25,1)}
 .turn.flipped{transform:rotateY(180deg)}
 .turn>.reverse{transform:rotateY(180deg)}
 .turn>*{backface-visibility:hidden}
-.card .object.away{animation:away .22s both}
-.card .object.returning{animation:away .22s both;--direction:1}
+.reveal .object.away{animation:away .22s both}
+.reveal .object.returning{animation:away .22s both;--direction:1}
 .card .surface:not(.foil):not(.insert):after{opacity:.14}
 .card .surface:not(.foil) .print{background:radial-gradient(ellipse at 55% 45%,var(--deep),#14141e 65%)}
 .card .surface:not(.foil) .art{inset:25% 9% auto}

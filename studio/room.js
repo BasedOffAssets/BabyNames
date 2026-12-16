@@ -1,3 +1,4 @@
+import {move,leafTurn} from "./motor";
 import {atelierCSS} from "./atelier";
 import {museumCSS} from "./museum";
 import {reverseFace,jacket,folioCSS} from "./folio";
@@ -183,7 +184,8 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
      }else page=where==="end"?Math.max(0,Math.ceil(filtered().length/span())-1):0;
      cover="";turn=where==="end"?-1:1;render();turn=0;
    };
-   if(board&&board.closest('[data-motion=full]')&&!matchMedia("(prefers-reduced-motion: reduce)").matches){
+   if(board&&board.closest('[data-motion=full]')){
+     move(board.querySelector(".board"),[{transform:"rotateY(0)"},{transform:"rotateY(-108deg)",opacity:0}],540);
      board.classList.add("unseal");const t=setTimeout(open,560);const before=cleanup;cleanup=()=>{before?.();clearTimeout(t)};
    }else open();
  }
@@ -227,6 +229,8 @@ export function collectionRoom({catalog,fx,ui,storageKey,opened,label,printInfo,
    if(root)root.dataset.finish=document.documentElement.dataset.finish||"original";
    if(name==="binder"){
      const binding=root?.querySelector(".binding");
+     if(binding&&turn)leafTurn(root,turn);
+     if(!binding)move(root?.querySelector(".bookCase"),[{transform:"perspective(1100px) rotateY(56deg) scale(.91)",opacity:.25},{transform:"none",opacity:1}],530);
      if(binding)binding.onpointermove=e=>{
        const r=binding.getBoundingClientRect();
        binding.style.setProperty("--sheen",((e.clientX-r.left)/r.width*86+7)+"%");

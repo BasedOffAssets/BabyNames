@@ -16,7 +16,7 @@
       localStorage.removeItem("locker.reader");
       localStorage.removeItem("locker.offline.owner");
       for(const key of Object.keys(localStorage))
-        if(key.startsWith("locker.offline.thumb."))localStorage.removeItem(key);
+        if(key.startsWith("locker.offline.thumb.")||key.startsWith("locker.reader."))localStorage.removeItem(key);
       new BroadcastChannel("locker-privacy").postMessage("signed-out");
     } catch {}
   }

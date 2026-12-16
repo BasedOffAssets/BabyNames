@@ -43,7 +43,7 @@ export function preferences() {
     ? p
     : { pins: [], finish: 0, room: 0, designs: {} };
 }
-function atmosphere(data = read("locker.fx.2", {})) {
+function atmosphere(data = read("locker.fx.2."+storageStyle, {})) {
   return {
     theme: [0, 1, 2].includes(data.theme) ? data.theme : 0,
     buzz: data.buzz === true,
@@ -886,7 +886,7 @@ export function Backups({ s, p, update, next, close, toast, block }) {
       const writes = [
         [editionKey, union(old.packs, file.binder.packs)],
         [editionKey + ".room", room],
-        ["locker.fx.2", { ...read("locker.fx.2", {}), ...file.fx }],
+        ["locker.fx.2."+storageStyle, { ...read("locker.fx.2."+storageStyle, {}), ...file.fx }],
       ];
       const previous = writes.map(([k]) => localStorage.getItem(k));
       try {

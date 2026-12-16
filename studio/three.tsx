@@ -1,3 +1,4 @@
+import {useIssues,AccountBar,syncDisplay} from "./experience";
 import { storageStyle } from "./account";
 import { selfieRender } from "./selfie-render";
 import {
@@ -591,12 +592,14 @@ export default function Locker() {
     catch{toast("Icon changed for this page only.");return}
     toast(url?"Locker icon updated":"Locker logo restored");
   }
-  const [p, prefs] = useState(preferences),
+  const {items:issues,problem,reload}=useIssues();
+  const [p, prefs] = useState(()=>({...preferences(),...live.display})),
     [issue, setIssue] = useState(null);
   function update(fields, message = "") {
     const value = { ...p, ...fields };
     try {
       savePrefs(value);
+      if(value.room!==p.room||value.finish!==p.finish)syncDisplay(value,toast);
       prefs(value);
       if (message) toast(message);
       return true;
@@ -839,6 +842,7 @@ export default function Locker() {
     }
   }
   async function packs(album = false, tool = "") {
+    if(live.controls?.cards)return toast("Card Room is paused by Main.");
     if (pendingPack.current) return;
     pendingPack.current = true;
     let lib;
@@ -883,6 +887,7 @@ export default function Locker() {
       sound: s.sound,
       options: {
         ...options,
+        itemImage:(field:string,id:number)=>src(change(v,field,id,[]),0),
         destination:
 tool === "Grading"
               ? "lab"
@@ -891,7 +896,7 @@ tool === "Grading"
                 : undefined,
         grading: tool === "Grading",
         pace: 1,
-        quiet: matchMedia("(prefers-reduced-motion:reduce)").matches,
+        quiet: false,
         vibrate: false,
         toggle: (sound: boolean) => next({ sound }),
         cloud: async (revision?: number, data?: string, restore?: number) => {
@@ -1036,7 +1041,7 @@ tool === "Grading"
     const enlarged = (face && k !== "body") !== zoom;
     return (
       <section className={"stage scene" + room + (face ? " faceSet" : " wardrobeSet")} aria-label="Your avatar">
-        <div className="location" aria-hidden="true" />
+        <div className="location" aria-hidden="true">{face&&<div className="pit16"><span>MC　 /　 PORTRAIT BAY　　01</span></div>}</div>
         <div className="glow" aria-hidden="true" />
         <div className="floor" aria-hidden="true" />
         <div className="line stageTitle">
@@ -1634,7 +1639,7 @@ tool === "Grading"
                 ) : i === 1 ? (
                   <>
                     <BadgeCheck />
-                    <b>10</b>
+                    <b>10</b><small>GEM<br/>MINT</small>
                   </>
                 ) : (
                   <Trophy />
@@ -1647,7 +1652,8 @@ tool === "Grading"
             </button>
           ))}
         </div>
-        {!!live.prints?.length && (
+        {(!issues.length||problem)&&<div role="status"><h2>Daily prints</h2><p>{problem?"Could not refresh the press.":"Preparing today’s edition…"}</p><button className="wide" onClick={reload}>Refresh prints</button></div>}
+        {!!issues.length && (
           <>
             <h2 className="posterTitle">Daily prints</h2>
             <p>
@@ -1655,7 +1661,7 @@ tool === "Grading"
               clothing.
             </p>
             <div className="posters">
-              {live.prints.map((print) => (
+              {issues.map((print) => (
                 <article key={print.date}>
                   <a download href={"/studio/prints/" + print.date + ".png"}>
                     <img
@@ -1670,9 +1676,10 @@ tool === "Grading"
                   <button
                     className="wide"
                     onClick={() => {
-                      apply(
-                        match(v, parseInt(print.colors[0].slice(1), 16), locks),
-                      );
+                      if(v.outfit>=0)return toast("This outfit has fixed colours. Choose separate clothing to try a palette.");
+                      const dyed=match(v,parseInt(print.colors[0].slice(1),16),locks);
+                      if(canon(dyed)===canon(v))return toast("No closer colour on unlocked layers. Try another print.");
+                      apply(dyed);
                       go("Wardrobe", "top");
                       R(print.view);
                     }}
@@ -2318,7 +2325,7 @@ tool === "Grading"
             </Icon>
             <button
               className="hot review"
-              disabled={!diff.length}
+              disabled={!diff.length||live.controls?.editing}
               onClick={() => show("Review changes")}
             >
               {diff.length ? "Review · " + diff.length : "In sync"}
@@ -2328,16 +2335,13 @@ tool === "Grading"
         </div>
       </header>
       <main className="shell" key={pg}>
-        {live.profile && (
-          <a href="/connection" style={{display:"inline-flex",alignItems:"center",gap:6,color:"#ffeb1a",fontWeight:800,marginBottom:12}}>
-            {live.profileName} · Switch account <ArrowUpRight size={16} />
-          </a>
-        )}
+        <AccountBar sync={sync.status}/>
+        {live.controls?.editing&&<p role="status">Main has paused avatar saves. You can still preview outfits.</p>}
         {live.notices?.map((n) => (
           <p key={n}>{n}</p>
         ))}
         {pg === 5 ? (
-          <ClubHome {...{ s, go, packs, apply, p, update, show, cover }} />
+          <ClubHome {...{ s, go, packs, apply, p, update, show, cover, issues }} />
         ) : pg < 2 ? (
           studio()
         ) : pg === 2 ? (
@@ -2364,35 +2368,16 @@ tool === "Grading"
   );
 }
 
-function ClubHome({ s, go, packs, apply, p, update, show, cover }: any) {
+function ClubHome({ s, go, packs, apply, p, update, show, cover, issues }: any) {
   const [day, setDay] = useState(londonDate);
   const [offset, turn] = useState(0);
   const [angle, spin] = useState(0);
-  const [issues, updateIssues] = useState(live.prints || []);
-  useEffect(() => {
-    const check = async () => {
-      const current = londonDate();
-      if (document.hidden) return;
-      if (day !== current) {
-        setDay(current);
-        turn(0);
-      }
-      if (issues[0]?.date === current) return;
-      try {
-        const r = await fetch("/studio/prints/index");
-        if (r.ok) {
-          const next = await r.json();
-          if (Array.isArray(next)) updateIssues(next);
-        }
-      } catch {}
-    };
-    const id = setInterval(check, 60000);
-    document.addEventListener("visibilitychange", check);
-    return () => {
-      clearInterval(id);
-      document.removeEventListener("visibilitychange", check);
-    };
-  }, [day, issues]);
+  useEffect(()=>{
+    const check=()=>{if(londonDate()!==day){setDay(londonDate());turn(0)}};
+    const timer=setInterval(check,60000);
+    document.addEventListener("visibilitychange",check);
+    return ()=>{clearInterval(timer);document.removeEventListener("visibilitychange",check)};
+  },[day]);
   const editions = Array.from({ length: 7 }, (_, i) => {
     const d = new Date(Date.parse(day) - 86400000 * i)
       .toISOString()

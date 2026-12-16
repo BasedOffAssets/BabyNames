@@ -251,3 +251,9 @@ code,pre {display:block;padding:14px;background:#09090a;color:#ffee77;font-size:
 .ticket .Revoked {color:#ff9a99}
 .ticket details {margin-top:14px}
 #newCodes {white-space:pre-wrap;font-size:clamp(11px,3vw,16px);max-height:45vh;overflow:auto;line-height:2}
+
+.ops{max-width:900px;margin:auto;overflow-wrap:anywhere}.ops .gauges{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(138px,100%),1fr));gap:10px;margin:20px 0}
+.ops article,.ops details{border:1px solid #ffffff25;border-radius:16px;background:linear-gradient(135deg,#273735,#151719);padding:16px;margin:7px 0}
+.ops article b{font:bold italic 36px system-ui;color:#ffec36;display:block}
+.ops summary{cursor:pointer;min-height:40px;display:flex;align-items:center;justify-content:space-between}.ops summary:after{content:"＋";color:#ffec36}.ops details[open]>summary:after{content:"−"}
+.ops label{display:block;padding-block:9px}.ops form{display:grid;gap:8px;min-width:0}.ops input{max-width:100%}

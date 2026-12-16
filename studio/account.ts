@@ -7,6 +7,9 @@ export type Print = {
   view: number;
 };
 type Account = {
+  controls?: {cards?: boolean; editing?: boolean};
+  display?: {room:number;finish:number};
+  switchable?: {id:string,name:string}[];
   profile?: string;
   profileName?: string;
   prints?: Print[];
@@ -53,6 +56,7 @@ export async function request(
       changes: JSON.stringify(delta(v)),
     }),
   });
+  if(res.status===401)window.dispatchEvent(new Event("locker-expired"));
   if (res.status === 401 || res.status === 403)
     throw Error("Session expired. Reload and sign in again.");
   if (!res.ok) {

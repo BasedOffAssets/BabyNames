@@ -16,7 +16,7 @@ const button=(key,name)=>`<button data-lab="${key}">${name}</button>`;
 const range=(k,n)=>Array.from({length:n},(_,i)=>k+i);
 const id=n=>sets[Math.floor(n/10)][4][n%10];
 const issue=n=>sets[Math.floor(n/10)][0];
-const settings="locker.fx.2";
+let settings="locker.fx.2";
 function prefs(){try{return JSON.parse(localStorage.getItem(settings))||{}}catch{return {}}}
 export function ambience(){
  const p=prefs(),body=document.body;
@@ -43,11 +43,12 @@ export function ambience(){
 let install;
 if(typeof window!=="undefined"){
  window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();install=e});
- const start=()=>{ambience();document.body.dataset.cursor=prefs().cursor?"yes":"no"};
+ const start=()=>{try{const live=JSON.parse(document.getElementById("account-view").textContent);settings="locker.fx.2."+(live.profile?live.profile+".":"")+live.style}catch{} ambience();document.body.dataset.cursor=prefs().cursor?"yes":"no"};
  if(document.body)start();else document.addEventListener("DOMContentLoaded",start);
 }
 export function lab({merge,ui,data,opened,stars,owned,options,storageKey,cardName,portrait,go,save,printInfo,changePage,inspectCard,close,fx,catalog,label}){
  const stored=k=>{try{return localStorage.getItem(k)}catch{return null}};
+ settings="locker.fx.2."+storageKey.slice("locker.editions.1.".length);
  const p=prefs(),cases=data.cases||={},dates=data.dates||{};
  data.cases=cases;data.dates=dates;
  let current=0,draft,tab=options.grading?"Choose":"Showcase",a=0,b=1,remote,query="",page=0;
@@ -102,7 +103,7 @@ export function lab({merge,ui,data,opened,stars,owned,options,storageKey,cardNam
  function snapshot(){
    if(!allowedOffline())return;
    const list=owned().map(n=>[serial(n),label(slot(id(n)),id(n)),issue(n)+" · #"+id(n)+(cases[n]?" · "+frames[frame(n)]+" "+cases[n].code:""),stars.has(n),artPrefix+storageKey+"."+n]);
-   localStorage.setItem("locker.reader",JSON.stringify(list));
+   localStorage.setItem("locker.reader."+storageKey,JSON.stringify(list));
  }
  function begin(n){
    if(!opened.has(Math.floor(n/10)))return;
@@ -176,7 +177,7 @@ export function lab({merge,ui,data,opened,stars,owned,options,storageKey,cardNam
   <label>Card template<select id="design">${["Orbit","Rose print","Blueprint"].map((x,i)=>`<option value="${i}" ${draft.design===i?"selected":""}>${x}</option>`).join("")}</select></label>
   <label>Engraving<input maxlength="32" id="engraving" value="${esc(draft.title)}"></label>
   <label>Signature<input maxlength="24" id="signature" value="${esc(draft.sign)}" placeholder="Optional initials"></label>
-  <div class="roomTools">${frames.map((f,i)=>button("frame:"+i,f)).join("")}</div>
+  <div class="materials16">${frames.map((f,i)=>`<button style="--sample:${inks[i]}" data-lab="frame:${i}">${f}</button>`).join("")}</div>
   <label>Rotate case<input type="range" min="-72" max="72" value="0" id="spin"></label>
   <div class="roomTools">${button("save","Seal & display") +button("certificate","Certificate PNG")+button("png","Export PNG")+button("inspect","Inspect print")}</div></div></div>`
  }
@@ -210,7 +211,7 @@ export function lab({merge,ui,data,opened,stars,owned,options,storageKey,cardNam
   <h2>Recently discovered</h2>${recent.length?recent.map(i=>`<p>${sets[i][0]} · ${new Date(dates[i]).toLocaleDateString()}</p>`+gallery(range(i*10,10))).join(""):gallery(owned().slice(-6))+"<p>Discovery dates start with your next new pack.</p>"}`
  }
  function pane(){
-  return `<main class="room lab lab8" data-panel="${esc(tab)}"><small>LKR　 /　 EDITION WORKSHOP</small><h1>${tab==="Grade"?"Grading Studio":tab==="Showcase"?"Collector Lab":tab}</h1><div class="roomTools">${["Choose","Showcase","Find","Compare","Settings"].map(t=>button("tab:"+t,(tab===t?"✓ ":"")+(t==="Choose"?"Grade":t))).join("")}</div><output role="status"></output>${view()}</main>`;
+  return `<main class="room lab lab8" data-panel="${esc(tab)}"><small>LKR　 /　 EDITION WORKSHOP</small><h1>${tab==="Grade"?"Grading Studio":tab==="Choose"?"Select a print":tab==="Showcase"?"Collector Lab":tab}</h1><div class="roomTools">${["Choose","Showcase","Find","Compare","Settings"].map(t=>button("tab:"+t,(tab===t?"✓ ":"")+(t==="Choose"?"Grade":t))).join("")}</div><output role="status"></output>${view()}</main>`;
  }
 
  const q=s=>ui.querySelector(".lab "+s);
@@ -237,7 +238,7 @@ export function lab({merge,ui,data,opened,stars,owned,options,storageKey,cardNam
     q("#engraving").oninput=e=>{draft.title=e.target.value;paint()};
     const spin=q("#spin"),rotate=()=>{q(".case").style.transform="rotateY("+spin.value+"deg)";q(".case").style.setProperty("--depth",(-Number(spin.value)*.075)+"px")};
     const pitch=q("#pitch"),lamp=q("#lamp"),box=q(".case");
-    const light=()=>{box.style.setProperty("--lamp",Math.min(115,Math.max(-15,+lamp.value-Number(spin.value)*.7))+"%");q(".bench").style.setProperty("--beam",lamp.value+"%")};
+    const light=()=>{box.parentElement.style.setProperty("--beam",lamp.value+"%");box.style.setProperty("--lamp",Math.min(115,Math.max(-15,+lamp.value-Number(spin.value)*.7))+"%");q(".bench").style.setProperty("--beam",lamp.value+"%")};
     const adjust=()=>{rotate();box.style.transform+=" rotateX("+pitch.value+"deg)";light()};
     q("#design").onchange=e=>{draft.design=Number(e.target.value);paint()};
     spin.oninput=pitch.oninput=adjust;lamp.oninput=light;adjust();
@@ -377,7 +378,7 @@ export function lab({merge,ui,data,opened,stars,owned,options,storageKey,cardNam
     else if(op==="theme")p.theme=n;
     else if(op==="offline"){
      if(!p.offline){await navigator.serviceWorker.register("/locker-reader-worker.js");await navigator.serviceWorker.ready;localStorage.setItem(offlineOwner,storageKey);p.offline=true;snapshot()}
-     else{localStorage.removeItem(offlineOwner);localStorage.removeItem("locker.reader");p.offline=false;for(const k of Object.keys(localStorage))if(k.startsWith(artPrefix))localStorage.removeItem(k)}
+     else{localStorage.removeItem(offlineOwner);localStorage.removeItem("locker.reader."+storageKey);p.offline=false;for(const k of Object.keys(localStorage))if(k.startsWith(artPrefix))localStorage.removeItem(k)}
     }else p[op]=!p[op];
     localStorage.setItem(settings,JSON.stringify(p));ambience();document.body.dataset.cursor=p.cursor?"yes":"no";refresh();
     if(op==="buzz"&&!navigator.vibrate)msg("Haptics are unavailable on this device.");

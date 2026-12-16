@@ -269,12 +269,17 @@ function startWeb({ password, port, state, persist, store }) {
     '<label for="confirm-password">Current Locker password</label><input id="confirm-password" type="password" name="password" autocomplete="current-password" required>';
   const otpField =
     '<label for="otp">Authenticator or recovery code</label><input id="otp" name="code" autocomplete="one-time-code" autocapitalize="none" maxlength="32" required>';
+  const ops=require("./operations");
   const invitations=require("./invitations");
   const generated=new WeakMap();
   function manager(req,res){
     const auth=session(req);
     if(!auth)return access.login(res,"Sign in to Main to manage invitations.",401);
     if(profiles.id()!=="main")return send(res,403,page('<a href="/security">Main account required</a>'));
+    if(req.url.split("?")[0]==="/security/admin"){
+      const fields=id=>passwordField.replaceAll("confirm-password","admin-"+id)+(security.factor()?otpField.replaceAll('"otp"','"otp-'+id+'"'):"");
+      return send(res,200,page(ops.dashboard(accounts,esc,fields,dailyArt,[...sessions].filter(([,v])=>validSession(v)).length)));
+    }
     const batch=generated.get(auth);
     generated.delete(auth);
     const credentials=id=>passwordField.replaceAll("confirm-password","password-"+id)+
@@ -332,14 +337,14 @@ function startWeb({ password, port, state, persist, store }) {
       ${factor?otpField.replaceAll('"otp"','"otp-'+name+'"'):""}
       <button class="${warning?"danger":"primary"}">${label}</button></form></details>`;
     const group=(number,name,body)=>`<section class="centre"><h3><em>${number}</em>${name}</h3>${body}</section>`;
-    const tokenState=activeToken()?"Connected":"Reconnect needed";
+    const tokenState=ops.connection(accounts.get());
     const count=factor?.backups?.length||0;
     const alert=req && session(req)?.alert;
     return page(
       '<a href="/studio">← Locker</a><div class="serviceMark">PRIVATE STUDIO</div><h2>Security Centre</h2>'+
       note(message || alert || "")+
       `<div class="identity">${access.picture(profiles.id())}<div><b>${esc(row.name)}</b><small>${tokenState} · ${esc(accounts.get().name)}</small></div><a href="/connection">Accounts ↗</a></div>`+
-      (profiles.id()==="main"?'<section class="centre"><a href="/security/invitations">Invitation Manager ↗</a><p>Generate setup codes, review registrations and revoke access.</p></section>':"")+
+      (profiles.id()==="main"?'<section class="centre"><a href="/security/admin">Administration ↗</a> · <a href="/security/invitations">Invitation Manager ↗</a><p>Generate setup codes, review registrations and revoke access.</p></section>':"")+
       group("01","Password & recovery",
         '<p>Use a unique password. Save the recovery key in a password manager for username lookup and password resets.</p>'+
         action("password","Change password",'<label>New password · 15+ characters<input name="next" type="password" required minlength="15" maxlength="256" autocomplete="new-password"></label><label>Repeat password<input name="repeat" type="password" required minlength="15" maxlength="256" autocomplete="new-password"></label>')+
@@ -365,7 +370,7 @@ function startWeb({ password, port, state, persist, store }) {
   async function changeAccess(req, res, path, form) {
     const auth = session(req);
     const identity=owner(profiles.id());
-    const managing=["/security/invitation-create","/security/invitation-revoke"].includes(path);
+    const managing=["/security/controls","/security/invitation-create","/security/invitation-revoke"].includes(path);
     if(managing && profiles.id()!=="main")return send(res,403,securityPage("Main account required.",req));
     if(path==="/security/forget")
       return send(res,303,"",{Location:"/security","Set-Cookie":accessTools.expire("__Host-enrol")});
@@ -442,6 +447,11 @@ function startWeb({ password, port, state, persist, store }) {
       if(session(req)!==auth || !security.verify((form.get("code")||"").trim()))
         return fail("Could not confirm your identity.");
       auth.attempts=[];
+      if(path==="/security/controls"){
+        if(!ops.change(form,accounts))return fail("Unknown account.");
+        archive.audit("Updated studio controls");
+        return send(res,303,"",{Location:"/security/admin"});
+      }
       if(managing){
         if(path==="/security/invitation-create"){
           const batch=invitations.batch(form);
@@ -578,6 +588,7 @@ function startWeb({ password, port, state, persist, store }) {
     if (!activeToken()) return undefined;
     try {
       const avatar = await fetchAvatar(activeToken());
+      ops.record("Verified");
       try {
         store.addSeen(avatar.option_ids);
       } catch {
@@ -585,6 +596,7 @@ function startWeb({ password, port, state, persist, store }) {
       }
       return avatar;
     } catch (error) {
+      ops.record(error.auth?"Renew connection":"Check unavailable");
       if(error.auth) return null;
       return undefined;
     }
@@ -643,9 +655,9 @@ function startWeb({ password, port, state, persist, store }) {
         return "Could not save. Check the item values and try again.";
       store.logToken(token, "rejected", e.status);
       if (activeToken() === token) {
-        accounts.update(profiles.id(), null);
+        ops.record("Save rejected · check connection");
       }
-      return `Bitmoji rejected your token (HTTP ${e.status}). Add a fresh one.`;
+      return `Bitmoji declined this save (HTTP ${e.status}). Your connection was retained. Reload to check it.`;
     }
   }
 
@@ -715,6 +727,13 @@ function startWeb({ password, port, state, persist, store }) {
         "Content-Type": "application/json",
         "Referrer-Policy": "no-referrer",
       });
+    const limits=ops.permissions(profiles.id());
+    if(limits.maintenance && signedIn(req) && (path==="/"||path==="/studio"||path.startsWith("/studio/"))){
+      if(path==="/"||path==="/studio")return send(res,503,page('<h2>Studio maintenance</h2><p>Please try again later.</p><a href="/security">Security Centre</a>'));
+      return reply(503,{error:"Studio maintenance. Try again later."});
+    }
+    if(limits.cards && ["/studio/editions","/studio/prints.js"].includes(path))return reply(403,{error:"Card Room is paused."});
+    if(limits.editing && path==="/studio/apply")return reply(403,{error:"Avatar saves are paused."});
     if(req.method==="GET" && path==="/locker-reader" && !signedIn(req))
       return send(res,401,page('<a href="/signin">Sign in to Locker</a>'));
     if(req.method==="GET"&&(path.startsWith("/locker-")||path==="/locker.webmanifest")){
@@ -763,6 +782,8 @@ function startWeb({ password, port, state, persist, store }) {
         );
       const view = studio.studioState(avatar, store, revision);
       view.profile = profiles.id() === "main" ? "" : profiles.id();
+      view.controls=limits;view.display=ops.prefs();
+      view.switchable=allowedAccounts().map(({id,name})=>({id,name}));
       view.profileName = accounts.get().name;
       if (profiles.independent() || profiles.id()==="main") access.refresh(req,avatar);
       try{view.prints=dailyArt.list()}catch{view.prints=[]}
@@ -805,7 +826,7 @@ function startWeb({ password, port, state, persist, store }) {
     }
     if (["GET","POST"].includes(req.method) && (path === "/signin" || path === "/recover" || path === "/join" || path.startsWith("/join/")))
       return access(req,res,path);
-    if(req.method==="GET" && path==="/security/invitations")return manager(req,res);
+    if(req.method==="GET" && ["/security/invitations","/security/admin"].includes(path))return manager(req,res);
     if (profiles.independent() && path === "/security/dial")
       return send(res,303,"",{Location:"/security"});
     if(req.method==="GET"&&path==="/security/dial")
@@ -875,6 +896,7 @@ function startWeb({ password, port, state, persist, store }) {
         403,
         page('<a href="/">Session changed. Reload Locker.</a>'),
       );
+    if(path==="/studio/display")return reply(ops.prefs({room:Number(form.get("room")||NaN),finish:Number(form.get("finish")||NaN)})?200:400,{});
     if(path==="/studio/editions")return require("./editions-backup").run(form,reply);
     if (path === "/studio/collection") {
       const collection = require("./collection");

@@ -92,23 +92,29 @@ function create({vault, resetSessions, accounts, render, send, issue, readForm, 
       '<p>Step 1 of 2 · Use only your own Bitmoji token. Locker verifies your avatar and stores the token encrypted when you finish.</p>'+
       field("Bitmoji token","token","password","off",'required maxlength="6000"')+button("Verify my avatar"),error,status);
   }
+  function destination(req) {
+    const url=new URL(req.url,"https://locker.invalid");
+    const next=url.pathname==="/signin" ? url.searchParams.get("next") : url.pathname.slice(1);
+    return next==="security" || next==="connection" ? next : "studio";
+  }
   function login(res,error="",status=200) {
     const req=res.req;
     const rows=shortcuts(req).map(x=>accounts.get(x.id));
     const params=new URL(req.url,"https://locker.invalid").searchParams;
+    const suffix=destination(req)==="studio"?"":"&amp;next="+destination(req);
     const selected=rows[Number(params.get("pick")||0)] || rows[0];
     const usePicker=selected && !params.has("manual");
     const picker=usePicker ? `<div class="profileChoices" aria-label="Saved on this browser">
-      ${rows.map((row,i)=>`<a href="/signin?pick=${i}" ${row===selected?'aria-current="true"':""}>
+      ${rows.map((row,i)=>`<a href="/signin?pick=${i}${suffix}" ${row===selected?'aria-current="true"':""}>
         <span>${picture(portrait(row.id))}</span><b>${esc(row.name)}</b></a>`).join("")}
       </div><input type="hidden" name="username" value="${esc(selected.name)}">
-      <a class="joinLink" href="/signin?manual">Use another account</a>
+      <a class="joinLink" href="/signin?manual${suffix}">Use another account</a>
       ` :
-      nameField+(rows.length ? '<a class="joinLink" href="/signin">Show saved profiles</a>' : "");
+      nameField+(rows.length ? `<a class="joinLink" href="/signin?pick=0${suffix}">Show saved profiles</a>` : "");
     const target=usePicker ? "/signin?pick="+rows.indexOf(selected) : "/signin?manual";
     const forget=usePicker ? `<div class="forget"><button name="remove" value="${selected.id}" formnovalidate>Remove this shortcut</button>
       <button name="forget" value="yes" formnovalidate>Clear saved profiles</button></div>` : '';
-    return view(res,target,"Sign in",
+    return view(res,target+suffix,"Sign in",
       (usePicker?"":'<p>Enter your Locker username or <b>main</b> for your original account.</p>')+
       picker+field("Locker password","password","password","current-password")+
       shortcutField(usePicker)+remember+button("Continue")+forget+
@@ -134,8 +140,9 @@ function create({vault, resetSessions, accounts, render, send, issue, readForm, 
   function complete(req,res,id,options) {
     vault.clear("login:"+id);
     vault.clear("factor:"+id);
-    if(id==="main")return profiles.run("main",()=>issue(req,res,"/studio",options.get("remember")==="yes","main",false,pickerCookie(req,options,id)));
-    return profiles.run(id,()=>issue(req,res,"/studio",options.get("remember")==="yes",
+    const target=options.get("destination")==="security"?"/security":options.get("destination")==="connection"?"/connection":"/studio";
+    if(id==="main")return profiles.run("main",()=>issue(req,res,target,options.get("remember")==="yes","main",false,pickerCookie(req,options,id)));
+    return profiles.run(id,()=>issue(req,res,target,options.get("remember")==="yes",
       id,false,pickerCookie(req,options,id)),true);
   }
   function verifyCheck(req,res,form,now) {
@@ -215,9 +222,10 @@ function create({vault, resetSessions, accounts, render, send, issue, readForm, 
         }
         vault.clear(scope);
         const factor=profiles.run(row.id,()=>sec.factor(),row.id!=="main");
+        form.set("destination",destination(req));
         if (!factor) return complete(req,res,row.id,form);
         const raw=sec.random(), key=digest(raw);
-        const options=new URLSearchParams();
+        const options=new URLSearchParams({destination:destination(req)});
         for(const name of ["remember","showProfile"])
           if(form.get(name)==="yes") options.set(name,"yes");
         const check={id:row.id, credential:vault.get(row.id), nonce:sec.random(), factor:digest(factor.secret),
@@ -309,6 +317,7 @@ function create({vault, resetSessions, accounts, render, send, issue, readForm, 
       return view(res,"/signin","Password reset",`<p>All sessions ended. Save this replacement recovery key. The old key is invalid.</p><div class="saveKey"><code>${next}</code></div><a class="joinLink" href="/signin?manual">Sign in</a>`);
     },id!=="main");
   }
+  handle.login=login;
   handle.cancel=id=>{
     for(const [key,c] of checks)if(c.id===id)checks.delete(key);
   };

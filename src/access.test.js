@@ -40,6 +40,7 @@ test("Security Centre • recovery, expiry, permissions and profile boundaries",
         body:data && new URLSearchParams({_csrf:csrf,...data})});
       for(const c of r.headers.getSetCookie())jar.set(c.split("=")[0],c.split(";")[0]);
       assert.equal(r.status,status,route);
+      if(route.endsWith("next=security") && status===303)assert.equal(r.headers.get("location"),"/security");
       const html=await r.text();
       csrf=html.match(/name="csrf" content="(\w+)"/)?.[1]||csrf;
       return html;
@@ -49,7 +50,8 @@ test("Security Centre • recovery, expiry, permissions and profile boundaries",
   const main=client(),a=client(),other=client(),fresh=client();
   const user={username:"compact",password:crypto.randomUUID()};
   const keyOf=html=>html.match(/LKR-[0-9a-f]{48}/)[0];
-  await main("/signin",{username:"main",password},303);
+  assert.match(await main("/security",null,401),/manual&amp;next=security/);
+  await main("/signin?manual&next=security",{username:"main",password},303);
   assert.match(await main("/security"),/Security Centre/);
   await a("/join/access",{invite},303);
   await main("/security/revoke-setup",{password});

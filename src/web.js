@@ -722,7 +722,7 @@ function startWeb({ password, port, state, persist, store }) {
       const token = activeToken(),
         avatar = await currentAvatar();
       if (!signedIn(req) || (session(req).account || "main") !== profiles.id() || token !== activeToken())
-        return send(res, 401, loginForm("Sign in again."));
+        return access.login(res,"Sign in again.",401);
       if (!avatar)
         return send(
           res,
@@ -756,7 +756,7 @@ function startWeb({ password, port, state, persist, store }) {
     if (req.method === "GET" && path === "/connection")
       return signedIn(req)
         ? send(res, 200, connection())
-        : send(res, 401, loginForm());
+        : access.login(res,"",401);
     if (req.method === "POST") {
       if (!require("./form-origin")(req.headers, process.env.RAILWAY_PUBLIC_DOMAIN)) {
         return send(
@@ -783,11 +783,7 @@ function startWeb({ password, port, state, persist, store }) {
     if (req.method === "GET" && path === "/security")
       return signedIn(req)
         ? send(res, 200, securityPage("", req))
-        : send(
-            res,
-            401,
-            loginForm("Sign in, then open Studio settings for Security."),
-          );
+        : access.login(res,"Sign in to open Security Centre.",401);
     if (req.method === "GET" && path === "/backups") {
       if (!signedIn(req)) return send(res, 401, "");
       return reply(200, archive.report());

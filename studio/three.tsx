@@ -21,7 +21,7 @@ import {
   seasonal,
   Front,
 } from "./club-tools";
-import { House, ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
+import { House, ChevronRight } from "lucide-react";
 import { useState, useEffect, useRef, useMemo, type ReactNode } from "react";
 import {
   Shirt,
@@ -2178,7 +2178,7 @@ function ClubHome({ s, go, apply, p, update, show, cover }: any) {
   const past=Object.keys(p.designs).sort().reverse();
   const jump=(step:number)=>{
     move(step);
-    leave(step?selected:null);
+    leave(selected);
     turn((offset+step+editions.length)%editions.length);
     setPose(upcoming);
     queuePose(randomView(upcoming));
@@ -2245,7 +2245,13 @@ function ClubHome({ s, go, apply, p, update, show, cover }: any) {
         </div>
         <div className="coverGrid">
           <div className={"reel12"+(previous?" moving12":"")+(direction<0?" reverse12":"")}
-            ref={stage} role="region" aria-roledescription="carousel" aria-label="Weekly covers"
+            ref={stage} role="region" aria-roledescription="carousel" aria-label="Weekly covers" tabIndex={0}
+            onKeyDown={e=>{
+              if(e.target!==e.currentTarget)return;
+              if(e.key==="ArrowRight"||e.key==="ArrowLeft"){
+                e.preventDefault();jump(e.key==="ArrowRight"?1:-1);
+              }
+            }}
             onTouchStart={e=>{const t=e.touches[0];touch.current=e.touches.length===1?[t.clientX,t.clientY]:null}}
             onTouchCancel={()=>touch.current=null}
             onTouchEnd={e=>{
@@ -2256,19 +2262,8 @@ function ClubHome({ s, go, apply, p, update, show, cover }: any) {
             }}>
             {previous&&<CoverSlide key={previous.date} issue={previous} design={p.designs[previous.date]} v={v} leaving/>}
             <CoverSlide key={selected.date} issue={selected} design={design} v={v} leaving={false}/>
-            <div className="actions12">
-              <Icon name={paused?"Play covers":"Pause covers"} onClick={()=>pause(!paused)}>{paused?<Play/>:<Pause/>}</Icon>
-              <Icon name="Shuffle pose" onClick={()=>jump(0)}><Shuffle/></Icon>
-            </div>
             <div className="coverControls">
               <button onClick={()=>go("Wardrobe")}>Edit fit <ArrowRight/></button>
-              <div className="pages12">
-                <Icon name="Previous cover" onClick={()=>jump(-1)}><ChevronLeft/></Icon>
-                <span aria-label={issue.date+" · "+(offset+1)+" of 7"} role="img">
-                  {editions.map((d,i)=><i key={d.date} className={i===offset?"on12":""}/>)}
-                </span>
-                <Icon name="Next cover" onClick={()=>jump(1)}><ChevronRight/></Icon>
-              </div>
             </div>
           </div>
           <button className="pitPass" onClick={() => go("Friends")}>

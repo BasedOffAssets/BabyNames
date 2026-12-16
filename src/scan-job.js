@@ -126,7 +126,7 @@ function create(tester,root=process.env.DATA_DIR||"/data",authority=null){
    const action=form.get("action");
    if(!allowed())return {error:"Access denied."};
    if(authority&&!authority()&&action!=="status"&&action!=="pause")return {error:"Testing is paused."};
-   const style=form.get("style")||job?.style,scope=form.get("scope")||job?.scope;
+   const style=form.get("style")||job?.style;
    if(action==="status")return status(style);
    if(action==="pause"&&!running)return status(style);
    if(action==="pause"&&running){
@@ -134,15 +134,21 @@ function create(tester,root=process.env.DATA_DIR||"/data",authority=null){
      return status(style);
    }
    if(running)return {error:"A scan is already running."};
+   // A group has one checkpoint, regardless of the order its categories were tapped.
+   const raw=form.get("scope")??job?.scope;
+   if(!raw||!style)return {error:"Select a category."};
+   const list=tester.keys(style),requested=raw.split(",");
+   const keys=raw==="all"?list:list.filter(key=>requested.includes(key));
+   if(!keys.length||(raw!=="all"&&keys.length!==requested.length))
+     return {error:"Choose valid wardrobe categories."};
+   const scope=raw==="all"||(keys.length>1&&keys.length===list.length)?"all":keys.join(",");
    let next;
    if(action==="start"){
      if(!form.get("style")||!form.get("scope"))return {error:"Select a category."};
-     const list=tester.keys(style);
      const first=Number(form.get("first")),length=Number(form.get("length")),continuous=form.get("continuous")==="yes";
      const max=scope==="bag"?2147483647:16777215;
-     if(!list.length||!(scope==="all"||list.includes(scope))||!/^\d{1,10}$/.test(form.get("first"))||first>max||
+     if(!/^\d{1,10}$/.test(form.get("first"))||first>max||
        (!continuous&&(!Number.isInteger(length)||length<1||length>1000||first+length-1>max)))return {error:"Check the category and range."};
-     const keys=scope==="all"?list:[scope];
      next={first,length:continuous?null:length,style,scope,continuous,keys,pos:0,total:keys.length*(continuous?max-first+1:length),
        added:0,skipped:0,tested:0,recent:[],done:false,retry:0,message:""};
    }else{

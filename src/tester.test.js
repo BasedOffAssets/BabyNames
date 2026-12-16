@@ -191,3 +191,42 @@ test("saved wardrobe and category runs resume independently after a restart",asy
   assert.deepEqual(await batch("resume","hat",0,"2-5"),["hat","13000003"]);
   assert.equal(cmd("status","all").checkpoints.all.pos,6);
 });
+
+test("custom groups test only selected categories and resume regardless of tap order",async t=>{
+  const dir=tmp(t),scans=require("./scan-job"),seen=[];
+  let runner;
+  const tester={keys:()=>["hat","top","footwear","bag"],check:async form=>{
+    seen.push([form.get("key"),form.get("id")]);
+    if(seen.length===3)runner.pause();
+    return {status:"miss"};
+  }};
+  const cmd=(scope,action="start",first=11000000)=>runner.command(
+    new URLSearchParams({action,scope,first,length:3,style:"2-5"}),allow);
+  async function settle(){
+    for(let i=0;i<100&&runner.status().running;i++)await new Promise(r=>setTimeout(r,5));
+    assert.equal(runner.status().running,false);
+  }
+  runner=scans.create(tester,dir);
+  t.after(()=>runner.close());
+  for(const bad of ["hat,hat","hat,","all,top","beard,hat","","hat,accessory"])
+    assert.ok(cmd(bad).error);
+  assert.ok(cmd("hat,bag","start",17000000).error);
+  const group=cmd("footwear,hat");
+  assert.equal(group.job.scope,"hat,footwear");
+  assert.equal(group.job.total,6);
+  await settle();
+  assert.equal(runner.status().job.pos,3);
+  assert.ok(cmd("hat").running);
+  runner.pause();
+  assert.equal(cmd("hat,top,bag,footwear").job.scope,"all");
+  runner.pause();
+  runner.close();
+  runner=scans.create(tester,dir);
+  assert.ok(cmd("hat,footwear","resume").running);
+  await settle();
+  assert.deepEqual(seen,[0,1,2].flatMap(i=>["hat","footwear"].map(k=>[k,String(11000000+i)])));
+  const rows=runner.status().checkpoints;
+  assert.ok(rows["hat,footwear"].done);
+  assert.equal(rows.all.pos,0);
+  assert.equal(rows.hat.pos,0);
+});

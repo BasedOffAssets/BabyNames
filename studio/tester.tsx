@@ -1,5 +1,5 @@
 import React,{useState,useEffect,useRef} from "react";
-import {ScanLine,Play,Pause,ArrowUpRight} from "lucide-react";
+import {ScanLine,Play,Pause,ArrowUpRight,Check,ChevronDown,X} from "lucide-react";
 import {live,csrf} from "./account";
 
 export default function Tester({keys,names,found,inspect}){
@@ -20,7 +20,12 @@ export default function Tester({keys,names,found,inspect}){
  const [round,bump]=useState(0);
  const [loading,wait]=useState(true),[error,warn]=useState(""),[speed,rate]=useState(0);
  const seq=useRef(0),tick=useRef({time:0,count:0});
- const list=scope==="all"?keys:[scope],max=scope==="bag"?2147483647:16777215;
+ const picker=useRef<HTMLDialogElement>(null);
+ const [draft,setDraft]=useState<string[]>([]);
+ const picked=keys.filter(k=>draft.includes(k));
+ const group=picked.length===keys.length?"all":picked.join(",");
+ const groups=Object.keys(saved).filter(k=>k.includes(","));
+ const list=scope==="all"?keys:scope.split(","),max=scope==="bag"?2147483647:16777215;
  const valid=/^\d+$/.test(first)&&+first<=max&&(continuous||(/^\d+$/.test(length)&&+length>0&&+length<=1000&&+first+(+length)-1<=max));
  const match=job&&job.style===live.style&&job.first===+first&&job.scope===scope&&continuous===job.continuous&&(continuous||job.length===+length);
  const shown=match||active?job:null,pos=shown?.pos||0,complete=shown?.done;
@@ -71,23 +76,62 @@ export default function Tester({keys,names,found,inspect}){
  },[active,loading,job,error,cool,round,stopping]);
  function marker(key:string){
    const row=saved[key];
-   if(!row||key===scope)return "";
+   if(!row)return "";
    return row.done?" · Finished":" · #"+(row.first+Math.floor(row.pos/row.keys.length));
  }
  const results:{key:string,id:number}[]=[];
  for(const [key,ids] of Object.entries(live.itemFinds||{})){
-   if(!keys.includes(key))continue;
+   if(!list.includes(key))continue;
    for(const id of ids.slice(0,8-results.length))results.push({key,id});
    if(results.length===8)break;
  }
  return <section className="idRunner" aria-label="ID tester">
    <div className="runHeading"><ScanLine size={26}/><h2>ID tester</h2><small>{cool?"Cooling down":active?"Testing":complete?"Finished":match?"Paused":"Ready"}</small></div>
-   <p>Switching categories pauses your scan. Each category and the full wardrobe save their place separately.</p>
+   <p>Pick one or more categories. Each selection saves its own progress.</p>
+   <dialog className="picker14" ref={picker} aria-labelledby="categoryTitle14"
+     onClick={e=>{if(e.target===picker.current)picker.current.close()}}>
+     <section>
+       <div className="head14">
+         <h2 id="categoryTitle14">Categories</h2>
+         <button aria-label="Close categories" onClick={()=>picker.current?.close()}><X size={19}/></button>
+       </div>
+       <div className="tools14">
+         <strong aria-live="polite">{picked.length} of {keys.length}</strong>
+         <button onClick={()=>setDraft(keys)}>Select all</button>
+         <button onClick={()=>setDraft([])}>Clear</button>
+       </div>
+       <div className="options14" role="group" aria-label="Wardrobe categories">
+         {keys.map(k=>{
+           const on=picked.includes(k);
+           return <button key={k} aria-pressed={on} onClick={()=>setDraft(on?picked.filter(x=>x!==k):[...picked,k])}>
+             <i>{on&&<Check size={15} strokeWidth={3}/>}</i>
+             <span>{names(k)}{saved[k]&&<small>{marker(k).slice(3)}</small>}</span>
+           </button>
+         })}
+       </div>
+       {groups.length>0&&<details>
+         <summary>Saved groups ({groups.length})</summary>
+         {groups.map(k=><button key={k} aria-pressed={k===group} onClick={()=>setDraft(k.split(","))}>
+           {k.split(",").map(names).join(", ")}{marker(k)}
+         </button>)}
+       </details>}
+       <div className="apply14">
+         <button className="hot" disabled={!group||loading||stopping} onClick={()=>{
+           picker.current?.close();
+           if(group!==scope)switchTo(group);
+         }}>{group===scope?"Done":active?"Pause & switch":"Use selection"}{group!==scope&&marker(group)}</button>
+       </div>
+     </section>
+   </dialog>
    <div className="runInputs">
-     <label>Category<select disabled={loading||stopping} value={scope} onChange={e=>switchTo(e.target.value)}>
-       <option value="all">Wardrobe ({keys.length}){marker("all")}</option>
-       {keys.map(k=><option key={k} value={k}>{names(k)}{marker(k)}</option>)}
-     </select></label>
+     <div className="scope14">Categories
+       <button aria-haspopup="dialog" disabled={loading||stopping} onClick={()=>{
+          setDraft(list);picker.current?.showModal();
+          if(picker.current)picker.current.scrollTop=0;
+       }}>
+         <span>{scope==="all"?"Wardrobe ("+keys.length+")":list.map(names).join(", ")}</span><ChevronDown size={17}/>
+       </button>
+     </div>
      <label>Start ID<input disabled={active||loading} inputMode="numeric" value={first} maxLength={10} onChange={e=>setFirst(e.target.value)}/></label>
      <label>IDs per category<input disabled={active||loading||continuous} inputMode="numeric" value={continuous?"Continuous":length} maxLength={4} onChange={e=>setLength(e.target.value)}/></label>
      <button className="hot" disabled={loading||stopping||(!valid&&!active)} onClick={()=>{

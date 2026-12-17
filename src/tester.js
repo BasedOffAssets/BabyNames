@@ -91,16 +91,49 @@ async function render(address){
     if((length+=chunk.length)>3000000)throw Error("Preview too large.");
     chunks.push(chunk);
   }
-  return sample(Buffer.concat(chunks));
+  const decoded=sample(Buffer.concat(chunks));
+  if(!decoded)throw Error("Unsupported preview content. Check the service.");
+  return decoded;
 }
 function create(root=process.env.DATA_DIR||"/data",preview=render,interval=800){
   const file=path.join(root,"item-finds.json");
   let data,busy=0,after=0,cooldown=0;
+  const cooldownFile=path.join(root,"preview-cooldown.json");
+  let blocked=false,recovered=false;
+  try{
+    cooldown=JSON.parse(fs.readFileSync(cooldownFile,"utf8")).until;
+    if(!Number.isSafeInteger(cooldown)||cooldown<0)throw Error();
+  }catch(e){if(e.code!=="ENOENT")blocked=true}
+  function hold(seconds){
+    const until=Date.now()+Math.ceil(seconds*1000);
+    if(until<=cooldown)return;
+    cooldown=until;
+    try{atomic(cooldownFile,{until})}catch{blocked=true}
+  }
+  function catalogue(name){
+    const state=JSON.parse(fs.readFileSync(name,"utf8"));
+    if(!state||typeof state!=="object"||Array.isArray(state))throw Error("Invalid catalogue");
+    for(const [style,rows] of Object.entries(state)){
+      if(!/^\d+-\d+$/.test(style)||!rows||typeof rows!=="object"||Array.isArray(rows))throw Error("Invalid catalogue");
+      for(const [key,ids] of Object.entries(rows)){
+        if(!/^[a-z][a-z0-9_]*$/.test(key)||!Array.isArray(ids)||ids.some(n=>!Number.isSafeInteger(n)||n<0))throw Error("Invalid catalogue");
+        rows[key]=[...new Set(ids)];
+      }
+    }
+    return state;
+  }
+  function health(style){
+    try{return {count:Object.values(items(style)).flat().length,limit:5000,recovered,blocked,cooldown}}
+    catch{return {blocked:true,cooldown}}
+  }
   const controls=new Map();
   function items(style){
     if(!data){
-      try{data=JSON.parse(fs.readFileSync(file,"utf8"))}
-      catch(e){if(e.code!=="ENOENT")throw e;data={}}
+      try{data=catalogue(file)}
+      catch(e){
+        try{data=catalogue(file+".bak");recovered=true}
+        catch(other){if(e.code==="ENOENT"&&other.code==="ENOENT")data={};else throw e}
+      }
     }
     // Retire a confirmed empty preview from earlier tester results only.
     const row=data[style]||{};
@@ -119,15 +152,17 @@ function create(root=process.env.DATA_DIR||"/data",preview=render,interval=800){
     const style=form.get("style"),k=form.get("key"),raw=form.get("id"),id=Number(raw);
     if(!allowed()||!keys(style).includes(k)||!/^\d{1,10}$/.test(raw)||id>(k==="bag"?2147483647:16777215))
       return {error:"Choose a supported category and ID."};
+    if(blocked)return {error:"Check cooldown storage before continuing."};
     if(busy>=3)return {error:"Another test is running."};
     if(cooldown>Date.now())return {retry:cooldown,error:"Preview cooling down. Try later."};
     const tag=style+":"+k+":"+id;
-    function miss(candidate){
+    function miss(candidate,reason){
+      if(!candidate||reason==="partial"||reason==="dimensions")return {status:"miss",classification:"inconclusive",reason};
       if(candidate&&allowed()){
         if(misses.size>=4096)misses.delete(misses.keys().next().value);
         misses.set(tag,Date.now()+300000);
       }
-      return {status:"miss"};
+      return {status:"miss",classification:"invalid",reason};
     }
     misses.delete(tag);
     busy++;
@@ -161,15 +196,19 @@ function create(root=process.env.DATA_DIR||"/data",preview=render,interval=800){
         const plain=await image(k,null,angle,true);
         if(!plain)throw Error("Could not load the reference avatar.");
         const candidate=await image(k,id,angle);
-        if(!visible(candidate,plain,k))return miss(candidate);
+        if(!candidate)return miss(null,"missing");
+        if(candidate.width!==plain.width||candidate.height!==plain.height)return miss(candidate,"dimensions");
+        if(!visible(candidate,plain,k))return miss(candidate,angle?"partial":"unchanged");
         const fallback=await image(k,2147483647,angle,true);
         // Some renderer versions reject nonexistent IDs with HTTP 400.
         // Others return a default avatar which must not become a discovery.
-        if(fallback&&!visible(candidate,fallback,k))return miss(candidate);
+        if(fallback&&(fallback.width!==candidate.width||fallback.height!==candidate.height))return miss(candidate,"dimensions");
+        if(fallback&&!visible(candidate,fallback,k))return miss(candidate,angle?"partial":"fallback");
         if(k==="dress"){
           for(const part of ["top","bottom"]){
             const single=await image(part,id,angle);
-            if(single&&!distinct(candidate,single))return miss(candidate);
+            if(single&&(single.width!==candidate.width||single.height!==candidate.height))return miss(candidate,"dimensions");
+            if(single&&!distinct(candidate,single))return miss(candidate,"single");
           }
         }
       }
@@ -178,11 +217,14 @@ function create(root=process.env.DATA_DIR||"/data",preview=render,interval=800){
       if(rows[k]?.includes(id))return {status:"known"};
       if(Object.values(rows).flat().length>=5000)return {error:"Review the catalogue before adding more items."};
       const next={...data,[style]:{...rows,[k]:[id,...(rows[k]||[])]}};
+      if(!recovered&&!fs.existsSync(file+".bak")&&fs.existsSync(file))atomic(file+".bak",data);
       atomic(file,next);
       data=next;
-      return {status:"found"};
+      try{atomic(file+".bak",next);recovered=false}catch{recovered=true}
+      return {status:"found",classification:"verified"};
     }catch(e){
-      if(e.retry)cooldown=Math.max(cooldown,Date.now()+e.retry*1000);
+      if(e.retry)hold(e.retry);
+      else if(e.name==="TimeoutError"||e.name==="AbortError"||e.message==="fetch failed")hold(60);
       return {retry:cooldown>Date.now()?cooldown:0,error:/^(Preview |Unsupported preview|Session ended|Could not load)/.test(e.message)?e.message:"Preview or storage unavailable. Retry this ID."};
     }finally{busy--}
   }
@@ -190,6 +232,6 @@ function create(root=process.env.DATA_DIR||"/data",preview=render,interval=800){
     const now=Date.now(),prefix=style+":";
     return Object.fromEntries([...misses].filter(([tag,until])=>tag.startsWith(prefix)&&until>now).slice(-200).map(([tag,until])=>[tag.slice(prefix.length),until]));
   }
-  return {items,keys,check,recent,recentMisses};
+  return {items,keys,check,recent,recentMisses,health,deadline:()=>cooldown};
 }
 module.exports={create,sample,distinct,visible,url};

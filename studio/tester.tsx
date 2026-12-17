@@ -5,16 +5,33 @@ import {live,csrf} from "./account";
 const number16=(n:number)=>n.toLocaleString("en-US");
 const status16={complete:"Complete",running:"Running",paused:"Paused",pausing:"Pausing",replaced:"Partial"};
 const when16=new Intl.DateTimeFormat(undefined,{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+function Countdown({until}){
+ const [now,time]=useState(Date.now);
+ useEffect(()=>{const timer=setInterval(()=>time(Date.now()),1000);return()=>clearInterval(timer)},[]);
+ const left=Math.max(0,Math.ceil((until-now)/1000));
+ return <span>{Math.floor(left/60)}m {String(left%60).padStart(2,"0")}s · {new Date(until).toLocaleTimeString()}</span>
+}
+function exportReport(rows){
+ const link=document.createElement("a");
+ link.href=URL.createObjectURL(new Blob([JSON.stringify(rows,null,2)],{type:"application/json"}));
+ link.download=(Array.isArray(rows)?"Locker-sessions-":"Locker-catalogue-")+Date.now()+".json";link.click();
+ setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+}
 function ScanHistory({rows,names}){
  const ref=useRef<HTMLDialogElement>(null);
  const [filter,pick]=useState("All");
+ const [q,search]=useState(""),[date,day]=useState("");
  const [limit,more]=useState(10);
  const range=row=>row.last==null?"Start #"+number16(row.first):
    "#"+number16(row.first)+(row.first===row.last?"":" – #"+number16(row.last));
  const label=row=>row.scope==="all"?"Full wardrobe":row.keys.map(names).join(" + ");
- const entries=rows.filter(r=>filter==="All"||(filter==="Complete"?r.status==="complete":r.status!=="complete"));
+ const entries=rows.filter(r=>{
+   const d=new Date(r.updatedAt||0),term=q.trim().toLowerCase().replace(/^#/,"");
+   const local=new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);
+   return (!date||date===local)&&(!term||label(r).toLowerCase().includes(term)||(+term>=r.first&&+term<=(r.last??r.first)));
+ }).filter(r=>filter==="All"||(filter==="Complete"?r.status==="complete":r.status!=="complete"));
  return <>
-   <button className="history16" onClick={()=>{pick("All");more(10);ref.current?.showModal();if(ref.current)ref.current.scrollTop=0}}>
+   <button className="history16" onClick={()=>{pick("All");search("");day("");more(10);ref.current?.showModal();if(ref.current)ref.current.scrollTop=0}}>
      <History size={20}/><span>Session history<small>{rows.length?label(rows[0])+" · "+range(rows[0]):"No scans yet"}</small></span>
      <b>{rows.length}</b><ChevronRight/>
    </button>
@@ -26,6 +43,11 @@ function ScanHistory({rows,names}){
          <button key={f} aria-pressed={f===filter} onClick={()=>{pick(f);more(10)}}>{f==="Other"?"Unfinished":f}</button>)}</div>
      </header>
      <section>
+       <div className="report23">
+        <input type="search" aria-label="Category or ID" placeholder="Category or ID" value={q} onChange={e=>search(e.target.value)}/>
+        <input aria-label="Session date" type="date" value={date} onChange={e=>day(e.target.value)}/>
+        <button disabled={!entries.length} onClick={()=>exportReport(entries)}>Export JSON · {entries.length}</button>
+       </div>
        <p>Latest 50 sessions for this avatar style. Resuming a scan continues its entry.</p>
        {!entries.length&&<p>{rows.length?"No matching sessions.":"Run your first scan to see its ID range and finds here."}</p>}
        {entries.slice(0,limit).map((row,i)=>{
@@ -35,6 +57,10 @@ function ScanHistory({rows,names}){
            <strong>{range(row)}</strong><div className="name16">{label(row)}</div>
            {row.status!=="complete"&&<progress aria-label="Range progress" value={row.pos} max={row.total}/>}
            {!row.pos?<small>No IDs checked</small>:row.partial>0?<small>Last ID covered {row.keys.slice(0,row.partial).map(names).join(", ")} only.</small>:null}
+           {row.stats&&<small>{row.stats.invalid} no match · {row.stats.inconclusive} uncertain · {row.stats.interruptions} interrupted checks</small>}
+           {!!(row.recent?.length||row.stats?.issues?.length)&&<details><summary>Recent finds & issues</summary>
+           {row.recent?.map(x=><p key={x.key+x.id}>{names(x.key)} #{x.id} · Verified</p>)}
+           {row.stats?.issues?.map((x,i)=><p key={i}>{names(x.key)} #{x.id} · {x.reason}</p>)}</details>}
            <footer><span>{number16(row.tested)} tested</span><span>{number16(row.skipped+row.cached)} known or cached</span><span>{number16(row.added)} found</span></footer>
          </article>
        })}
@@ -47,6 +73,7 @@ function ScanHistory({rows,names}){
 export default function Tester({keys,names,found,inspect}){
  const [first,setFirst]=useState("1"),[scope,choose]=useState("all"),[length,setLength]=useState("10");
  const [continuous,auto]=useState(false),[job,save]=useState<any>(null),[active,run]=useState(false);
+ const [health,monitor]=useState<any>({});
  const [history,setHistory]=useState<any[]>([]);
  const [saved,store]=useState<Record<string,any>>({});
  const [stopping,stop]=useState(false);
@@ -73,7 +100,17 @@ export default function Tester({keys,names,found,inspect}){
  const match=job&&job.style===live.style&&job.first===+first&&job.scope===scope&&continuous===job.continuous&&(continuous||job.length===+length);
  const shown=match||active?job:null,pos=shown?.pos||0,complete=shown?.done;
  const currentId=(shown?.first??Number(first))+Math.floor(pos/(shown?.keys||list).length);
- const cool=active&&job?.retry>Date.now();
+ const until=Math.max(health.cooldown||0,shown?.retry||0);
+ const cool=until>Date.now();
+ async function downloadCatalogue(){
+   try{
+     const r=await fetch("/studio/scan-job",{method:"POST",redirect:"error",body:new URLSearchParams({_csrf:csrf,action:"export",style:live.style})});
+     if(!r.ok)throw Error();
+     const {catalogue}=await r.json();
+     if(!catalogue)throw Error();
+     exportReport(catalogue);
+   }catch{warn("Could not export catalogue. Check storage and sign-in.")}
+ }
  async function command(action:string,initial=false){
    const turn=++seq.current;
    if(action!=="status")wait(true);
@@ -88,7 +125,7 @@ export default function Tester({keys,names,found,inspect}){
      if(action!=="status"||initial||data.running!==active)
        window.dispatchEvent(new Event("connect-alerts"));
      const rows=data.checkpoints||{};
-     warn("");setHistory(data.history||[]);store(rows);run(data.running);stop(data.stopping);
+     monitor({...data.storage,damaged:data.damaged});warn("");setHistory(data.history||[]);store(rows);run(data.running);stop(data.stopping);
      const j=data.job;
      if(j)window.dispatchEvent(new CustomEvent("island-job",{detail:{
        running:data.running,stopping:data.stopping,pos:j.pos,total:j.total,continuous:j.continuous,
@@ -109,7 +146,7 @@ export default function Tester({keys,names,found,inspect}){
        if(!live.itemFinds?.[key]?.includes(id))found(key,id);
      }
      if(!data.running){rate(0);return}
-     if(!tick.current.time||action!=="status"){
+     if(!tick.current.time||action!=="status"||j.retry>Date.now()){
        tick.current={time:Date.now(),count:j.tested};rate(0);
      }else if(Date.now()-tick.current.time>1500){
        rate(Math.max(0,Math.round((j.tested-tick.current.count)*60000/(Date.now()-tick.current.time))));
@@ -119,10 +156,10 @@ export default function Tester({keys,names,found,inspect}){
  }
  useEffect(()=>{command("status",true);return ()=>{seq.current++}},[]);
  useEffect(()=>{
-   if(!active||loading)return;
-   const timer=setTimeout(()=>command("status"),stopping?450:cool?5000:2400);
+   if((!active&&!cool)||loading)return;
+   const timer=setTimeout(()=>command("status"),stopping?450:cool?Math.min(5000,Math.max(500,until-Date.now()+50)):2400);
    return ()=>clearTimeout(timer);
- },[active,loading,job,error,cool,round,stopping]);
+ },[active,loading,job,error,cool,round,stopping,until]);
  function marker(key:string){
    const row=saved[key];
    if(!row)return "";
@@ -136,7 +173,22 @@ export default function Tester({keys,names,found,inspect}){
  }
  return <section className="idRunner" aria-label="ID tester">
    <div className="runHeading"><ScanLine size={26}/><h2>ID tester</h2><small>{cool?"Cooling down":active?"Testing":complete?"Finished":match?"Paused":"Ready"}</small></div>
-   <p>Pick one or more categories. Each selection saves its own progress.</p>
+   <div className="dash23">
+     <div className="top23"><b>{active&&!cool?number16(speed)+" checks/min":complete?"Session complete":"Session overview"}</b>
+       <span>{shown?.updatedAt?"Saved "+new Date(shown.updatedAt).toLocaleTimeString():"No checkpoint"}</span></div>
+     <div className="tiles23">{[["Verified",shown?.added],["No match",shown?.stats?.invalid],["Uncertain",shown?.stats?.inconclusive],["Known + cached",(shown?.skipped||0)+(shown?.cached||0)]].map(([label,value])=>
+       <div key={label}><strong>{shown&&value==null?"—":number16(value||0)}</strong><small>{label}</small></div>)}</div>
+     <div className="top23"><span>{health.limit?"Catalogue · "+number16(health.count)+" / "+number16(health.limit):"Checking catalogue"}</span>
+     <span>{shown?.stats?.interruptions||0} interrupted checks</span></div>
+     {cool&&<div className="wait23">Preview paused · <Countdown until={until}/></div>}
+     {(health.blocked||health.damaged)&&<p role="alert">Storage needs attention. Testing paused to protect saved data.</p>}
+     {health.recovered&&<p role="alert">Catalogue backup in use or unavailable. Check storage.</p>}
+     {health.count>=4500&&<p role="alert">Catalogue nearing capacity. Export your discoveries.</p>}
+     <details><summary>Result guide & catalogue export</summary>
+       <p>Verified means visible in both previews. No match means unchanged, fallback or single-piece output. Missing or conflicting previews are uncertain. Known and cached checks use earlier results. Verification does not guarantee an item can be worn.</p>
+       <button onClick={downloadCatalogue}>Export catalogue JSON</button>
+     </details>
+   </div>
    <dialog className="picker14" ref={picker} aria-labelledby="categoryTitle14"
      onClick={e=>{if(e.target===picker.current)picker.current.close()}}>
      <section>
@@ -183,7 +235,7 @@ export default function Tester({keys,names,found,inspect}){
      </div>
      <label>Start ID<input disabled={active||loading} inputMode="numeric" value={first} maxLength={10} onChange={e=>setFirst(e.target.value)}/></label>
      <label>IDs per category<input disabled={active||loading||continuous} inputMode="numeric" value={continuous?"Continuous":length} maxLength={4} onChange={e=>setLength(e.target.value)}/></label>
-     <button className="hot" disabled={loading||stopping||(!valid&&!active)} onClick={()=>{
+     <button className="hot" disabled={loading||stopping||((!valid||health.blocked||health.damaged||cool)&&!active)} onClick={()=>{
        if(active)command("pause");
        else if(complete)setFirst(String(currentId>max?1:currentId));
        else command(match?"resume":"start");
@@ -195,9 +247,9 @@ export default function Tester({keys,names,found,inspect}){
      <div className="runMeter"><strong>{complete?"Range complete":names((shown?.keys||list)[pos%(shown?.keys||list).length])+" · #"+currentId}</strong>
      <span>{pos} / {continuous?"∞":shown?.total??Number(length)*list.length}</span></div>
      {!continuous&&<progress aria-label="Test progress" value={pos} max={shown?.total??Number(length)*list.length}/>}
-     <div className="runMeter"><span>{shown?.tested||0} tested · {shown?.skipped||0} known · {shown?.cached||0} cached · {shown?.added||0} added</span><span>{speed&&shown?speed+" checks/min":"— checks/min"}</span></div>
+     <div className="runMeter"><span>{shown?.tested||0} tested · {Math.max(0,(shown?.total||0)-pos)} pending</span><span>{shown?.total&&!continuous?Math.floor(pos*100/shown.total)+"%":""}</span></div>
    </>}
-   {shown?.message&&<p role="status">{shown.message} {cool?"Retry at "+new Date(job.retry).toLocaleTimeString():""}</p>}
+   {shown?.message&&<p role="status">{shown.message} </p>}
    {job&&!match&&!active&&!job.done&&<p>A new range replaces only this selection’s progress. <button onClick={()=>select(scope)}>Restore #{job.first+Math.floor(job.pos/job.keys.length)}</button></p>}
    {error&&<p role="alert">{error} <button onClick={()=>command("status",true)}>Refresh status</button></p>}
    <ScanHistory rows={history} names={names}/>

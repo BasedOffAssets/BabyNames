@@ -14,11 +14,12 @@ function create(tester,root=process.env.DATA_DIR||"/data",authority=null){
  // One range is one session, even when paused and resumed across restarts.
  // Snapshot it only when a new range replaces its checkpoint.
  const historySize=50;
- let archive=[];
+ let archive=[],damaged=false;
  function summary(row,archived=false){
    const {scope,style,keys,first,pos,total,added,tested,skipped,cached,startedAt,updatedAt}=row;
    const partial=pos%keys.length;
    return {scope,style,keys,first,startedAt,updatedAt,added,tested,skipped,cached:cached||0,
+     stats:row.stats, recent:row.recent?.slice(0,12),message:row.message,
      last:pos?first+Math.floor((pos-1)/keys.length):null,
      partial,pos,total,continuous:row.continuous,
      status:row.done?"complete":archived?"replaced":row===job&&running?(stopping?"pausing":"running"):"paused"};
@@ -35,10 +36,12 @@ function create(tester,root=process.env.DATA_DIR||"/data",authority=null){
  function restore(job){
    if(job){
      // Preserve the exact next wardrobe check when restoring older mixed ranges.
+     if(!Number.isSafeInteger(job.pos)||!Number.isSafeInteger(job.total)||job.pos<0||job.pos>job.total||!job.keys.length)throw Error("Invalid progress");
      const allowed=new Set(tester.keys(job.style));
      const old=job.keys, keep=old.filter(key=>allowed.has(key));
      if(!keep.length)return null;
      if(keep.length!==old.length){
+       delete job.settled;
        const completed=Math.floor(job.pos/old.length);
        job.pos=completed*keep.length+old.slice(0,job.pos%old.length).filter(k=>allowed.has(k)).length;
        job.total=job.total/old.length*keep.length;
@@ -55,13 +58,14 @@ function create(tester,root=process.env.DATA_DIR||"/data",authority=null){
    const saved=JSON.parse(fs.readFileSync(file,"utf8"));
    const state=saved.box?require("./security").unseal(saved,"background-job"):
      saved.keys?{job:saved}:saved;
+   if(!state.job||!Array.isArray(state.job.keys)||!Array.isArray(state.archive||[])||!Array.isArray(state.parked||[]))throw Error("Invalid checkpoint");
    archive=state.archive||[];
    for(const row of state.parked||[])remember(restore(row));
    job=restore(state.job);
    remember(job);
    lease=job?state.lease:null;
- }catch(e){if(e.code!=="ENOENT")console.warn("Scan checkpoint unavailable")}
- const status=(style=job?.style)=>({running,stopping,job,history:history(style),
+ }catch(e){if(e.code!=="ENOENT"){damaged=true;console.warn("Scan checkpoint unavailable")}}
+ const status=(style=job?.style)=>({running,stopping,job,damaged,storage:tester.health?.(style),history:history(style),
    checkpoints:Object.fromEntries([...checkpoints.values()].filter(row=>row.style===style).map(row=>[row.scope,row]))});
  function schedule(delay){
    clearTimeout(timer);timer=setTimeout(tick,delay);timer.unref?.();
@@ -92,45 +96,61 @@ function create(tester,root=process.env.DATA_DIR||"/data",authority=null){
    working=true;
    try{
      if(!guard?.())return end("Authorisation ended. Resume when ready.");
+     job.retry=Math.max(job.retry||0,tester.deadline?.()||0);
      if(job.retry>Date.now())return schedule(Math.min(60000,job.retry-Date.now()));
      job.retry=0;job.message="";
      const keys=job.keys;
      const skip=(key,id)=>known(job.style,key,id)?"known":tester.recent?.(job.style,key,id)?"cached":null;
-     // Advance local hits in bounded chunks and yield between checkpoints.
+     // A durable three-slot window retains successful checks beyond a failed slot.
+     const settled=job.settled ||= {};
+     const stats=job.stats ||= {invalid:0,inconclusive:0,interruptions:0,issues:[]};
+     function commit(){
+       while(settled[job.pos]){
+         const result=settled[job.pos];
+         delete settled[job.pos++];
+         if(result.status==="known")job.skipped++;
+         else if(result.status==="cached")job.cached=(job.cached||0)+1;
+         else job.tested++;
+       }
+     }
+     commit();
      for(let i=0;i<256&&job.pos<job.total;i++){
        const hit=skip(keys[job.pos%keys.length],job.first+Math.floor(job.pos/keys.length));
        if(!hit)break;
-       if(hit==="known")job.skipped++;else job.cached=(job.cached||0)+1;
-       job.pos++;
+       settled[job.pos]={status:hit};commit();
      }
-     const group=Array.from({length:Math.min(3,job.total-job.pos)},(_,i)=>{
-       const at=job.pos+i;
-       const key=keys[at%keys.length],id=job.first+Math.floor(at/keys.length);
-       return {key,id};
-     });
-     const results=await Promise.all(group.map(({key,id})=>{
+     const group=[];
+     for(let at=job.pos;at<Math.min(job.pos+3,job.total);at++){
+       if(!settled[at])group.push({at,key:keys[at%keys.length],id:job.first+Math.floor(at/keys.length)});
+     }
+     const results=await Promise.all(group.map(async ({key,id})=>{
        const status=skip(key,id);
-       return status?{status}:tester.check(new URLSearchParams({style:job.style,key,id:String(id)}),guard);
+       try{return status?{status}:await tester.check(new URLSearchParams({style:job.style,key,id:String(id)}),guard)}
+       catch{return {error:"Check interrupted. Progress saved."}}
      }));
      if(closed)return;
+     let failure="";
      for(const [i,result] of results.entries()){
-       if(result.status==="found"){
-         job.recent=[group[i],...job.recent].slice(0,12);
-         job.added++;
-       }
-     }
-     for(const result of results){
+       const {at,key,id}=group[i];
        if(result.error){
-         if(result.retry){
-           job.retry=result.retry;
-           job.message="Preview cooling down. Progress saved.";
-           break;
-         }
-         return end(stopping?"Progress saved.":result.error);
+         stats.interruptions++;
+         stats.issues=[{key,id,reason:result.error},...stats.issues].slice(0,8);
+         job.retry=Math.max(job.retry,result.retry||0);
+         if(!result.retry)failure=result.error;
+         continue;
        }
-       if(result.status==="known")job.skipped++;else if(result.status==="cached")job.cached=(job.cached||0)+1;else job.tested++;
-       job.pos++;
+       settled[at]={status:result.status};
+       if(result.status==="found"){
+         job.recent=[{key,id},...job.recent].slice(0,12);
+         job.added++;
+       }else if(result.classification==="inconclusive"){
+         stats.inconclusive++;
+         stats.issues=[{key,id,reason:result.reason},...stats.issues].slice(0,8);
+       }else if(result.status==="miss")stats.invalid++;
      }
+     commit();
+     if(failure)return end(stopping?"Progress saved.":failure);
+     if(job.retry)job.message="Preview cooling down. Progress saved.";
      if(job.pos===job.total){job.done=true;return end("Range complete.")}
      if(stopping)return end("Progress saved.");
      if(!guard())return end("Authorisation ended. Resume when ready.");
@@ -147,11 +167,17 @@ function create(tester,root=process.env.DATA_DIR||"/data",authority=null){
    if(authority&&!authority()&&action!=="status"&&action!=="pause")return {error:"Testing is paused."};
    const style=form.get("style")||job?.style;
    if(action==="status")return status(style);
+   if(action==="export"){
+     if(!style||!tester.keys(style).length)return {error:"Unknown style."};
+     try{return {catalogue:tester.items(style)}}catch{return {error:"Catalogue unavailable."}}
+   }
+   if(damaged)return {error:"Checkpoint unreadable. Restore storage before starting."};
    if(action==="pause"&&!running)return status(style);
    if(action==="pause"&&running){
      pause();
      return status(style);
    }
+   if(tester.health?.(style)?.blocked)return {error:"Tester storage unavailable."};
    if(running)return {error:"A scan is already running."};
    // A group has one checkpoint, regardless of the order its categories were tapped.
    const raw=form.get("scope")??job?.scope;
@@ -169,7 +195,7 @@ function create(tester,root=process.env.DATA_DIR||"/data",authority=null){
      if(!/^\d{1,10}$/.test(form.get("first"))||first>max||
        (!continuous&&(!Number.isInteger(length)||length<1||length>1000||first+length-1>max)))return {error:"Check the category and range."};
      next={startedAt:Date.now(),first,length:continuous?null:length,style,scope,continuous,keys,pos:0,total:keys.length*(continuous?max-first+1:length),
-       added:0,skipped:0,tested:0,recent:[],done:false,retry:0,message:""};
+       stats:{invalid:0,inconclusive:0,interruptions:0,issues:[]},added:0,skipped:0,tested:0,recent:[],done:false,retry:0,message:""};
    }else{
      next=checkpoints.get(slot(style,scope));
      if(action!=="resume"||!next||next.done)return {error:"Select a new range."};

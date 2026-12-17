@@ -258,3 +258,26 @@ for(const button of document.querySelectorAll("[data-key-login],[data-key-add]")
  window.addEventListener("online",resume);
  document.addEventListener("visibilitychange",resume);
 })();
+
+;(()=>{
+ const q=id=>document.getElementById(id);
+ if(!q("deploy19"))return;
+ let running=false;
+ const refresh=async()=>{
+  if(document.hidden||running)return;
+  running=true;
+  try{
+   const response=await fetch("/security/measurements",{cache:"no-store",redirect:"error"});
+   if(!response.ok)throw Error();
+   const data=await response.json(),disk=data.disk;
+   q("deploy19").textContent=data.service+" · "+(data.commit||"Local build")+" · Up "+Math.floor(data.uptime/3600)+"h "+Math.floor(data.uptime/60)%60+"m";
+   [data.p95+" ms",data.memory+" MB",disk?(disk.free/1073741824).toFixed(2)+" GB":"—",data.failures].forEach((v,i)=>q("metric19-"+i).textContent=v);
+   const peak=Math.max(...data.times,1);
+   q("plot19").replaceChildren(...data.times.map(ms=>{const bar=document.createElement("i");bar.title=ms+" ms";bar.style.height=Math.max(4,100*ms/peak)+"%";return bar}));
+   q("legend19").textContent="Last "+data.times.length+" requests · peak "+peak+" ms · totals over "+data.total+" responses · "+new Date().toLocaleTimeString();
+   q("errors19").textContent=data.errors.map(e=>new Date(e.at).toLocaleString()+" · "+e.section+" · HTTP "+e.status).join("\n")||"No server errors recorded since startup.";
+  }catch{q("deploy19").textContent="Live measurements unavailable. Reload to check access."}
+  finally{running=false}
+ };
+ refresh();setInterval(refresh,15000);
+})();

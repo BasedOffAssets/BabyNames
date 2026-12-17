@@ -1,3 +1,4 @@
+import {Settings,Library,Explorer} from "./upgrade";
 import {Alerts} from "./social";
 import {jewels} from "../src/jewellery";
 import {Gem,Cloud,RefreshCw,Shield,LogOut,Unlock,Users} from "lucide-react";
@@ -186,8 +187,9 @@ const pages = [
   "Looks",
   "Friends",
   "Home",
+  "Settings",
 ];
-const routes = ["wardrobe", "studio", "vault", "looks", "friends", "home"];
+const routes = ["wardrobe", "studio", "vault", "looks", "friends", "home","settings"];
 const icons = [Shirt, ScanFace, Hash, FolderHeart, MessageCircle, House];
 const wardrobes = [
   "hat",
@@ -575,6 +577,7 @@ export default function Locker() {
     [idKey, K] = useState("hat"),
     [id, N] = useState(""),
     [channel, H] = useState("hat_tone1");
+  const [bin,putBin]=useState((live as any).bin||[]);
   const [focus,J]=useState("Saved");
   const [imports, loadItems] = useState<Piece[]>([]),
     [mini, shrink] = useState(false);
@@ -1352,12 +1355,7 @@ export default function Locker() {
             }}
           />
         </div>
-        <div className="grid index">
-          {codeRows.slice(0, limit).map((r) => tile(r.k, r.id))}
-        </div>
-        {!codeRows.length && filter===linkFolder && !q.trim()
-          ? <p className="empty">Paste an avatar URL above to add new items here.</p>
-          : more(codeRows.length)}
+        <Explorer rows={codeRows} {...{q,Q,F,filter,limit,L,tile,more,s,next,toast,itemName,discoveries,inspect}}/>
       </section>
     );
   }
@@ -1440,7 +1438,7 @@ export default function Locker() {
                 ? sync.status
                 : "Select a look to stage it in the wardrobe."}
         </p>
-        {list ? (
+        {focus==="Saved"?<Library {...{s,bin,Art,pin,pins:p.pins,dna,itemName,toast}} update={rows=>{putBin(rows.filter(l=>l.bin));next({saved:rows.filter(l=>!l.bin)})}} apply={l=>{apply(resolveLook(v,l.v));go("Wardrobe")}} compare={l=>{T(l.v);show("Compare looks")}}/>:list ? (
           <div className="grid gallery">
             {list.map((look, i) => (
               <article
@@ -1450,17 +1448,6 @@ export default function Locker() {
                 <div className="shot">
                   <Art v={look.v} />
                 </div>
-                {focus === "Saved" && (
-                  <button
-                    className="pinLook"
-                    aria-pressed={p.pins.includes(dna(look.v))}
-                    onClick={() => pin(look)}
-                  >
-                    {p.pins.includes(dna(look.v))
-                      ? "★ Pinned"
-                      : "☆ Pin to Home"}
-                  </button>
-                )}
                 <div className="line">
                   <b>{look.name}</b>
                   <small>{dna(look.v).slice(0, 4)}</small>
@@ -1483,23 +1470,6 @@ export default function Locker() {
                   >
                     <SplitSquareHorizontal />
                   </Icon>
-                  {(focus === "Saved") && (
-                    <Icon
-                      name="Remove look"
-                      onClick={() => {
-                        if (confirm("Remove " + look.name + "?"))
-                          task(async () => {
-                              if (look.id)
-                                await request("remove", v, { id: look.id });
-                              next({
-                                saved: s.saved.filter((l) => l !== look),
-                              });
-                          });
-                      }}
-                    >
-                      <Trash2 />
-                    </Icon>
-                  )}
                 </div>
               </article>
             ))}
@@ -1513,7 +1483,7 @@ export default function Locker() {
           </div>
         )}
         {!list && more(s.stars.length)}
-        {list && !list.length && (
+        {focus!=="Saved"&&list && !list.length && (
           <div className="blank">
             <FolderHeart />
             <h3>
@@ -1661,20 +1631,6 @@ export default function Locker() {
               </>
             )}
           </>
-        );
-      case "Studio settings":
-        return (
-          <div className="settings26">
-            <div className="profile26"><span><Art v={live.current} k="glasses" /></span><div><small>LOCKER PROFILE</small><strong>@{live.profileName||"Profile"}</strong><p>{sync.status}</p></div></div>
-            <h3>Wardrobe & storage</h3>
-            <button onClick={()=>show("Backup centre")}><Cloud/><span>Backup centre<small>Restore or export a look</small></span><ArrowUpRight/></button>
-            <button onClick={()=>sync.again()}><RefreshCw/><span>Sync favourites<small>{s.stars.length} saved items</small></span></button>
-            <button disabled={!locks.length} onClick={()=>next({locks:[]})}><Unlock/><span>Unlock all layers<small>{locks.length} locked</small></span></button>
-            <h3>Account</h3>
-            <a href="/security"><Shield/>Sign-in & security<ArrowUpRight/></a>
-            <a href="/connection"><Users/>Manage connections<ArrowUpRight/></a>
-            <form method="post" action="/logout"><input type="hidden" name="_csrf" value={csrf}/><button><LogOut/>Sign out</button></form>
-          </div>
         );
       case "Review changes":
         return (
@@ -2064,7 +2020,7 @@ export default function Locker() {
             <Alerts go={go} select={setTarget}/>
             <Icon
               name="Studio settings"
-              onClick={() => show("Studio settings")}
+              onClick={() => go("Settings")}
             >
               <Settings2 />
             </Icon>
@@ -2081,7 +2037,7 @@ export default function Locker() {
       </header>
       <main className="shell" key={pg} onTouchStart={e=>{
         e.currentTarget.ontouchend=null;
-        if((window.visualViewport?.scale??1)>1.01||e.touches.length!==1||e.target.closest("button,input,select,textarea,a,dialog,.rail,.feed24,.reel12,.stage,.cx,.friends24,.row"))return;
+        if(pg===6||(window.visualViewport?.scale??1)>1.01||e.touches.length!==1||e.target.closest("button,input,select,textarea,a,dialog,.rail,.feed24,.reel12,.stage,.cx,.friends24,.row"))return;
         const {clientX:x,clientY:y}=e.touches[0],node=e.currentTarget;
         for(let el=e.target;el&&el!==node;el=el.parentElement)if(el.scrollWidth>el.clientWidth+5&&["auto","scroll"].includes(getComputedStyle(el).overflowX))return;
         node.ontouchend=ev=>{
@@ -2099,7 +2055,7 @@ export default function Locker() {
         {live.notices?.map((n) => (
           <p key={n}>{n}</p>
         ))}
-        {pg === 5 ? (
+        {pg===6?<Settings {...{s,show,go,sync,next,toast,setTarget}}/>:pg === 5 ? (
           <ClubHome {...{ s, go, apply, p, update, show, cover }} />
         ) : pg < 2 ? (
           studio()

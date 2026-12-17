@@ -1,3 +1,4 @@
+const instruments=require("./instruments");
 const http = require("http");
 const crypto = require("crypto");
 const fs = require("fs");
@@ -173,7 +174,7 @@ function startWeb({ password, port, state, persist, store }) {
       sessions.delete(id);
       return null;
     }
-    if(!/^\/studio\/(live|friends|scan-job|friend-portrait|inbox)(?:[/?]|$)/.test(req.url))value.active = now;
+    if(req.url!=="/security/measurements"&&!/^\/studio\/(live|friends|scan-job|friend-portrait|inbox)(?:[/?]|$)/.test(req.url))value.active = now;
     return value;
   }
   const signedIn = (req) => Boolean(session(req));
@@ -307,7 +308,7 @@ function startWeb({ password, port, state, persist, store }) {
     if(!isAdmin(auth))return send(res,403,page('<a href="/security">Access denied</a>'));
     if(req.url.split("?")[0]==="/security/admin"){
       const fields=id=>passwordField.replaceAll("confirm-password","admin-"+id)+(security.factor()?otpField.replaceAll('"otp"','"otp-'+id+'"'):"");
-      return send(res,200,page(profileHeader(req,true)+centre.dashboard(esc,fields)+ops.dashboard(accounts,esc,fields,[...sessions].filter(([,v])=>validSession(v)).map(([,v])=>v),portraits.get(auth)||"/security/portrait")+friends.reports(esc,fields)+notices.office(esc,fields)));
+      return send(res,200,page(profileHeader(req,true)+instruments.panel(fields,ops.schedule())+centre.dashboard(esc,fields)+ops.dashboard(accounts,esc,fields,[...sessions].filter(([,v])=>validSession(v)).map(([,v])=>v),portraits.get(auth)||"/security/portrait")+friends.reports(esc,fields)+notices.office(esc,fields)));
     }
     const batch=generated.get(auth);
     generated.delete(auth);
@@ -367,7 +368,7 @@ function startWeb({ password, port, state, persist, store }) {
       ${passwordField.replaceAll("confirm-password","password-"+name)}
       ${factor?otpField.replaceAll('"otp"','"otp-'+name+'"'):""}
       <button class="${warning?"danger":"primary"}">${label}</button></form></details>`;
-    const group=(number,name,body)=>`<section class="centre"><h3><em>${number}</em>${name}</h3>${body}</section>`;
+    const group=(number,name,body)=>`<section class="centre" id="section${number}"><h3><em>${number}</em>${name}</h3>${body}</section>`;
 
     const count=factor?.backups?.length||0;
     const alert=req && session(req)?.alert;
@@ -565,7 +566,7 @@ function startWeb({ password, port, state, persist, store }) {
         return send(res,303,"",{Location:"/security/admin#office"});
       }
       if(path==="/security/controls"){
-        if(!ops.change(form,accounts))return fail("Unknown account.");
+        if(!ops.change(form,accounts))return fail("Check the selected account or UTC maintenance dates.");
         archive.audit("Updated studio controls");
         return send(res,303,"",{Location:"/security/admin"});
       }
@@ -952,7 +953,10 @@ function startWeb({ password, port, state, persist, store }) {
       const view = studio.studioState(avatar, store, revision);
       try{view.itemFinds = tester.items(view.style)}
       catch{view.notices.push("Item catalogue unavailable.")}
-      if(profiles.id()==="main") view.scanKeys=tester.keys(view.style);
+      if(profiles.id()==="main"){
+        view.scanKeys=tester.keys(view.style);
+        view.recentMisses=tester.recentMisses(view.style);
+      }
       view.profile = profiles.id() === "main" ? "" : profiles.id();
       view.notices.push(...ops.notices(profiles.id()));
       view.controls={...limits,linked:profiles.id()!=="main"&&!profiles.independent()};view.display=ops.prefs();
@@ -1038,6 +1042,10 @@ function startWeb({ password, port, state, persist, store }) {
       if(!item)return send(res,404,"");
       return send(res,200,Buffer.from(item.body,"base64"),{"Content-Type":item.mime,"Content-Disposition":"inline; filename=attachment"});
     }
+    if(req.method==="GET"&&path==="/security/measurements"){
+      if(!isAdmin(session(req)))return reply(403,{});
+      return reply(200,instruments.get());
+    }
     const friendPath=path.match(/^\/studio\/friend-portrait\/([a-f0-9]{32})$/);
     if(req.method==="GET"&&friendPath)return friendPortrait(req,res,friendPath[1]);
     const linkedPath=path.match(/^\/security\/linked-portrait\/(main|[a-f0-9]{32})$/);
@@ -1073,7 +1081,7 @@ function startWeb({ password, port, state, persist, store }) {
 
     if (path === "/login") return send(res,404,"Use /signin.");
     if (!signedIn(req)) return access.login(res,"Please sign in to continue.",401,false);
-    const form = await readForm(req, path==="/studio/collection" ? 1600000 : path==="/studio/friends"?1500000:10000);
+    const form = await readForm(req, path==="/studio/organise"?40000:path==="/studio/collection" ? 1600000 : path==="/studio/friends"?1500000:10000);
 
     if (!guard(req, form))
       return send(
@@ -1210,6 +1218,7 @@ function startWeb({ password, port, state, persist, store }) {
       archive.audit("Saved a studio fit");
       return reply(200, { ok: true, id: look.id });
     }
+    if(path==="/studio/organise")return require("./organiser").update(store,studio,form,reply);
     if (path === "/studio/remove") {
       const id = form.get("id"),
         list = store.looks();
@@ -1325,6 +1334,7 @@ function startWeb({ password, port, state, persist, store }) {
   }
 
   const server = http.createServer((req, res) => {
+    instruments.watch(req,res);
     const key = session(req)?.account || "main";
     profiles.run(key, () => handle(req, res), owner(key) !== "main").catch((e) => {
       if (e instanceof FormTooLarge && !res.headersSent)

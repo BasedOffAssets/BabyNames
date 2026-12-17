@@ -267,3 +267,16 @@ test("Search, paging, receipt consent, polls and expiry", (t) => {
   advance(86400001);
   assert.equal(run("jess", "list", { thread }).messages.length, 0);
 });
+
+test("Collection snapshots are opt-in, clothing only and revocable",t=>{
+ const {run,invite}=setup(t),thread=invite();
+ run("jess","accept",{thread});
+ const share=fits=>run("jess","showcase",{title:"Summer",fits:JSON.stringify(fits)});
+ assert.equal(share([{token:3}]).status,400);
+ assert.equal(share([{hair:3}]).status,400);
+ assert.equal(share([{top:3}]).status,200);
+ assert.equal(run("main","list",{thread}).showcase,undefined);
+ assert.equal(run("lou","list",{thread}).showcase.fits[0].top,3);
+ run("jess","showcase",{title:""});
+ assert.equal(run("lou","list",{thread}).showcase,undefined);
+});

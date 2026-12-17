@@ -186,6 +186,10 @@ function create(root=process.env.DATA_DIR||"/data",preview=render,interval=800){
       return {retry:cooldown>Date.now()?cooldown:0,error:/^(Preview |Unsupported preview|Session ended|Could not load)/.test(e.message)?e.message:"Preview or storage unavailable. Retry this ID."};
     }finally{busy--}
   }
-  return {items,keys,check,recent};
+  function recentMisses(style){
+    const now=Date.now(),prefix=style+":";
+    return Object.fromEntries([...misses].filter(([tag,until])=>tag.startsWith(prefix)&&until>now).slice(-200).map(([tag,until])=>[tag.slice(prefix.length),until]));
+  }
+  return {items,keys,check,recent,recentMisses};
 }
 module.exports={create,sample,distinct,visible,url};

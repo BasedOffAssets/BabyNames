@@ -78,12 +78,8 @@ function studioState(avatar, store, revision) {
       store
         .looks()
         .filter((l) => l.key === style)
-        .map((l) => ({
-          id: l.id,
-          name: l.name,
-          v: filter(l.option_ids),
-          color: "#ffea22",
-        })),
+        .filter(l=>!l.bin)
+        .map(l=>require("./organiser").project(l,filter)),
     [],
   );
   const history = load(
@@ -115,6 +111,7 @@ function studioState(avatar, store, revision) {
     fixed: Object.fromEntries(Object.entries(avatar.option_ids).filter(([k,n])=>fixedDetail.test(k)&&!permitted(k)&&valid(n))),
     base: revision(avatar),
     looks,
+    bin:load("Recycle bin",()=>store.looks().filter(l=>l.key===style&&l.bin).map(l=>require("./organiser").project(l,filter)),[]),
     history,
     extra,
     notices,

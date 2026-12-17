@@ -12,10 +12,12 @@ const labels={warn:"Issue warning",clear:"Clear warning",chat:"Mute chat",unmute
 const stamp=t=>new Date(t).toISOString().slice(0,16).replace("T"," ")+" UTC";
 const active=v=>v===true||v>Date.now();
 const expiry=v=>v===true?"until lifted":"until "+stamp(v);
+const schedule=()=>({...policy.schedule});
 function permissions(id){
  if(id==="main")return {};
  const p=policy.limits[id]||{},suspended=active(p.suspend);
- return {editing:suspended||active(p.editing),chat:suspended||active(p.chat),suspended,maintenance:policy.maintenance};
+ const site=schedule(),now=Date.now();
+ return {editing:suspended||active(p.editing)||!!site.editing,chat:suspended||active(p.chat)||!!site.chat,suspended,maintenance:policy.maintenance||!!(site.start<=now&&now<site.end)};
 }
 function notices(id){
  const p=policy.limits[id]||{},list=[];
@@ -68,7 +70,12 @@ function moderate(form,accounts){
 }
 function change(form,accounts){
  const key=form.get("account"),next={...policy,limits:{...policy.limits}};
- if(key==="site")next.maintenance=form.get("paused")==="yes";
+ if(key==="schedule"){
+   const date=k=>form.get(k)?Date.parse(form.get(k)+"Z"):0;
+   const start=date("start"),end=date("end");
+   if(!Number.isFinite(start)||!Number.isFinite(end)||((start||end)&&(!start||end<=start)))return false;
+   next.schedule={start,end,chat:form.get("chat")==="yes",editing:form.get("editing")==="yes"};
+ }else if(key==="site")next.maintenance=form.get("paused")==="yes";
  else {
   if(!/^[a-f0-9]{32}$/.test(key)||!accounts.get(key)||accounts.get(key).login)return false;
   next.limits[key]={chat:form.has("chat"),editing:form.has("editing")};
@@ -137,4 +144,4 @@ function dashboard(accounts,esc,credentials,sessions,mainPortrait){
  <p>Last 30 days · up to 300 member actions · UTC</p>
  <div>${history.map(actionLog).join("")||"<p>No member actions recorded.</p>"}</div></section></div>`;
 }
-module.exports={moderate,notices,prune,permissions,change,record,connection,dashboard,prefs};
+module.exports={schedule,moderate,notices,prune,permissions,change,record,connection,dashboard,prefs};

@@ -322,7 +322,7 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
         x && {
           ...x,
           messages: [],
-          friend: null,
+          friend: null,showcase:null,
           typing: [],
           members: [],
           scheduled: [],
@@ -337,6 +337,8 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
   useEffect(() => {
     const value = target?.id ?? new URLSearchParams(location.search).get("connect");
     if (value) open(value);
+    if(target?.panel==="My profile")present({edit:true});
+    else if(["Preferences","Add a friend"].includes(target?.panel))modal({title:target.panel});
   }, [target]);
   useEffect(() => {
     const vv = window.visualViewport;
@@ -598,6 +600,7 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
               </small>
             </>
           )}
+          {box.showcase&&<><b>{box.showcase.title}</b><div className="cxFits">{box.showcase.fits.map((fit,i)=><button key={i} onClick={()=>{close();present({fit})}}><img src={src(resolveLook(current,fit))} alt={"Shared outfit "+(i+1)}/></button>)}</div></>}
           {box.mutual?.length > 0 && <small>Mutual friends · {box.mutual.join(", ")}</small>}
           <div className="cxFits">
             {box.friend?.fits.map((fit, i) => (

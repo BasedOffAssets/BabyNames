@@ -250,6 +250,21 @@ function create(accounts, paused, root = process.env.DATA_DIR || "/data", now = 
     const slow = () => deny(429, "Too many attempts. Try again later.");
     const get = (k) => form.get(k) || "",
       ok = (extra = {}) => reply(200, { ok: true, ...extra });
+    if(op==="showcase"){
+      if(!limit(id,"profile",10,60000))return slow();
+      let collection;
+      if(get("title")){
+        if(get("title").length>64)return bad();
+        try{
+          const rows=JSON.parse(get("fits"));
+          if(!Array.isArray(rows)||rows.length<1||rows.length>12)return bad();
+          collection={title:get("title"),fits:rows.map(row=>outfit(JSON.stringify(row)))};
+        }catch{return bad()}
+      }
+      const profile={fits:[],visible:false,...d.profiles?.[id],collection};
+      commit({...d,profiles:{...d.profiles,[id]:profile}});
+      return ok();
+    }
     if (op === "profile") {
       if (!limit(id, "profile", 10, 60000)) return slow();
       const bio = (form.get("bio") || "").trim();
@@ -264,7 +279,7 @@ function create(accounts, paused, root = process.env.DATA_DIR || "/data", now = 
       }
       const theme = ["Orbit", "Lagoon", "Sunset"].includes(get("theme")) ? get("theme") : "Orbit";
       const count = Math.min(999, Math.max(0, Number.parseInt(get("count"), 10) || 0));
-      const profile = { bio, fits, theme, count, visible: form.get("visible") === "yes" };
+      const profile = { collection:d.profiles?.[id]?.collection,bio, fits, theme, count, visible: form.get("visible") === "yes" };
       commit({ ...d, profiles: { ...d.profiles, [id]: profile } });
       return reply(200, { ok: true });
     }
@@ -512,6 +527,7 @@ function create(accounts, paused, root = process.env.DATA_DIR || "/data", now = 
           out.mutual = contacts(other)
             .filter((x) => known.has(x) && enabled(x))
             .map(name);
+          if(d.profiles?.[other]?.collection)out.showcase=d.profiles[other].collection;
           if (d.profiles?.[other]?.visible) out.friend = d.profiles[other];
         }
       }

@@ -1,3 +1,4 @@
+import {request} from "./relay";
 import { storageStyle } from "./account";
 import {
   useEffect,
@@ -99,8 +100,21 @@ export function useSync(
     [attempt, retry] = useState(0);
   const again = () => retry((n) => n + 1);
   useEffect(() => {
+    let active=true,loading=false;
+    const pull=async()=>{
+      if(document.hidden||!navigator.onLine||busy.current||loading)return;
+      loading=true;
+      try{
+        const previous=base.current,latest=await request("read");
+        if(!active||busy.current||previous!==base.current||!Number.isInteger(latest.revision)||latest.revision<=(previous?.revision??-1))return;
+        base.current=latest;
+        set(o=>({...o,...merge(previous||empty,o,latest)}));again();
+      }catch{}finally{loading=false}
+    };
+    const timer=setInterval(pull,60000);
+    window.addEventListener("focus",pull);
     window.addEventListener("online", again);
-    return () => window.removeEventListener("online", again);
+    return () => {active=false;clearInterval(timer);window.removeEventListener("focus",pull);window.removeEventListener("online", again)};
   }, []);
   useEffect(() => {
     if (!ready) return;

@@ -528,6 +528,7 @@ export function Settings({ s, show, go, sync, next, toast, setTarget }) {
   const [options, set] = useState(prefs),
     [tab, pick] = useState("Account"),
     [space, refresh] = useState(0);
+  const [query,search]=useState("");
   const sections = [
     "Account",
     "Security",
@@ -539,6 +540,7 @@ export function Settings({ s, show, go, sync, next, toast, setTarget }) {
     "Accessibility",
     "Data",
   ];
+  const results=sections.filter((name,i)=>[name,["username linked profile admin","password devices passkey recovery MFA authenticator","theme colour","visibility friends","messages alerts sound","cache","memory motion","contrast text","backup restore export"][i]].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
   function update(k, v) {
     const d = { ...options, [k]: v };
     display(d);
@@ -578,6 +580,8 @@ export function Settings({ s, show, go, sync, next, toast, setTarget }) {
     <section className="workspace u19 settings19">
       <small className="kicker">LOCKER / CONTROL CENTRE</small>
       <h1>Studio settings</h1>
+      <input type="search" className="search22" placeholder="Find settings, e.g. password" aria-label="Find settings" value={query} onChange={e=>search(e.target.value)}/>
+      {query.trim()&&<div className="tools22">{results.length===0&&<small>No matching settings</small>}{results.map(name=><button key={name} onClick={()=>{pick(name);search("")}}>{name} ↗</button>)}</div>}
       <div className="columns19">
         <aside>
           <div className="pass19">

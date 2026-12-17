@@ -15,6 +15,9 @@ export function syncDisplay(p,notify){
 export function AccountBar({sync}){
  const [online,set]=useState(navigator.onLine),[expired,expire]=useState(false);
  const [switching,choose]=useState(false);
+ const [query,search]=useState("");
+ const favKey="locker.preferred."+storageStyle;
+ const [fav,pin]=useState(()=>{try{return localStorage.getItem(favKey)||""}catch{return ""}});
  const sheet=useRef<HTMLDialogElement>(null);
  useEffect(()=>{
    const update=()=>set(navigator.onLine),end=()=>expire(true);
@@ -45,12 +48,14 @@ export function AccountBar({sync}){
      </div>
      {live.switchable?.some(r=>r.id!==(live.profile||"main"))&&<>
        <h3>Linked profiles</h3>
-       {live.switchable.filter(r=>r.id!==(live.profile||"main")).map(row=><form key={row.id} method="post" action="/accounts/switch">
+       <input type="search" className="search22" placeholder="Find a profile" aria-label="Find a profile" value={query} onChange={e=>search(e.target.value)}/>
+       {live.switchable.filter(r=>r.id!==(live.profile||"main")&&r.name.toLowerCase().includes(query.trim().toLowerCase().replace(/^@/,""))).sort((a,b)=>Number(b.id===fav)-Number(a.id===fav)).map(row=><form key={row.id} method="post" action="/accounts/switch">
         <input type="hidden" name="_csrf" value={csrf}/><input type="hidden" name="account" value={row.id}/>
         <button className="member11">
          <Face11 name={row.name} url={row.connected?"/security/linked-portrait/"+row.id:""}/>
          <span><strong>@{row.name}</strong><small>{row.connected?"Switch to this profile":"Reconnect needed"}</small></span><ArrowRightLeft size={18}/>
         </button>
+       <button type="button" aria-pressed={fav===row.id} onClick={()=>{const next=fav===row.id?"":row.id;pin(next);try{localStorage.setItem(favKey,next)}catch{}}}>{fav===row.id?"★ Pinned · Unpin":"☆ Pin to top"}</button>
        </form>)}</>}
      <div className="links11">
        <a href="/signin?switch=1"><ArrowRightLeft size={19}/>Sign in to another account<ArrowUpRight size={17}/></a>

@@ -56,6 +56,7 @@ export function Alerts(props: any) {
         const data = await response.json();
         if (alive) {
           set(data.items);
+          if(data.seen)read(old=>Math.max(old,data.seen));
           task(data.activity || null);
           fail(false);
         }
@@ -107,6 +108,7 @@ export function Alerts(props: any) {
       clearTimeout(timer);
       ws = new WebSocket("wss://" + location.host + "/studio/live");
       ws.onopen = () => {
+        document.documentElement.dataset.live="yes";
         delay = 1000;
         ack();
         window.dispatchEvent(new Event("connect-alerts"));
@@ -133,6 +135,7 @@ export function Alerts(props: any) {
         window.dispatchEvent(new Event("connect-sync"));
       };
       ws.onclose = () => {
+        delete document.documentElement.dataset.live;
         if (alive) {
           timer = window.setTimeout(connect, delay);
           delay = Math.min(30000, delay * 2);
@@ -151,6 +154,8 @@ export function Alerts(props: any) {
   function mark() {
     const at = Math.max(last, items?.[0]?.at || 0);
     read(at);
+    fetch("/studio/inbox",{method:"POST",redirect:"error",keepalive:true,
+      body:new URLSearchParams({_csrf:csrf,seen:String(at)})}).catch(()=>{});
     try {
       localStorage.setItem(key, String(at));
     } catch {}

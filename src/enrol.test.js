@@ -69,6 +69,9 @@ test("private setup, direct login, optional personal MFA and isolation from Main
   const login={username:"alt_1",password,remember:"yes",showProfile:"yes"};
   await a("/join/finish",{...login,nonce,repeat:"mismatch"},400);
   await a("/join/finish",{...login,nonce,repeat:password},303);
+  assert.match(await a("/join/security"),/Save your recovery key/);
+  assert.match(await a("/join/security"),/Save your recovery key/);
+  await a("/join/ack",{saved:"yes"},303);
   assert.match(await a("/join/security"),/Skip for now/);
   for(const route of ["/security/admin","/security/invitations"]){
     const denied=await a(route,null,403);

@@ -49,7 +49,9 @@ function panel(fields, config) {
  <p>UTC. Leave both dates empty to clear the schedule. Manual maintenance takes priority. Main retains access.</p>
  ${["start", "end"].map((k) => "<label>" + k.toUpperCase() + '<input type="datetime-local" name="' + k + '" value="' + (config[k] ? new Date(config[k]).toISOString().slice(0, 16) : "") + '"></label>').join("")}
  ${["chat", "editing"].map((k) => '<label><input type="checkbox" name="' + k + '" value="yes" ' + (config[k] ? "checked" : "") + "> Pause member " + (k === "chat" ? "messaging" : "avatar saves") + "</label>").join("")}
+ <label><input type="checkbox" name="preview" value="yes" ${config.preview?"checked":""}> Cloud drafts · Main preview only</label>
  ${fields("schedule")}<button class="primary">Update availability</button></form></details>
+ <p>Daily collection mirror · ${process.env.LOCKER_MIRROR_DIR?"Configured · seven rotating copies":"Local volume only · no independent mirror configured"}</p>
  <a href="/security#section05">Encrypted backups & restore ↗</a> · <a href="/security#section04">Audit trail ↗</a></section>`;
 }
 module.exports = { watch, get, panel };

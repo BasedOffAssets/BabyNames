@@ -454,12 +454,27 @@ function startWeb({ password, port, state, persist, store }) {
         securityPage("Wait 15 minutes before trying again."),
       );
     auth.attempts.push(Date.now());
+    function setupForm(retry){
+      return send(
+        res,
+        retry?400:200,
+        page(
+          (retry?'<p role="alert">Invalid code. Try a fresh code from the same authenticator.</p>':'')+'<h2>Connect authenticator</h2><p>Scan this QR code in your authenticator app, or enter the setup key below. Keep both private.</p>'+
+            accessTools.qrCode(auth.setup.secret,accounts.get(identity).name)+
+            '<small data-until="'+auth.setup.until+'">Ten minutes to confirm</small><code style="overflow-wrap:anywhere">' +
+            security.base32(auth.setup.secret) +
+            "</code>" +
+            '<form method="post" action="/security/confirm"><label for="code">Six-digit code</label><input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" required><button class="primary">Confirm and enable</button></form><a href="/security">Cancel</a>',
+        ),
+      );
+    }
     if (path === "/security/confirm") {
       const pending = auth.setup;
       const codes =
         pending &&
         pending.until > Date.now() &&
         security.enable(pending.secret, form.get("code") || "");
+      if(!codes && pending && pending.until>Date.now() && !security.factor())return setupForm(true);
       if (!codes)
         return send(
           res,
@@ -485,7 +500,7 @@ function startWeb({ password, port, state, persist, store }) {
       Date.now()-auth.created < 300000;
     if ((!onboarding && !await checkPassword(form.get("password") || "")) || session(req)!==auth)
       return send(res, 403, securityPage("Could not confirm your identity."));
-    auth.fresh = false;
+    auth.fresh = false; delete auth.newKey;
     if(managing || ["/security/backup","/security/restore","/security/username","/security/password","/security/key","/security/codes","/security/delete","/security/revoke-setup"].includes(path)){
       const fail=message=>send(res,400,securityPage(message,req));
       const value=form.get("next");
@@ -616,18 +631,7 @@ function startWeb({ password, port, state, persist, store }) {
         until: Date.now() + 600000,
       };
       auth.attempts.pop();
-      return send(
-        res,
-        200,
-        page(
-          '<h2>Connect authenticator</h2><p>Scan this QR code in your authenticator app, or enter the setup key below. Keep both private.</p>'+
-            accessTools.qrCode(auth.setup.secret,accounts.get(identity).name)+
-            '<small data-until="'+auth.setup.until+'">Ten minutes to confirm</small><code style="overflow-wrap:anywhere">' +
-            security.base32(auth.setup.secret) +
-            "</code>" +
-            '<form method="post" action="/security/confirm"><label for="code">Six-digit code</label><input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" required><button class="primary">Confirm and enable</button></form><a href="/security">Cancel</a>',
-        ),
-      );
+      return setupForm(false);
     }
     if (
       path === "/security/disable" &&
@@ -959,7 +963,7 @@ function startWeb({ password, port, state, persist, store }) {
       }
       view.profile = profiles.id() === "main" ? "" : profiles.id();
       view.notices.push(...ops.notices(profiles.id()));
-      view.controls={...limits,linked:profiles.id()!=="main"&&!profiles.independent()};view.display=ops.prefs();
+      view.controls={...limits,drafts:!ops.schedule().preview||profiles.id()==="main",linked:profiles.id()!=="main"&&!profiles.independent()};view.display=ops.prefs();
       view.switchable=allowedAccounts().map(({id,name,token})=>({id,name,connected:!!token}));
       view.profileName = accounts.get().name;
       if (profiles.independent() || profiles.id()==="main") access.refresh(req,avatar);
@@ -1091,6 +1095,7 @@ function startWeb({ password, port, state, persist, store }) {
       );
     if(ops.permissions(profiles.id()).maintenance && path.startsWith("/studio/"))return reply(503,{error:"Studio maintenance."});
     if(path==="/studio/apply"&&ops.permissions(profiles.id()).editing)return reply(403,{error:"Avatar saves are paused."});
+    if(path==="/studio/resume")return reply(200,{valid:true});
     if(path==="/studio/display")return reply(ops.prefs({room:Number(form.get("room")||NaN),finish:Number(form.get("finish")||NaN)})?200:400,{});
     if(path==="/studio/scan-job"){
       const auth=session(req);
@@ -1113,7 +1118,15 @@ function startWeb({ password, port, state, persist, store }) {
       if(state.notice)items.push({kind:"Studio",text:state.notice,at:state.at});
       for(const event of archive.events().filter(e=>/^(New device|Password|Two-factor|Recovery|Account username|Passkey|Session revoked|Restored)/.test(e.action)).slice(0,8))
         items.push({kind:"Security",text:event.action,at:event.time});
-      return reply(200,{items:items.sort((a,b)=>b.at-a.at),activity:isAdmin(session(req))?scans.activity():undefined});
+      const receipt=require("node:path").join(profiles.directory(),"inbox-seen.json");
+      let seen=0;
+      try{seen=Number(fs.readFileSync(receipt,"utf8"))||0}catch(e){if(e.code!=="ENOENT")throw e}
+      const mark=Number(form.get("seen"));
+      if(mark>seen&&items.some(n=>n.at===mark)){
+        seen=mark;
+        security.atomic(receipt,seen);
+      }
+      return reply(200,{seen,items:items.sort((a,b)=>b.at-a.at),activity:isAdmin(session(req))?scans.activity():undefined});
     }
     if(path==="/studio/friends"){
       const auth=session(req);
@@ -1126,6 +1139,26 @@ function startWeb({ password, port, state, persist, store }) {
       const collection = require("./collection");
       const style = form.get("style");
       if (!/^\d{1,3}-\d{1,3}$/.test(style)) return reply(400, {});
+      const op=form.get("op");
+      if(op==="read")return reply(200,collection.get(style));
+      if(op==="draft"||op==="saveDraft"){
+        if(profiles.id()!=="main"&&ops.schedule().preview)return reply(403,{});
+        const file=require("node:path").join(profiles.directory(),"cloud-drafts.json");
+        let drafts={};
+        try{drafts=security.unseal(JSON.parse(require("node:fs").readFileSync(file,"utf8")),"cloud-drafts-v1")}
+        catch(e){if(e.code!=="ENOENT")return reply(503,{})}
+        const old=drafts[style]||{revision:0};
+        if(op==="draft")return reply(200,old);
+        if(Number(form.get("revision"))!==old.revision)return reply(409,old);
+        let v;
+        try{v=JSON.parse(form.get("data"))}catch{return reply(400,{})}
+        if(!v||typeof v!=="object"||Array.isArray(v)||!Object.keys(v).length||Object.keys(v).length>350||
+          Object.entries(v).some(([k,n])=>!(/^[a-z][a-z0-9_]{0,55}$/.test(k))||["constructor","prototype"].includes(k)||!Number.isSafeInteger(n)||n< -1)||
+          (!old.revision&&Object.keys(drafts).length>=12))return reply(400,{});
+        drafts[style]={v,updated:Date.now(),revision:old.revision+1};
+        security.atomic(file,security.seal(drafts,"cloud-drafts-v1"));
+        return reply(200,drafts[style]);
+      }
       const status = collection.put(style, Number(form.get("revision")), form.get("data"));
       return reply(status, status === 400 ? {} : collection.get(style));
     }

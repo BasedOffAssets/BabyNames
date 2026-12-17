@@ -72,7 +72,7 @@
 })();
 ;(()=>{
  const q=s=>document.querySelector(s),form=q(".joinForm"),deck=q(".posterDeck");
- if(!form||!deck||!form.action.includes("/signin"))return;
+ if(!form||!deck||!(form.getAttribute("action")||"").includes("/signin"))return;
  const user=form.elements.username,profile=q(".profileChoices [aria-current]"),second=!!q("#join-code"),reduced=matchMedia("(prefers-reduced-motion: reduce)");
  const dial=document.createElement("div");
  dial.className="dial19";dial.setAttribute("aria-hidden","true");

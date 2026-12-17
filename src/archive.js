@@ -53,6 +53,13 @@ function checkpoint(force=false){
     sec.atomic(target,sec.seal(data,'catalogue-checkpoint'));
     const restored=sec.unseal(JSON.parse(fs.readFileSync(target,'utf8')),'catalogue-checkpoint');
     if(JSON.stringify(restored)!==JSON.stringify(data))throw Error('Checkpoint verification failed');
+    if(process.env.LOCKER_MIRROR_DIR){
+      const folder=path.join(process.env.LOCKER_MIRROR_DIR,crypto.createHash('sha256').update(directory()).digest('hex'));
+      fs.mkdirSync(folder,{recursive:true,mode:0o700});
+      const copy=path.join(folder,path.basename(target));
+      sec.atomic(copy,sec.seal(data,'catalogue-checkpoint'));
+      if(JSON.stringify(sec.unseal(JSON.parse(fs.readFileSync(copy,'utf8')),'catalogue-checkpoint'))!==JSON.stringify(data))throw Error('Mirror verification failed');
+    }
   }
 }
 function schedule(server, accounts=()=>[]){

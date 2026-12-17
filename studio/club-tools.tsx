@@ -279,6 +279,7 @@ function strip(c, d, ims) {
   text(c, "MOTOR CLUB   /   03", 351, 1584, 25, 260, 1);
 }
 export function Press({ s, issue, p, update, booth, collection, block }) {
+  const [guides,guide]=useState(false),[format,chooseFormat]=useState("Original");
   const [saved, notice] = useState("");
   const [d, set] = useState(() =>
     booth
@@ -374,16 +375,36 @@ export function Press({ s, issue, p, update, booth, collection, block }) {
     };
   }, [d]);
   async function exportArt() {
+    const report=(label:string)=>window.dispatchEvent(new CustomEvent("locker-activity",{detail:{key:"export",label}}));
+    report("Rendering");
     block(true);
     setBusy(true);
     fail("");
     try {
       const out = document.createElement("canvas");
       await render(out, true, () => true);
-      await png(out, booth ? "strip" : issue.date);
+      report("Exporting");
+      if(format==="Original")await png(out, booth ? "strip" : issue.date);
+      else {
+        const frame=document.createElement("canvas"),ctx=frame.getContext("2d")!;
+        frame.width=1080;frame.height=format==="Story"?1920:1080;
+        if(format==="Sticker"){
+          const im=await photo(shots[0][0],shots[0][1]);
+          draw(ctx,im,540,0,1080,d.light);
+        }else{
+          const scale=Math.min(frame.width/out.width,frame.height/out.height);
+          const w=out.width*scale,h=out.height*scale;
+          const grad=ctx.createLinearGradient(0,0,0,frame.height);
+          grad.addColorStop(0,booth?paints[d.finish]:d.ink);grad.addColorStop(1,"#111116");
+          ctx.fillStyle=grad;ctx.fillRect(0,0,frame.width,frame.height);
+          ctx.drawImage(out,(frame.width-w)/2,(frame.height-h)/2,w,h);
+        }
+        await png(frame,format.toLowerCase());
+      }
     } catch (e) {
       fail("Could not export. " + e.message);
     } finally {
+      report("");
       block(false);
       setBusy(false);
     }
@@ -392,7 +413,7 @@ export function Press({ s, issue, p, update, booth, collection, block }) {
     patch({ [k]: d[k].map((v, i) => (i === frame ? n : v)) });
   return (
     <div className="workroom">
-      <div className=" proof">
+      <div className={guides?"proof guide22":"proof"}>
         <canvas
           ref={ref}
           aria-label={booth ? "Photo strip" : "Magazine cover"}
@@ -408,6 +429,12 @@ export function Press({ s, issue, p, update, booth, collection, block }) {
         />
       </div>
       <fieldset disabled={busy}>
+        <div className="tools22">
+          <button type="button" aria-pressed={guides} onClick={()=>guide(!guides)}>Thirds grid</button>
+          <select aria-label="Export format" value={format} onChange={e=>chooseFormat(e.target.value)}>
+            {["Original","Square","Story","Sticker"].map(n=><option key={n}>{n}</option>)}
+          </select>
+        </div>
         <div className="toolsGrid">
           {booth ? (
             <>

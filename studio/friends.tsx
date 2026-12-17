@@ -396,7 +396,10 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
     window.addEventListener("connect-sync", wake);
     window.addEventListener("online", wake);
     window.addEventListener("offline", off);
-    const poll = setInterval(wake, thread ? 8500 : 18000);
+    let last=Date.now();
+    const poll = setInterval(()=>{
+      if(!document.documentElement.dataset.live||Date.now()-last>=60000){last=Date.now();wake()}
+    }, thread ? 8500 : 18000);
     wake();
     return () => {
       seq.current++;
@@ -502,6 +505,11 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
           : { text: draft, reply: reply?.id || "" },
     );
   }
+  useEffect(()=>{
+    const report=(label:string)=>window.dispatchEvent(new CustomEvent("locker-activity",{detail:{key:"upload",label}}));
+    report(progress);
+    return ()=>{report("")}
+  },[progress]);
   async function upload(files: Blob[]) {
     close();
     const percent = (e: any) => bar("Uploading · " + e.detail + "%");
@@ -547,10 +555,11 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
       problem(e);
     }
   }
+  const [folder,folderPick]=useState("All");
   const list = people.filter(
     (p) =>
       (tab === 0
-        ? chats.includes(p)
+        ? chats.includes(p)&&(folder==="All"|| (folder==="Unread"?p.unread:folder==="Groups"?p.state==="group":!!local(key(p.thread))))
         : tab === 1
           ? p.state !== "group"
           : tab === 2
@@ -736,6 +745,7 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
                 Requests {box.open ? "on" : "off"} · Add friend
               </button>
             )}
+            {tab===0&&<div className="tools22">{["All","Unread","Groups","Drafts"].map(n=><button key={n} aria-pressed={folder===n} onClick={()=>folderPick(n)}>{n}</button>)}</div>}
             {tab === 2 && (
               <button onClick={() => modal({ title: "Groups" })}>
                 <UsersRound />

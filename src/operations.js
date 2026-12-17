@@ -74,7 +74,7 @@ function change(form,accounts){
    const date=k=>form.get(k)?Date.parse(form.get(k)+"Z"):0;
    const start=date("start"),end=date("end");
    if(!Number.isFinite(start)||!Number.isFinite(end)||((start||end)&&(!start||end<=start)))return false;
-   next.schedule={start,end,chat:form.get("chat")==="yes",editing:form.get("editing")==="yes"};
+   next.schedule={start,end,...(form.has("preview")?{preview:true}:{}),chat:form.get("chat")==="yes",editing:form.get("editing")==="yes"};
  }else if(key==="site")next.maintenance=form.get("paused")==="yes";
  else {
   if(!/^[a-f0-9]{32}$/.test(key)||!accounts.get(key)||accounts.get(key).login)return false;

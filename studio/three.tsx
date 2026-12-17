@@ -1,3 +1,4 @@
+import {Relay} from "./relay";
 import {exportStarted} from "./island-events";
 import {Settings,Library,Explorer} from "./upgrade";
 import {Alerts} from "./social";
@@ -712,7 +713,7 @@ export default function Locker() {
   useEffect(() => {
     try {
       const save = (suffix: string, data: any) =>
-        localStorage.setItem(key + suffix, JSON.stringify(data));
+        {const text=JSON.stringify(data);if(localStorage.getItem(key+suffix)!==text)localStorage.setItem(key+suffix,text)}
       save("", { cards: s.cards, locks, events: s.events });
       save(".favourites", s.stars);
       save(".recent", s.recent);
@@ -1092,6 +1093,7 @@ export default function Locker() {
             <div>
               <span className="kicker">Avatar studio</span>
               <h1>{pages[pg]}</h1>
+              {face&&<div className="tools22"><button onClick={()=>show("Photo Booth")}>Photo booth ↗</button><button onClick={()=>cover({date:londonDate(),first:"LOCK",last:"ER",colors:["#ffe732","#ff9780"],view:0})}>Poster studio ↗</button></div>}
               {!face && (
                 <button
                   className="fitLaunch"
@@ -2231,6 +2233,7 @@ function ClubHome({ s, go, apply, p, update, show, cover }: any) {
           </b>
           <span>{day.split("-").reverse().join(" / ")}</span>
         </div>
+        {live.controls?.drafts!==false&&<Relay v={v} changed={count} go={go} show={show} apply={fit=>apply(clean(fit))}/>}
         <div className="coverGrid">
           <div className={"reel12"+(previous?" moving12":"")+(direction<0?" reverse12":"")}
             ref={stage} role="region" aria-roledescription="carousel" aria-label="Weekly covers" tabIndex={0}

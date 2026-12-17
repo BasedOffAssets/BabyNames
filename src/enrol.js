@@ -94,7 +94,7 @@ function create({locked, vault, resetSessions, accounts, render, send, issue, re
   function destination(req) {
     const url=new URL(req.url,"https://locker.invalid");
     const next=url.pathname==="/signin" ? url.searchParams.get("next") : url.pathname.slice(1);
-    return next==="security/invitations" || next==="security" || next==="connection" ? next : "studio";
+    return next==="security/admin" || next==="security/invitations" || next==="security" || next==="connection" ? next : "studio";
   }
   function login(res,error="",status=200,showShortcuts=true) {
     const req=res.req;
@@ -141,7 +141,7 @@ function create({locked, vault, resetSessions, accounts, render, send, issue, re
   function complete(req,res,id,options,resumeKey=null) {
     vault.clear("login:"+id);
     vault.clear("factor:"+id);
-    const target=options.get("destination")==="security/invitations"?"/security/invitations":options.get("destination")==="security"?"/security":options.get("destination")==="connection"?"/connection":"/studio";
+    const target=options.get("destination")==="security/admin"?"/security/admin":options.get("destination")==="security/invitations"?"/security/invitations":options.get("destination")==="security"?"/security":options.get("destination")==="connection"?"/connection":"/studio";
     if(id==="main")return profiles.run("main",()=>issue(req,res,target,options.get("remember")==="yes","main",false,pickerCookie(req,options,id),null,resumeKey));
     return profiles.run(id,()=>issue(req,res,target,options.get("remember")==="yes",
       id,false,pickerCookie(req,options,id)),true);
@@ -206,10 +206,13 @@ function create({locked, vault, resetSessions, accounts, render, send, issue, re
       if (path === "/join") return signup(req,res);
       if (path === "/signin") return login(res);
       if (path === "/join/security" && session(req)?.fresh && accounts.get()?.login) {
-        const saved=session(req).newKey;
-        delete session(req).newKey;
+        const active=session(req);
+        if(Date.now()-active.created>=300000) delete active.newKey;
+        if(active.newKey)return view(res,"/join/ack","Recovery key",
+          '<div class="saveKey"><b>Save your recovery key now</b><code>'+esc(active.newKey)+'</code><p>Store it privately. Available here for five minutes after registration or until you confirm. You can replace it later in Security.</p></div>'+
+          '<label class="remember"><input required type="checkbox" name="saved" value="yes">I saved my key privately</label>'+button("Continue"));
+
         return view(res,"/security/start","Add security",
-          (saved?`<div class="saveKey"><b>Save your recovery key now</b><code>${saved}</code><p>Shown once. Store it privately to recover your username or reset your password. Keep authenticator backup codes separately.</p></div>`:"")+
           `<p>Your Locker name is <strong>${esc(accounts.get().name)}</strong>. Save it for other devices. You can set up an authenticator now or later in Studio settings → Sign-in &amp; security.</p>`+
           '<input type="hidden" name="onboarding" value="yes">'+button("Set up authenticator")+
           '<a class="joinLink" href="/studio">Skip for now →</a>');
@@ -217,6 +220,12 @@ function create({locked, vault, resetSessions, accounts, render, send, issue, re
       return send(res,303,"",{Location:"/"});
     }
     const form = await readForm(req);
+    if(path==="/join/ack"){
+      const active=session(req);
+      if(!active?.fresh || form.get("saved")!=="yes")return send(res,303,"",{Location:"/join/security"});
+      delete active.newKey;
+      return send(res,303,"",{Location:"/join/security"});
+    }
     if (path==="/signin" && form.get("forget")==="yes")
       return send(res,303,"",{Location:"/signin","Set-Cookie":cookie+"="+cookieAttrs+"0"});
     if(path==="/signin" && form.has("remove")){
@@ -281,7 +290,7 @@ function create({locked, vault, resetSessions, accounts, render, send, issue, re
       if(!record || record.grant!==ticket.grant)return signup(req,res,"Setup expired. Verify your avatar again.",409);
       if(["username","nonce","password","repeat"].some(k=>form.getAll(k).length>1))return finish(res,nonce,"Enter one username.",400);
       const name=form.get("username")?require("./handles").parse(form.get("username"))||"":record.suggestion, value=form.get("password")||"";
-      record.chosen=name.slice(0,32);
+      record.chosen=(form.get("username")||name).slice(0,32);
       if(!/^[a-z0-9_]{3,32}$/.test(name) || value.trim().length<15 || value.length>256 ||
           value!==form.get("repeat") || value===record.token)
         return finish(res,nonce,"Choose an available username with 3–32 letters, digits or underscores and matching passwords of at least 15 characters.",400);
@@ -302,11 +311,12 @@ function create({locked, vault, resetSessions, accounts, render, send, issue, re
     return view(res,"/recover","Recovery",
       '<p>Use the private recovery key from setup or Security. If you never saved one, check the profile picker or an already signed-in device.</p>'+
       field("Recovery key","key","password")+
-      '<button class="findName" value="name" name="action" formnovalidate>Find my username →</button>'+
       field("New password · 15+ characters","password","password","new-password",'required minlength="15" maxlength="256"')+
       field("Repeat password","repeat","password","new-password",'required minlength="15" maxlength="256"')+
       field("Authenticator or backup code if enabled","code","text","one-time-code",'maxlength="32"')+
-      button("Reset password")+'<a class="joinLink" href="/signin">Back to sign-in</a>',error,status);
+      button("Reset password")+
+      '<button class="findName" value="name" name="action" formnovalidate>Find my username →</button>'+
+      '<a class="joinLink" href="/signin">Back to sign-in</a>',error,status);
   }
   async function recover(req,res){
     if(req.method==="GET")return recoveryForm(res);

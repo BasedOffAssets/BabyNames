@@ -77,8 +77,22 @@ test("Security Centre • recovery, expiry, permissions and profile boundaries",
   assert.match(log,/class="Used"/);
   await a("/security/invitations",null,403);
   const key=keyOf(await a("/join/security"));
+  assert.equal(keyOf(await a("/join/security")),key);
+  await a("/join/ack",{saved:"yes"},303);
   assert.ok(!(await a("/join/security")).includes(key));
   const id=(await a("/studio")).match(/"profile":"(\w+)"/)[1];
+  const inbox=JSON.parse(await a("/studio/inbox",{}));
+  assert.equal(inbox.seen,0);
+  if(inbox.items.length){
+    const seen=inbox.items[0].at;
+    assert.equal(JSON.parse(await a("/studio/inbox",{seen})).seen,seen);
+    assert.equal(JSON.parse(await a("/studio/inbox",{})).seen,seen);
+  }
+  const draft={style:"1-1",op:"saveDraft",revision:"0",data:JSON.stringify({hat:42})};
+  assert.equal(JSON.parse(await a("/studio/collection",draft)).revision,1);
+  assert.equal(JSON.parse(await a("/studio/collection",draft,409)).v.hat,42);
+  assert.equal(JSON.parse(await a("/studio/collection",{...draft,op:"draft"})).v.hat,42);
+  await a("/studio/collection",{...draft,revision:"1",data:'{"hat":"invalid"}'},400);
   await a("/security/invitation-create",{password:user.password,quantity:1,hours:24,limit:1},403);
   assert.match(await fresh("/recover",{key,action:"name"}),/compact/);
   await other("/signin",user,303);
@@ -106,6 +120,9 @@ test("Security Centre • recovery, expiry, permissions and profile boundaries",
   await a("/security");
   const qr=await a("/security/start",user);
   assert.match(qr,/class="qr".*<svg/s);
+  const retry=await a("/security/confirm",{code:"wrong"},400);
+  assert.match(retry,/Try a fresh code/);
+  assert.equal(retry.match(/<code[^>]*>([^<]+)<\/code>/)[1],qr.match(/<code[^>]*>([^<]+)<\/code>/)[1]);
   const setup=await a("/security/confirm",{code:sec.totp(secret,Math.floor(Date.now()/30000))});
   const codes=html=>html.match(/<pre>([^<]*)<\/pre>/)[1].split("\n");
   const old=codes(setup);

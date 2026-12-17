@@ -76,9 +76,17 @@ export function Island({
           ? "Complete"
           : "Paused";
   const [focus, setFocus] = useState("All");
-  const filtered = notices.filter(
+  const [activities,track]=useState<Record<string,string>>({});
+  useEffect(()=>{
+    const change=(e:CustomEvent)=>track(current=>({...current,[e.detail.key]:e.detail.label}));
+    window.addEventListener("locker-activity",change);
+    return ()=>window.removeEventListener("locker-activity",change);
+  },[]);
+  const running=Object.values(activities).filter(Boolean);
+  const [query,search]=useState("");
+  const filtered = notices.filter(n=>n.text.toLowerCase().includes(query.trim().toLowerCase())).filter(
     (n) =>
-      focus === "All" ||
+      focus === "All" || focus===n.kind ||
       (focus === "New" && n.at > last) ||
       (focus === "Social" && ["Messages", "Friends"].includes(n.kind)),
   );
@@ -133,7 +141,7 @@ export function Island({
       ? ["Sync issue", CloudOff, "warn"]
       : pulse
         ? [pulse.title, pulse.icon, "pulse"]
-        : busy || saving
+        : running.length ? [running[0],RefreshCw,"work"] : busy || saving
           ? [saving ? "Saving" : "Working", RefreshCw, "work"]
           : job?.running
             ? [job.cooling || job.stopping ? jobLabel : job.continuous ? "Testing" : progress, ScanLine, "job"]
@@ -293,6 +301,7 @@ export function Island({
             </button>
           </header>
           <div className="summary20">
+            {running.map(x=><p key={x} role="status">{x}</p>)}
             <div>
               {offline || problem ? <CloudOff /> : <CloudCheck />}
               <div>
@@ -384,8 +393,9 @@ export function Island({
               </details>
             )}
           </div>
-          <div className="filter20">
-            {["All", "New", "Social"].map((k) => (
+          <input className="search22" type="search" aria-label="Search notifications" placeholder="Search notifications" value={query} onChange={e=>search(e.target.value)}/>
+          <div className="filter20" style={{overflowX:"auto"}}>
+            {Array.from(new Set(["All","New","Social",...notices.map(n=>n.kind)])).map((k) => (
               <button key={k} aria-pressed={focus === k} onClick={() => setFocus(k)}>
                 {k}
                 {k === "New" && fresh.length ? " " + badge : ""}

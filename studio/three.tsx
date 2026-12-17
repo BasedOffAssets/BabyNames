@@ -323,6 +323,24 @@ function Art({
     />
   );
 }
+// Keep the grid geometry intact while releasing full-size offscreen previews.
+const tiles16=new WeakMap<Element,(visible:boolean)=>void>();
+let tileObserver:IntersectionObserver|undefined;
+function TileImage({v,k}:{v:Fit;k:string}){
+  const node=useRef<HTMLSpanElement>(null);
+  const [near,setNear]=useState(!window.IntersectionObserver);
+  useEffect(()=>{
+    const el=node.current;
+    if(!el||!window.IntersectionObserver)return;
+    tileObserver??=new IntersectionObserver(entries=>{
+      for(const entry of entries)tiles16.get(entry.target)?.(entry.isIntersecting);
+    },{rootMargin:"240px 0px"});
+    tiles16.set(el,setNear);
+    tileObserver.observe(el);
+    return ()=>{tiles16.delete(el);tileObserver?.unobserve(el)};
+  },[]);
+  return <span ref={node} className="shot">{near&&<Art v={v} k={k} priority/>}</span>;
+}
 function Modal({
   name,
   close,
@@ -843,13 +861,8 @@ export default function Locker() {
           aria-label={"Try " + name + " " + n}
           onClick={() => { equip(x, n); }}
         >
-          <span className="shot">
-            {n < 0 ? (
-              <X />
-            ) : (
-              <Art v={change(v, x, n)} k={group(x,n)==="dress"?"":x} />
-            )}
-          </span>
+          {n<0?<span className="shot"><X/></span>:
+            <TileImage v={change(v,x,n)} k={group(x,n)==="dress"?"":x}/>}
           <span className="description">
             <strong>{name}</strong>
             <small>
@@ -953,6 +966,7 @@ export default function Locker() {
         <div
           className={"model" + (enlarged ? " closeup" : "")}
           onPointerDown={(e) => {
+            if(!e.isPrimary||(window.visualViewport?.scale??1)>1.01){drag.current=null;return}
             drag.current = e.clientX;
             e.currentTarget.setPointerCapture(e.pointerId);
           }}
@@ -2067,13 +2081,13 @@ export default function Locker() {
       </header>
       <main className="shell" key={pg} onTouchStart={e=>{
         e.currentTarget.ontouchend=null;
-        if(e.touches.length!==1||e.target.closest("button,input,select,textarea,a,dialog,.rail,.feed24,.reel12,.stage,.friends24,.row"))return;
+        if((window.visualViewport?.scale??1)>1.01||e.touches.length!==1||e.target.closest("button,input,select,textarea,a,dialog,.rail,.feed24,.reel12,.stage,.friends24,.row"))return;
         const {clientX:x,clientY:y}=e.touches[0],node=e.currentTarget;
         for(let el=e.target;el&&el!==node;el=el.parentElement)if(el.scrollWidth>el.clientWidth+5&&["auto","scroll"].includes(getComputedStyle(el).overflowX))return;
         node.ontouchend=ev=>{
           node.ontouchend=null;
           const t=ev.changedTouches[0],dx=t.clientX-x,dy=t.clientY-y;
-          if(!dialog&&innerWidth<=820&&Math.abs(dx)>100&&Math.abs(dx)>3*Math.abs(dy)){
+          if(!dialog&&!ev.touches.length&&(window.visualViewport?.scale??1)<=1.01&&innerWidth<=820&&Math.abs(dx)>100&&Math.abs(dx)>3*Math.abs(dy)){
             const order=[5,0,1,2,3,4],page=order[order.indexOf(pg)+(dx<0?1:-1)];
             if(page!==undefined)go(pages[page]);
           }

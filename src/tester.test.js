@@ -230,3 +230,52 @@ test("custom groups test only selected categories and resume regardless of tap o
   assert.equal(rows.all.pos,0);
   assert.equal(rows.hat.pos,0);
 });
+
+test("session history retains completed and partial ranges across replacements and restart",async t=>{
+ const dir=tmp(t),scans=require("./scan-job");
+ const mock={keys:()=>["hat","top"],recent:()=>true,check:async()=>({status:"miss"})};
+ let runner=scans.create(mock,dir);
+ t.after(()=>runner.close());
+ const start=(first,length)=>runner.command(new URLSearchParams({scope:"all",style:"1-5",action:"start",first,length}),allow);
+ const finish=async()=>{
+   for(let i=0;i<100&&runner.status().running;i++)await new Promise(r=>setTimeout(r,10));
+   assert.equal(runner.status().running,false);
+ };
+ assert.ok(start(1,1000).running);
+ await finish();
+ const [first]=runner.status().history;
+ assert.equal(first.first,1);assert.equal(first.last,1000);
+ assert.equal(first.status,"complete");assert.equal(first.partial,0);
+ assert.equal(first.cached+first.skipped,2000);
+ assert.ok(first.updatedAt>=first.startedAt);
+ start(1001,1000);
+ for(let i=0;i<100&&!runner.status().job.pos;i++)await new Promise(r=>setTimeout(r,5));
+ runner.pause();
+ const pos=runner.status().job.pos;
+ start(5000,5);await finish();
+ runner.close();
+ runner=scans.create(mock,dir);
+ const history=runner.status().history;
+ assert.equal(history.length,3);
+ assert.equal(history[0].last,5004);
+ assert.equal(history[1].status,"replaced");
+ assert.equal(history[1].last,1001+Math.floor((pos-1)/2));
+ assert.equal(history[1].partial,pos%2);
+ assert.equal(history[2].last,1000);
+ assert.deepEqual(runner.status("2-5").history,[]);
+});
+
+test("history is bounded and a resume does not duplicate a range",t=>{
+ const dir=tmp(t),runner=require("./scan-job").create({keys:()=>["hat"]},dir);
+ t.after(()=>runner.close());
+ const command=(action,first)=>runner.command(new URLSearchParams({action,style:"1-5",scope:"hat",first,length:10}),allow);
+ for(let i=1;i<=52;i++){assert.ok(command("start",i).running);runner.pause()}
+ assert.ok(command("resume",52).running);
+ runner.pause();
+ const rows=runner.status().history;
+ assert.equal(rows.length,50);
+ assert.equal(rows[0].first,52);
+ assert.equal(rows[49].first,3);
+ assert.equal(rows.filter(r=>r.first===52).length,1);
+ assert.equal(rows[0].last,null);
+});

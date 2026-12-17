@@ -1,10 +1,53 @@
 import React,{useState,useEffect,useRef} from "react";
-import {ScanLine,Play,Pause,ArrowUpRight,Check,ChevronDown,X} from "lucide-react";
+import {ScanLine,Play,Pause,ArrowUpRight,History,ChevronRight,Check,ChevronDown,X} from "lucide-react";
 import {live,csrf} from "./account";
+
+const number16=(n:number)=>n.toLocaleString("en-US");
+const status16={complete:"Complete",running:"Running",paused:"Paused",pausing:"Pausing",replaced:"Partial"};
+const when16=new Intl.DateTimeFormat(undefined,{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+function ScanHistory({rows,names}){
+ const ref=useRef<HTMLDialogElement>(null);
+ const [filter,pick]=useState("All");
+ const [limit,more]=useState(10);
+ const range=row=>row.last==null?"Start #"+number16(row.first):
+   "#"+number16(row.first)+(row.first===row.last?"":" – #"+number16(row.last));
+ const label=row=>row.scope==="all"?"Full wardrobe":row.keys.map(names).join(" + ");
+ const entries=rows.filter(r=>filter==="All"||(filter==="Complete"?r.status==="complete":r.status!=="complete"));
+ return <>
+   <button className="history16" onClick={()=>{pick("All");more(10);ref.current?.showModal();if(ref.current)ref.current.scrollTop=0}}>
+     <History size={20}/><span>Session history<small>{rows.length?label(rows[0])+" · "+range(rows[0]):"No scans yet"}</small></span>
+     <b>{rows.length}</b><ChevronRight/>
+   </button>
+   <dialog ref={ref} className="log16" aria-labelledby="logTitle16" onClick={e=>{if(e.target===ref.current)ref.current.close()}}>
+     <header>
+       <div><small>LOCKER / ID TESTER</small><h2 id="logTitle16">Session history</h2></div>
+       <button aria-label="Close history" onClick={()=>ref.current?.close()}><X/></button>
+       <div role="group" aria-label="Filter sessions">{["All","Complete","Other"].map(f=>
+         <button key={f} aria-pressed={f===filter} onClick={()=>{pick(f);more(10)}}>{f==="Other"?"Unfinished":f}</button>)}</div>
+     </header>
+     <section>
+       <p>Latest 50 sessions for this avatar style. Resuming a scan continues its entry.</p>
+       {!entries.length&&<p>{rows.length?"No matching sessions.":"Run your first scan to see its ID range and finds here."}</p>}
+       {entries.slice(0,limit).map((row,i)=>{
+         const state=row.status==="replaced"&&!row.pos?"Stopped":status16[row.status];
+         return <article key={[row.scope,row.startedAt,i].join(":")} className={row.status}>
+           <div><time>{row.updatedAt?when16.format(row.updatedAt):"Earlier checkpoint"}</time><b>{state}</b></div>
+           <strong>{range(row)}</strong><div className="name16">{label(row)}</div>
+           {row.status!=="complete"&&<progress aria-label="Range progress" value={row.pos} max={row.total}/>}
+           {!row.pos?<small>No IDs checked</small>:row.partial>0?<small>Last ID covered {row.keys.slice(0,row.partial).map(names).join(", ")} only.</small>:null}
+           <footer><span>{number16(row.tested)} tested</span><span>{number16(row.skipped+row.cached)} known or cached</span><span>{number16(row.added)} found</span></footer>
+         </article>
+       })}
+       {entries.length>limit&&<button className="wide" onClick={()=>more(limit+10)}>Show older sessions</button>}
+     </section>
+   </dialog>
+ </>;
+}
 
 export default function Tester({keys,names,found,inspect}){
  const [first,setFirst]=useState("1"),[scope,choose]=useState("all"),[length,setLength]=useState("10");
  const [continuous,auto]=useState(false),[job,save]=useState<any>(null),[active,run]=useState(false);
+ const [history,setHistory]=useState<any[]>([]);
  const [saved,store]=useState<Record<string,any>>({});
  const [stopping,stop]=useState(false);
  const pending=useRef("");
@@ -43,7 +86,7 @@ export default function Tester({keys,names,found,inspect}){
      if(turn!==seq.current)return;
      if(data.error||!res.ok)throw Error(data.error||"Sign in again.");
      const rows=data.checkpoints||{};
-     warn("");store(rows);run(data.running);stop(data.stopping);
+     warn("");setHistory(data.history||[]);store(rows);run(data.running);stop(data.stopping);
      const j=data.job;
      if(pending.current&&!data.running){
        select(pending.current,rows);pending.current="";
@@ -151,6 +194,7 @@ export default function Tester({keys,names,found,inspect}){
    {shown?.message&&<p role="status">{shown.message} {cool?"Retry at "+new Date(job.retry).toLocaleTimeString():""}</p>}
    {job&&!match&&!active&&!job.done&&<p>A new range replaces only this selection’s progress. <button onClick={()=>select(scope)}>Restore #{job.first+Math.floor(job.pos/job.keys.length)}</button></p>}
    {error&&<p role="alert">{error} <button onClick={()=>command("status",true)}>Refresh status</button></p>}
+   <ScanHistory rows={history} names={names}/>
    {results.length>0&&<div className="runResults">{results.map(({key,id})=>
      <button key={key+":"+id} onClick={()=>inspect(key,id)}>{names(key)} #{id}<ArrowUpRight size={15}/></button>)}</div>}
  </section>

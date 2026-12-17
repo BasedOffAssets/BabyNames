@@ -11,6 +11,23 @@ function create(tester,root=process.env.DATA_DIR||"/data",authority=null){
  let job=null,timer=null,running=false,guard=null,stopping=false,working=false;
  // A single worker owns the lease. Inactive ranges only contain progress.
  const checkpoints=new Map();
+ // One range is one session, even when paused and resumed across restarts.
+ // Snapshot it only when a new range replaces its checkpoint.
+ const historySize=50;
+ let archive=[];
+ function summary(row,archived=false){
+   const {scope,style,keys,first,pos,total,added,tested,skipped,cached,startedAt,updatedAt}=row;
+   const partial=pos%keys.length;
+   return {scope,style,keys,first,startedAt,updatedAt,added,tested,skipped,cached:cached||0,
+     last:pos?first+Math.floor((pos-1)/keys.length):null,
+     partial,pos,total,continuous:row.continuous,
+     status:row.done?"complete":archived?"replaced":row===job&&running?(stopping?"pausing":"running"):"paused"};
+ }
+ function history(style){
+   return [...checkpoints.values()].filter(r=>r.style===style).map(r=>summary(r))
+     .concat(archive.filter(r=>r.style===style))
+     .sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)).slice(0,historySize);
+ }
  const slot=(style,scope)=>style+":"+scope;
  function remember(row){
    if(row)checkpoints.set(slot(row.style,row.scope),row);
@@ -38,19 +55,21 @@ function create(tester,root=process.env.DATA_DIR||"/data",authority=null){
    const saved=JSON.parse(fs.readFileSync(file,"utf8"));
    const state=saved.box?require("./security").unseal(saved,"background-job"):
      saved.keys?{job:saved}:saved;
+   archive=state.archive||[];
    for(const row of state.parked||[])remember(restore(row));
    job=restore(state.job);
    remember(job);
    lease=job?state.lease:null;
  }catch(e){if(e.code!=="ENOENT")console.warn("Scan checkpoint unavailable")}
- const status=(style=job?.style)=>({running,stopping,job,
+ const status=(style=job?.style)=>({running,stopping,job,history:history(style),
    checkpoints:Object.fromEntries([...checkpoints.values()].filter(row=>row.style===style).map(row=>[row.scope,row]))});
  function schedule(delay){
    clearTimeout(timer);timer=setTimeout(tick,delay);timer.unref?.();
  }
  function save(){
    if(closed)return;
-   const state={job,lease,parked:[...checkpoints.values()].filter(row=>row!==job)};
+   job.updatedAt=Date.now();
+   const state={job,lease,archive,parked:[...checkpoints.values()].filter(row=>row!==job)};
    atomic(file,authority?require("./security").seal(state,"background-job"):state);
  }
  function validLease(){
@@ -149,7 +168,7 @@ function create(tester,root=process.env.DATA_DIR||"/data",authority=null){
      const max=scope==="bag"?2147483647:16777215;
      if(!/^\d{1,10}$/.test(form.get("first"))||first>max||
        (!continuous&&(!Number.isInteger(length)||length<1||length>1000||first+length-1>max)))return {error:"Check the category and range."};
-     next={first,length:continuous?null:length,style,scope,continuous,keys,pos:0,total:keys.length*(continuous?max-first+1:length),
+     next={startedAt:Date.now(),first,length:continuous?null:length,style,scope,continuous,keys,pos:0,total:keys.length*(continuous?max-first+1:length),
        added:0,skipped:0,tested:0,recent:[],done:false,retry:0,message:""};
    }else{
      next=checkpoints.get(slot(style,scope));
@@ -161,9 +180,15 @@ function create(tester,root=process.env.DATA_DIR||"/data",authority=null){
      lease={binding,until:Date.now()+12*3600000};
    }
    const last=job,previous=checkpoints.get(slot(style,scope));
+   const priorArchive=archive;
+   if(previous&&previous!==next){
+     // Keep the bounded log inside the same encrypted atomic write as the job.
+     archive=[summary(previous,true),...archive.filter(r=>r.style===style)].slice(0,historySize)
+       .concat(archive.filter(r=>r.style!==style));
+   }
    job=next;remember(job);
    try{job.message="";save()}catch{
-     job=last;lease=null;
+     archive=priorArchive;job=last;lease=null;
      checkpoints.delete(slot(style,scope));remember(previous);
      return {error:"Could not save progress. Check storage before retrying."};
    }

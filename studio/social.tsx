@@ -135,7 +135,7 @@ export function Alerts(props: any) {
               osc.onended = () => ctx.close();
             } catch {}
         }
-        if (data.type !== "typing") window.dispatchEvent(new Event("connect-alerts"));
+        if (data.type !== "typing" && data.type !== "presence") window.dispatchEvent(new Event("connect-alerts"));
         window.dispatchEvent(new Event("connect-sync"));
       };
       ws.onclose = () => {
@@ -175,9 +175,10 @@ export const clothes = (v: any) =>
         ) && Number.isInteger(n),
     ),
   );
-export function LookSheet({ api,preferences,error,mode, box, looks, current, thread, act, close, preview, saveLook }: any) {
+export function LookSheet({ offline,api,preferences,error,mode, box, looks, current, thread, act, close, preview, saveLook }: any) {
   const dialog = useRef<HTMLDialogElement>(null);
   const profile = box.profile || {};
+  const friendCount=box.people.filter(x=>x.state==="friend").length;
   const [scene,setScene]=useState(profile.scene||"Vice"),[frame,setFrame]=useState(profile.frame||"Wings");
   const [panel,changePanel]=useState("Style");
   const [bio, write] = useState(profile.bio || "");
@@ -229,7 +230,8 @@ export function LookSheet({ api,preferences,error,mode, box, looks, current, thr
             </button>
           </div>
           <Portrait {...{scene,frame}} name={"@"+box.name}
-           detail={box.people.filter(x=>x.state==="friend").length+" friends · "+fits.length+" featured"}
+           presence={offline?"offline":box.settings.presence||"invisible"} status={box.settings.status}
+           detail={friendCount+(friendCount===1?" friend · ":" friends · ")+fits.length+" featured"}
            label={visible?"Friends only":"Private"} badge={profile.badge}>
              <Face11 name={box.name} url={src(live.current)}/>
           </Portrait>

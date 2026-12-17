@@ -89,10 +89,14 @@ export function Frame({frame,children,compact=false}){
  {[[29,-38],[-36,-31],[18,44],[-46,12]].map(([x,y],i)=><g key={i} transform={"translate("+x+" "+y+")"}><path className="tw27" style={{animationDelay:-i*.71+"s"}} fill="white" d={star}/></g>)}
  </svg>}</span>
 }
-export function Portrait({scene,frame,name,detail,label,badge,children}:any){
+export const presenceLabels={online:"Online",away:"Away",dnd:"Do not disturb",invisible:"Invisible",offline:"Offline"};
+export function Portrait({scene,frame,name,detail,label,badge,children,presence,status}:any){
  const art=decode(scene)||decode(frame);
  return <div className="portrait27" style={art?{background:"linear-gradient(115deg,"+art.dark+",#15151ef5),"+art.mid,boxShadow:"inset 0 0 0 1px "+art.light+"55","--accent30":art.light}:undefined}><Scene scene={scene}/><div className="meta27"><Frame frame={frame}>{children}</Frame>
- <div><strong>{name}</strong><small>{detail}</small>{badge&&<b>✦ {badge}</b>}</div></div>
+ <div><strong>{name}</strong>
+ {presence&&<span className="presence31" role="status"><i aria-hidden="true" className={presence}/>{presenceLabels[presence]}</span>}
+ {status&&presence!=="invisible"&&presence!=="offline"&&<small className="status31">{status}</small>}
+ <small>{detail}</small>{badge&&<b>✦ {badge}</b>}</div></div>
  {label&&<span className="access27">{label}</span>}</div>
 }
 export function Picker({scene,frame,setScene,setFrame,owner}){

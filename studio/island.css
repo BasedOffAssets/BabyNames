@@ -685,3 +685,15 @@ dialog.pass11.studio27>section{padding:18px 20px 10px;gap:16px}
 .portrait27[style] .meta27 strong{color:var(--accent30)}
 .portrait27[style] .meta27>.frame27{box-shadow:0 0 20px var(--accent30)}
 @media(max-width:355px){.studio27 .atelier30 button{font-size:11px;padding-inline:6px}.atelier30 .hero30 strong{font-size:15px}}
+
+.portrait27 .meta27 .presence31{
+ display:inline-flex;align-items:center;justify-self:start;gap:7px;
+ font:700 13px/1.4 "Manrope Variable",sans-serif;color:#f1f2f7;margin-block:2px
+}
+.presence31 i{display:block;flex:none;width:11px;height:11px;border-radius:50%;position:relative;background:#63e6a5}
+.presence31 i.away,.cxPerson i.away{background:#ffbc45}
+.presence31 i.away:after{content:"";position:absolute;top:1px;left:5px;width:3px;height:5px;border-left:1.5px solid #442c08;border-bottom:1.5px solid #442c08}
+.presence31 i.dnd,.cxPerson i.dnd{background:#ff6b79}
+.presence31 i.dnd:after{content:"";position:absolute;inset:4.5px 2px;background:#461720;border-radius:2px}
+.presence31 i:is(.offline,.invisible){background:transparent;border:2.5px solid #a9aab7}
+.portrait27 .meta27 small.status31{font-size:13px;color:white;overflow-wrap:anywhere;margin-bottom:3px}

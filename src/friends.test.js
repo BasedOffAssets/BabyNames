@@ -500,3 +500,34 @@ test("Each collection renders bounded SVG with unique IDs and contrasting colour
   assert.equal(new Set(ids).size,ids.length);
  }
 });
+
+test("Live profile presence respects friendship, socket state, invisibility and timed expiry",t=>{
+ const {run,invite,db,advance}=setup(t),thread=invite(),events=[];
+ db.onChange((id,type)=>events.push([id,type]));
+ const friend=()=>run("lou","list").people[0];
+ const hidden=()=>assert.deepEqual([friend().presence,friend().status],["",""]);
+ run("jess","settings",{presence:"away",status:"Studying"});
+ db.online("jess",true);
+ hidden();
+ run("jess","accept",{thread});
+ assert.deepEqual([friend().presence,friend().status],["away","Studying"]);
+ events.length=0;
+ db.online("jess",false);
+ hidden();
+ assert.deepEqual(events,[["lou","presence"]]);
+ db.online("jess",true);
+ db.online("jess",true);
+ assert.equal(events.length,2);
+ run("jess","settings",{presence:"dnd",status:"Busy",hours:"1"});
+ assert.equal(friend().presence,"dnd");
+ events.length=0;
+ advance(3600001);
+ db.checkTimers();db.checkTimers();
+ hidden();
+ assert.deepEqual(events,[["jess","presence"],["lou","presence"]]);
+ run("jess","settings",{presence:"invisible",status:"Hidden"});
+ events.length=0;
+ db.online("jess",false);db.online("jess",true);
+ hidden();
+ assert.deepEqual(events,[]);
+});

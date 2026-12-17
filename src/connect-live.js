@@ -67,6 +67,7 @@ function attach(server, db, session, enabled) {
   const timer = setInterval(() => {
     try {
       db.due();
+      db.checkTimers();
       for (const ws of wss.clients) {
         if (!ws.valid() || !ws.alive) ws.terminate();
         else {

@@ -75,6 +75,35 @@ function create(accounts, paused, root = process.env.DATA_DIR || "/data", now = 
         })),
     };
   }
+  function notifyPresence(id) {
+    for (const pair of data.pairs) {
+      if (!pair.accepted || !pair.users.includes(id)) continue;
+      const other = pair.users.find(x => x !== id);
+      if (other && !data.blocks.some(b => b.includes(id) && b.includes(other)) && enabled(other))
+        emit(other, "presence");
+    }
+  }
+  function setOnline(id, connected) {
+    if (online.has(id) === connected) return;
+    if (connected) online.set(id, 1);
+    else online.delete(id);
+    if (!data) return;
+    const {presence} = activeStatus(data,id);
+    if (presence && presence !== "invisible") notifyPresence(id);
+  }
+  // The socket heartbeat checks timers even when the user has no open tab.
+  let checkedAt = now();
+  function checkTimers() {
+    const time = now(), previous = checkedAt;
+    checkedAt = time;
+    if (!data) return;
+    for (const [id,s] of Object.entries(data.settings||{})) {
+      if (s.until > previous && s.until <= time && s.presence !== "invisible") {
+        emit(id, "presence");
+        notifyPresence(id);
+      }
+    }
+  }
   function due() {
     if (!data) return;
     const time = now();
@@ -388,7 +417,8 @@ function create(accounts, paused, root = process.env.DATA_DIR || "/data", now = 
         preview: get("preview") === "yes",
       };
       commit({ ...d, settings: { ...d.settings, [id]: values } });
-      for (const x of contacts(id)) emit(x, "sync");
+      emit(id,"presence");
+      notifyPresence(id);
       return ok();
     }
     if (op === "create" || op === "join") {
@@ -457,7 +487,7 @@ function create(accounts, paused, root = process.env.DATA_DIR || "/data", now = 
               state: p.group ? "group" : p.accepted ? "friend" : p.users[0] === id ? "sent" : "incoming",
               muted: !!p.muted?.includes(id),
               presence: visible && online.has(x) ? v.presence : "",
-              status: visible ? v.status : "",
+              status: visible && online.has(x) ? v.status : "",
               preview: end ? (end.by === id ? "You · " : "") + end.text.slice(0, 80) : "",
               at: end?.at || p.at,
               unread: msg.filter((m) => m.by !== id && m.at > (p.seen[id] || 0)).length,
@@ -861,7 +891,8 @@ function create(accounts, paused, root = process.env.DATA_DIR || "/data", now = 
     media,
     due,
     onChange: (fn) => (emit = fn),
-    online: (id, on) => (on ? online.set(id, 1) : online.delete(id)),
+    online: setOnline,
+    checkTimers,
     review,
     run,
     notifications,

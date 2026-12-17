@@ -1,6 +1,6 @@
 import {updateAppearance,useAppearance} from "./account";
 import {Face11} from "./experience";
-import {Portrait,Preferences,Frame} from "./portrait";
+import {Portrait,Preferences,Frame,presenceLabels} from "./portrait";
 import {Feed} from "./community";
 import { LookSheet,clothes } from "./social";
 import { useEffect, useRef, useState } from "react";
@@ -596,7 +596,8 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
   const details = active && (
     <>
       <Portrait scene={box.friend?(box.friend.scene||"Vice"):"Metro"} frame={box.friend?(box.friend.frame||"Wings"):"Bare"} name={heading(active)}
-        detail={group?box.members?.length+" members":active.status||"Friends since "+new Date(box.since).toLocaleDateString()}>
+        presence={group?undefined:offline?"offline":active.presence||"offline"} status={active.status}
+        detail={group?box.members?.length+" members":"Friends since "+new Date(box.since).toLocaleDateString()}>
         {badge(active)}
       </Portrait>
       {!group && (
@@ -806,7 +807,7 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
                         ? clock(p.at)
                         : new Date(p.at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
                     </small>
-                    {p.unread > 0 ? <em>{p.unread}</em> : p.presence ? <i title={p.presence} /> : null}
+                    {p.unread > 0 ? <em>{p.unread}</em> : p.presence ? <i className={p.presence} title={presenceLabels[p.presence]} /> : null}
                   </span>
                 </button>
               ) : (
@@ -868,7 +869,7 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
                         ? box.typing.join(", ") + " typing…"
                         : group
                           ? box.members?.length + " members"
-                          : active.presence || active.status || "Locker friend"}
+                          : presenceLabels[offline?"offline":active.presence||"offline"]}
                     </small>
                   </span>
                 </button>
@@ -1182,7 +1183,7 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
       )}
       {look && box && (
         <LookSheet
-          {...{ box, looks, current, thread, act, preview, saveLook, api }}
+          {...{ box, looks, current, thread, act, preview, saveLook, api, offline }}
           preferences={()=>modal({title:"Preferences"})} error={notice}
           mode={look}
           close={() => present(null)}

@@ -900,11 +900,24 @@ export default function Locker() {
     const enlarged = (face && k !== "body") !== zoom;
     return (
       <section className={"stage scene" + room + (face ? " faceSet" : " wardrobeSet")} aria-label="Your avatar">
-        {face ? <div className="portraitWall" aria-hidden="true" /> : <>
-          <div className="location" aria-hidden="true"/>
-          <div className="glow" aria-hidden="true" />
-          <div className="floor" aria-hidden="true" />
-        </>}
+        <div className="set15" aria-hidden="true">
+          {face ? <>
+            <div className="print15"/>
+            <div className="lens15"/>
+            <div className="marks15"/>
+            <svg className="flash15" viewBox="0 0 78 86" fill="currentColor">
+              <path d="M32 3Q35 40 63 48Q32 49 24 83Q23 52 0 43Q27 39 32 3"/>
+              <path d="M63 0Q63 15 78 19Q63 20 59 34Q58 20 46 16Q59 15 63 0"/>
+            </svg>
+            <b className="type15">LKR / STUDIO</b>
+          </> : <>
+            <div className="bay15"><i/><i/></div>
+            <div className="strip15"/>
+            <div className="track15"/>
+            <div className="deck15"/>
+            <b className="type15">LKR / 01</b>
+          </>}
+        </div>
         <div className="line stageTitle">
           <b>
             <i />

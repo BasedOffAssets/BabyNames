@@ -1,3 +1,4 @@
+import {exportStarted} from "./island-events";
 import { useEffect, useRef, useState } from "react";
 import {
   Bookmark,
@@ -44,7 +45,7 @@ function sendFile(data, name) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
   a.download = name + ".json";
-  a.click();
+  a.click();exportStarted(a.download);
   setTimeout(() => URL.revokeObjectURL(a.href), 15000);
 }
 async function post(route, fields) {
@@ -205,7 +206,7 @@ export function Library({ s, bin, update, apply, compare, Art, pin, pins, dna, i
         a = document.createElement("a");
       a.href = url;
       a.download = "Look-" + dna(l.v) + ".png";
-      a.click();
+      a.click();exportStarted(a.download);
     } catch (e) {
       fail(e.message || "Card preview unavailable.");
     } finally {

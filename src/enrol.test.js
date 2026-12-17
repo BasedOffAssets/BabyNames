@@ -94,7 +94,10 @@ test("private setup, direct login, optional personal MFA and isolation from Main
   await a("/security/device",{deviceRef,label:"My phone"},303);
   assert.match(await a("/security"),/My phone/);
   await main("/security/announce",{password:"primary",message:"Welcome back"},303);
-  assert.match(await a("/studio/inbox",{}),/Welcome back/);
+  const memberInbox=await a("/studio/inbox",{});
+  assert.match(memberInbox,/Welcome back/);
+  assert.equal(Object.hasOwn(JSON.parse(memberInbox),"activity"),false);
+  assert.ok(Object.hasOwn(JSON.parse(await main("/studio/inbox",{})),"activity"));
   await main("/security/lockdown",{state:"on",password:"primary"},303);
   await a("/security",null,401);
   await a("/join",null,503);

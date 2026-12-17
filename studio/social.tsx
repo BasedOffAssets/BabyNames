@@ -1,13 +1,14 @@
+import { Island } from "./island";
 import { Face11 } from "./experience";
 import { Plus, LockKeyhole, UsersRound, Star } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
-import { Bell, ArrowUpRight, Shirt, X, Check } from "lucide-react";
-import { live, csrf, storageStyle } from "./account";
+import { Shirt, X, Check } from "lucide-react";
+import { live, csrf } from "./account";
 import { src, resolveLook, canon, clean } from "./model";
-export function Alerts({ go, select }: any) {
+export function Alerts(props: any) {
   const [items, set] = useState<any[] | null>(null),
     [error, fail] = useState(false);
-  const ref = useRef<HTMLDialogElement>(null);
+  const [activity, task] = useState(null);
   const key = "locker.alerts." + (live.profile || "main");
   const [last, read] = useState(() => {
     try {
@@ -18,45 +19,78 @@ export function Alerts({ go, select }: any) {
   });
   useEffect(() => {
     let alive = true,
-      timer: number;
+      timer: number,
+      pending = false,
+      again = false;
+    function schedule(delay: number) {
+      clearTimeout(timer);
+      if (alive && !document.hidden) timer = window.setTimeout(refresh, delay);
+    }
     async function refresh() {
-      if (!document.hidden)
-        try {
-          const response = await fetch("/studio/inbox", {
-            method: "POST",
-            body: new URLSearchParams({ _csrf: csrf }),
-          });
-          if (response.status === 401 || response.status === 403) {
-            if (alive) set([]);
-            window.dispatchEvent(new Event("locker-expired"));
-            return;
-          }
-          if (!response.ok) throw Error();
-          const data = await response.json();
-          if (alive) {
-            set(data.items);
-            fail(false);
-          }
-        } catch {
-          if (alive) fail(true);
+      if (!alive || document.hidden) return;
+      if (pending) {
+        again = true;
+        return;
+      }
+      pending = true;
+      let delay = 30000;
+      const controller = new AbortController();
+      const timeout = window.setTimeout(() => controller.abort(), 12000);
+      try {
+        const response = await fetch("/studio/inbox", {
+          method: "POST",
+          signal: controller.signal,
+          redirect: "error",
+          body: new URLSearchParams({ _csrf: csrf }),
+        });
+        if (!alive) return;
+        if (response.status === 401 || response.status === 403) {
+          alive = false;
+          set([]);
+          task(null);
+          fail(true);
+          window.dispatchEvent(new Event("locker-expired"));
+          return;
         }
-      if (alive) {
-        clearTimeout(timer);
-        timer = window.setTimeout(refresh, 30000);
+        if (!response.ok) throw Error();
+        const data = await response.json();
+        if (alive) {
+          set(data.items);
+          task(data.activity || null);
+          fail(false);
+        }
+        if (data.activity?.running && location.hash !== "#vault") delay = 5000;
+      } catch {
+        if (alive) fail(true);
+        delay = 10000;
+      } finally {
+        clearTimeout(timeout);
+        pending = false;
+        schedule(again ? 350 : delay);
+        again = false;
       }
     }
-    const wake = () => {
-      clearTimeout(timer);
-      timer = window.setTimeout(refresh, 350);
-    };
+    const wake = () => schedule(300);
+    const taskUpdate = (e: Event) => task((e as CustomEvent).detail);
+    window.addEventListener("island-job", taskUpdate);
+    window.addEventListener("online", wake);
+    window.addEventListener("hashchange", wake);
+    document.addEventListener("visibilitychange", wake);
     window.addEventListener("connect-alerts", wake);
     refresh();
     return () => {
-      window.removeEventListener("connect-alerts", wake);
       alive = false;
       clearTimeout(timer);
+      window.removeEventListener("island-job", taskUpdate);
+      window.removeEventListener("online", wake);
+      window.removeEventListener("hashchange", wake);
+      document.removeEventListener("visibilitychange", wake);
+      window.removeEventListener("connect-alerts", wake);
     };
   }, []);
+  useEffect(() => {
+    window.dispatchEvent(new Event("connect-alerts"));
+  }, [props.page]);
   useEffect(() => {
     if (live.controls?.linked || live.controls?.chat) return;
     let ws: WebSocket,
@@ -70,10 +104,12 @@ export function Alerts({ go, select }: any) {
       }).catch(() => {});
     const connect = () => {
       if (!alive || (ws && ws.readyState < 2)) return;
+      clearTimeout(timer);
       ws = new WebSocket("wss://" + location.host + "/studio/live");
       ws.onopen = () => {
         delay = 1000;
         ack();
+        window.dispatchEvent(new Event("connect-alerts"));
         window.dispatchEvent(new Event("connect-sync"));
       };
       ws.onmessage = (e) => {
@@ -112,77 +148,14 @@ export function Alerts({ go, select }: any) {
       window.removeEventListener("online", connect);
     };
   }, []);
-  const count = items?.filter((x) => x.at > last).length || 0;
-  return (
-    <>
-      <button
-        className="bell10"
-        aria-label={"Notifications, " + count + " new"}
-        onClick={() => ref.current?.showModal()}
-      >
-        <Bell size={20} />
-        {count > 0 && <b>{count > 9 ? "9+" : count}</b>}
-      </button>
-      <dialog
-        className="social10"
-        ref={ref}
-        onClick={(e) => {
-          if (e.target === ref.current) ref.current?.close();
-        }}
-      >
-        <section className="sheet">
-          <div className="line">
-            <h2>Notifications</h2>
-            <button aria-label="Close notifications" onClick={() => ref.current?.close()}>
-              <X />
-            </button>
-          </div>
-          {count > 0 && (
-            <button
-              onClick={() => {
-                const at = items?.[0]?.at || Date.now();
-                read(at);
-                try {
-                  localStorage.setItem(key, String(at));
-                } catch {}
-              }}
-            >
-              Mark all seen
-            </button>
-          )}
-          {error ? (
-            <p>Couldn't refresh. Retrying shortly.</p>
-          ) : !items ? (
-            <div className="skeleton10" />
-          ) : !items.length ? (
-            <p>You’re all caught up.</p>
-          ) : null}
-          {items?.map((x, i) => (
-            <button
-              key={i}
-              disabled={x.kind === "Studio"}
-              className="event10"
-              data-new={x.at > last}
-              onClick={() => {
-                ref.current?.close();
-                if (x.kind === "Security") location.assign("/security");
-                else if (x.kind !== "Studio") {
-                  select({ id: x.thread || "", at: Date.now() });
-                  go("Friends");
-                }
-              }}
-            >
-              <small>
-                {x.kind} · {new Date(x.at).toLocaleString()}
-              </small>
-              <span>{x.text}</span>
-              {x.kind !== "Studio" && <ArrowUpRight size={18} />}
-            </button>
-          ))}
-        </section>
-      </dialog>
-    </>
-  );
+  function mark() {
+    const at = Math.max(last, items?.[0]?.at || 0);
+    read(at);
+    try {
+      localStorage.setItem(key, String(at));
+    } catch {}
+  }
+  return <Island {...props} {...{ items, error, activity, last, mark }} />;
 }
 const clothes = (v: any) =>
   Object.fromEntries(

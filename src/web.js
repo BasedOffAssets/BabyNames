@@ -1113,7 +1113,7 @@ function startWeb({ password, port, state, persist, store }) {
       if(state.notice)items.push({kind:"Studio",text:state.notice,at:state.at});
       for(const event of archive.events().filter(e=>/^(New device|Password|Two-factor|Recovery|Account username|Passkey|Session revoked|Restored)/.test(e.action)).slice(0,8))
         items.push({kind:"Security",text:event.action,at:event.time});
-      return reply(200,{items:items.sort((a,b)=>b.at-a.at)});
+      return reply(200,{items:items.sort((a,b)=>b.at-a.at),activity:isAdmin(session(req))?scans.activity():undefined});
     }
     if(path==="/studio/friends"){
       const auth=session(req);

@@ -1,3 +1,4 @@
+import {exportStarted} from "./island-events";
 import { storageStyle } from "./account";
 import { useState, useEffect, useRef } from "react";
 import { live, request } from "./account";
@@ -72,7 +73,7 @@ export function saveFile(blob, name) {
   const a = document.createElement("a");
   a.download = name;
   a.href = URL.createObjectURL(blob);
-  a.click();
+  a.click();exportStarted(a.download);
   setTimeout(() => URL.revokeObjectURL(a.href), 15000);
 }
 async function png(canvas, name) {

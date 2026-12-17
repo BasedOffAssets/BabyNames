@@ -85,9 +85,15 @@ export default function Tester({keys,names,found,inspect}){
      const data=await res.json();
      if(turn!==seq.current)return;
      if(data.error||!res.ok)throw Error(data.error||"Sign in again.");
+     if(action!=="status"||initial||data.running!==active)
+       window.dispatchEvent(new Event("connect-alerts"));
      const rows=data.checkpoints||{};
      warn("");setHistory(data.history||[]);store(rows);run(data.running);stop(data.stopping);
      const j=data.job;
+     if(j)window.dispatchEvent(new CustomEvent("island-job",{detail:{
+       running:data.running,stopping:data.stopping,pos:j.pos,total:j.total,continuous:j.continuous,
+       done:j.done,cooling:j.retry>Date.now(),added:j.added,updatedAt:j.updatedAt
+     }}));
      if(pending.current&&!data.running){
        select(pending.current,rows);pending.current="";
      }else if(data.running||initial){

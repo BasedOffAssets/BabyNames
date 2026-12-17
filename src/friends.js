@@ -182,7 +182,7 @@ function create(accounts, paused, root = process.env.DATA_DIR || "/data", now = 
       if (!member(row) || paused(peer) || d.blocks.some((b) => b.includes(peer) && b.includes(id))) continue;
       if (!pair.accepted) {
         if (pair.users[1] === id)
-          items.push({ kind: "Friends", text: "@" + row.name + " sent a friend request", at: pair.at });
+          items.push({ kind: "Friends", request: pair.id, text: "@" + row.name + " sent a friend request", at: pair.at });
       } else {
         const unread = pair.messages.filter((m) => !m.due && m.by === peer && m.at > (pair.seen[id] || 0));
         if (unread.length)
@@ -190,7 +190,7 @@ function create(accounts, paused, root = process.env.DATA_DIR || "/data", now = 
             kind: "Messages",
             text: "@" + row.name + " · " + unread.length + " unread",
             at: unread.at(-1).at,
-            thread: pair.id,
+            thread: pair.id, direct:true,
           });
       }
     }
@@ -571,6 +571,11 @@ function create(accounts, paused, root = process.env.DATA_DIR || "/data", now = 
       return reply(200, { ok: true });
     }
     if (!pair || (!group && (!member(accounts.get(other)) || blocked(other)))) return deny();
+    if(op==="decline"){
+      if(group||pair.accepted||pair.users[1]!==id)return deny();
+      commit({...d,pairs:d.pairs.filter(p=>p!==pair)});
+      return ok();
+    }
     if (!group && (op === "remove" || op === "block")) {
       commit({
         ...d,
@@ -594,6 +599,13 @@ function create(accounts, paused, root = process.env.DATA_DIR || "/data", now = 
       return ok();
     }
     if (!allowed(pair, id)) return deny();
+    if (op === "reply-context" && !group) {
+      if (quiet(d,id,pair)) return deny();
+      const unread=pair.messages.filter(m=>!m.due&&m.by===other&&m.at>(pair.seen[id]||0));
+      const latest=unread.at(-1);
+      if(!latest)return deny(409,"There are no unread messages left.");
+      return ok({id:latest.id,text:latest.text,author:name(other),single:unread.length===1});
+    }
     if (op === "typing") {
       if (activeStatus(d, id).presence === "invisible") return ok();
       if (!limit(id, "typing", 25, 60000)) return slow();
@@ -723,7 +735,13 @@ function create(accounts, paused, root = process.env.DATA_DIR || "/data", now = 
       const all = rooms(d).reduce((n, p) => n + p.messages.length, 0);
       if (all >= 12000 && messages.length < 1500) return slow();
       typing.delete(handle + id);
-      replace({ ...pair, messages: [...messages, m].slice(-1500) });
+      // A quick reply displays just one message. Preserve other unread messages.
+      let seen=pair.seen;
+      if(!group&&target&&get("quick")==="yes"){
+        const unread=messages.filter(x=>!x.due&&x.by===other&&x.at>(seen[id]||0));
+        if(unread.length===1&&unread[0].id===target)seen={...seen,[id]:unread[0].at};
+      }
+      replace({ ...pair, seen, messages: [...messages, m].slice(-1500) });
       return ok();
     }
     if (!msg || (msg.due && op !== "delete")) return deny();

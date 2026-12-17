@@ -1,3 +1,4 @@
+import {exportStarted} from "./island-events";
 import {Settings,Library,Explorer} from "./upgrade";
 import {Alerts} from "./social";
 import {jewels} from "../src/jewellery";
@@ -265,7 +266,7 @@ function download(blob: Blob, name: string) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = name;
-  a.click();
+  a.click();exportStarted(a.download);
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 function colours(n: number) {
@@ -2017,7 +2018,7 @@ export default function Locker() {
             })}
           </nav>
           <div className="row">
-            <Alerts go={go} select={setTarget}/>
+            <Alerts go={go} select={setTarget} sync={sync} page={pg} busy={busy} message={message} draft={diff.length} review={()=>show("Review changes")}/>
             <Icon
               name="Studio settings"
               onClick={() => go("Settings")}

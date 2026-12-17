@@ -30,6 +30,9 @@ test("Authorised jobs resume once after restart and stay paused after cancellati
  const authority=()=>"active";const create=()=>jobs.create(mock,dir,authority);
  const first=create();
  assert.ok(first.command(new URLSearchParams({action:"start",first:1,length:2,style:"2-5",scope:"hat"}),()=>true).running);
+ const summary=first.activity();
+ assert.equal(summary.total,2);assert.equal(summary.running,true);
+ assert.deepEqual(Object.keys(summary).sort(),["added","continuous","cooling","done","pos","running","stopping","total","updatedAt"].sort());
  first.close();
  const changed=jobs.create(mock,dir,()=>"different");
  assert.equal(changed.status().running,false);changed.close();

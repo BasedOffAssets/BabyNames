@@ -280,3 +280,40 @@ test("Collection snapshots are opt-in, clothing only and revocable",t=>{
  run("jess","showcase",{title:""});
  assert.equal(run("lou","list",{thread}).showcase,undefined);
 });
+
+test("Activity actions stay scoped to live requests and unread direct messages",t=>{
+ const {run,db,invite}=setup(t),thread=invite();
+ assert.equal(db.notifications("jess")[0].request,thread);
+ assert.equal(run("main","decline",{thread}).status,403);
+ assert.equal(run("lou","decline",{thread}).status,403);
+ assert.equal(run("jess","accept",{thread}).status,200);
+ assert.equal(run("jess","decline",{thread}).status,403);
+ run("lou","send",{thread,text:"One"});
+ const notice=db.notifications("jess")[0];
+ assert.equal(notice.direct,true);
+ assert.ok(!JSON.stringify(notice).includes("One"));
+ assert.equal(run("main","reply-context",{thread}).status,403);
+ const context=run("jess","reply-context",{thread});
+ assert.equal(context.text,"One");
+ assert.equal(db.notifications("jess").length,1);
+ const quick={thread,reply:context.id,quick:"yes",text:"Hello",key:"quick-retry-20"};
+ run("jess","send",quick);run("jess","send",quick);
+ assert.equal(db.notifications("jess").length,0);
+ assert.equal(run("lou","list",{thread}).messages.length,2);
+ run("lou","send",{thread,text:"Two"});
+ run("lou","send",{thread,text:"Three"});
+ const latest=run("jess","reply-context",{thread});
+ assert.equal(latest.text,"Three");
+ run("jess","send",{thread,reply:latest.id,quick:"yes",text:"Hi"});
+ assert.equal(db.notifications("jess").length,1);
+ run("jess","block",{thread});
+ assert.equal(run("jess","reply-context",{thread}).status,403);
+});
+
+test("Declining in Activity removes only an incoming request",t=>{
+ const {run,invite,db}=setup(t),thread=invite();
+ assert.equal(run("jess","decline",{thread}).status,200);
+ assert.deepEqual(db.notifications("jess"),[]);
+ assert.equal(run("lou","send",{thread,text:"hello"}).status,403);
+ assert.equal(run("jess","accept",{thread}).status,403);
+});

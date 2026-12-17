@@ -195,6 +195,12 @@ function create(tester,root=process.env.DATA_DIR||"/data",authority=null){
    guard=authority?validLease:allowed;running=true;schedule(0);
    return status();
  }
- return {command,status,pause,close};
+ // Only summary fields belong in the header, never checkpoints or item data.
+ function activity(){
+   if(!job)return null;
+   const {pos,total,added,done,continuous,updatedAt,retry}=job;
+   return {pos,total,added,done,continuous,updatedAt,running,stopping,cooling:retry>Date.now()};
+ }
+ return {command,status,pause,close,activity};
 }
 module.exports={create};

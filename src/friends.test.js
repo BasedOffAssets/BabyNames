@@ -416,3 +416,13 @@ test("Untimed presence and an existing expiry survive edits to chat preferences"
  advance(3300001);
  assert.equal(run("jess","list").settings.presence,"invisible");
 });
+test("Owner art is reserved independently of names and client role claims",t=>{
+ const {run,restart}=setup(t);
+ for(const fields of [{scene:"Eclipse"},{frame:"Regalia"}]){
+   assert.equal(run("jess","profile",{...fields,isAdmin:"true",name:"main"}).status,403);
+ }
+ assert.equal(run("main","profile",{scene:"Eclipse",frame:"Regalia"}).status,200);
+ restart();
+ const {scene,frame}=run("main","list").profile;
+ assert.deepEqual([scene,frame],["Eclipse","Regalia"]);
+});

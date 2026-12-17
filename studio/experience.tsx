@@ -45,7 +45,12 @@ export function AccountBar({sync}){
     {switching&&<section>
      <div className="heading11"><div><small>LOCKER / ACCOUNTS</small><h2>Switch profile</h2></div><button aria-label="Close switcher" onClick={()=>sheet.current?.close()}><X/></button></div>
      <div className="cover11 art28"><Scene scene={style.scene}/>
-       <div><small><Check size={14}/> ACTIVE</small><b>@{live.profileName}</b><span>{live.profile?(live.controls?.linked?"Linked profile":"Member"):"Administrator"}</span></div>
+       <div className="identity29">
+         <b>@{live.profileName}</b>
+         {live.isAdmin&&<span>Administrator</span>}
+         <small><Check size={14}/> ACTIVE</small>
+         {!live.isAdmin&&<span>{live.controls?.linked?"Linked profile":"Member"}</span>}
+       </div>
        <Frame frame={style.frame}><Face11 name={live.profileName||"L"} url={src(live.current)}/></Frame>
      </div>
      {live.switchable?.some(r=>r.id!==(live.profile||"main"))&&<>

@@ -49,8 +49,8 @@ const {createElement}=require("react");
 const {renderToStaticMarkup}=require("react-dom/server");
 const render=(component,props)=>renderToStaticMarkup(createElement(component,props),{identifierPrefix:"lockerArtId"});
 const art={};
-for(const frame of ["Wings","Lotus","Crown","Inferno","Frost","Bare"]){
+for(const frame of ["Wings","Lotus","Crown","Inferno","Frost","Bare","Regalia"]){
   art[frame]=render(Frame,{frame,children:"INSERT_FACE"});
 }
-for(const scene of ["Vice","Alpine","Metro","Bloom"])art[scene]=render(Scene,{scene});
+for(const scene of ["Vice","Alpine","Metro","Bloom","Eclipse"])art[scene]=render(Scene,{scene});
 fs.writeFileSync(dir+"/portrait.json",JSON.stringify(art));

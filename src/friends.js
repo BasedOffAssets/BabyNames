@@ -290,8 +290,9 @@ function create(accounts, paused, root = process.env.DATA_DIR || "/data", now = 
       }
       const count = Math.min(999, Math.max(0, Number.parseInt(get("count"), 10) || 0));
       const pick=(key,choices)=>choices.includes(get(key))?get(key):choices[0];
-      const scene=pick("scene",["Vice","Alpine","Bloom","Metro"]);
-      const frame=pick("frame",["Wings","Crown","Lotus","Inferno","Frost","Bare"]);
+      if (id !== "main" && (get("scene")==="Eclipse" || get("frame")==="Regalia")) return deny();
+      const scene=pick("scene",["Vice","Alpine","Bloom","Metro","Eclipse"]);
+      const frame=pick("frame",["Wings","Crown","Lotus","Inferno","Frost","Bare","Regalia"]);
       const profile={scene,frame,badge:d.profiles?.[id]?.badge,collection:d.profiles?.[id]?.collection,bio,fits,count,visible:get("visible")==="yes"};
       commit({ ...d, profiles: { ...d.profiles, [id]: profile } });
       emit(id, "sync");

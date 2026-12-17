@@ -972,6 +972,7 @@ function startWeb({ password, port, state, persist, store }) {
       view.profile = profiles.id() === "main" ? "" : profiles.id();
       view.notices.push(...ops.notices(profiles.id()));
       view.controls={...limits,linked:profiles.id()!=="main"&&!profiles.independent()};view.display=ops.prefs();
+      view.isAdmin=isAdmin(session(req));
       view.appearance=appearance(profiles.id());
       view.switchable=allowedAccounts().map(({id,name,token})=>({id,name,connected:!!token,appearance:appearance(id)}));
       view.profileName = accounts.get().name;

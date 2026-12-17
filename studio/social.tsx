@@ -236,7 +236,7 @@ export function LookSheet({ preferences,error,mode, box, looks, current, thread,
             {["Style","About","Outfits"].map(tab=><button key={tab} aria-pressed={panel===tab} onClick={()=>changePanel(tab)}>{tab}</button>)}
             <button onClick={preferences}><Settings2 size={15}/> Preferences</button>
           </div>
-          {panel==="Style"&&<Picker {...{scene,frame,setScene,setFrame}}/>}
+          {panel==="Style"&&<Picker owner={live.isAdmin} {...{scene,frame,setScene,setFrame}}/>}
           {panel==="About"&&<>
           <label className="bio11">
             Bio <small>{bio.length}/100</small>

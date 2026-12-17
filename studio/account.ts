@@ -2,6 +2,7 @@ import type { Fit, Look } from "./model";
 import {useSyncExternalStore} from "react";
 type Appearance = {scene:string,frame:string};
 type Account = {
+  isAdmin: boolean;
   appearance: Appearance;
   scanKeys?: string[];
   foundAt?: Record<string,number>;

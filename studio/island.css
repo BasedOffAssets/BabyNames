@@ -501,8 +501,8 @@
 .feed26>header,.edit26 header{margin:16px 0}
 .feed26 h2,.edit26 h2{font-size:clamp(21px,3vw,34px);font-weight:800;letter-spacing:-.045em;line-height:1.12}
 .feed26 button.hot,.feed26 button[aria-pressed=true]{color:#111;background:#ffeb25}
-.feed26 form input,.feed26 select,.profile26 :is(input,select),.catalog26 :is(input,select){display:block;min-width:0;width:100%;max-width:100%;height:46px;border-radius:14px;border:1px solid #ffffff25;color:white;background:#161619;padding:0 10px;font-size:16px;font-weight:500;color-scheme:dark}
-.composer26,.posts26,.profile26,.catalog26{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr));margin-block:16px}
+.feed26 form input,.feed26 select,.catalog26 :is(input,select){display:block;min-width:0;width:100%;max-width:100%;height:46px;border-radius:14px;border:1px solid #ffffff25;color:white;background:#161619;padding:0 10px;font-size:16px;font-weight:500;color-scheme:dark}
+.composer26,.posts26,.catalog26{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr));margin-block:16px}
 .composer26{grid-template-columns:1fr 2fr 1fr auto}
 .composer26,.posts26 article,.catalog26,.feed26>details,.overlap26{padding:16px;border-radius:22px;background:linear-gradient(125deg,#252528,#19191c);border:1px solid #ffffff1c}
 .posts26{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));align-items:start}
@@ -515,17 +515,9 @@
 .feed26 :is(p,.tools22){margin-block:10px}
 .feed26 .tools22{display:flex;gap:6px;flex-wrap:wrap}
 .feed26 button:hover,.catalog26 button:hover,.strip26 button:hover,.dailyPick26:hover{border-color:#ffeb25}
-.profile26 label,.catalog26 label{min-width:0;font-size:13px;font-weight:750;text-transform:capitalize}
-.profile26 select,.catalog26 :is(input,select){margin-top:6px}
-.profile26 input[type=color]{padding:5px;width:100%;margin-top:6px}
-.identity26{position:relative;overflow:hidden;isolation:isolate}
-.identity26.Centred{flex-direction:column;justify-content:center;text-align:center;align-items:center;height:auto;min-height:180px}
-.identity26.Wide{min-height:210px;align-items:flex-end;background-size:140% 140%}
-.identity26.Shimmer:after,.identity26.Pulse:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(110deg,transparent 30%,#fff3,transparent 70%);animation:glint26 6s ease-in-out infinite}
-.identity26.Pulse:after{background:radial-gradient(circle at 80% 0,#fff5,transparent 68%);animation:pulse26 3s alternate ease-in-out infinite}
-@keyframes glint26{0%,30%{transform:translateX(-110%)}80%,100%{transform:translateX(110%)}}
-@keyframes pulse26{from{opacity:.1}to{opacity:1}}
-.catalog26{grid-template-columns:1fr 1fr auto;align-items:end}
+.catalog26 label{min-width:0;font-size:13px;font-weight:750;text-transform:capitalize}
+.catalog26 :is(input,select){margin-top:6px}
+.catalog26{grid-template-columns:minmax(0,1fr) auto;align-items:end}
 .explorer19 .grid.index{grid-template-columns:repeat(auto-fill,minmax(min(100%,184px),1fr));gap:14px}
 .status26{display:grid;gap:4px;text-align:left;overflow-wrap:anywhere;font-size:13px;padding:9px 6px}
 .overlap26{margin-block:12px;border-color:#ffe92855}
@@ -557,7 +549,7 @@
  .cx>header{gap:6px}
  .cx>header button,.feed26>header button{padding-inline:10px}
  .explorer19 .grid.index{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
- .feed26 input,.profile26 select,.catalog26 :is(input,select),.feed26 select{font-size:16px}
+ .feed26 input,.catalog26 :is(input,select),.feed26 select{font-size:16px}
 }
 @media(max-width:500px){
  .composer26{grid-template-columns:minmax(0,1fr)}
@@ -569,8 +561,6 @@
  html:not([data-motion=true]):not([data-lite=true]) .shell{animation:page26 .2s ease-out}
  @keyframes page26{from{opacity:.55;transform:translateY(6px)}to{opacity:1;transform:none}}
 }
-@media(prefers-reduced-motion:reduce){.identity26:after{animation:none!important}}
-html:is([data-motion=true],[data-lite=true]) .identity26:after{animation:none}
 .feed26{width:min(1120px,94%)}
 .season26 .clubLine:first-child{padding:9px 12px;gap:10px;flex-wrap:wrap}
 .season26 .clubLine:first-child b{min-width:0;white-space:normal}
@@ -584,3 +574,111 @@ html:is([data-motion=true],[data-lite=true]) .identity26:after{animation:none}
  .top .dock>.row>button:not(.review){width:36px;min-width:36px;padding:0}
  .top .dock>.row .cap20{max-width:100%;padding-inline:5px}
 }
+
+/* Connect profile gallery */
+dialog.pass11.studio27{width:min(546px,96vw);background:#141417;border:1px solid #ffffff20;border-radius:28px;padding:0;overscroll-behavior:contain}
+dialog.pass11.studio27>section{padding:18px 20px 10px;gap:16px}
+.studio27 .heading11 h2{font-size:29px;letter-spacing:-.025em}
+.studio27 .heading11 small{color:#ffeb23}
+.studio27 .save11{background:#141417;bottom:-1px;z-index:4;padding:6px 0 max(6px,env(safe-area-inset-bottom))}
+.studio27 .save11 button,.prefs27 button.gold{background:#ffea24!important;color:#100f0a!important;border:0;min-height:48px;font-weight:800}
+.portrait27{position:relative;border-radius:21px;background:linear-gradient(135deg,#303034,#212125);overflow:hidden;box-shadow:0 0 0 1px #ffffff1a;isolation:isolate;text-align:left;color:#fff}
+.portrait27 .scene27,.picker27 .scene27{display:block;width:100%;height:auto;max-width:none;aspect-ratio:500/160;min-height:114px;border-radius:0}
+.portrait27 .meta27{display:flex;align-items:flex-start;gap:19px;padding:0 18px 16px 26px;min-height:82px}
+.meta27>div{display:grid;gap:2px;padding-top:11px;min-width:0;overflow-wrap:anywhere}
+.meta27>div strong{font:800 21px/1.2 "Manrope Variable",sans-serif;letter-spacing:-.045em}
+.portrait27 .meta27 small{color:#cccbd6;font-size:12px;font-weight:550}
+.meta27 b{color:#ffea24;font-size:12px}
+.access27{position:absolute;top:11px;right:11px;padding:7px 11px;border-radius:20px;background:#090911cc;color:#fff;font:700 10px monospace;text-transform:uppercase;letter-spacing:.1em}
+.frame27{display:inline-grid;place-items:center;position:relative;isolation:isolate;flex:none;width:82px;aspect-ratio:1}
+.meta27>.frame27{margin-top:-34px;border-radius:50%;background:#242426;box-shadow:0 0 0 5px #242426}
+.frame27.mini27{width:36px;margin-inline:5px}
+.frame27 .dummy27{width:100%;height:100%;border-radius:50%;background:radial-gradient(circle at 36% 31%,#50505d,#141418 75%)}
+.portrait27 .frame27 :is(.face11,.friendBadge,.groupIcon),.cx .frame27 .friendBadge{width:100%;height:100%;border-radius:50%;transform:none;display:grid;place-items:center;overflow:hidden}
+.portrait27 .face11 img{max-width:none}
+.frame27 svg.orn27{position:absolute;height:155%;width:155%;max-width:none;inset:-27.5%;pointer-events:none;z-index:1;overflow:visible;filter:drop-shadow(0 2px 2px #16162970)}
+.studio27 .segments27{display:flex;padding:4px;border-radius:17px;background:#242428;gap:2px}
+.studio27 .segments27 button{flex:1;display:flex;align-items:center;justify-content:center;gap:4px;color:#c0c0c8;border-radius:13px;min-height:39px;font-size:13px;padding:0 10px;border:0;background:none;font-weight:750}
+.studio27 .segments27 button[aria-pressed=true]{background:#414148;color:#fff;box-shadow:0 1px 5px #100f1466}
+.picker27{display:grid;gap:12px;min-width:0}
+.picker27 h3{display:flex;justify-content:space-between;align-items:center}
+.picker27 h3 small{font:600 12px "Manrope Variable",sans-serif;color:#b9b8c3}
+.scenes27,.frames27{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.studio27 .picker27 button{display:grid;place-items:center;min-width:0;padding:0;border:2px solid transparent;border-radius:15px;background:#232327;overflow:hidden;position:relative;transition:border-color .16s}
+.studio27 .picker27 button[aria-pressed=true]{border-color:#ffed28;color:#ffed28;background:#343122}
+.studio27 .picker27 button:hover:not([aria-pressed=true]){border-color:#ffffff56}
+.picker27 .scene27{height:64px;min-height:0;aspect-ratio:auto}
+.picker27 .scene27+svg{position:absolute;right:4px;bottom:4px;width:18px;height:18px;background:#ffed28;border-radius:50%;padding:3px;color:black;stroke-width:3}
+.frames27{grid-template-columns:repeat(6,minmax(0,1fr))}
+.studio27 .frames27 button{padding:17px 0 8px;gap:13px;font-weight:650;font-size:11px}
+.frames27 .frame27{width:54%;max-width:42px}
+.scenes27 .scene27 *,.frames27 button:not([aria-pressed=true]) .orn27 *{animation-play-state:paused!important}
+.cxDialog:has(.prefs27){width:min(478px,96vw);background:#141417;max-height:92dvh}
+.cxDialog .prefs27 fieldset,.push27{display:grid;gap:12px;border-radius:20px;background:#222226;padding:16px;min-width:0;border:1px solid #ffffff12}
+.cxDialog .prefs27 legend{float:left;color:#fff;font-size:17px;letter-spacing:-.03em;font-weight:800}
+.cxDialog .prefs27 label{display:grid;gap:7px;font-size:13px;color:#dedee5;font-weight:650;min-width:0}
+.cxDialog .prefs27 label span,.cxDialog .prefs27 label.toggle27{display:flex;gap:9px;align-items:center;flex-wrap:nowrap}
+.cxDialog .prefs27 label.toggle27{min-height:40px;font-size:14px;cursor:pointer}
+.cxDialog .prefs27 label svg{color:#c4c4cf;flex:none}
+.cxDialog .prefs27 input[type=checkbox]{margin-left:auto;flex:none;appearance:none;-webkit-appearance:none;display:block;width:44px;height:26px;padding:0;border:none;border-radius:20px;background:#575760;cursor:pointer}
+.cxDialog .prefs27 input[type=checkbox]:before{content:"";display:block;background:white;height:20px;width:20px;border-radius:50%;margin:3px;transition:transform .2s}
+.cxDialog .prefs27 input[type=checkbox]:checked{background:#ffeb25}
+.cxDialog .prefs27 input[type=checkbox]:checked:before{transform:translateX(18px);background:#111}
+.cxDialog .prefs27 :is(input:not([type=checkbox]),select){background:#161618;border:1px solid #ffffff1a;width:100%;min-width:0;color:white;font-size:16px;min-height:44px;border-radius:13px}
+.cxDialog .prefs27 small{color:#bbbbc6;font-size:12px;line-height:1.5}
+.modes27{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.cxDialog .modes27 button{background:#2d2d33;padding:10px;border-radius:13px;font-size:13px;text-align:left;justify-content:flex-start;gap:9px;border:1px solid transparent;min-height:43px}
+.cxDialog .modes27 button[aria-pressed=true]{border-color:#ffea29;background:#ffea2910;color:white}
+.modes27 i{width:11px;height:11px;flex:none;border-radius:50%;background:#6febac}
+.modes27 .away{background:#ffbc45}
+.modes27 .dnd{background:#ff6b79}
+.modes27 .invisible{background:none;border:3px solid #bbbcc6}
+.cxDialog .prefs27 button.gold{position:sticky;bottom:0;box-shadow:0 8px 0 8px #141417}
+.cxDialog .push27 button{background:#35353b;border-radius:14px}
+@media(max-width:540px){
+ dialog.pass11.studio27,.cxDialog:has(.prefs27){width:100%;max-width:100%;margin:auto 0 0;border-radius:25px 25px 0 0}
+ dialog.pass11.studio27>section,.cxDialog:has(.prefs27)>section{padding:16px 14px max(12px,env(safe-area-inset-bottom))}
+ .studio27 .segments27 button{font-size:12px;padding:0 6px}
+ .frames27{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .frames27 .frame27{max-width:36px}
+ .portrait27 .meta27{padding-left:20px;gap:16px}
+ .meta27 .frame27{width:68px;margin-top:-26px}
+ .meta27>div strong{font-size:19px}
+ .picker27 .scene27{height:54px}
+ .cxDialog .prefs27 fieldset{padding:13px}
+ .cxDialog .modes27 button{font-size:12px;padding:9px 5px}
+}
+@media(max-width:365px){.studio27 .segments27 button svg{display:none}}
+@media(prefers-reduced-motion:no-preference){
+ html:not([data-motion=true]):not([data-lite=true]) :is(.scene27,.orn27) .tw27{animation:spark27 2.4s ease-in-out infinite alternate}
+ html:not([data-motion=true]):not([data-lite=true]) :is(.scene27,.orn27) :is(.rise27,.float27){animation:rise27 4s ease-in-out infinite alternate}
+ html:not([data-motion=true]):not([data-lite=true]) .scene27 .surf27{animation:surf27 3s infinite alternate ease-in-out}
+ html:not([data-motion=true]):not([data-lite=true]) .scene27 .sway27{animation:sway27 5s ease-in-out infinite alternate}
+ html:not([data-motion=true]):not([data-lite=true]) .scene27 .train27{animation:rail27 7s linear infinite}
+ html:not([data-motion=true]):not([data-lite=true]) .scene27 .aur27{animation:aur27 6s ease-in-out infinite alternate}
+ html:not([data-motion=true]):not([data-lite=true]) .scene27 .fall27{animation:fall27 6s linear infinite}
+ html:not([data-motion=true]):not([data-lite=true]) .orn27 .flap27{animation:flap27 2s ease-in-out infinite alternate;transform-origin:38px 16px}
+ html:not([data-motion=true]):not([data-lite=true]) .orn27 .flame27{animation:fire27 1s ease-in-out infinite alternate}
+}
+@keyframes spark27{from{opacity:.18}to{opacity:1}}
+@keyframes rise27{to{transform:translateY(-6px)}}
+@keyframes surf27{from{transform:translateX(-13px);opacity:.5}to{transform:translateX(14px)}}
+@keyframes sway27{to{transform:rotate(6deg)}}
+@keyframes rail27{from{transform:translateX(-230px)}to{transform:translateX(510px)}}
+@keyframes aur27{to{transform:translate(42px,-14px);opacity:.57}}
+@keyframes fall27{from{transform:translate(-22px,-112px) rotate(0)}to{transform:translate(40px,160px) rotate(270deg)}}
+@keyframes flap27{to{transform:rotate(-9deg)}}
+@keyframes fire27{to{transform:scale(.96,1.09)}}
+.studio27 .segments27{display:grid;grid-template-columns:1fr 1fr 1fr 1.55fr}
+.studio27 .segments27 button{padding-inline:2px;min-width:0;line-height:1.15}
+@media(max-width:405px){.studio27 .segments27 button svg{display:none}}
+@media(max-width:345px){.studio27 .segments27 button{font-size:11px}}
+.cxDialog .portrait27 .frame27 .friendBadge img{max-height:none;max-width:none;width:194%;height:auto}
+.cxDialog .portrait27 .friendBadge{position:relative}
+.portrait27 .meta27 small{font-family:inherit;letter-spacing:0}
+@media(prefers-reduced-motion:no-preference){
+ html:not([data-motion=true]):not([data-lite=true]) .orn27 .blossom27{animation:blossom27 3.2s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:center}
+ html:not([data-motion=true]):not([data-lite=true]) .orn27 .ice27{animation:ice27 3.6s ease-in-out infinite alternate}
+}
+@keyframes blossom27{to{transform:rotate(20deg) scale(1.1)}}
+@keyframes ice27{0%,30%{opacity:.75}to{opacity:1;transform:scale(1.04)}}

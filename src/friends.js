@@ -107,7 +107,7 @@ function create(accounts, paused, root = process.env.DATA_DIR || "/data", now = 
         data = blank();
       }
       data.groups ||= [];
-      for (const profile of Object.values(data.profiles || {})) delete profile.accent;
+      for (const profile of Object.values(data.profiles || {})) for(const field of ["accent","theme","effect","music","layout","banner"])delete profile[field];
     }
     due();
     if (now() - lastSweep >= 3600000) {
@@ -280,12 +280,11 @@ function create(accounts, paused, root = process.env.DATA_DIR || "/data", now = 
       } catch {
         return bad();
       }
-      const theme = ["Orbit", "Lagoon", "Sunset"].includes(get("theme")) ? get("theme") : "Orbit";
       const count = Math.min(999, Math.max(0, Number.parseInt(get("count"), 10) || 0));
       const pick=(key,choices)=>choices.includes(get(key))?get(key):choices[0];
-      const banner=get("banner");
-      if(banner&&!/^#[a-f0-9]{6}$/i.test(banner))return bad();
-      const profile = { banner,badge:d.profiles?.[id]?.badge,effect:pick("effect",["Still","Shimmer","Pulse"]),layout:pick("layout",["Classic","Centred","Wide"]),music:pick("music",["Off","Coast","Neon","Midnight"]),collection:d.profiles?.[id]?.collection,bio, fits, theme, count, visible: form.get("visible") === "yes" };
+      const scene=pick("scene",["Vice","Alpine","Bloom","Metro"]);
+      const frame=pick("frame",["Wings","Crown","Lotus","Inferno","Frost","Bare"]);
+      const profile={scene,frame,badge:d.profiles?.[id]?.badge,collection:d.profiles?.[id]?.collection,bio,fits,count,visible:get("visible")==="yes"};
       commit({ ...d, profiles: { ...d.profiles, [id]: profile } });
       return reply(200, { ok: true });
     }
@@ -349,7 +348,8 @@ function create(accounts, paused, root = process.env.DATA_DIR || "/data", now = 
     if (op === "settings") {
       const presence = get("presence"),
         status = get("status").trim(),
-        hours = Number(get("hours"));
+        keep = get("hours")==="keep" && !!settings.until,
+        hours = keep ? 0 : Number(get("hours"));
       if (
         !["online", "away", "dnd", "invisible"].includes(presence) ||
         status.length > 60 ||
@@ -359,7 +359,7 @@ function create(accounts, paused, root = process.env.DATA_DIR || "/data", now = 
       const values = {
         presence,
         status,
-        until: hours ? time + hours * 3600000 : 0,
+        until: keep ? settings.until : hours ? time + hours * 3600000 : 0,
         receipts: get("receipts") === "yes",
         sound: get("sound") === "yes",
         preview: get("preview") === "yes",
@@ -445,7 +445,7 @@ function create(accounts, paused, root = process.env.DATA_DIR || "/data", now = 
         push: !!d.push?.[id],
         name: me.name,
         profile: d.profiles?.[id],
-        settings: { ...settings, ...(settings.until <= time ? { presence: "invisible", status: "" } : {}) },
+        settings: { ...settings, ...(settings.until && settings.until <= time ? { presence: "invisible", status: "" } : {}) },
         open: d.open.includes(id),
         people,
         blocked: d.blocks

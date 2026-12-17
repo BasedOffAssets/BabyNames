@@ -1,7 +1,8 @@
-import {Sound,banner} from "./community";
+import {Portrait,Picker} from "./portrait";
+import {Settings2} from "lucide-react";
 import { Island } from "./island";
 import { Face11 } from "./experience";
-import { Plus, LockKeyhole, UsersRound, Star } from "lucide-react";
+import { Plus, Star } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { Shirt, X, Check } from "lucide-react";
 import { live, csrf } from "./account";
@@ -173,12 +174,11 @@ export const clothes = (v: any) =>
         ) && Number.isInteger(n),
     ),
   );
-export function LookSheet({ mode, box, looks, current, thread, act, close, preview, saveLook }: any) {
+export function LookSheet({ preferences,error,mode, box, looks, current, thread, act, close, preview, saveLook }: any) {
   const dialog = useRef<HTMLDialogElement>(null);
   const profile = box.profile || {};
-  const [theme, pickTheme] = useState(profile.theme || "Orbit");
-  const [custom,customise]=useState({banner:profile.banner||"",music:profile.music||"Off",layout:profile.layout||"Classic",effect:profile.effect||"Still"});
-  const identity=banner(custom);
+  const [scene,setScene]=useState(profile.scene||"Vice"),[frame,setFrame]=useState(profile.frame||"Wings");
+  const [panel,changePanel]=useState("Style");
   const [bio, write] = useState(profile.bio || "");
   const [visible, toggle] = useState(!!profile.visible),
     [fits, set] = useState<any[]>(profile.fits || []);
@@ -210,7 +210,7 @@ export function LookSheet({ mode, box, looks, current, thread, act, close, previ
     return (
       <dialog
         ref={dialog}
-        className="social10 pass11"
+        className="social10 pass11 studio27"
         aria-label="My profile"
         onCancel={close}
         onClick={(e) => {
@@ -227,39 +227,17 @@ export function LookSheet({ mode, box, looks, current, thread, act, close, previ
               <X />
             </button>
           </div>
-          <div className={"cover11 "+theme+" "+identity.className} style={identity.style}>
-            <div>
-              <small>
-                {visible ? (
-                  <>
-                    <UsersRound size={14} /> FRIENDS
-                  </>
-                ) : (
-                  <>
-                    <LockKeyhole size={14} /> PRIVATE
-                  </>
-                )}
-              </small>
-              <b>@{box.name}</b>
-              <span>
-                {box.people.filter((x) => x.state === "friend").length} friends · {fits.length} featured
-              </span>
-            </div>
-            <Face11 name={box.name} url={src(live.current)} />
+          <Portrait {...{scene,frame}} name={"@"+box.name}
+           detail={box.people.filter(x=>x.state==="friend").length+" friends · "+fits.length+" featured"}
+           label={visible?"Friends only":"Private"} badge={profile.badge}>
+             <Face11 name={box.name} url={src(live.current)}/>
+          </Portrait>
+          <div className="segments27">
+            {["Style","About","Outfits"].map(tab=><button key={tab} aria-pressed={panel===tab} onClick={()=>changePanel(tab)}>{tab}</button>)}
+            <button onClick={preferences}><Settings2 size={15}/> Preferences</button>
           </div>
-          {profile.badge&&<strong>✦ {profile.badge}</strong>}
-          <div className="profile26">
-            <label>Banner colour<input type="color" value={custom.banner||"#ffdf32"} onChange={e=>customise({...custom,banner:e.target.value})}/></label>
-            {Object.entries({layout:["Classic","Centred","Wide"],effect:["Still","Shimmer","Pulse"],music:["Off","Coast","Neon","Midnight"]}).map(([k,values])=><label key={k}>{k}<select value={custom[k]} onChange={e=>customise({...custom,[k]:e.target.value})}>{values.map(v=><option key={v}>{v}</option>)}</select></label>)}
-          </div>
-          <Sound key={custom.music} track={custom.music}/>
-          <div className="cxThemes">
-            {["Orbit", "Lagoon", "Sunset"].map((t) => (
-              <button key={t} aria-pressed={theme === t} onClick={() => {pickTheme(t);customise({...custom,banner:""})}}>
-                {t}
-              </button>
-            ))}
-          </div>
+          {panel==="Style"&&<Picker {...{scene,frame,setScene,setFrame}}/>}
+          {panel==="About"&&<>
           <label className="bio11">
             Bio <small>{bio.length}/100</small>
             <input
@@ -276,6 +254,8 @@ export function LookSheet({ mode, box, looks, current, thread, act, close, previ
             </span>
             <input type="checkbox" role="switch" checked={visible} onChange={(e) => toggle(e.target.checked)} />
           </label>
+          </>}
+          {panel==="Outfits"&&<>
           <div className="rail11">
             <h3>Featured looks</h3>
             <small>{fits.length} / 3</small>
@@ -328,14 +308,15 @@ export function LookSheet({ mode, box, looks, current, thread, act, close, previ
               </button>
             </div>
           )}
+          </>}
+          {error&&<p role="status">{error}</p>}
           <div className="save11">
             <button
               disabled={pending}
               className="hot"
               onClick={() =>
                 submit("profile", {
-                  ...custom,bio,
-                  theme,
+                  scene,frame,bio,
                   count: String(looks.length),
                   visible: visible ? "yes" : "no",
                   fits: JSON.stringify(fits),

@@ -719,23 +719,12 @@
   align-items: center;
   justify-content: center;
 }
-.cxThemes,
 .cxRating {
   display: flex;
   gap: 6px;
 }
-.cxThemes button,
 .cxRating button {
   flex: 1;
-}
-.cxThemes button {
-  font-size: 12px;
-}
-.pass11 .cover11.Lagoon {
-  background: linear-gradient(120deg, #63f5bc, #7de8ff);
-}
-.pass11 .cover11.Sunset {
-  background: linear-gradient(120deg, #ffb586, #ff90c5);
 }
 .cxDialog .cxCover .friendBadge {
   width: 74px;

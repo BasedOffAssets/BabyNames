@@ -1,4 +1,5 @@
-import {Feed,Sound,banner} from "./community";
+import {Portrait,Preferences,Frame} from "./portrait";
+import {Feed} from "./community";
 import { LookSheet,clothes } from "./social";
 import { useEffect, useRef, useState } from "react";
 import { Shirt, ArrowLeft, ArrowUpRight, Send, UserPlus, Users, X, MoreHorizontal } from "lucide-react";
@@ -477,7 +478,7 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
       }
       if (["remove", "block", "leave"].includes(op) && thread === args.thread) open("");
       if (args.message && older.some((m) => m.id === args.message)) extend([]);
-      if (!["role", "kick", "invite", "topic", "mute"].includes(op)) close();
+      if (!["role", "kick", "invite", "topic", "mute","push"].includes(op)) close();
       if (currentChat.current === thread) await refresh();
       window.dispatchEvent(new Event("connect-alerts"));
       return true;
@@ -589,20 +590,10 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
   );
   const details = active && (
     <>
-      <div style={banner(box.friend||{}).style}
-        className={
-          banner(box.friend||{}).className+" cxCover v" +
-          (box.friend ? ["Orbit", "Lagoon", "Sunset"].indexOf(box.friend.theme) : active.name.charCodeAt(0) % 3)
-        }
-      >
+      <Portrait scene={box.friend?(box.friend.scene||"Vice"):"Metro"} frame={box.friend?(box.friend.frame||"Wings"):"Bare"} name={heading(active)}
+        detail={group?box.members?.length+" members":active.status||"Friends since "+new Date(box.since).toLocaleDateString()}>
         {badge(active)}
-        <b>{heading(active)}</b>
-        <small>
-          {group
-            ? box.members?.length + " members"
-            : active.status || "Friends since " + new Date(box.since).toLocaleDateString()}
-        </small>
-      </div>
+      </Portrait>
       {!group && (
         <>
           <button onClick={()=>act("follow",{on:box.following?"no":"yes"})}>{box.following?"Unfollow collection":"Follow collection"}</button>
@@ -610,7 +601,7 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
           {box.friend && (
             <>
               {box.friend.badge&&<strong>✦ {box.friend.badge}</strong>}
-              <Sound key={thread} track={box.friend.music}/>
+
               <p>{box.friend.bio}</p>
               <small>
                 {box.friend.count || 0} saved at last update · {box.friend.fits.length} featured
@@ -867,7 +858,7 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
                   <ArrowLeft />
                 </button>
                 <button className="cxIdentity" onClick={() => modal({ title: "Chat details" })}>
-                  {badge(active)}
+                  <Frame frame={box.friend?(box.friend.frame||"Wings"):"Bare"} compact>{badge(active)}</Frame>
                   <span>
                     <b>{heading(active)}</b>
                     <small>
@@ -1190,6 +1181,7 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
       {look && box && (
         <LookSheet
           {...{ box, looks, current, thread, act, preview, saveLook }}
+          preferences={()=>modal({title:"Preferences"})} error={notice}
           mode={look}
           close={() => present(null)}
         />
@@ -1213,51 +1205,7 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
               ))}
             </>
           )}
-          {title === "Preferences" && (
-            <>
-              <form onSubmit={form((v) => act("settings", v))}>
-                <label>
-                  Presence for friends
-                  <select name="presence" defaultValue={box.settings.presence || "invisible"}>
-                    {["invisible", "online", "away", "dnd"].map((p) => (
-                      <option key={p} value={p}>
-                        {p === "dnd" ? "Do not disturb" : p}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <input
-                  name="status"
-                  maxLength={60}
-                  placeholder="Custom status"
-                  defaultValue={box.settings.status}
-                />
-                <label>
-                  Return to invisible
-                  <select name="hours">
-                    {[0, 1, 8, 24].map((h) => (
-                      <option value={h} key={h}>
-                        {h ? h + " hours" : "Until changed"}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                {Object.entries({
-                  receipts: "Share read receipts",
-                  sound: "Message sound",
-                  preview: "Push text previews",
-                }).map(([k, label]) => (
-                  <label key={k}>
-                    <input type="checkbox" name={k} value="yes" defaultChecked={box.settings[k]} />
-                    {label}
-                  </label>
-                ))}
-                <button className="gold">Save preferences</button>
-              </form>
-              <button onClick={push}>{box.push ? "Disable push" : "Enable push on this device"}</button>
-              <small>One device per account. Disable before leaving a shared device.</small>
-            </>
-          )}
+          {title==="Preferences"&&<Preferences box={box} push={push} submit={form(v=>act("settings",v))}/>}
           {title === "Groups" && (
             <>
               {newGroup}

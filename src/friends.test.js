@@ -362,7 +362,7 @@ test("Only approved corrections become public. Profiles, collections and search 
  assert.equal(run("main","lookup",{text:"turquoise"}).hits.length,0);
  assert.equal(run("lou","lookup",{text:"turquoise"}).hits[0].thread,thread);
  assert.equal(run("lou","badge",{thread,text:"Creator"}).status,403);
- run("jess","profile",{banner:"#fede23",music:"Neon",visible:"yes",fits:'[{"hat":4}]'});
+ run("jess","profile",{scene:"Alpine",frame:"Frost",visible:"yes",fits:'[{"hat":4}]'});
  run("jess","showcase",{title:"Best",fits:'[{"hat":4}]'});
  run("lou","follow",{thread,on:"yes"});
  assert.equal(run("lou","feed").collections.length,1);
@@ -386,4 +386,31 @@ test("Removing a friend drops direct posts, follows and the friend's reposts",t=
  run("lou","remove",{thread});
  assert.deepEqual(run("jess","feed").posts,[]);
  assert.equal(run("lou","feed").posts.length,1);
+});
+test("Profile scenes and frames persist and only reach friends with visibility enabled",t=>{
+ const {run,invite,restart}=setup(t),thread=invite();
+ run("jess","accept",{thread});
+ run("jess","profile",{scene:"Metro",frame:"Lotus",visible:"yes",music:"Neon",theme:"Orbit",badge:"Creator"});
+ restart();
+ const friend=run("lou","list",{thread}).friend;
+ assert.equal(friend.scene,"Metro");
+ assert.equal(friend.frame,"Lotus");
+ for(const k of ["music","theme","effect","badge"])assert.equal(friend[k],undefined);
+ run("jess","profile",{scene:"bogus",frame:"bad"});
+ assert.equal(run("lou","list",{thread}).friend,undefined);
+ assert.equal(run("jess","list").profile.scene,"Vice");
+ assert.equal(run("jess","list").profile.frame,"Wings");
+});
+test("Untimed presence and an existing expiry survive edits to chat preferences",t=>{
+ const {run,advance}=setup(t);
+ run("jess","settings",{presence:"away",hours:0,status:"Busy"});
+ advance(10000);
+ assert.equal(run("jess","list").settings.status,"Busy");
+ run("jess","settings",{presence:"online",hours:1});
+ const until=run("jess","list").settings.until;
+ advance(300000);
+ run("jess","settings",{presence:"online",hours:"keep",sound:"yes"});
+ assert.equal(run("jess","list").settings.until,until);
+ advance(3300001);
+ assert.equal(run("jess","list").settings.presence,"invisible");
 });

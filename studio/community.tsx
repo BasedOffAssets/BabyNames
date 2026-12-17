@@ -25,26 +25,6 @@ export function useCommunity(action:string,fields={}){
  }
  return {data,error,send,busy,refresh}
 }
-export function Sound({track}){
- const context=useRef<AudioContext|null>(null),[playing,play]=useState(false);
- useEffect(()=>()=>{context.current?.close();context.current=null},[track]);
- if(!track||track==="Off")return null;
- return <button type="button" onClick={()=>{
-   if(context.current){context.current.close();context.current=null;play(false);return}
-   const audio=context.current=new AudioContext();play(true);
-   const tune=track==="Coast"?[0,4,7,11,9,7,4,2]:track==="Neon"?[0,7,12,10,3,7,14,12]:[0,3,7,10,14,12,7,3];
-   for(let i=0;i<32;i++){
-     const osc=audio.createOscillator(),gain=audio.createGain(),at=audio.currentTime+i*.31;
-     osc.frequency.value=220*Math.pow(2,tune[i%8]/12);osc.connect(gain).connect(audio.destination);
-     gain.gain.setValueAtTime(0,at);gain.gain.linearRampToValueAtTime(.065,at+.035);gain.gain.exponentialRampToValueAtTime(.0001,at+.72);
-     osc.start(at);osc.stop(at+.75);
-     if(i===31)osc.onended=()=>{if(context.current===audio){audio.close();context.current=null;play(false)}}
-   }
- }}>{playing?"Stop":"▶ Play"} · {track}</button>
-}
-export function banner(p){
- return {className:"identity26 "+p.layout+" "+p.effect,style:p.banner?{background:"linear-gradient(125deg,"+p.banner+",#141423 95%)",color:"white",textShadow:"0 1px 5px #000"}:{}};
-}
 export function Feed({box,looks,current,preview,clothes,back}){
  const {data,error,busy,send,refresh}=useCommunity("feed");
  const [scope,pick]=useState("All"),[limit,more]=useState(10),[post,repost]=useState<any>(null);

@@ -749,7 +749,7 @@ export function Explorer({
   inspect,
 }) {
   const {data:community,send,busy,error}=useCommunity("catalog");
-  const [labels,label]=useState(()=>read("labels",{})),[colour,tint]=useState(""),[date,since]=useState("");
+  const [labels,label]=useState(()=>read("labels",{})),[date,since]=useState("");
   const [notes, set] = useState(() => read("notes", {})),
     [recent, remember] = useState(() => read("recentSearch", [])),
     [saved, save] = useState(() => read("savedSearch", [])),
@@ -770,15 +770,8 @@ export function Explorer({
   const unavailable = (r) => (live as any).recentMisses?.[key(r)] > Date.now();
   const [variant, selectVariant] = useState<any>();
   const stamp=r=>live.foundAt?.[key(r)]|| (r.k==="top"?live.foundAt?.["dress:"+r.id]:0)||0;
-  const hue=(n:number)=>{
-    const r=n>>16&255,g=n>>8&255,b=n&255,m=Math.max(r,g,b),d=m-Math.min(r,g,b);
-    if(d<28)return "Neutral";
-    const h=((m===r?(g-b)/d:m===g?2+(b-r)/d:4+(r-g)/d)*60+360)%360;
-    return h<18||h>=338?"Red":h<50?"Orange":h<72?"Yellow":h<165?"Green":h<252?"Blue":"Purple";
-  };
   const list = [...unique.values()].filter(r=>
     (!date||stamp(r)>=new Date(date+"T00:00:00").getTime())&&
-    (!colour||choicesFor(live.gender,live.version,r.k,r.id).some(c=>hue(c.primary)===colour))&&
     (!q.trim()||[itemName(r.k,r.id),r.k,r.id,labels[key(r)],community.labels?.[key(r)],notes[key(r)]].join(" ").toLowerCase().includes(q.trim().toLowerCase().replace(/^#/,"")))
   ).filter(
     (r) =>
@@ -826,9 +819,8 @@ export function Explorer({
   return (
     <div className="u19 explorer19">
       <div className="catalog26">
-        <label>Colour family<select value={colour} onChange={e=>{tint(e.target.value);L(20)}}><option value="">All colours</option>{["Neutral","Red","Orange","Yellow","Green","Blue","Purple"].map(c=><option key={c}>{c}</option>)}</select></label>
         <label>Discovered since<input type="date" value={date} onChange={e=>{since(e.target.value);L(20)}}/></label>
-        <button onClick={()=>{tint("");since("");Q("");F("All");choose("All");L(20)}}>Reset filters</button>
+        <button onClick={()=>{since("");Q("");F("All");choose("All");L(20)}}>Reset filters</button>
       </div>
       {error&&<p role="alert">{error}</p>}
       {!live.profile&&!!community.pending?.length&&<details><summary>Review corrections · {community.pending.length}</summary>{community.pending.map(p=><div className="tools22" key={p.id}><b>{p.key} → {p.label}</b>{["Approve","Reject"].map(a=><button key={a} disabled={busy} onClick={()=>send("reviewLabel",{proposal:p.id,approve:a==="Approve"?"yes":"no"})}>{a}</button>)}</div>)}</details>}

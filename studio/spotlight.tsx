@@ -75,10 +75,6 @@ export function Editorial({looks,day,v,go,inspect,apply,name,setTarget}){
  const featured=data.featured||[];
  const issue=Array.from(live.profileName||"").reduce((n,c)=>n+c.charCodeAt(0),Math.floor(Date.parse(day)/86400000));
  const pick=looks[issue%looks.length];
- if(!latest.length)for(const [k,ids] of Object.entries(live.itemFinds||{})){
-   if(ids.length)latest.push([k+":"+ids[issue%ids.length],0]);
-   if(latest.length>=6)break;
- }
  const item=([tag,at])=>{
    const [raw,n]=tag.split(":"),k=raw==="dress"?"top":raw;
    return <button key={tag} onClick={()=>inspect(k,+n)}><small>#{n} · {at?new Date(at).toLocaleDateString():k}</small>{name(k,+n)} ↗</button>
@@ -88,6 +84,6 @@ export function Editorial({looks,day,v,go,inspect,apply,name,setTarget}){
  <img loading="lazy" src={src(resolveLook(v,pick.v))} alt=""/><span><small>FROM YOUR LOOKS / TODAY</small>{pick.name}</span>↗</button>}
  {featured.length>0&&<section className="edit26"><header><h2>From friends</h2><button onClick={()=>{setTarget({panel:"Feed"});go("Friends")}}>Feed ↗</button></header>
  <div className="strip26">{featured.map(x=><button key={x.name} onClick={()=>{go("Wardrobe");apply(resolveLook(v,x.fit))}}><img loading="lazy" src={src(resolveLook(v,x.fit))} alt="Preview featured outfit"/>@{x.name}</button>)}</div></section>}
- {!!latest.length&&<section className="edit26"><header><h2>{latest[0][1]?"New finds":"From your index"}</h2><button onClick={()=>go("Code index")}>Index ↗</button></header><div className="strip26">{latest.map(item)}</div></section>}
+ {!!latest.length&&<section className="edit26"><header><h2>New finds</h2><button onClick={()=>go("Code index")}>Index ↗</button></header><div className="strip26">{latest.map(item)}</div></section>}
  </div>
 }

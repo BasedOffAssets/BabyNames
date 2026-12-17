@@ -2,7 +2,7 @@ import type { Fit, Look } from "./model";
 type Account = {
   scanKeys?: string[];
   itemFinds?: Record<string,number[]>;
-  controls?: {drafts?: boolean;linked?: boolean; chat?: boolean; editing?: boolean};
+  controls?: {linked?: boolean; chat?: boolean; editing?: boolean};
   display?: {room:number;finish:number};
   switchable?: {id:string,name:string,connected:boolean}[];
   profile?: string;

@@ -77,13 +77,21 @@ test("portable backups ignore retired data and reject incompatible styles and ma
     },
   };
   assert.equal(validate(data).binder,undefined);
+  assert.equal(validate(data).p.designs,undefined);
   for (const bad of [
     { version: 0 },
     { style: "2-5" },
 
     { cards: [{}] },
     { stars: ["invalid"] },
-    { p: { ...data.p, designs: { "2026-01-01": {} } } },
   ])
     assert.throws(() => validate({ ...data, ...bad }));
+});
+
+test("Retired tools and settings are absent from the shipped application",()=>{
+  const fs=require("node:fs");
+  const asset=name=>fs.readFileSync(path.join(__dirname,"../studio/dist",name),"utf8");
+  assert.doesNotMatch(asset("app.js"),/Fitting room|Photo booth|Cover Studio|Poster studio|Saved covers|Save cloud draft|Compact library/i);
+  assert.doesNotMatch(asset("app.css"),/\.fitLaunch|\.workroom|\.cxRoom|\.relay22|\.customFront|data-theme=|data-compact=/);
+  assert.match(asset("app.js"),/Weekly covers/);
 });

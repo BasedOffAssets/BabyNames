@@ -350,14 +350,6 @@ dialog.sheet19 {
 .panel19 a:hover {
   background: #ffffff10;
 }
-html[data-theme="Midnight"] .shell {
-  background: linear-gradient(145deg, #101b33, #090f16);
-  --ice: #82e7ff;
-}
-html[data-theme="Plum"] .shell {
-  background: linear-gradient(145deg, #301936, #110e18);
-  --ice: #ffacf1;
-}
 html[data-motion="true"] *,
 html[data-motion="true"] :is(*:before, *:after) {
   transition: none !important;
@@ -377,10 +369,7 @@ html[data-large="true"] .shell :is(button, p, input, label) {
 html[data-large="true"] .shell small {
   font-size: 14px;
 }
-html[data-compact="true"] .shell .grid.index {
-  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
-  gap: 7px;
-}
+html[data-lite="true"] .mobileClub {display:flex}
 html[data-lite="true"] .clubSide {
   display: none;
 }

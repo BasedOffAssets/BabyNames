@@ -456,7 +456,6 @@ function create(accounts, paused, root = process.env.DATA_DIR || "/data", now = 
             (!query || m.text.toLowerCase().includes(query)) &&
             (!filter ||
               (filter === "media" && m.media) ||
-              (filter === "looks" && m.fit) ||
               (filter === "saved" && m.saved?.includes(id)) ||
               (filter === "pins" && m.pin) ||
               (filter === "mentions" && m.text.toLowerCase().includes("@" + me.name.toLowerCase()))),

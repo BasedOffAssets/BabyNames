@@ -1,7 +1,6 @@
 import { useState, useEffect, type CSSProperties } from "react";
-import { ArrowLeft, ArrowRight, Shuffle, Camera, Palette } from "lucide-react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import { Art } from "./art";
-import { PoseArt } from "./identity";
 import { dna, label, type Look, type Fit } from "./model";
 
 const designs = [
@@ -88,8 +87,6 @@ export function Wings({
   save,
   stars,
   saved,
-  rotate,
-  random,
   tone,
 }: {
   launch: (n: string) => void;
@@ -101,8 +98,6 @@ export function Wings({
   save: () => void;
   stars: number;
   saved: number;
-  rotate: (r: number) => void;
-  random: () => void;
   tone: (n: number) => void;
 }) {
   const [show, visible] = useState(false);
@@ -156,31 +151,7 @@ export function Wings({
   );
   return (
     <>
-      <aside className="wing leftWing" aria-label="Photo booth">
-        <div className="railHead">
-          <Camera /> Photo booth
-        </div>
-        <div className="film">
-          {[7, 0, 1].map((r, i) => (
-            <button
-              className="frame"
-              aria-label={["Left angle", "Front angle", "Right angle"][i]}
-              key={r}
-              aria-pressed={d.angle === r}
-              onClick={() => {
-                d.pose(r);
-                rotate(r);
-              }}
-            >
-              <Art v={v} r={r} />
-              <small>0{i + 1}</small>
-            </button>
-          ))}
-          <div className="filmCode">LKR / {dna(v)}</div>
-        </div>
-        <button className="railAction" onClick={() => launch("Photoshoot")}>
-          <Camera /> Photoshoot
-        </button>
+      <aside className="wing leftWing" aria-label="Lookbook">
         <button className="railAction" onClick={() => launch("Moodboard")}>
           Open moodboard ↗
         </button>
@@ -216,32 +187,9 @@ export function Wings({
       </aside>
       <aside
         className="wing rightWing"
-        aria-label="Cover studio"
+        aria-label="Colours"
         style={d.style}
       >
-        <div className="railHead">
-          <Palette /> Cover studio
-        </div>
-        <div
-          className={
-            "miniCover print p" + d.id + (d.edition ? " dailyPrint" : "")
-          }
-          key={d.id}
-        >
-          <strong>
-            {d.first}
-            <br />
-            {d.last}.
-          </strong>
-          <PoseArt v={v} position={d.at} r={d.override} />
-          <small>
-            {d.edition ? "LKR / " + d.edition : "EDITION " + num(d.id + 1)}
-          </small>
-        </div>
-        <Switcher deck={d} />
-        <button className="railAction" onClick={() => launch("Magazine")}>
-          Make an issue ↗
-        </button>
         <div className="swatchRack">
           <div>Match a colour <small> / 03</small></div>
           {d.colors.map((c) => (

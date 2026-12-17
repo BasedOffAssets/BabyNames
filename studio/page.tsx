@@ -1450,15 +1450,6 @@ export default function Locker() {
           </button>
         </div>
         <div className="tools">
-          <button
-            onClick={() => {
-              J(fits.find((l) => canon(l.v) !== canon(v)) || fits[0]);
-              M("compare");
-            }}
-          >
-            <Repeat2 />
-            Compare
-          </button>
           {!hub.p.enabled && (
             <button onClick={() => M("history")}>
               <History /> History
@@ -2323,49 +2314,6 @@ export default function Locker() {
             </button>
           </form>
         );
-      case "compare":
-        return (
-          <>
-            <small className="eyebrow8">Fitting room　 /　 02</small><h2>Side by side</h2>
-            <div className="compare">
-              {[current, chosen].map((l, i) => (
-                <div key={i}>
-                  <Art v={l.v} />
-                  <strong>{i ? l.name : "Current"}</strong><small>{dna(l.v)}</small>
-                </div>
-              ))}
-            </div>
-            <select
-              aria-label="Compare with" className="choose8"
-              value={dna(chosen.v)}
-              onChange={(e) =>
-                J(fits.find((l) => dna(l.v) === e.target.value) || fits[0])
-              }
-            >
-              {[
-                chosen,
-                ...fits.filter((l) => canon(l.v) !== canon(chosen.v)),
-              ].map((l, i) => (
-                <option key={i} value={dna(l.v)}>
-                  {l.name}
-                </option>
-              ))}
-            </select>
-            <button className="round" onClick={() => restore(chosen)}>
-              Try on
-            </button>
-            {slots
-              .filter((k) => v[k] !== chosen.v[k])
-              .map((k) => (
-                <div className="row track" key={k}>
-                  {title(k)}
-                  <code>
-                    {v[k] ?? "—"} → {chosen.v[k] ?? "—"}
-                  </code>
-                </div>
-              ))}
-          </>
-        );
       case "map":
         return (
           <>
@@ -2394,10 +2342,6 @@ export default function Locker() {
           <Timeline
             s={s}
             restore={restore}
-            compare={(l) => {
-              J(l);
-              M("compare");
-            }}
           />
         );
       case "cleanup":
@@ -2740,8 +2684,6 @@ export default function Locker() {
             stars={s.stars.length}
             saved={s.saved.length}
             v={v}
-            rotate={R}
-            random={random}
             tone={coordinate}
           />
         )}

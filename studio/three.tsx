@@ -1,4 +1,3 @@
-import {Relay} from "./relay";
 import {exportStarted} from "./island-events";
 import {Settings,Library,Explorer} from "./upgrade";
 import {Alerts} from "./social";
@@ -14,17 +13,14 @@ import { storageStyle } from "./account";
 import { LinkPanel } from "./link-panel";
 import { extraWearables, linkFolder, linkItems } from "./avatar-link";
 import {
-  Press,
   Receipt,
-  Fitting,
   Pass,
   Backups,
   preferences,
   savePrefs,
   seasonal,
-  Front,
 } from "./club-tools";
-import { House, ChevronRight } from "lucide-react";
+import { House } from "lucide-react";
 import { useState, useEffect, useRef, useMemo, type ReactNode } from "react";
 import {
   Shirt,
@@ -527,8 +523,7 @@ function Switcher({
   );
 }
 export default function Locker() {
-  const [p, prefs] = useState(()=>({...preferences(),...live.display})),
-    [issue, setIssue] = useState(null);
+  const [p, prefs] = useState(()=>({...preferences(),...live.display}));
   function update(fields, message = "") {
     const value = { ...p, ...fields };
     try {
@@ -541,10 +536,6 @@ export default function Locker() {
       toast("Could not save preferences. Check device storage.");
       return false;
     }
-  }
-  function cover(item) {
-    setIssue(item);
-    show("Cover Studio");
   }
   function pin(look) {
     const pins = toggle(p.pins, dna(look.v)).slice(0, 4);
@@ -1093,15 +1084,6 @@ export default function Locker() {
             <div>
               <span className="kicker">Avatar studio</span>
               <h1>{pages[pg]}</h1>
-              {face&&<div className="tools22"><button onClick={()=>show("Photo Booth")}>Photo booth ↗</button><button onClick={()=>cover({date:londonDate(),first:"LOCK",last:"ER",colors:["#ffe732","#ff9780"],view:0})}>Poster studio ↗</button></div>}
-              {!face && (
-                <button
-                  className="fitLaunch"
-                  onClick={() => show("Fitting room")}
-                >
-                  <Expand /> Fitting room
-                </button>
-              )}
             </div>
             <div className="row">
               {lockButton(k)}
@@ -1531,15 +1513,6 @@ export default function Locker() {
       );
     }
     switch (dialog) {
-      case "Cover Studio":
-      case "Photo Booth":
-        return (
-          <Press
-            block={B}
-            {...{ s, p, issue, update, collection }}
-            booth={dialog === "Photo Booth"}
-          />
-        );
       case "Member pass":
         return <Pass {...{ s, p, update, Art }} />;
       case "Fit receipt":
@@ -1549,8 +1522,6 @@ export default function Locker() {
             fields={wardrobeTabs}
           />
         );
-      case "Fitting room":
-        return <Fitting {...{ s, Art, apply, close }} />;
       case "Backup centre":
         return <Backups block={B} {...{ s, p, next, update, close, toast }} />;
       case "Wardrobe file":
@@ -2059,7 +2030,7 @@ export default function Locker() {
           <p key={n}>{n}</p>
         ))}
         {pg===6?<Settings {...{s,show,go,sync,next,toast,setTarget}}/>:pg === 5 ? (
-          <ClubHome {...{ s, go, apply, p, update, show, cover }} />
+          <ClubHome {...{ s, go, apply, p, show }} />
         ) : pg < 2 ? (
           studio()
         ) : pg === 2 ? (
@@ -2093,23 +2064,22 @@ function randomView(last=-1){
   const views=[0,1,7,2,6,3,5,4].filter(n=>n!==last);
   return views[Math.floor(Math.random()*views.length)];
 }
-function CoverSlide({issue,design,v,leaving}:any){
+function CoverSlide({issue,v,leaving}:any){
   const spec=seasonal(issue.date);
   const paint={"--paint":issue.colors[0],"--shade":issue.colors[1]} as React.CSSProperties;
   return <article aria-hidden={leaving} style={paint}
-    className={`raceCover variant${spec.layout} ${spec.season}${spec.special?" weekend":""}${design?" customFront":""}${leaving?" leaving12":""}`}>
-    {design?<Front issue={issue} design={design} v={v}/>:<>
+    className={`raceCover variant${spec.layout} ${spec.season}${spec.special?" weekend":""}${leaving?" leaving12":""}`}>
       <b>{spec.special?"★ SUNDAY SPECIAL":spec.season.toUpperCase()+"　/　"+issue.date.slice(5)}</b>
       <h1>{issue.first}<br/>{issue.last}<em>.</em></h1>
       <div className="shot"><Art v={v} r={issue.view} priority/></div>
-    </>}
   </article>
 }
-function ClubHome({ s, go, apply, p, update, show, cover }: any) {
+function ClubHome({ s, go, apply, p, show }: any) {
   const [day, setDay] = useState(londonDate);
   const [offset, turn] = useState(0);
   const [pose, setPose] = useState(()=>randomView());
   const [upcoming,queuePose]=useState(()=>randomView(pose));
+  const reduced=document.documentElement.dataset.motion==="true"||document.documentElement.dataset.lite==="true";
   const [previous,leave]=useState<any>(null);
   const [direction,move]=useState(1);
   const [paused,pause]=useState(()=>matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -2131,7 +2101,7 @@ function ClubHome({ s, go, apply, p, update, show, cover }: any) {
     document.addEventListener("visibilitychange",check);
     return ()=>{clearInterval(timer);document.removeEventListener("visibilitychange",check)};
   },[day,upcoming]);
-  const editions = Array.from({ length: 7 }, (_, i) => {
+  const editions = useMemo(()=>Array.from({ length: 7 }, (_, i) => {
     const d = new Date(Date.parse(day) - 86400000 * i)
       .toISOString()
       .slice(0, 10);
@@ -2148,7 +2118,7 @@ function ClubHome({ s, go, apply, p, update, show, cover }: any) {
     return (
       { date: d, first, last, colors: [c, b], view: [0, 1, 7][i % 3] }
     );
-  });
+  }),[day]);
   const issue = editions[offset],
     v = s.v;
   const style = {
@@ -2156,16 +2126,18 @@ function ClubHome({ s, go, apply, p, update, show, cover }: any) {
     "--shade": issue.colors[1],
   } as React.CSSProperties;
 
-  const pinned=p.pins.map(id=>s.saved.find(l=>dna(l.v)===id)).filter(Boolean);
+  const pinned=useMemo(()=>{
+    if(!p.pins.length)return [];
+    const byId=new Map(s.saved.map(l=>[dna(l.v),l]));
+    return p.pins.map(id=>byId.get(id)).filter(Boolean);
+  },[p.pins,s.saved]);
   const [view,rotateFit]=useState(0);
   const [compareLive,baseView]=useState(false);
-  const activeFit=compareLive&&Object.keys(delta(v)).length?live.current:v;
+  const count=Object.keys(delta(v)).length;
+  const activeFit=compareLive&&count?live.current:v;
   const fitted=isDress(activeFit.top)?["dress","footwear","hat"]:activeFit.outfit>=0?["outfit","hat","glasses"]:["top","bottom","footwear"];
   const deck=Array.from(new Set(Object.entries(activeFit).filter(([x,n])=>/_tone1$/.test(x)&&parts.includes(root(x))&&n>=0).map(([,n])=>hex(n)))).slice(0,4);
-  const count=Object.keys(delta(v)).length;
-  const design = p.designs[issue.date];
-  const selected={...issue,layoutPreview:true,view:pose};
-  const past=Object.keys(p.designs).sort().reverse();
+  const selected={...issue,view:pose};
   const jump=(step:number)=>{
     move(step);
     leave(selected);
@@ -2179,40 +2151,27 @@ function ClubHome({ s, go, apply, p, update, show, cover }: any) {
     return ()=>clearTimeout(id);
   },[previous]);
   useEffect(()=>{
-    if(paused||!visible)return;
+    if(reduced||paused||!visible)return;
     const id=setInterval(()=>{
       if(!document.hidden&&!document.querySelector("dialog[open]")&&!touch.current
         &&!stage.current?.matches(":focus-visible, :has(:focus-visible)"))jump(1);
     },6500);
     return ()=>clearInterval(id);
-  },[paused,visible,offset,pose,day,upcoming]);
+  },[reduced,paused,visible,offset,pose,day,upcoming]);
   // Warm only the upcoming frame so the avatar arrives with the cover.
   const nextImage=src(v,upcoming);
   useEffect(()=>{
-    if(paused||!visible||document.hidden||(navigator as any).connection?.saveData)return;
+    if(reduced||paused||!visible||document.hidden||(navigator as any).connection?.saveData)return;
     const id=setTimeout(()=>{
       const image=new Image();
       image.referrerPolicy="no-referrer";
       image.src=nextImage;
     },900);
     return ()=>clearTimeout(id);
-  },[nextImage,paused,visible]);
+  },[nextImage,reduced,paused,visible]);
   return (
     <div className="club" style={style}>
       <aside className="clubSide">
-        <b>01　/　PHOTO BOOTH</b>
-        <div className="film">
-          {[7, 0, 1].map((r, i) => (
-            <div key={r} className="shot">
-              <Art v={v} k={i === 1 ? "" : "glasses"} r={r} />
-              <small>0{i + 1}</small>
-            </div>
-          ))}
-          <b>LKR　/　{dna(v)}</b>
-        </div>
-        <button onClick={() => show("Photo Booth")}>
-          Photo Booth <ArrowRight />
-        </button>
         <div className="receipt">
           <b>FIT RECEIPT</b>
           <button onClick={() => show("Fit receipt")}>View items ↗</button>
@@ -2233,7 +2192,6 @@ function ClubHome({ s, go, apply, p, update, show, cover }: any) {
           </b>
           <span>{day.split("-").reverse().join(" / ")}</span>
         </div>
-        {live.controls?.drafts!==false&&<Relay v={v} changed={count} go={go} show={show} apply={fit=>apply(clean(fit))}/>}
         <div className="coverGrid">
           <div className={"reel12"+(previous?" moving12":"")+(direction<0?" reverse12":"")}
             ref={stage} role="region" aria-roledescription="carousel" aria-label="Weekly covers" tabIndex={0}
@@ -2251,8 +2209,8 @@ function ClubHome({ s, go, apply, p, update, show, cover }: any) {
               const dx=e.changedTouches[0].clientX-start[0],dy=e.changedTouches[0].clientY-start[1];
               if(Math.abs(dx)>48&&Math.abs(dx)>Math.abs(dy)*1.5)jump(dx<0?1:-1);
             }}>
-            {previous&&<CoverSlide key={previous.date} issue={previous} design={p.designs[previous.date]} v={v} leaving/>}
-            <CoverSlide key={selected.date} issue={selected} design={design} v={v} leaving={false}/>
+            {previous&&<CoverSlide key={previous.date} issue={previous} v={v} leaving/>}
+            <CoverSlide key={selected.date} issue={selected} v={v} leaving={false}/>
             <div className="coverControls">
               <button onClick={()=>go("Wardrobe")}>Edit fit <ArrowRight/></button>
             </div>
@@ -2268,20 +2226,18 @@ function ClubHome({ s, go, apply, p, update, show, cover }: any) {
             </span>
           </button>
         </div>
-        <div className="mobileClub" aria-label="Studio shortcuts">
-          {["Cover Studio", "Photo Booth", "Member pass", "Fit receipt"].map(
+        <div className="mobileClub" aria-label="Locker shortcuts">
+          {["Member pass", "Fit receipt"].map(
             (name, i) => (
               <button
                 key={name}
-                onClick={() => (i ? show(name) : cover(selected))}
+                onClick={() => show(name)}
               >
-                {[<Palette />, <Camera />, <BadgeCheck />, <Rows3 />][i]}
+                {[<BadgeCheck />, <Rows3 />][i]}
                 <span>{name}</span>
                 <small>
                   {
                     [
-                      issue.date.slice(5),
-                      "3 frames",
                       s.saved.length +
                         (s.saved.length === 1 ? " look" : " looks"),
                       wardrobes.filter((k) => v[k] > 0).length + " pieces",
@@ -2327,57 +2283,8 @@ function ClubHome({ s, go, apply, p, update, show, cover }: any) {
             );
           })}
         </div>
-        {!!past.length && (
-          <>
-            <div className="clubLine">
-              <h2>
-                Saved covers<em>.</em>
-              </h2>
-              <b>EDIT & EXPORT</b>
-            </div>
-            <div className="printing">
-              {past.map((date) => {
-                const d = p.designs[date];
-                return (
-                  <button
-                    className="archiveItem oldPrint"
-                    key={date}
-                    onClick={() =>
-                      cover({
-                        date,
-                        first: d.one,
-                        last: d.two,
-                        view: d.angle,
-                        colors: [d.ink, d.shade || "#ffc521"],
-                      })
-                    }
-                  >
-                    <strong style={{ background: d.ink }}>
-                      {d.one} {d.two}
-                    </strong>{" "}
-                    {date.slice(5)} ↗
-                  </button>
-                );
-              })}
-            </div>
-          </>
-        )}
       </section>
       <aside className="clubSide">
-        <b>02　/　COVER STUDIO</b>
-        <div className="sleeve">
-          <b>
-            {design?.one ?? issue.first}
-            <br />
-            {design?.two ?? issue.last}.
-          </b>
-          <div className="shot">
-            <Art v={v} r={selected.view} />
-          </div>
-        </div>
-        <button onClick={() => cover(selected)}>
-          Edit cover <ChevronRight />
-        </button>
         <button onClick={() => show("Member pass")}>Member pass ↗</button>
         <div className="receipt passClub">
           <b>MEMBER PASS</b>

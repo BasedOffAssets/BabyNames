@@ -38,8 +38,7 @@
 .cxSearch,
 .cxStrip,
 .cxCompose,
-.cxReq,
-.cxRoom {
+.cxReq {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -48,8 +47,7 @@
   margin: 10px 0 18px;
 }
 .cx > header > div,
-.cxDialog h2,
-.cxRoom span {
+.cxDialog h2 {
   flex: 1;
 }
 :is(.cx, .cxDialog) :is(button, .cxFile, a) {
@@ -450,8 +448,7 @@
   padding: 8px;
 }
 .cx .cxStrip,
-.cxTopics,
-.cxRoom {
+.cxTopics {
   padding: 8px 14px;
   gap: 6px;
   background: #212125;
@@ -467,9 +464,6 @@
 }
 .cxTopics button[aria-pressed="true"] {
   color: var(--sun);
-}
-.cxRoom img:not(.friendBadge img) {
-  height: 65px;
 }
 .cx .cxJump {
   position: absolute;

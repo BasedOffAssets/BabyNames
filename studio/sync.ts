@@ -1,5 +1,4 @@
-import {request} from "./relay";
-import { storageStyle } from "./account";
+
 import {
   useEffect,
   useRef,
@@ -7,7 +6,15 @@ import {
   type Dispatch,
   type SetStateAction,
 } from "react";
-import { live, csrf } from "./account";
+import { live, csrf, storageStyle } from "./account";
+async function readCollection():Promise<RecordState>{
+  const response=await fetch("/studio/collection",{
+    method:"POST",redirect:"error",signal:typeof AbortSignal.timeout==="function"?AbortSignal.timeout(12000):undefined,
+    body:new URLSearchParams({_csrf:csrf,style:live.style,op:"read"})
+  });
+  if(!response.ok)throw Error("Collection unavailable");
+  return response.json();
+}
 import { canon, type Store } from "./model";
 export type Shelf = Pick<Store, "stars" | "folders" | "cards">;
 export type RecordState = Shelf & { revision: number; updated?: number };
@@ -105,16 +112,17 @@ export function useSync(
       if(document.hidden||!navigator.onLine||busy.current||loading)return;
       loading=true;
       try{
-        const previous=base.current,latest=await request("read");
+        const previous=base.current,latest=await readCollection();
         if(!active||busy.current||previous!==base.current||!Number.isInteger(latest.revision)||latest.revision<=(previous?.revision??-1))return;
         base.current=latest;
         set(o=>({...o,...merge(previous||empty,o,latest)}));again();
       }catch{}finally{loading=false}
     };
+    const reconnect=()=>{again();void pull()};
     const timer=setInterval(pull,60000);
     window.addEventListener("focus",pull);
-    window.addEventListener("online", again);
-    return () => {active=false;clearInterval(timer);window.removeEventListener("focus",pull);window.removeEventListener("online", again)};
+    window.addEventListener("online", reconnect);
+    return () => {active=false;clearInterval(timer);window.removeEventListener("focus",pull);window.removeEventListener("online", reconnect)};
   }, []);
   useEffect(() => {
     if (!ready) return;
@@ -145,6 +153,7 @@ export function useSync(
 
     report("Saving collection…");
     const timer = setTimeout(async () => {
+      if(remote!==base.current)return;
       busy.current = true;
       try {
         const res = await fetch("/studio/collection", {

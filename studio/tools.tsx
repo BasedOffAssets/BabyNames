@@ -81,11 +81,9 @@ export function Mixer({
 export function Timeline({
   s,
   restore,
-  compare,
 }: {
   s: Store;
   restore: (l: Look) => void;
-  compare: (l: Look) => void;
 }) {
   const [filter, choose] = useState("All");
   const rows = [...s.history, ...live.history]
@@ -116,7 +114,6 @@ export function Timeline({
               </small>
             </span>
           </button>
-          <button onClick={() => compare(l)}>Compare</button>
         </div>
       ))}
     </>

@@ -512,10 +512,12 @@ export function Library({ s, bin, update, apply, compare, Art, pin, pins, dna, i
     </div>
   );
 }
-const prefs = read("display", {});
+const displayKeys = ["motion","contrast","large","lite"];
+const storedDisplay = read("display", {});
+const prefs = Object.fromEntries(displayKeys.map(k=>[k,storedDisplay[k]===true]));
 function display(d) {
   const el = document.documentElement;
-  for (const key of ["motion", "contrast", "compact", "large", "lite", "theme"])
+  for (const key of displayKeys)
     el.dataset[key] = String(d[key] || "");
 }
 display(prefs);
@@ -532,7 +534,6 @@ export function Settings({ s, show, go, sync, next, toast, setTarget }) {
   const sections = [
     "Account",
     "Security",
-    "Appearance",
     "Privacy",
     "Notifications",
     "Storage",
@@ -540,7 +541,7 @@ export function Settings({ s, show, go, sync, next, toast, setTarget }) {
     "Accessibility",
     "Data",
   ];
-  const results=sections.filter((name,i)=>[name,["username linked profile admin","password devices passkey recovery MFA authenticator","theme colour","visibility friends","messages alerts sound","cache","memory motion","contrast text","backup restore export"][i]].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
+  const results=sections.filter((name,i)=>[name,["username linked profile admin","password devices passkey recovery MFA authenticator","visibility friends","messages alerts sound","cache","memory motion","contrast text","backup restore export"][i]].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
   function update(k, v) {
     const d = { ...options, [k]: v };
     display(d);
@@ -598,7 +599,7 @@ export function Settings({ s, show, go, sync, next, toast, setTarget }) {
         </aside>
         <div className="panel19">
           <header>
-            <small>0{sections.indexOf(tab) + 1} / 09</small>
+            <small>0{sections.indexOf(tab) + 1} / 0{sections.length}</small>
             <h2>{tab}</h2>
           </header>
           {tab === "Account" && (
@@ -626,22 +627,6 @@ export function Settings({ s, show, go, sync, next, toast, setTarget }) {
               {!live.profile && link("/security#sectionPK", "Passkeys", "Manage passkeys on supported devices")}
               {link("/security#section03", "Trusted devices", "Review and revoke sessions")}
               {link("/security#section04", "Security history", "Review recent activity")}
-            </>
-          )}
-          {tab === "Appearance" && (
-            <>
-              <div className="buttons19">
-                {["Carbon", "Midnight", "Plum"].map((t) => (
-                  <button
-                    key={t}
-                    aria-pressed={(options.theme || "Carbon") === t}
-                    onClick={() => update("theme", t)}
-                  >
-                    {t}
-                  </button>
-                ))}
-              </div>
-              {check("compact", "Compact library", "Smaller cards in Wardrobe and Code index")}
             </>
           )}
           {tab === "Privacy" && (

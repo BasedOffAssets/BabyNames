@@ -577,7 +577,7 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
     e.preventDefault();
     fn(Object.fromEntries(new FormData(e.currentTarget)));
   };
-  const filters = { pins: "Pins", saved: "Saved", media: "Media", looks: "Fitting room", mentions: "Mentions" };
+  const filters = { pins: "Pins", saved: "Saved", media: "Media", mentions: "Mentions" };
   const notify = notice && (
     <button className="cxNote" role="status" onClick={() => say("")}>
       {notice} <X />
@@ -678,7 +678,7 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
     <form onSubmit={form((v) => act("create", v))}>
       <label>
         Group name
-        <input required maxLength={36} name="name" placeholder="The fitting room" />
+        <input required maxLength={36} name="name" placeholder="Weekend crew" />
       </label>
       <select name="icon" aria-label="Group icon">
         {["⭐", "🎧", "🔥", "💎", "👟", "🐊"].map((i) => (
@@ -913,18 +913,6 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
                         <img loading="lazy" src={"/studio/media/" + m.media} alt="Open shared photo" />
                       </button>
                     ))}
-                </div>
-              )}
-              {filter === "looks" && (
-                <div className="cxRoom">
-                  <img src={src(current)} alt="Your preview" />
-                  {!group && <img alt="Friend's avatar" src={"/studio/friend-portrait/" + thread} />}
-                  <span>
-                    Live fitting room
-                    <br />
-                    <small>Suggest looks · changes stay local</small>
-                  </span>
-                  <button onClick={() => present({ name: active.name, style: true })}>Suggest</button>
                 </div>
               )}
               <div
@@ -1377,15 +1365,6 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
                 <button onClick={() => modal({ title: "Schedule" })}>
                   <Clock />
                   Schedule
-                </button>
-                <button
-                  onClick={() => {
-                    view("looks");
-                    extend([]);
-                    close();
-                  }}
-                >
-                  Fitting room
                 </button>
               </div>
               <div className="cxEmoji">

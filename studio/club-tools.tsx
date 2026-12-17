@@ -1,30 +1,17 @@
 import {exportStarted} from "./island-events";
 import { storageStyle } from "./account";
-import { useState, useEffect, useRef } from "react";
+import { useState, useRef } from "react";
 import { live, request } from "./account";
 import {
-  src,
   dna,
-  resolveLook,
   presets,
   canon,
   clean,
   slots,
-  match,
 } from "./model";
 const prefKey = "locker.club.1." + storageStyle;
 const finishes = ["Signal", "Titanium", "Orchid", "Lagoon"];
 const paints = ["#ffeb1a", "#d4dbdf", "#e0baff", "#8ef5d3"];
-const layouts = ["Track", "Mirror", "Billboard"];
-const fonts = ["Anton", "Manrope Variable", "Georgia"];
-const stamps = ["None", "★", "✦", "03", "L"];
-const lights = ["Studio", "Warm", "Mono", "Violet"];
-const filters = [
-  "none",
-  "sepia(36%) saturate(135%)",
-  "grayscale(100%)",
-  "hue-rotate(32deg) saturate(120%)",
-];
 const read = (k, fallback) => {
   try {
     return JSON.parse(localStorage.getItem(k) || "null") ?? fallback;
@@ -34,9 +21,9 @@ const read = (k, fallback) => {
 };
 export function preferences() {
   const p = read(prefKey, null);
-  return Array.isArray(p?.pins) && p.designs && typeof p.designs === "object"
-    ? p
-    : { pins: [], finish: 0, room: 0, designs: {} };
+  return Array.isArray(p?.pins) && [0,1,2,3].includes(p.finish) && [0,1,2].includes(p.room)
+    ? { pins:p.pins, finish:p.finish, room:p.room }
+    : { pins: [], finish: 0, room: 0 };
 }
 export function savePrefs(p) {
   localStorage.setItem(prefKey, JSON.stringify(p));
@@ -76,157 +63,6 @@ export function saveFile(blob, name) {
   a.click();exportStarted(a.download);
   setTimeout(() => URL.revokeObjectURL(a.href), 15000);
 }
-async function png(canvas, name) {
-  const b = await new Promise<Blob | null>((r) => canvas.toBlob(r));
-  if (!b) throw Error("Could not encode the picture");
-  saveFile(b, "Locker-" + name + ".png");
-}
-async function image(url) {
-  const im = new Image();
-  im.referrerPolicy = "no-referrer";
-  im.src = url;
-  await im.decode();
-  return im;
-}
-async function photo(v, r) {
-  const url = URL.createObjectURL(
-    await (await request("photo", v, { rotation: String(r) })).blob(),
-  );
-  try {
-    return await image(url);
-  } finally {
-    URL.revokeObjectURL(url);
-  }
-}
-function draw(c, im, x, y, h, light = 0) {
-  c.save();
-  c.filter = filters[light];
-  const w = (h * im.naturalWidth) / im.naturalHeight;
-  c.drawImage(im, x - w / 2, y, w, h);
-  c.restore();
-}
-function text(c, value, x, y, size, width, font = 0) {
-  c.font = (font === 1 ? "800 " : "400 ") + size + 'px "' + fonts[font] + '"';
-  c.fillText(value, x, y, width);
-}
-function compose(c, d, issue, im) {
-  const { season, special } = seasonal(issue.date);
-  const mirror = d.layout === 1,
-    wide = d.layout === 2;
-  const x = mirror ? 1130 : 70;
-  const grad = c.createLinearGradient(0, 0, 1200, 750);
-  grad.addColorStop(0, d.ink);
-  grad.addColorStop(1, issue.colors[1]);
-  c.fillStyle = grad;
-  c.fillRect(0, 0, 1200, 750);
-  c.save();
-  c.strokeStyle = "#15151524";
-  c.lineWidth = 3;
-  c.save();
-  c.fillStyle = "#ffffff77";
-  for (let i = 0; i < 56; i++) {
-    const x = (i * 173) % 1200,
-      y = (i * 113) % 689;
-    if (season === "Winter") {
-      c.fillRect(x - 5, y, 14, 3);
-      c.fillRect(x, y - 5, 3, 14);
-    }
-    if (season === "Spring") {
-      c.beginPath();
-      c.ellipse(x, y, 12, 4, -0.9, 0, Math.PI * 2);
-      c.fill();
-    }
-    if (season === "Summer") {
-      c.beginPath();
-      c.arc(x, y, 6, 0, Math.PI * 2);
-      c.fill();
-    }
-    if (season === "Autumn") {
-      c.fillRect(x, y, 30, 4);
-    }
-  }
-  c.restore();
-  for (let i = 1; i <= 32; i++) {
-    c.beginPath();
-    if (wide) {
-      c.moveTo(i * 50, 0);
-      c.lineTo(i * 50 - 350, 750);
-    } else c.arc(mirror ? 325 : 875, 370, i * 23, 0, Math.PI * 2);
-    c.stroke();
-  }
-  c.restore();
-  c.fillStyle = "#111";
-  c.textAlign = mirror ? "right" : "left";
-  text(
-    c,
-    "LKR    /    " +
-      season.toUpperCase() +
-      "    " +
-      issue.date +
-      "    " +
-      (special ? "SUNDAY SPECIAL" : "MOTOR CLUB"),
-    x,
-    66,
-    24,
-    620,
-    1,
-  );
-  if (wide) {
-    c.textAlign = "center";
-    text(c, d.one.toUpperCase(), 600, 345, 295, 1100, d.font);
-  }
-  const cx = (wide ? 600 : mirror ? 335 : 865) + d.x;
-  draw(c, im, cx, wide ? 138 : 72, d.zoom, d.light);
-  c.fillStyle = "#111";
-  if (!wide) text(c, d.one.toUpperCase(), x, 327, 213, 563, d.font);
-  text(
-    c,
-    d.two.toUpperCase(),
-    wide ? 600 : x,
-    wide ? 663 : 532,
-    wide ? 236 : 211,
-    wide ? 1040 : 563,
-    d.font,
-  );
-  if (d.stamp) {
-    c.save();
-    c.translate(d.sx, d.sy);
-    c.rotate(-0.24);
-    c.fillStyle = "#fff";
-    c.strokeStyle = "#111";
-    c.lineWidth = 7;
-    c.beginPath();
-    for (let i = 0; i < 28; i++) {
-      const t = (Math.PI * i) / 14,
-        r = i % 2 ? 69 : 82;
-      c.lineTo(Math.cos(t) * r, Math.sin(t) * r);
-    }
-    c.closePath();
-    c.fill();
-    c.stroke();
-    c.fillStyle = "#111";
-    c.textAlign = "center";
-    text(c, stamps[d.stamp], 0, 28, 80, 100);
-    c.restore();
-  }
-  c.fillStyle = "#111";
-  c.fillRect(0, 689, 1200, 61);
-  c.fillStyle = "#fff";
-  c.textAlign = "left";
-  text(
-    c,
-    "LOCKER    /    " +
-      issue.date.replaceAll("-", "   ") +
-      "      +      " +
-      layouts[d.layout].toUpperCase(),
-    54,
-    729,
-    23,
-    800,
-    1,
-  );
-  for (let i = 0; i < 39; i++) c.fillRect(902 + i * 6, 705, i % 3 ? 2 : 5, 30);
-}
 function options(label, list, index, set) {
   return (
     <label>
@@ -239,374 +75,6 @@ function options(label, list, index, set) {
         ))}
       </select>
     </label>
-  );
-}
-function slider(label, min, max, value, set) {
-  return (
-    <label>
-      {label}
-      <input
-        type="range"
-        min={min}
-        max={max}
-        value={value}
-        onChange={(e) => set(+e.target.value)}
-      />
-    </label>
-  );
-}
-const angles = Array.from({ length: 8 }, (_, i) => i * 45 + "°");
-function strip(c, d, ims) {
-  c.fillStyle = "#fffbed";
-  c.fillRect(0, 0, 640, 1640);
-  for (let i = 0; i < 3; i++) {
-    const y = 30 + i * 488;
-    c.save();
-    c.fillStyle = paints[(d.finish + i) % 4];
-    c.fillRect(30, y, 580, 467);
-    c.beginPath();
-    c.rect(30, y, 580, 467);
-    c.clip();
-    draw(c, ims[i], 320, y + 13, [440, 880, 1530][d.frames[i]], d.light);
-    c.fillStyle = "#111";
-    c.fillRect(41, y + 405, 52, 52);
-    c.fillStyle = "white";
-    text(c, "0" + (i + 1), 48, y + 444, 34, 43);
-    c.restore();
-  }
-  c.fillStyle = "#111";
-  text(c, "LOCKER", 30, 1590, 93, 350);
-  text(c, "MOTOR CLUB   /   03", 351, 1584, 25, 260, 1);
-}
-export function Press({ s, issue, p, update, booth, collection, block }) {
-  const [guides,guide]=useState(false),[format,chooseFormat]=useState("Original");
-  const [saved, notice] = useState("");
-  const [d, set] = useState(() =>
-    booth
-      ? {
-          frames: [2, 0, 2],
-          angles: [7, 0, 1],
-          mouths: [0, 0, 0],
-          finish: 0,
-          light: 0,
-        }
-      : {
-          one: issue.first,
-          two: issue.last,
-          layout: seasonal(issue.date).layout,
-          font: 0,
-          light: 0,
-          zoom: 1280,
-          x: 0,
-          stamp: seasonal(issue.date).special ? 1 : 0,
-          sx: 610,
-          sy: 550,
-          ink: issue.colors[0],
-          angle: issue.view,
-          ...p.designs[issue.date],
-          ...(issue.layoutPreview
-            ? { angle: issue.view }
-            : {}),
-        },
-  );
-  const [error, fail] = useState(""),
-    [busy, setBusy] = useState(false),
-    [ready, done] = useState(false),
-    [frame, choose] = useState(0);
-  const ref = useRef(null),
-    cache = useRef(new Map());
-  const patch = (x) => {
-    notice("");
-    set((prev) => ({ ...prev, ...x }));
-    done(false);
-  };
-  const mouths = [
-    s.v.mouth,
-    ...(collection.mouth || []).filter((n) => n >= 0 && n !== s.v.mouth),
-  ];
-  const shots = booth
-    ? d.angles.map((a, i) => [
-        d.mouths[i] ? { ...s.v, mouth: mouths[d.mouths[i]] } : s.v,
-        a,
-      ])
-    : [[s.v, d.angle]];
-  async function render(out, exporting, valid) {
-    const load = (url) => {
-      if (!cache.current.has(url)) {
-        if (cache.current.size > 14)
-          cache.current.delete(cache.current.keys().next().value);
-        cache.current.set(
-          url,
-          image(url).catch((e) => {
-            cache.current.delete(url);
-            throw e;
-          }),
-        );
-      }
-      return cache.current.get(url);
-    };
-    const imgs = await Promise.all(
-      shots.map(([v, a]) => (exporting ? photo(v, a) : load(src(v, a)))),
-    );
-    await Promise.all(
-      fonts.slice(0, 2).map((f) => document.fonts.load('40px "' + f + '"')),
-    );
-    if (!valid()) return;
-    out.width = booth ? 640 : 1200;
-    out.height = booth ? 1640 : 750;
-    if (booth) strip(out.getContext("2d"), d, imgs);
-    else compose(out.getContext("2d"), d, issue, imgs[0]);
-  }
-  useEffect(() => {
-    let valid = true;
-    fail("");
-    render(ref.current, false, () => valid)
-      .then(() => {
-        if (valid) done(true);
-      })
-      .catch(() => {
-        if (valid)
-          fail(
-            "Preview unavailable. Check your connection or choose another angle.",
-          );
-      });
-    return () => {
-      valid = false;
-    };
-  }, [d]);
-  async function exportArt() {
-    const report=(label:string)=>window.dispatchEvent(new CustomEvent("locker-activity",{detail:{key:"export",label}}));
-    report("Rendering");
-    block(true);
-    setBusy(true);
-    fail("");
-    try {
-      const out = document.createElement("canvas");
-      await render(out, true, () => true);
-      report("Exporting");
-      if(format==="Original")await png(out, booth ? "strip" : issue.date);
-      else {
-        const frame=document.createElement("canvas"),ctx=frame.getContext("2d")!;
-        frame.width=1080;frame.height=format==="Story"?1920:1080;
-        if(format==="Sticker"){
-          const im=await photo(shots[0][0],shots[0][1]);
-          draw(ctx,im,540,0,1080,d.light);
-        }else{
-          const scale=Math.min(frame.width/out.width,frame.height/out.height);
-          const w=out.width*scale,h=out.height*scale;
-          const grad=ctx.createLinearGradient(0,0,0,frame.height);
-          grad.addColorStop(0,booth?paints[d.finish]:d.ink);grad.addColorStop(1,"#111116");
-          ctx.fillStyle=grad;ctx.fillRect(0,0,frame.width,frame.height);
-          ctx.drawImage(out,(frame.width-w)/2,(frame.height-h)/2,w,h);
-        }
-        await png(frame,format.toLowerCase());
-      }
-    } catch (e) {
-      fail("Could not export. " + e.message);
-    } finally {
-      report("");
-      block(false);
-      setBusy(false);
-    }
-  }
-  const replace = (k, n) =>
-    patch({ [k]: d[k].map((v, i) => (i === frame ? n : v)) });
-  return (
-    <div className="workroom">
-      <div className={guides?"proof guide22":"proof"}>
-        <canvas
-          ref={ref}
-          aria-label={booth ? "Photo strip" : "Magazine cover"}
-          onPointerDown={(e) => {
-            if (booth) return;
-            const r = e.currentTarget.getBoundingClientRect();
-            patch({
-              stamp: d.stamp || 1,
-              sx: Math.round(85 + (1030 * (e.clientX - r.left)) / r.width),
-              sy: Math.round(85 + (515 * (e.clientY - r.top)) / r.height),
-            });
-          }}
-        />
-      </div>
-      <fieldset disabled={busy}>
-        <div className="tools22">
-          <button type="button" aria-pressed={guides} onClick={()=>guide(!guides)}>Thirds grid</button>
-          <select aria-label="Export format" value={format} onChange={e=>chooseFormat(e.target.value)}>
-            {["Original","Square","Story","Sticker"].map(n=><option key={n}>{n}</option>)}
-          </select>
-        </div>
-        <div className="toolsGrid">
-          {booth ? (
-            <>
-              {options("Edit frame", ["01", "02", "03"], frame, choose)}
-              {options("Camera", angles, d.angles[frame], (n) =>
-                replace("angles", n),
-              )}
-              {options(
-                "Framing",
-                ["Full body", "Portrait", "Close-up"],
-                d.frames[frame],
-                (n) => replace("frames", n),
-              )}
-              {options(
-                "Expression",
-                mouths.map((n, i) => (i ? "Mouth " + n : "Original")),
-                d.mouths[frame],
-                (n) => replace("mouths", n),
-              )}
-              {options("Backdrop", finishes, d.finish, (n) =>
-                patch({ finish: n }),
-              )}
-            </>
-          ) : (
-            <>
-              {["one", "two"].map((k, i) => (
-                <label key={k}>
-                  Headline {i + 1}
-                  <input
-                    value={d[k]}
-                    maxLength={13}
-                    onChange={(e) => patch({ [k]: e.target.value })}
-                  />
-                </label>
-              ))}
-              {options("Layout", layouts, d.layout, (n) =>
-                patch({ layout: n }),
-              )}
-              {options("Type", fonts, d.font, (n) => patch({ font: n }))}
-              {options("Pose", angles, d.angle, (n) => patch({ angle: n }))}
-              {options("Sticker", stamps, d.stamp, (n) => patch({ stamp: n }))}
-              {slider("Crop", 590, 1850, d.zoom, (n) => patch({ zoom: n }))}
-              {slider("Position", -280, 280, d.x, (n) => patch({ x: n }))}
-              <label>
-                Paper
-                <input
-                  type="color"
-                  value={d.ink}
-                  onChange={(e) => patch({ ink: e.target.value })}
-                />
-              </label>
-            </>
-          )}
-          {options("Light", lights, d.light, (n) => patch({ light: n }))}
-        </div>
-        {!booth && (
-          <>
-            <p>Tap the cover to place your sticker.</p>
-            <button
-              onClick={() =>
-                notice(
-                  update({
-                    designs: {
-                      ...p.designs,
-                      [issue.date]: { ...d, shade: issue.colors[1] },
-                    },
-                  })
-                    ? "Saved on this device"
-                    : "Storage unavailable",
-                )
-              }
-            >
-              {saved || "Save edition"}
-            </button>
-          </>
-        )}
-        <button className="hot" disabled={!ready} onClick={exportArt}>
-          {busy
-            ? "Rendering…"
-            : booth
-              ? "Download printable strip"
-              : "Download cover PNG"}
-        </button>
-        {error && <p role="alert">{error}</p>}
-      </fieldset>
-    </div>
-  );
-}
-
-export function Fitting({ s, Art, apply, close }) {
-  const week = Math.floor(Date.now() / 604800000);
-  const palette = week % 4;
-  const drops = Array.from({ length: Math.min(4, presets.length) }, (_, i) => {
-    const l = presets[(week + i) % presets.length];
-    return { ...l, v: match(l.v, parseInt(paints[palette].slice(1), 16), []) };
-  });
-  const looks = [
-    { name: "Draft", v: s.v },
-    { name: "On Bitmoji", v: live.current },
-    ...drops,
-    ...s.saved,
-  ];
-  const [blocked, warn] = useState(false);
-  const [left, a] = useState(0),
-    [right, b] = useState(2),
-    [angle, turn] = useState(0),
-    [lighting, light] = useState(0);
-  const staged = (i) => (i < 2 ? looks[i].v : resolveLook(s.v, looks[i].v));
-  return (
-    <div className="fitting">
-      <div className="line">
-        <b>{finishes[palette]}　/　Weekly drop</b>
-        <button onClick={() => light((lighting + 1) % 3)}>Change light</button>
-      </div>
-      <div className={"mirrors lighting" + lighting}>
-        {[left, right].map((i, j) => (
-          <div key={j}>
-            {options(
-              j ? "Try on" : "Compare with",
-              looks.map((l) => l.name),
-              i,
-              j ? b : a,
-            )}
-            <div className="shot">
-              <Art v={staged(i)} r={angle} priority />
-            </div>
-          </div>
-        ))}
-      </div>
-      <div className="line">
-        <button
-          aria-label="Rotate both left"
-          onClick={() => turn((angle + 7) % 8)}
-        >
-          ←
-        </button>
-        <button
-          className="hot"
-          onClick={() => {
-            if (apply(staged(right)) !== false) close();
-            else warn(true);
-          }}
-        >
-          Stage right look
-        </button>
-        <button
-          aria-label="Rotate both right"
-          onClick={() => turn((angle + 1) % 8)}
-        >
-          →
-        </button>
-      </div>
-      {blocked && (
-        <p role="alert">
-          Unlock affected layers in Wardrobe before staging this look.
-        </p>
-      )}
-      <div className="dropRow" style={{ "--accent": paints[palette] }}>
-        {drops.map((l, i) => (
-          <button
-            key={i}
-            aria-pressed={right === i + 2}
-            onClick={() => b(i + 2)}
-          >
-            <div className="shot">
-              <Art v={l.v} />
-            </div>
-            {l.name}
-          </button>
-        ))}
-      </div>
-    </div>
   );
 }
 export function Receipt({ s, fields, title, itemName, go, close, inspect }) {
@@ -663,7 +131,6 @@ export function Pass({ s, p, update, Art }) {
     ["Stylist", s.saved.length, 1],
     ["Curator", s.stars.length, 10],
     ["Explorer", s.recent.length, 5],
-    ["Editor", Object.keys(p.designs).length, 1],
   ];
   return (
     <div className="passKit">
@@ -676,7 +143,7 @@ export function Pass({ s, p, update, Art }) {
         {flip ? (
           <>
             <b>
-              INSIGNIA　/　{milestones.filter(([, n, k]) => n >= k).length} OF 4
+              INSIGNIA　/　{milestones.filter(([, n, k]) => n >= k).length} OF {milestones.length}
             </b>
             <strong>
               {milestones.map(([name, n, k]) => (n >= k ? "★" : "☆")).join(" ")}
@@ -704,7 +171,7 @@ export function Pass({ s, p, update, Art }) {
           </strong>
           <span>
             {Math.min(n, k)} / {k}{" "}
-            {["saved looks", "favourites", "recent items", "saved covers"][i]}
+            {["saved looks", "favourites", "recent items"][i]}
           </span>
         </div>
       ))}
@@ -750,37 +217,14 @@ export function validate(raw) {
       name: l.name,
       color: l.color || "#ffeb1a",
     }));
-  const { pins, room, finish, designs } = raw.p;
+  const { pins, room, finish } = raw.p;
   check(
-    designs &&
-      typeof designs === "object" &&
-      !Array.isArray(designs) &&
       raw.folders &&
       typeof raw.folders === "object" &&
       !Array.isArray(raw.folders),
   );
   list(pins, 4, (t) => typeof t === "string" && /^[A-F0-9]{8}$/.test(t));
   check([0, 1, 2].includes(room) && [0, 1, 2, 3].includes(finish));
-  for (const [date, d] of Object.entries<any>(designs)) {
-    check(
-      (!d.shade || /^#[a-f0-9]{6}$/i.test(d.shade)) &&
-        /^\d{4}-\d\d-\d\d$/.test(date) &&
-        [d.one, d.two].every((v) => typeof v === "string" && v.length <= 13) &&
-        /^#[a-f0-9]{6}$/i.test(d.ink),
-    );
-    for (const [k, min, max] of [
-      ["font", 0, 2],
-      ["layout", 0, 2],
-      ["light", 0, 3],
-      ["angle", 0, 7],
-      ["stamp", 0, 4],
-      ["zoom", 590, 1850],
-      ["x", -280, 280],
-      ["sx", 0, 1200],
-      ["sy", 0, 750],
-    ])
-      check(Number.isInteger(d[k]) && d[k] >= min && d[k] <= max);
-  }
   const folders = Object.fromEntries(
     Object.entries(raw.folders).map(([name, items]) => {
       check(
@@ -792,7 +236,7 @@ export function validate(raw) {
     }),
   );
   return {
-    p: { room, finish, pins, designs },
+    p: { room, finish, pins },
     folders,
     sound: !!raw.sound,
     locks: list(raw.locks, 500, (k) => slots.includes(k)),
@@ -825,10 +269,11 @@ export function Backups({ s, p, update, next, close, toast, block }) {
         sound,
       };
       validate(data);
-      if (new Blob([JSON.stringify(data)]).size > 5000000)
+      const blob = new Blob([JSON.stringify(data)], { type: "application/json" });
+      if (blob.size > 5000000)
         throw Error("Backup exceeds the 5 MB restore limit.");
       saveFile(
-        new Blob([JSON.stringify(data)], { type: "application/json" }),
+        blob,
         "Locker-" + new Date().toISOString().slice(0, 10) + ".json",
       );
     } catch (e) {
@@ -861,7 +306,7 @@ export function Backups({ s, p, update, next, close, toast, block }) {
         ).json();
         saved.push({ ...l, id });
       }
-      if (!update({ ...file.p, designs: { ...file.p.designs, ...p.designs } }))
+      if (!update(file.p))
         throw Error("Studio preferences could not be saved.");
       next({
         saved,
@@ -889,7 +334,7 @@ export function Backups({ s, p, update, next, close, toast, block }) {
       </b>
       <p>
         Includes draft, looks, folders, favourites, recent items, pins, pass
-        finish, cover designs and locks. Excludes messages, credentials, images and cloud history.
+        finish and locks. Excludes messages, credentials, images and cloud history.
       </p>
       <button className="hot" onClick={backup}>
         Download studio backup
@@ -924,9 +369,8 @@ export function Backups({ s, p, update, next, close, toast, block }) {
             {file.stars.length} favourites
           </b>
           <p>
-            Merge collections and save missing looks to this account. Existing
-            designs win conflicts. This replaces the draft, pins,
-            locks, display settings. Your live Bitmoji stays
+            Merge collections and save missing looks to this account. This replaces the draft, pins,
+            locks and display settings. Your live Bitmoji stays
             unchanged.
           </p>
           <button disabled={busy} onClick={restore}>
@@ -936,37 +380,5 @@ export function Backups({ s, p, update, next, close, toast, block }) {
       )}
       {error && <p role="alert">{error}</p>}
     </div>
-  );
-}
-export function Front({ issue, design, v }) {
-  const ref = useRef(null),
-    [err, set] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    set(false);
-    Promise.all([
-      image(src(v, issue.view)),
-      document.fonts.ready,
-    ])
-      .then(([im]) => {
-        if (alive) compose(ref.current.getContext("2d"), design, issue, im);
-      })
-      .catch(() => {
-        if (alive) set(true);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [issue.date, issue.view, design, v]);
-  return (
-    <>
-      <canvas
-        ref={ref}
-        width="1200"
-        height="750"
-        aria-label={design.one + " " + design.two}
-      />
-      {err && <b>Preview unavailable</b>}
-    </>
   );
 }

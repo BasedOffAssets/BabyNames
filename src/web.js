@@ -963,7 +963,7 @@ function startWeb({ password, port, state, persist, store }) {
       }
       view.profile = profiles.id() === "main" ? "" : profiles.id();
       view.notices.push(...ops.notices(profiles.id()));
-      view.controls={...limits,drafts:!ops.schedule().preview||profiles.id()==="main",linked:profiles.id()!=="main"&&!profiles.independent()};view.display=ops.prefs();
+      view.controls={...limits,linked:profiles.id()!=="main"&&!profiles.independent()};view.display=ops.prefs();
       view.switchable=allowedAccounts().map(({id,name,token})=>({id,name,connected:!!token}));
       view.profileName = accounts.get().name;
       if (profiles.independent() || profiles.id()==="main") access.refresh(req,avatar);
@@ -1141,24 +1141,7 @@ function startWeb({ password, port, state, persist, store }) {
       if (!/^\d{1,3}-\d{1,3}$/.test(style)) return reply(400, {});
       const op=form.get("op");
       if(op==="read")return reply(200,collection.get(style));
-      if(op==="draft"||op==="saveDraft"){
-        if(profiles.id()!=="main"&&ops.schedule().preview)return reply(403,{});
-        const file=require("node:path").join(profiles.directory(),"cloud-drafts.json");
-        let drafts={};
-        try{drafts=security.unseal(JSON.parse(require("node:fs").readFileSync(file,"utf8")),"cloud-drafts-v1")}
-        catch(e){if(e.code!=="ENOENT")return reply(503,{})}
-        const old=drafts[style]||{revision:0};
-        if(op==="draft")return reply(200,old);
-        if(Number(form.get("revision"))!==old.revision)return reply(409,old);
-        let v;
-        try{v=JSON.parse(form.get("data"))}catch{return reply(400,{})}
-        if(!v||typeof v!=="object"||Array.isArray(v)||!Object.keys(v).length||Object.keys(v).length>350||
-          Object.entries(v).some(([k,n])=>!(/^[a-z][a-z0-9_]{0,55}$/.test(k))||["constructor","prototype"].includes(k)||!Number.isSafeInteger(n)||n< -1)||
-          (!old.revision&&Object.keys(drafts).length>=12))return reply(400,{});
-        drafts[style]={v,updated:Date.now(),revision:old.revision+1};
-        security.atomic(file,security.seal(drafts,"cloud-drafts-v1"));
-        return reply(200,drafts[style]);
-      }
+      if(op)return reply(400,{});
       const status = collection.put(style, Number(form.get("revision")), form.get("data"));
       return reply(status, status === 400 ? {} : collection.get(style));
     }

@@ -2052,9 +2052,9 @@ export default function Locker() {
                   onClick={() => go(name)}
                 >
                   <Glyph />
-                  <span>{name}</span>
+                  <span>{i===4?"Connect":name}</span>
                   <small>
-                    {["Fits", "Face", "Codes", "Looks", "Friends", "Home"][i]}
+                    {["Fits", "Face", "Codes", "Looks", "Connect", "Home"][i]}
                   </small>
                 </button>
               );
@@ -2081,7 +2081,7 @@ export default function Locker() {
       </header>
       <main className="shell" key={pg} onTouchStart={e=>{
         e.currentTarget.ontouchend=null;
-        if((window.visualViewport?.scale??1)>1.01||e.touches.length!==1||e.target.closest("button,input,select,textarea,a,dialog,.rail,.feed24,.reel12,.stage,.friends24,.row"))return;
+        if((window.visualViewport?.scale??1)>1.01||e.touches.length!==1||e.target.closest("button,input,select,textarea,a,dialog,.rail,.feed24,.reel12,.stage,.cx,.friends24,.row"))return;
         const {clientX:x,clientY:y}=e.touches[0],node=e.currentTarget;
         for(let el=e.target;el&&el!==node;el=el.parentElement)if(el.scrollWidth>el.clientWidth+5&&["auto","scroll"].includes(getComputedStyle(el).overflowX))return;
         node.ontouchend=ev=>{
@@ -2108,7 +2108,11 @@ export default function Locker() {
         ) : pg === 3 ? (
           looks()
         ) : (
-          <Friends current={v} looks={s.saved} target={target} preview={(fit:Fit)=>{go("Wardrobe");apply(resolveLook(v,fit))}}/>
+          <Friends saveLook={(fit:Fit)=>task(async()=>{
+            const outfit=resolveLook(v,fit),name="Connect look";
+            const {id}=await (await request("fit",outfit,{name})).json();
+            next({saved:[{id,name,v:outfit,color:"#ffed30"},...s.saved]});toast("Saved to Looks");
+          })} current={v} looks={s.saved} target={target} preview={(fit:Fit)=>{go("Wardrobe");apply(resolveLook(v,fit))}}/>
         )}
       </main>
       {dialog && (
@@ -2296,7 +2300,7 @@ function ClubHome({ s, go, apply, p, update, show, cover }: any) {
           <button className="pitPass" onClick={() => go("Friends")}>
             <b>LOCKER　/　MESSAGES</b>
             <strong>
-              Friends.
+              Connect.
             </strong>
             <img alt="" src="/club.svg" />
             <span>
@@ -2422,7 +2426,7 @@ function ClubHome({ s, go, apply, p, update, show, cover }: any) {
           <i />
         </div>
         <button onClick={() => go("Friends")}>
-          Open Friends <ArrowRight />
+          Open Connect <ArrowRight />
         </button>
       </aside>
     </div>

@@ -130,6 +130,6 @@ function html(data) {
   );
 }
 const csp =
-  "default-src 'none'; manifest-src 'self'; worker-src 'self'; img-src 'self' https://preview.bitmoji.com https://cf-st.sc-cdn.net/3d/render/ data: blob:; connect-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
+  "default-src 'none'; manifest-src 'self'; worker-src 'self'; img-src 'self' https://preview.bitmoji.com https://cf-st.sc-cdn.net/3d/render/ data: blob:; connect-src 'self'; media-src 'self' blob:; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
 module.exports = { assets, available, html, csp, studioState, changes, filter };
 

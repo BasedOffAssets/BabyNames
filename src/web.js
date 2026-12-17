@@ -173,7 +173,7 @@ function startWeb({ password, port, state, persist, store }) {
       sessions.delete(id);
       return null;
     }
-    if(!/^\/studio\/(friends|scan-job|friend-portrait|inbox)(?:[/?]|$)/.test(req.url))value.active = now;
+    if(!/^\/studio\/(live|friends|scan-job|friend-portrait|inbox)(?:[/?]|$)/.test(req.url))value.active = now;
     return value;
   }
   const signedIn = (req) => Boolean(session(req));
@@ -967,6 +967,7 @@ function startWeb({ password, port, state, persist, store }) {
       if(profiles.independent())centre.count("active",profiles.id());
       return send(res, 200, studio.html(view), {
         "Content-Security-Policy": studio.csp,
+        "Permissions-Policy":"microphone=(self), camera=(), geolocation=(), payment=(), usb=()",
         "Referrer-Policy": "same-origin",
       });
     }
@@ -1029,6 +1030,14 @@ function startWeb({ password, port, state, persist, store }) {
     }
     if (["GET","POST"].includes(req.method) && (path === "/signin" || path === "/recover" || path === "/join" || path.startsWith("/join/")))
       return access(req,res,path);
+    if(req.method==="GET"&&path==="/connect-worker.js")return send(res,200,require("./connect-live").worker,{"Content-Type":"text/javascript"});
+    const mediaPath=path.match(/^\/studio\/media\/([a-f0-9]{32})$/);
+    if(req.method==="GET"&&mediaPath){
+      const id=session(req)?.account;
+      const item=id&&!ops.permissions(id).maintenance&&friends.media(id,mediaPath[1]);
+      if(!item)return send(res,404,"");
+      return send(res,200,Buffer.from(item.body,"base64"),{"Content-Type":item.mime,"Content-Disposition":"inline; filename=attachment"});
+    }
     const friendPath=path.match(/^\/studio\/friend-portrait\/([a-f0-9]{32})$/);
     if(req.method==="GET"&&friendPath)return friendPortrait(req,res,friendPath[1]);
     const linkedPath=path.match(/^\/security\/linked-portrait\/(main|[a-f0-9]{32})$/);
@@ -1064,7 +1073,7 @@ function startWeb({ password, port, state, persist, store }) {
 
     if (path === "/login") return send(res,404,"Use /signin.");
     if (!signedIn(req)) return access.login(res,"Please sign in to continue.",401,false);
-    const form = await readForm(req, path==="/studio/collection" ? 1600000 : 10000);
+    const form = await readForm(req, path==="/studio/collection" ? 1600000 : path==="/studio/friends"?1500000:10000);
 
     if (!guard(req, form))
       return send(
@@ -1102,7 +1111,7 @@ function startWeb({ password, port, state, persist, store }) {
       const auth=session(req);
       if(!auth||auth.account!==profiles.id()||!validSession(auth))return reply(401,{error:"Sign in again."});
       if(ops.permissions(auth.account).maintenance)return reply(503,{error:"Studio maintenance."});
-      if(!["list","read"].includes(form.get("action")))auth.active=Date.now();
+      if(!["list","read","delivered"].includes(form.get("action")))auth.active=Date.now();
       return friends.run(auth.account,form,reply);
     }
     if (path === "/studio/collection") {
@@ -1325,6 +1334,7 @@ function startWeb({ password, port, state, persist, store }) {
         send(res, 500, page("<p>Something went wrong.</p>"));
     });
   });
+  require("./connect-live").attach(server,friends,session,id=>!ops.permissions(id).chat&&!ops.permissions(id).maintenance);
   server.maxHeadersCount = 64;
   server.headersTimeout = 10000;
   server.requestTimeout = 30000;

@@ -1,0 +1,776 @@
+.cx,
+.cxDialog {
+  --sun: #ffed30;
+  --rim: 1px solid #ffffff16;
+  --soft: #a6a6b0;
+  --pad: 16px;
+  font:
+    500 14px/1.45 "Manrope Variable",
+    sans-serif;
+  color: #f7f7fa;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cx :is(h1, h2, h3, p),
+.cxDialog :is(h2, p) {
+  margin: 0;
+  line-height: 1.35;
+}
+.cx h1 {
+  font: 400 clamp(34px, 4vw, 58px) / 1.12 Anton;
+  text-transform: uppercase;
+  font-style: italic;
+  letter-spacing: -0.035em;
+}
+.cx h1 span,
+.cx h2 span {
+  color: var(--sun);
+}
+.cx > header small,
+.cxWelcome small {
+  font: 700 10px monospace;
+  letter-spacing: 0.17em;
+  color: var(--sun);
+}
+.cx > header,
+.cx article > header,
+.cxDialog header,
+.cxSearch,
+.cxStrip,
+.cxCompose,
+.cxReq,
+.cxRoom {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.cx > header {
+  margin: 10px 0 18px;
+}
+.cx > header > div,
+.cxDialog h2,
+.cxRoom span {
+  flex: 1;
+}
+:is(.cx, .cxDialog) :is(button, .cxFile, a) {
+  background: #ffffff0c;
+  border: var(--rim);
+  border-radius: 14px;
+  padding: 10px 13px;
+  min-height: 42px;
+  font:
+    700 13px/1.3 "Manrope Variable",
+    sans-serif;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: inherit;
+  cursor: pointer;
+  transition: background 0.15s;
+  min-width: 0;
+}
+:is(.cx, .cxDialog) button:hover {
+  background-color: #ffffff18;
+}
+:is(.cx, .cxDialog) svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+:is(.cx, .cxDialog) .gold {
+  background: var(--sun);
+  color: #141414;
+}
+:is(.cx, .cxDialog) .gold:hover {
+  background: #fff783;
+}
+:is(.cx, .cxDialog) :is(input:not([type="checkbox"]), select, textarea) {
+  font:
+    500 16px/1.4 "Manrope Variable",
+    sans-serif;
+  background: #101012;
+  min-width: 0;
+  width: 100%;
+  color: #fff;
+  border: var(--rim);
+  border-radius: 12px;
+  padding: 12px;
+  resize: none;
+}
+.cxLayout {
+  display: grid;
+  grid-template-columns: clamp(275px, 26vw, 345px) minmax(0, 1fr);
+  border: var(--rim);
+  background: #161619;
+  border-radius: 26px;
+  overflow: hidden;
+  height: clamp(500px, calc(100dvh - 260px), 940px);
+  box-shadow: 0 22px 55px #0003;
+}
+.cxLayout :is(article, aside) {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.cxLayout aside {
+  overflow: auto;
+  padding: 14px;
+  gap: 9px;
+  border-right: var(--rim);
+}
+.cxLayout aside > * {
+  flex-shrink: 0;
+}
+.cxLayout nav {
+  display: grid;
+  position: static;
+  width: auto;
+  background: #0f0f11;
+  border: var(--rim);
+  padding: 4px;
+  grid-template-columns: repeat(4, 1fr);
+  border-radius: 17px;
+}
+.cxLayout nav button {
+  position: relative;
+  font-size: 10px;
+  flex-direction: column;
+  padding: 10px 0;
+  gap: 5px;
+  color: #b7b7be;
+  background: none;
+  border: none;
+  border-radius: 12px;
+}
+.cxLayout nav button[aria-pressed="true"] {
+  color: #101012;
+  background: var(--sun);
+}
+.cxLayout nav i,
+.cxPerson i {
+  background: #9cea85;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.cxLayout nav i {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+}
+.cxSearch {
+  background: #ffffff08;
+  padding: 4px 4px 4px 12px;
+  border: var(--rim);
+  border-radius: 16px;
+  margin: 4px 0;
+}
+.cx .cxSearch input:not([type="checkbox"]),
+.cx .cxCompose textarea {
+  background: none;
+  border: 0;
+  flex: 1;
+  padding: 8px 0;
+}
+.cxSearch .gold {
+  padding: 8px;
+  min-height: 36px;
+  width: 36px;
+}
+.cx .cxPerson,
+.cx .cxIdentity {
+  background: none;
+  border: 1px solid transparent;
+  width: 100%;
+  justify-content: flex-start;
+  gap: 11px;
+  padding: 11px 8px;
+  text-align: left;
+}
+.cx .cxPerson[aria-current="true"] {
+  background: #ffef3012;
+  border-color: #ffef3030;
+}
+.cx :is(.friendBadge, .groupIcon) {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  width: 46px;
+  height: 46px;
+  flex: none;
+  transform: none;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #ffffff13;
+}
+.cx .groupIcon {
+  font-size: 24px;
+  background: #353339;
+  border-radius: 15px;
+}
+.cx :is(.cxIdentity, .cxPerson) > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+.cx :is(.cxIdentity, .cxPerson) :is(b, small) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cx :is(.cxIdentity, .cxPerson) b {
+  font-size: 15px;
+}
+:is(.cx, .cxDialog) small {
+  color: var(--soft);
+  font-size: 12px;
+}
+.cxPerson > span:last-child {
+  display: grid;
+  justify-items: end;
+  gap: 5px;
+}
+.cxPerson > span:last-child small {
+  font-size: 10px;
+}
+.cxPerson em {
+  font: 700 11px monospace;
+  background: var(--sun);
+  color: black;
+  border-radius: 30px;
+  padding: 4px 7px;
+}
+.cxReq {
+  flex-wrap: wrap;
+}
+.cxReq b {
+  width: 100%;
+}
+.cxWelcome,
+.cxBlank {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  flex-direction: column;
+  gap: 12px;
+  padding: 24px;
+}
+.cxWelcome,
+.cxFeed {
+  background:
+    radial-gradient(ellipse at top, #39352a44, transparent 70%),
+    radial-gradient(#ffffff0b 0.85px, transparent 1px) 0 0/17px 17px,
+    #101012;
+}
+.cxWelcome > div {
+  border-radius: 50%;
+  position: relative;
+  width: 205px;
+  height: 205px;
+  overflow: hidden;
+  background: repeating-radial-gradient(circle at 55% 57%, #0002 0 1px, transparent 1px 16px), var(--sun);
+  margin-bottom: 16px;
+  box-shadow: 0 0 0 7px #ffed3014;
+}
+.cxWelcome img {
+  width: 120%;
+  max-width: none;
+  margin: 4px -10%;
+}
+.cxWelcome > div span {
+  position: absolute;
+  left: 16%;
+  top: 23%;
+  color: #111;
+  font-size: 27px;
+}
+.cxWelcome h2 {
+  font-size: 36px;
+  letter-spacing: -1.6px;
+}
+.cxWelcome p,
+.cxBlank p,
+.cxDialog p {
+  color: #bbbcc4;
+  max-width: 350px;
+}
+.cxWelcome .gold {
+  margin-top: 10px;
+}
+.cx article {
+  position: relative;
+  background: #111113;
+}
+.cx article > header {
+  border-bottom: var(--rim);
+  padding: 10px 14px;
+  background: #1b1b1e;
+}
+.cx article > header > button {
+  padding: 8px;
+  background: none;
+}
+.cx .cxIdentity {
+  flex: 1;
+  padding: 0;
+}
+.cxFeed {
+  overflow: auto;
+  overscroll-behavior: contain;
+  flex: 1;
+  min-height: 0;
+  padding: 16px;
+  scrollbar-width: thin;
+}
+.cxFeed > small,
+.cxLine time {
+  text-align: center;
+  display: block;
+  margin: 10px auto 18px;
+  font-size: 11px;
+  color: var(--soft);
+}
+.cxLine {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin: 6px 0;
+}
+.cxLine.mine24 {
+  align-items: flex-end;
+}
+.cxLine.chosen {
+  background: #ffed3019;
+}
+.cxBubble {
+  background: #29292e;
+  padding: 10px 13px 4px;
+  border-radius: 19px 19px 19px 5px;
+  max-width: min(83%, 540px);
+  min-width: 104px;
+  -webkit-touch-callout: none;
+}
+.mine24 .cxBubble {
+  background: linear-gradient(115deg, #fff580, #ffea27);
+  color: #121215;
+  border-radius: 19px 19px 5px 19px;
+  --soft: #554f22;
+}
+.cxBubble p {
+  white-space: pre-wrap;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.cxBubble footer {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  justify-content: flex-end;
+  font-size: 10px;
+  opacity: 0.74;
+}
+.cxBubble footer svg {
+  width: 14px;
+}
+.cxBubble footer button {
+  padding: 0 3px;
+  min-height: 28px;
+  background: none;
+  border: none;
+}
+.cxBubble blockquote,
+.cxBubble code {
+  border-left: 3px solid;
+  padding: 6px;
+  background: #0001;
+  display: block;
+  margin: 4px 0;
+  white-space: pre-wrap;
+}
+.cxBubble .spoiler:not(.shown) {
+  color: transparent;
+  background: #555;
+}
+.cxBubble.sticker p {
+  font-size: 54px;
+  text-align: center;
+}
+.cxBubble .cxVote {
+  width: 100%;
+  justify-content: space-between;
+  background: #0001;
+  margin-top: 6px;
+}
+.cxVote[aria-pressed="true"],
+.cxReacts [aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+.cxBubble .cxOutfit {
+  display: grid;
+  justify-items: center;
+  background: #141416;
+  color: white;
+  margin: 7px 0;
+  width: 185px;
+}
+.cxOutfit img {
+  height: 185px;
+  object-fit: contain;
+}
+.cxBubble .cxPhoto {
+  padding: 0;
+  overflow: hidden;
+  max-width: 250px;
+  width: 100%;
+}
+.cxPhoto img {
+  max-height: 310px;
+  object-fit: contain;
+}
+.cx audio,
+.cxDialog audio {
+  max-width: 100%;
+  width: 260px;
+}
+.cxReacts button {
+  padding: 5px 9px;
+  min-height: 30px;
+  background: #28282a;
+}
+.cxCompose {
+  padding: 12px;
+  border-top: var(--rim);
+  background: #1b1b1e;
+}
+.cxCompose button {
+  width: 42px;
+  padding: 8px;
+}
+.cx .cxStrip,
+.cxTopics,
+.cxRoom {
+  padding: 8px 14px;
+  gap: 6px;
+  background: #212125;
+  border-radius: 0;
+  display: flex;
+  overflow: auto;
+  flex: none;
+}
+.cxTopics button {
+  flex: none;
+  padding: 6px 12px;
+  min-height: 34px;
+}
+.cxTopics button[aria-pressed="true"] {
+  color: var(--sun);
+}
+.cxRoom img:not(.friendBadge img) {
+  height: 65px;
+}
+.cx .cxJump {
+  position: absolute;
+  bottom: 82px;
+  right: 18px;
+  background: #303034;
+  border-radius: 50%;
+}
+.cx .cxNote {
+  position: fixed;
+  z-index: 1600;
+  bottom: 100px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #39393e;
+  width: max-content;
+  max-width: 92vw;
+}
+.cxDetails {
+  border-left: var(--rim);
+}
+.cxCover {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+  text-align: center;
+  background: radial-gradient(circle at top, #8271dd, transparent 80%), #22222b;
+  border-radius: 19px;
+  padding: 22px;
+}
+.cxCover.v1 {
+  background: radial-gradient(circle at top, #268a76, transparent 80%), #182120;
+}
+.cxCover.v2 {
+  background: radial-gradient(circle at top, #ae5329, transparent 80%), #231c18;
+}
+.cxCover .friendBadge,
+.cxBlank .friendBadge {
+  width: 78px;
+  height: 78px;
+}
+.cxCover b {
+  font-size: 19px;
+}
+.cxFits,
+.cxEmoji,
+.cxWave {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.cxFits button {
+  padding: 0;
+  width: 31%;
+}
+.cxGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.cxDialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(440px, 94vw);
+  max-height: 86dvh;
+  background: #1c1c20;
+  border: var(--rim);
+  border-radius: 25px;
+  padding: 0;
+  overscroll-behavior: contain;
+}
+.cxDialog::backdrop {
+  background: #000a;
+  backdrop-filter: blur(6px);
+}
+.cxDialog section,
+.cxDialog form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 18px;
+}
+.cxDialog form {
+  padding: 0;
+}
+.cxDialog header {
+  margin-bottom: 5px;
+}
+.cxDialog label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.cxDialog input[type="checkbox"] {
+  appearance: auto;
+  width: 20px;
+  height: 20px;
+  accent-color: var(--sun);
+}
+.cxDialog .cxEmoji button {
+  font-size: 22px;
+  padding: 8px;
+  flex: 1;
+}
+.cxDialog img {
+  max-height: 66dvh;
+  object-fit: contain;
+}
+.cxWave {
+  align-items: center;
+  flex-wrap: nowrap;
+}
+.cxWave i {
+  flex: 1;
+  background: var(--sun);
+}
+@media (min-width: 1160px) {
+  .cx.active .cxLayout {
+    grid-template-columns: 300px minmax(0, 1fr) 248px;
+  }
+}
+@media (max-width: 1159px) {
+  .cxLayout .cxDetails {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .cxLayout {
+    display: block;
+    height: auto;
+    min-height: 340px;
+    border-radius: 20px;
+  }
+  .cxWelcome,
+  .cx.active .cxLayout > aside,
+  .cx.active > header {
+    display: none;
+  }
+  .cxLayout aside {
+    border: none;
+    padding: 10px;
+  }
+  body:has(.cx.active) {
+    overflow: hidden;
+  }
+  .cx.active {
+    position: fixed;
+    inset: var(--vy, 0px) 0 auto;
+    z-index: 1500;
+    height: var(--vh, 100dvh);
+    background: #161619;
+  }
+  .cx.active .cxLayout,
+  .cx.active article {
+    height: 100%;
+    border-radius: 0;
+    border: 0;
+  }
+  .cx article > header {
+    gap: 4px;
+    padding: calc(7px + env(safe-area-inset-top)) 7px 7px;
+  }
+  .cxCompose {
+    gap: 4px;
+    padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+  }
+  .cxFeed {
+    padding: 10px;
+  }
+  .cx > header {
+    gap: 5px;
+  }
+  .cx > header button {
+    padding: 9px;
+  }
+  .cxBubble audio {
+    width: 205px;
+  }
+  .cxDialog {
+    margin: auto auto 0;
+    width: 100%;
+    max-width: 100%;
+    border-radius: 24px 24px 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+.cx:not(.active),
+.cx.active {
+  max-width: 1460px;
+  margin: 0 auto;
+  padding-inline: clamp(10px, 2vw, 32px);
+}
+.cxLayout aside nav {
+  flex: 0 0 auto;
+  inset: auto;
+  transform: none;
+  display: grid;
+  margin: 0;
+}
+.cx .cxBubble p,
+.cx .cxBubble p b {
+  color: inherit;
+}
+.cx .cxBubble button.cxVote[aria-pressed="true"],
+.cx .cxTopics button[aria-pressed="true"] {
+  color: #111;
+  background: var(--sun);
+  box-shadow: inset 0 0 0 1px #0003;
+}
+.cx .cxBubble footer button {
+  background: transparent;
+  border: none;
+  padding: 0;
+  min-height: 30px;
+  min-width: 30px;
+}
+.cx .cxCompose textarea:focus {
+  outline: 1px solid #ffffff33;
+  outline-offset: 1px;
+  padding-inline: 8px;
+}
+.cx .cxCompose {
+  gap: 8px;
+}
+.cxDialog .friendBadge {
+  position: relative;
+  overflow: hidden;
+}
+.cxDialog .cxCover {
+  --soft: #fff;
+}
+@media (max-width: 760px) {
+  .cx.active {
+    padding: 0;
+  }
+  .cx .cxCompose {
+    gap: 5px;
+  }
+  .cxLayout aside nav button {
+    min-width: 0;
+    width: auto;
+    position: relative;
+  }
+  .cxLayout aside nav button svg {
+    display: block;
+  }
+}
+.social10 .try10 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.cxThemes,
+.cxRating {
+  display: flex;
+  gap: 6px;
+}
+.cxThemes button,
+.cxRating button {
+  flex: 1;
+}
+.cxThemes button {
+  font-size: 12px;
+}
+.pass11 .cover11.Lagoon {
+  background: linear-gradient(120deg, #63f5bc, #7de8ff);
+}
+.pass11 .cover11.Sunset {
+  background: linear-gradient(120deg, #ffb586, #ff90c5);
+}
+.cxDialog .cxCover .friendBadge {
+  width: 74px;
+  height: 74px;
+  transform: none;
+}
+.cx .cxVote,
+.cx .cxRating button {
+  color: inherit;
+}
+.cxGallery {
+  display: flex;
+  gap: 5px;
+  overflow: auto;
+  flex: none;
+  max-height: 90px;
+}
+.cxGallery:empty {
+  display: none;
+}
+.cx .cxGallery button {
+  padding: 0;
+  width: 66px;
+  height: 66px;
+  flex: none;
+  overflow: hidden;
+}
+.cxGallery img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}

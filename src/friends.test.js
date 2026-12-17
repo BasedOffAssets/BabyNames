@@ -1,149 +1,269 @@
 "use strict";
-const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),os=require("node:os"),path=require("node:path"),crypto=require("node:crypto");
-process.env.LOCKER_STORAGE_KEY=crypto.randomBytes(32).toString("hex");
-const {create}=require("./friends");
-function setup(t){
- const root=fs.mkdtempSync(path.join(os.tmpdir(),"friends-"));
- t.after(()=>fs.rmSync(root,{force:true,recursive:true}));
- const members=["main","jess","lou","linked"].map(id=>({id,name:id,login:id!=="linked",token:"private"}));
- const accounts={get:id=>members.find(m=>m.id===id),all:()=>members};
- let now=Date.now(),mute="",db;
- const restart=()=>db=create(accounts,id=>id===mute,root,()=>now);
- restart();
- function run(id,action,args={}){
-   const result=db.run(id,new URLSearchParams({action,...args}),(status,value)=>({status,...value}));
-   assert.ok(!JSON.stringify(result).includes("private"));
-   return result;
- }
- function invite(){
-   run("jess","privacy",{open:"yes"});
-   run("lou","request",{name:"@Jess"});
-   return run("jess","list").people[0].thread;
- }
- return {run,invite,root,restart,db,advance:n=>now+=n,mute:id=>mute=id};
+const test = require("node:test"),
+  assert = require("node:assert/strict"),
+  fs = require("node:fs"),
+  os = require("node:os"),
+  path = require("node:path"),
+  crypto = require("node:crypto");
+process.env.LOCKER_STORAGE_KEY = crypto.randomBytes(32).toString("hex");
+const { create } = require("./friends");
+function setup(t) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "friends-"));
+  t.after(() => fs.rmSync(root, { force: true, recursive: true }));
+  const members = ["main", "jess", "lou", "linked"].map((id) => ({
+    id,
+    name: id,
+    login: id !== "linked",
+    token: "private",
+  }));
+  const accounts = { get: (id) => members.find((m) => m.id === id), all: () => members };
+  let now = Date.now(),
+    mute = "",
+    db;
+  const restart = () =>
+    (db = create(
+      accounts,
+      (id) => id === mute,
+      root,
+      () => now,
+    ));
+  restart();
+  function run(id, action, args = {}) {
+    const result = db.run(id, new URLSearchParams({ action, ...args }), (status, value) => ({ status, ...value }));
+    assert.ok(!JSON.stringify(result).includes("private"));
+    return result;
+  }
+  function invite() {
+    run("jess", "privacy", { open: "yes" });
+    run("lou", "request", { name: "@Jess" });
+    return run("jess", "list").people[0].thread;
+  }
+  return { run, invite, root, restart, db, advance: (n) => (now += n), mute: (id) => (mute = id) };
 }
-test("Opt-in and mutual acceptance, private conversations even from Main",t=>{
- const {run,invite,mute}=setup(t);
- assert.equal(run("linked","list").status,403);
- run("lou","request",{name:"jess"});
- assert.deepEqual(run("jess","list").people,[]);
- const thread=invite();
- assert.equal(run("lou","accept",{thread}).status,403);
- assert.equal(run("jess","send",{thread,text:"Hi"}).status,403);
- assert.equal(run("jess","accept",{thread}).status,200);
- for(const op of ["read","accept","remove","send","block","report"])
-   assert.equal(run("main",op,{thread,text:"test"}).status,403);
- assert.deepEqual(run("main","list").people,[]);
- mute("jess");
- assert.equal(run("jess","list").status,403);
- assert.equal(run("lou","send",{thread,text:"test"}).status,403);
+test("Opt-in and mutual acceptance, private conversations even from Main", (t) => {
+  const { run, invite, mute } = setup(t);
+  assert.equal(run("linked", "list").status, 403);
+  run("lou", "request", { name: "jess" });
+  assert.deepEqual(run("jess", "list").people, []);
+  const thread = invite();
+  assert.equal(run("lou", "accept", { thread }).status, 403);
+  assert.equal(run("jess", "send", { thread, text: "Hi" }).status, 403);
+  assert.equal(run("jess", "accept", { thread }).status, 200);
+  for (const op of ["read", "accept", "remove", "send", "block", "report"])
+    assert.equal(run("main", op, { thread, text: "test" }).status, 403);
+  assert.deepEqual(run("main", "list").people, []);
+  mute("jess");
+  assert.equal(run("jess", "list").status, 403);
+  assert.equal(run("lou", "send", { thread, text: "test" }).status, 403);
 });
-test("Encrypted persistence, attribution, reports and blocking",t=>{
- const {run,invite,root,restart}=setup(t);
- const thread=invite(),text="a sample-note";
- run("jess","accept",{thread});
- assert.equal(run("lou","send",{thread,text,by:"main"}).status,200);
- assert.ok(!fs.readFileSync(path.join(root,"friends.json"),"utf8").includes(text));
- restart();
- assert.equal(run("jess","list").people[0].unread,1);
- const [msg]=run("jess","read",{thread}).messages;
- assert.equal(msg.mine,false);assert.equal(msg.text,text);
- assert.equal(run("jess","list").people[0].unread,0);
- assert.equal(run("lou","report",{thread,message:msg.id}).status,403);
- assert.equal(run("jess","report",{thread,message:msg.id}).status,200);
- assert.equal(run("jess","block",{thread}).status,200);
- assert.equal(run("lou","read",{thread}).status,403);
- assert.equal(run("lou","send",{thread,text}).status,403);
- assert.deepEqual(run("lou","list").people,[]);
- assert.deepEqual(run("jess","list").blocked,["lou"]);
- assert.equal(run("jess","unblock",{name:"lou"}).status,200);
- assert.equal(run("jess","read",{thread}).status,403);
+test("Encrypted persistence, attribution, reports and blocking", (t) => {
+  const { run, invite, root, restart } = setup(t);
+  const thread = invite(),
+    text = "a sample-note";
+  run("jess", "accept", { thread });
+  assert.equal(run("lou", "send", { thread, text, by: "main" }).status, 200);
+  assert.ok(!fs.readFileSync(path.join(root, "friends.json"), "utf8").includes(text));
+  restart();
+  assert.equal(run("jess", "list").people[0].unread, 1);
+  const [msg] = run("jess", "read", { thread }).messages;
+  assert.equal(msg.mine, false);
+  assert.equal(msg.text, text);
+  assert.equal(run("jess", "list").people[0].unread, 0);
+  assert.equal(run("lou", "report", { thread, message: msg.id }).status, 403);
+  assert.equal(run("jess", "report", { thread, message: msg.id }).status, 200);
+  assert.equal(run("jess", "block", { thread }).status, 200);
+  assert.equal(run("lou", "read", { thread }).status, 403);
+  assert.equal(run("lou", "send", { thread, text }).status, 403);
+  assert.deepEqual(run("lou", "list").people, []);
+  assert.deepEqual(run("jess", "list").blocked, ["lou"]);
+  assert.equal(run("jess", "unblock", { name: "lou" }).status, 200);
+  assert.equal(run("jess", "read", { thread }).status, 403);
 });
-test("Limits, expiry, cleanup on deletion and report scope",t=>{
- const {run,invite,db,advance}=setup(t);
- const thread=invite();
- run("jess","accept",{thread});
- for(const text of [" ","x".repeat(501)])assert.equal(run("lou","send",{text,thread}).status,400);
- for(let i=0;i<6;i++)assert.equal(run("lou","send",{text:"message"+i,thread}).status,200);
- assert.equal(run("lou","send",{text:"slow",thread}).status,429);
- const [m]=run("jess","read",{thread}).messages;
- run("jess","report",{thread,message:m.id});
- assert.match(db.reports(String),/message0/);assert.doesNotMatch(db.reports(String),/message1/);
- assert.equal(db.review(m.id,"resolve"),true);
- assert.equal(db.review(m.id,"resolve"),false);
- assert.match(db.reports(String),/Resolved/);
- assert.equal(db.review(m.id,"reopen"),true);
- assert.match(db.reports(String),/1 open/);
- advance(31*86400000);
- assert.deepEqual(run("jess","read",{thread}).messages,[]);
- assert.doesNotMatch(db.reports(String),/message0/);
- db.erase("lou");
- assert.deepEqual(run("jess","list").people,[]);
+test("Limits, expiry, cleanup on deletion and report scope", (t) => {
+  const { run, invite, db, advance } = setup(t);
+  const thread = invite();
+  run("jess", "accept", { thread });
+  for (const text of [" ", "x".repeat(4001)]) assert.equal(run("lou", "send", { text, thread }).status, 400);
+  for (let i = 0; i < 6; i++) assert.equal(run("lou", "send", { text: "message" + i, thread }).status, 200);
+  assert.equal(run("lou", "send", { text: "slow", thread }).status, 429);
+  const [m] = run("jess", "read", { thread }).messages;
+  run("jess", "report", { thread, message: m.id });
+  assert.match(db.reports(String), /message0/);
+  assert.doesNotMatch(db.reports(String), /message1/);
+  assert.equal(db.review(m.id, "resolve"), true);
+  assert.equal(db.review(m.id, "resolve"), false);
+  assert.match(db.reports(String), /Resolved/);
+  assert.equal(db.review(m.id, "reopen"), true);
+  assert.match(db.reports(String), /1 open/);
+  advance(31 * 86400000);
+  assert.deepEqual(run("jess", "read", { thread }).messages, []);
+  assert.doesNotMatch(db.reports(String), /message0/);
+  db.erase("lou");
+  assert.deepEqual(run("jess", "list").people, []);
 });
-test("Re-adding after removal creates a new chat, never restores history or portrait access",t=>{
- const {run,invite,db,restart}=setup(t),thread=invite();
- assert.equal(db.portrait("lou",thread),null);
- run("jess","accept",{thread});
- assert.equal(db.portrait("lou",thread).name,"jess");
- assert.equal(db.portrait("main",thread),null);
- run("lou","send",{thread,text:"first chat"});
- assert.equal(run("jess","list",{thread}).messages.length,1);
- assert.equal(run("main","list",{thread}).messages,undefined);
- assert.equal(run("lou","remove",{thread}).status,200);
- assert.equal(db.portrait("lou",thread),null);
- restart();
- assert.equal(run("lou","request",{name:"jess"}).sent,true);
- const second=run("jess","list").people[0].thread;
- assert.notEqual(second,thread);
- run("jess","accept",{thread:second});
- assert.deepEqual(run("lou","list",{thread:second}).messages,[]);
- assert.equal(run("lou","read",{thread}).status,403);
- run("jess","block",{thread:second});
- assert.ok(!run("lou","request",{name:"jess"}).sent);
+test("Re-adding after removal creates a new chat, never restores history or portrait access", (t) => {
+  const { run, invite, db, restart } = setup(t),
+    thread = invite();
+  assert.equal(db.portrait("lou", thread), null);
+  run("jess", "accept", { thread });
+  assert.equal(db.portrait("lou", thread).name, "jess");
+  assert.equal(db.portrait("main", thread), null);
+  run("lou", "send", { thread, text: "first chat" });
+  assert.equal(run("jess", "list", { thread }).messages.length, 1);
+  assert.equal(run("main", "list", { thread }).messages, undefined);
+  assert.equal(run("lou", "remove", { thread }).status, 200);
+  assert.equal(db.portrait("lou", thread), null);
+  restart();
+  assert.equal(run("lou", "request", { name: "jess" }).sent, true);
+  const second = run("jess", "list").people[0].thread;
+  assert.notEqual(second, thread);
+  run("jess", "accept", { thread: second });
+  assert.deepEqual(run("lou", "list", { thread: second }).messages, []);
+  assert.equal(run("lou", "read", { thread }).status, 403);
+  run("jess", "block", { thread: second });
+  assert.ok(!run("lou", "request", { name: "jess" }).sent);
 });
-test("Declines keep request protection. Pausing chat stops inbox, read and portraits",t=>{
- const {run,invite,mute,advance,db}=setup(t);
- const first=invite();
- run("jess","remove",{thread:first});
- assert.ok(!run("lou","request",{name:"jess"}).sent);
- advance(86400001);
- const thread=invite();
- run("jess","accept",{thread});
- mute("jess");
- assert.equal(db.portrait("lou",thread),null);
- assert.deepEqual(run("lou","list",{thread}).people,[]);
- assert.equal(run("lou","read",{thread}).status,403);
+test("Declines keep request protection. Pausing chat stops inbox, read and portraits", (t) => {
+  const { run, invite, mute, advance, db } = setup(t);
+  const first = invite();
+  run("jess", "remove", { thread: first });
+  assert.ok(!run("lou", "request", { name: "jess" }).sent);
+  advance(86400001);
+  const thread = invite();
+  run("jess", "accept", { thread });
+  mute("jess");
+  assert.equal(db.portrait("lou", thread), null);
+  assert.deepEqual(run("lou", "list", { thread }).people, []);
+  assert.equal(run("lou", "read", { thread }).status, 403);
 });
-test("Quoted replies are scoped to the current accepted thread",t=>{
- const {run,invite}=setup(t),thread=invite();
- run("jess","accept",{thread});
- run("lou","send",{thread,text:"How is my hat?"});
- const msg=run("jess","list",{thread}).messages[0];
- assert.equal(run("jess","send",{thread,text:"Nice",reply:"missing"}).status,400);
- assert.equal(run("jess","send",{thread,text:"Great",reply:msg.id}).status,200);
- assert.equal(run("lou","list",{thread}).messages.at(-1).reply,msg.id);
- assert.equal(run("main","list",{thread}).messages,undefined);
+test("Quoted replies are scoped to the current accepted thread", (t) => {
+  const { run, invite } = setup(t),
+    thread = invite();
+  run("jess", "accept", { thread });
+  run("lou", "send", { thread, text: "How is my hat?" });
+  const msg = run("jess", "list", { thread }).messages[0];
+  assert.equal(run("jess", "send", { thread, text: "Nice", reply: "missing" }).status, 400);
+  assert.equal(run("jess", "send", { thread, text: "Great", reply: msg.id }).status, 200);
+  assert.equal(run("lou", "list", { thread }).messages.at(-1).reply, msg.id);
+  assert.equal(run("main", "list", { thread }).messages, undefined);
 });
 
-test("Private profiles and clothing-only attachments require a live mutual friendship",t=>{
- const {db,run,invite}=setup(t);
- const thread=invite(),outfit={top:25,top_tone1:100,hat:3,bag:-1};
- const profile={visible:"yes",bio:"Favourite fit",accent:"#ffeb11",fits:JSON.stringify([outfit])};
- assert.equal(run("jess","profile",profile).status,200);
- assert.equal(run("lou","list",{thread}).friend,undefined);
- assert.equal(db.notifications("jess")[0].kind,"Friends");
- assert.equal(run("lou","send",{thread,fit:JSON.stringify(outfit)}).status,403);
- run("jess","accept",{thread});
- assert.deepEqual(run("lou","list",{thread}).friend.fits,[outfit]);
- for(const bad of [{hair:1},{token:5},{top:"bad"},{top:-9},{__bad:1}]){
-   assert.equal(run("lou","send",{thread,fit:JSON.stringify(bad)}).status,400);
- }
- assert.equal(run("lou","send",{thread,fit:JSON.stringify(outfit)}).status,200);
- assert.equal(db.notifications("jess")[0].kind,"Messages");
- assert.deepEqual(run("jess","list",{thread}).messages[0].fit,outfit);
- assert.equal(db.notifications("jess").length,0);
- run("jess","profile",{...profile,visible:"no"});
- assert.equal(run("lou","list",{thread}).friend,undefined);
- run("jess","block",{thread});
- assert.equal(run("lou","send",{thread,fit:JSON.stringify(outfit)}).status,403);
+test("Private profiles and clothing-only attachments require a live mutual friendship", (t) => {
+  const { db, run, invite } = setup(t);
+  const thread = invite(),
+    outfit = { top: 25, top_tone1: 100, hat: 3, bag: -1 };
+  const profile = { visible: "yes", bio: "Favourite fit", accent: "#ffeb11", fits: JSON.stringify([outfit]) };
+  assert.equal(run("jess", "profile", profile).status, 200);
+  assert.equal(run("lou", "list", { thread }).friend, undefined);
+  assert.equal(db.notifications("jess")[0].kind, "Friends");
+  assert.equal(run("lou", "send", { thread, fit: JSON.stringify(outfit) }).status, 403);
+  run("jess", "accept", { thread });
+  assert.deepEqual(run("lou", "list", { thread }).friend.fits, [outfit]);
+  for (const bad of [{ hair: 1 }, { token: 5 }, { top: "bad" }, { top: -9 }, { __bad: 1 }]) {
+    assert.equal(run("lou", "send", { thread, fit: JSON.stringify(bad) }).status, 400);
+  }
+  assert.equal(run("lou", "send", { thread, fit: JSON.stringify(outfit) }).status, 200);
+  assert.equal(db.notifications("jess")[0].kind, "Messages");
+  assert.deepEqual(run("jess", "list", { thread }).messages[0].fit, outfit);
+  assert.equal(db.notifications("jess").length, 0);
+  run("jess", "profile", { ...profile, visible: "no" });
+  assert.equal(run("lou", "list", { thread }).friend, undefined);
+  run("jess", "block", { thread });
+  assert.equal(run("lou", "send", { thread, fit: JSON.stringify(outfit) }).status, 403);
+});
+
+test("Connect groups require a current friend's invite, roles and membership", (t) => {
+  const { run, invite, advance } = setup(t),
+    dm = invite();
+  run("jess", "accept", { thread: dm });
+  const { thread } = run("lou", "create", { name: "Group", icon: "🔥" });
+  run("lou", "invite", { thread });
+  const { code } = run("lou", "list", { thread }).invite;
+  assert.equal(run("main", "join", { code }).status, 403);
+  assert.equal(run("main", "send", { thread, text: "no" }).status, 403);
+  advance(86400001);
+  assert.equal(run("jess", "join", { code }).status, 403);
+  run("lou", "invite", { thread });
+  assert.equal(run("jess", "join", { code: run("lou", "list", { thread }).invite.code }).thread, thread);
+  assert.equal(run("jess", "list", { thread }).invite, null);
+  assert.equal(run("jess", "topic", { thread, name: "fits" }).status, 403);
+  run("lou", "role", { thread, name: "jess" });
+  assert.equal(run("jess", "topic", { thread, name: "fits" }).status, 200);
+  assert.equal(run("jess", "kick", { thread, name: "lou" }).status, 403);
+  run("jess", "send", { thread, topic: "fits", text: "new look" });
+  assert.equal(run("lou", "list", { thread, topic: "General" }).messages.length, 0);
+  assert.equal(run("lou", "list", { thread, topic: "fits" }).messages.length, 1);
+  run("lou", "block", { thread: dm });
+  assert.equal(run("lou", "read", { thread }).status, 403);
+});
+test("Schedule, notification privacy, retries, edits, reactions and unsend", (t) => {
+  const { run, invite, advance, db } = setup(t),
+    thread = invite();
+  run("jess", "accept", { thread });
+  const events = [];
+  db.onChange((...args) => events.push(args));
+  const key = "retry-0000000001",
+    due = Date.now() + 60000;
+  for (let i = 0; i < 2; i++) assert.equal(run("lou", "send", { thread, text: "Later", key, due }).status, 200);
+  assert.equal(run("lou", "list", { thread }).scheduled.length, 1);
+  assert.equal(run("jess", "list", { thread }).messages.length, 0);
+  assert.equal(db.notifications("jess").length, 0);
+  assert.ok(!JSON.stringify(events).includes("Later"));
+  advance(61000);
+  db.due();
+  const message = run("jess", "list", { thread }).messages[0].id;
+  assert.equal(run("jess", "edit", { thread, message, text: "oops" }).status, 403);
+  run("lou", "edit", { thread, message, text: "new" });
+  run("jess", "react", { thread, message, icon: "🔥" });
+  run("jess", "save", { thread, message });
+  assert.equal(run("lou", "list", { thread, filter: "saved" }).messages.length, 0);
+  const [item] = run("jess", "list", { thread, filter: "saved" }).messages;
+  assert.equal(item.text, "new");
+  assert.equal(item.reactions[0].count, 1);
+  assert.equal(run("jess", "delete", { thread, message }).status, 403);
+  run("lou", "delete", { thread, message });
+  assert.deepEqual(run("jess", "list", { thread }).messages, []);
+});
+test("Media is encrypted and inaccessible outside current conversations", (t) => {
+  const { run, invite, db, root } = setup(t),
+    thread = invite();
+  run("jess", "accept", { thread });
+  const upload = Buffer.from("GIF89a" + "hello".repeat(20)).toString("base64");
+  assert.equal(run("lou", "send", { thread, upload: "invalid" }).status, 400);
+  run("lou", "send", { thread, upload });
+  const { media } = run("jess", "list", { thread }).messages[0];
+  assert.equal(db.media("jess", media).body, upload);
+  assert.equal(db.media("main", media), null);
+  assert.ok(!fs.readFileSync(path.join(root, "connect-media", media), "utf8").includes(upload));
+  run("jess", "block", { thread });
+  assert.equal(db.media("jess", media), null);
+});
+test("Search, paging, receipt consent, polls and expiry", (t) => {
+  const { run, invite, advance, db } = setup(t),
+    thread = invite();
+  run("jess", "accept", { thread });
+  for (let i = 0; i < 55; i++) {
+    run("lou", "send", { thread, text: "post " + i });
+    advance(12000);
+  }
+  const list = run("jess", "list", { thread });
+  assert.equal(list.messages.length, 50);
+  assert.equal(run("jess", "list", { thread, before: list.messages[0].id }).messages.length, 5);
+  assert.equal(run("jess", "list", { thread, query: "post 20" }).messages.length, 1);
+  assert.notEqual(run("lou", "list", { thread }).messages[0].receipt, "Read");
+  run("jess", "settings", { presence: "dnd", receipts: "yes" });
+  assert.equal(run("lou", "list", { thread }).messages[0].receipt, "Read");
+  run("lou", "send", { thread, text: "Choose", poll: '["blue","red"]' });
+  assert.equal(db.notifications("jess").length, 0);
+  const poll = run("jess", "list", { thread }).messages.at(-1);
+  for (const index of [0, 1]) run("jess", "vote", { thread, message: poll.id, index });
+  assert.deepEqual(
+    run("lou", "list", { thread })
+      .messages.at(-1)
+      .poll.map((p) => p.count),
+    [0, 1],
+  );
+  run("lou", "retention", { thread, days: 1 });
+  advance(86400001);
+  assert.equal(run("jess", "list", { thread }).messages.length, 0);
 });

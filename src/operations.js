@@ -98,7 +98,7 @@ function prefs(value){
  if(room>2||finish>3||![room,finish].every(v=>Number.isInteger(v)&&v>=0&&v<=50))return false;
  sec.atomic(file,{room,finish});return true;
 }
-function dashboard(accounts,esc,credentials,sessions,mainPortrait){
+function dashboard(accounts,esc,credentials,sessions,mainPortrait,decorate=(_,html)=>html){
  const rows=accounts.all(),inv=accounts.invitations(),{status:state}=require("./invitations");
  const uses=inv.flatMap(i=>i.uses.map(u=>({...u,label:i.label}))).sort((a,b)=>b.at-a.at);
  const form=(id,body)=>`<form method="post" action="/security/controls"><input type="hidden" name="account" value="${id}">${body}${credentials(id)}<button>Save controls</button></form>`;
@@ -132,7 +132,7 @@ function dashboard(accounts,esc,credentials,sessions,mainPortrait){
  <section class="centre"><h3><em>01</em>Profiles</h3>
  <div class="filters28"><input type="search" id="search28" aria-label="Search profiles" placeholder="Find a username"><select id="filter28" aria-label="Filter profiles"><option value="all">All profiles</option><option value="limited">Restricted</option><option value="suspended">Suspended</option><option value="warned">Warned</option><option value="member">Members</option></select></div><span id="count28" role="status"></span>
  ${rows.map(row=>{const p=permissions(row.id);const flags=[row.login?"member":"",p.suspended?"suspended":"",p.editing||p.chat?"limited":"",active(policy.limits[row.id]?.warn)?"warned":""].join(" ");
- return `<details class="person28" id="profile-${row.id}" data-name="${esc(row.name)}" data-state="${flags}"><summary><i class="rosterFace" aria-hidden="true">${esc(row.name.slice(0,1).toUpperCase())}${row.token?`<img loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="" src="${row.id==="main"?esc(mainPortrait):"/security/admin/portrait/"+row.id}">`:""}</i><b>@${esc(row.name)}</b><small>${row.id==="main"?"Owner":p.suspended?"Suspended":p.chat||p.editing?"Restricted":active(policy.limits[row.id]?.warn)?"Warned":row.login?"Member":"Linked"}</small></summary>
+ return `<details class="person28" id="profile-${row.id}" data-name="${esc(row.name)}" data-state="${flags}"><summary>${decorate(row.id,`<i class="rosterFace" aria-hidden="true">${esc(row.name.slice(0,1).toUpperCase())}${row.token?`<img loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="" src="${row.id==="main"?esc(mainPortrait):"/security/admin/portrait/"+row.id}">`:""}</i>`)}<b>@${esc(row.name)}</b><small>${row.id==="main"?"Owner":p.suspended?"Suspended":p.chat||p.editing?"Restricted":active(policy.limits[row.id]?.warn)?"Warned":row.login?"Member":"Linked"}</small></summary>
  <p>${connection(row)} · ${sessionCounts.get(row.id)||0} active sessions</p>${row.id==="main"?"":row.login?memberForm(row):form(row.id,check("editing","Pause avatar saves",p.editing)+check("chat","Pause friend requests and chat",p.chat))}</details>`}).join("")}</section>
  <div><section class="centre"><h3><em>02</em>Service health</h3><div class="pulse18"><b>Web online</b><span>${Math.floor(process.uptime()/60)} min uptime · ${Math.round(process.memoryUsage().rss/1048576)} MB</span></div>
  <details><summary>Maintenance · ${policy.maintenance?"On":"Off"}</summary>${form("site",check("paused","Pause member studio access",policy.maintenance)+"<p>Main and account security remain available. Open pages may still show cached content.</p>")}</details></section>

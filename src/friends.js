@@ -165,6 +165,12 @@ function create(accounts, paused, root = process.env.DATA_DIR || "/data", now = 
     bucket.set(kind, [...times, t]);
     return true;
   }
+  // Only appearance fields leave the profile for account cards.
+  function appearance(id, sharedOnly = false) {
+    const p = read().profiles?.[id];
+    if (sharedOnly && !p?.visible) return undefined;
+    return { scene: p?.scene || "Vice", frame: p?.frame || "Wings" };
+  }
   function portrait(id, thread) {
     if (!member(accounts.get(id)) || paused(id)) return null;
     const d = read(),
@@ -268,6 +274,8 @@ function create(accounts, paused, root = process.env.DATA_DIR || "/data", now = 
       commit({...d,profiles:{...d.profiles,[id]:profile}});
       return ok();
     }
+    const contacts = (x) =>
+      d.pairs.filter((p) => p.accepted && p.users.includes(x)).map((p) => p.users.find((y) => y !== x));
     if (op === "profile") {
       if (!limit(id, "profile", 10, 60000)) return slow();
       const bio = (form.get("bio") || "").trim();
@@ -286,6 +294,10 @@ function create(accounts, paused, root = process.env.DATA_DIR || "/data", now = 
       const frame=pick("frame",["Wings","Crown","Lotus","Inferno","Frost","Bare"]);
       const profile={scene,frame,badge:d.profiles?.[id]?.badge,collection:d.profiles?.[id]?.collection,bio,fits,count,visible:get("visible")==="yes"};
       commit({ ...d, profiles: { ...d.profiles, [id]: profile } });
+      emit(id, "sync");
+      if (profile.visible || d.profiles?.[id]?.visible) {
+        for (const x of contacts(id)) if (!blocked(x) && enabled(x)) emit(x, "sync");
+      }
       return reply(200, { ok: true });
     }
     const name = (x) => accounts.get(x)?.name || "Deleted";
@@ -296,8 +308,6 @@ function create(accounts, paused, root = process.env.DATA_DIR || "/data", now = 
       const key = group ? "groups" : "pairs";
       commit({ ...d, [key]: d[key].map((x) => (x === pair ? p : x)) });
     };
-    const contacts = (x) =>
-      d.pairs.filter((p) => p.accepted && p.users.includes(x)).map((p) => p.users.find((y) => y !== x));
     if(["publish","unpost","comment","removeComment","votePost","feed","follow","badge","catalog","suggestLabel","reviewLabel","lookup"].includes(op))
       return require("./community")({op,id,d,handle,pair,get,ok,bad,deny,commit,limit,slow,name,enabled,blocked,uid,time,outfit,allowed});
     const settings = pref(d, id);
@@ -429,6 +439,7 @@ function create(accounts, paused, root = process.env.DATA_DIR || "/data", now = 
               thread: p.id,
               name: p.group ? p.name : name(x),
               icon: p.icon,
+              appearance: !p.group && p.accepted ? appearance(x, true) : undefined,
               admin: !p.group && x === "main",
               state: p.group ? "group" : p.accepted ? "friend" : p.users[0] === id ? "sent" : "incoming",
               muted: !!p.muted?.includes(id),
@@ -841,6 +852,7 @@ function create(accounts, paused, root = process.env.DATA_DIR || "/data", now = 
     review,
     run,
     notifications,
+    appearance,
     portrait,
     erase,
     reports,

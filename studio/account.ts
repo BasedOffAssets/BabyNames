@@ -1,11 +1,14 @@
 import type { Fit, Look } from "./model";
+import {useSyncExternalStore} from "react";
+type Appearance = {scene:string,frame:string};
 type Account = {
+  appearance: Appearance;
   scanKeys?: string[];
   foundAt?: Record<string,number>;
   itemFinds?: Record<string,number[]>;
   controls?: {linked?: boolean; chat?: boolean; editing?: boolean};
   display?: {room:number;finish:number};
-  switchable?: {id:string,name:string,connected:boolean}[];
+  switchable?: {id:string,name:string,connected:boolean,appearance:Appearance}[];
   profile?: string;
   profileName?: string;
   collection: import("./sync").RecordState | null;
@@ -62,3 +65,17 @@ export async function request(
   return res;
 }
 
+
+const listeners = new Set<()=>void>();
+function subscribe(fn:()=>void) {
+  listeners.add(fn);
+  return ()=>{listeners.delete(fn)};
+}
+export function useAppearance(){
+  return useSyncExternalStore(subscribe,()=>live.appearance);
+}
+export function updateAppearance({scene="Vice",frame="Wings"}={}) {
+  if(scene===live.appearance?.scene && frame===live.appearance?.frame)return;
+  live.appearance={scene,frame};
+  listeners.forEach(fn=>fn());
+}

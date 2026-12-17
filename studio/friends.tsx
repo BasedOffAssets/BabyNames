@@ -1,3 +1,5 @@
+import {updateAppearance,useAppearance} from "./account";
+import {Face11} from "./experience";
 import {Portrait,Preferences,Frame} from "./portrait";
 import {Feed} from "./community";
 import { LookSheet,clothes } from "./social";
@@ -255,6 +257,7 @@ export default function Friends(props: any) {
   return <Inbox {...props} />;
 }
 function Inbox({ current, looks, preview, target, saveLook }: any) {
+  const style=useAppearance();
   const [feedOpen,setFeed]=useState(false);
   const [box, set] = useState<any>(),
     [thread, pick] = useState(""),
@@ -378,6 +381,7 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
       if (token !== seq.current) return;
       lost(false);
       if (thread && !result.messages) open("");
+      updateAppearance(result.profile);
       set(result);
       if (!older.length) next(result.more);
       local("connect.sound." + live.profile, result.settings.sound ? "yes" : "no");
@@ -451,6 +455,7 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
     if (op === "send") body.key ||= rand();
     try {
       const result = await api(op, body);
+      if(op==="profile")updateAppearance(args);
       if (currentChat.current !== thread) return false;
       if (op === "send" || op === "edit") {
         if (body.text && !body.sticker) {
@@ -790,7 +795,7 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
                   key={p.thread}
                   onClick={() => open(p.thread)}
                 >
-                  {badge(p)}
+                  {p.appearance?<Frame compact frame={p.appearance.frame}>{badge(p)}</Frame>:badge(p)}
                   <span>
                     <b>{heading(p)}</b>
                     <small>{p.preview || p.status || "Say hello"}</small>
@@ -824,10 +829,7 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
           </aside>
           {!active ? (
             <div className="cxWelcome">
-              <div>
-                <img alt="" src={src(current)} />
-                <span>✦</span>
-              </div>
+              <Frame frame={style.frame}><Face11 name={live.profileName||"L"} url={src(live.current)}/></Frame>
               <small>CONNECT / {friends.length} FRIENDS</small>
               <h2>
                 Share a look<span>.</span>
@@ -858,7 +860,7 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
                   <ArrowLeft />
                 </button>
                 <button className="cxIdentity" onClick={() => modal({ title: "Chat details" })}>
-                  <Frame frame={box.friend?(box.friend.frame||"Wings"):"Bare"} compact>{badge(active)}</Frame>
+                  <Frame frame={active.appearance?.frame||"Bare"} compact>{badge(active)}</Frame>
                   <span>
                     <b>{heading(active)}</b>
                     <small>
@@ -936,7 +938,7 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
                 )}
                 {!msgs.length && (
                   <div className="cxBlank">
-                    {badge(active)}
+                    {active.appearance?<Frame frame={active.appearance.frame}>{badge(active)}</Frame>:badge(active)}
                     <h3>{filter || query ? "Nothing here yet" : heading(active)}</h3>
                     <p>
                       {filter || query ? "Try another filter." : "Start with a sticker or share your current fit."}

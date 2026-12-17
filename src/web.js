@@ -29,7 +29,9 @@ const same = (a, b) => crypto.timingSafeEqual(sha(a), sha(b));
 const archive = require("./archive");
 const studio = require("./private-studio");
 const notices=require("./notices");
-const CSS = fs.readFileSync(path.join(__dirname, "services.css"), "utf8");
+const {decorate,banner}=require("./portrait");
+const artCSS=fs.readFileSync(path.join(__dirname,"../studio/portrait.css"),"utf8");
+const CSS = artCSS + fs.readFileSync(path.join(__dirname, "services.css"), "utf8");
 
 // Bitmoji's own preview renderer draws an avatar from its item IDs. The token is not part of the address.
 const PREVIEW = "https://preview.bitmoji.com";
@@ -73,7 +75,7 @@ const gateFonts =
     "@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2",
     "200 800",
   );
-const entryCSS=gateFonts+fs.readFileSync(path.join(__dirname, "entry.css"), "utf8");
+const entryCSS=gateFonts+artCSS+fs.readFileSync(path.join(__dirname, "entry.css"), "utf8");
 const club = fs.readFileSync(path.join(__dirname,"../studio/club.svg"));
 
 const loginForm = (message, custom=null) => {
@@ -255,6 +257,10 @@ function startWeb({ password, port, state, persist, store }) {
   const generated=new WeakMap();
   // Require a session explicitly issued for Main as well as the active Main profile.
   const isAdmin = auth => auth?.account === "main" && profiles.id()==="main" && !profiles.independent();
+  function appearance(id,shared=false) {
+    try { return friends.appearance(id,shared); }
+    catch { return shared ? undefined : {scene:"Vice",frame:"Bare"}; }
+  }
   const portraits=new WeakMap(), roster=new WeakMap();
   const friendCache=new Map();
   async function friendPortrait(req,res,thread){
@@ -294,12 +300,13 @@ function startWeb({ password, port, state, persist, store }) {
   function profileHeader(req,admin){
     const auth=req&&session(req),profile=accounts.get(),main=isAdmin(auth);
     const url=profile.token?(portraits.get(auth)||"/security/portrait"):"/sign.svg";
+    const style=appearance(profiles.id());
     const role=main?"Administrator":profile.login?"Member":"Linked profile";
     return `<div class="vaultHead">
       <nav><a href="/studio">← Locker</a><a href="/security" ${!admin?'aria-current="page"':""}>Security</a>${main?`<a href="/security/admin" ${admin?'aria-current="page"':""}>Admin</a>`:""}</nav>
-      <div class="memberPass"><div class="passFace"><img src="${esc(url)}" referrerpolicy="no-referrer" alt=""></div>
+      <div class="memberPass art28">${decorate(`<div class="passFace"><img src="${esc(url)}" referrerpolicy="no-referrer" alt=""></div>`,style)}
       <div><small>${role}</small><b>@${esc(profile.name)}</b><span>${ops.connection(profile)}</span></div>
-      <a href="/connection">Accounts →</a></div>
+      <a href="/connection">Accounts →</a>${banner(style)}</div>
       <h2>${admin?"Administration":"Security Centre"}</h2></div>`;
   }
   function manager(req,res){
@@ -308,7 +315,7 @@ function startWeb({ password, port, state, persist, store }) {
     if(!isAdmin(auth))return send(res,403,page('<a href="/security">Access denied</a>'));
     if(req.url.split("?")[0]==="/security/admin"){
       const fields=id=>passwordField.replaceAll("confirm-password","admin-"+id)+(security.factor()?otpField.replaceAll('"otp"','"otp-'+id+'"'):"");
-      return send(res,200,page(profileHeader(req,true)+instruments.panel(fields,ops.schedule())+centre.dashboard(esc,fields)+ops.dashboard(accounts,esc,fields,[...sessions].filter(([,v])=>validSession(v)).map(([,v])=>v),portraits.get(auth)||"/security/portrait")+friends.reports(esc,fields)+notices.office(esc,fields)));
+      return send(res,200,page(profileHeader(req,true)+instruments.panel(fields,ops.schedule())+centre.dashboard(esc,fields)+ops.dashboard(accounts,esc,fields,[...sessions].filter(([,v])=>validSession(v)).map(([,v])=>v),portraits.get(auth)||"/security/portrait",(id,html)=>decorate(html,appearance(id,id!==profiles.id())))+friends.reports(esc,fields)+notices.office(esc,fields)));
     }
     const batch=generated.get(auth);
     generated.delete(auth);
@@ -894,6 +901,7 @@ function startWeb({ password, port, state, persist, store }) {
     return send(res,204,"",{"Set-Cookie":cookie(raw,OWNER_COOKIE_SECONDS)});
   }
   const access = enrol.create({
+    decorateShortcut:(id,html)=>decorate(html,appearance(id)), 
     locked, accounts, send, issue, readForm, session, previewUrl, esc, vault, resetSessions,
     render: (action,title,body,message) => loginForm(message,{action,title,body}),
   });
@@ -964,7 +972,8 @@ function startWeb({ password, port, state, persist, store }) {
       view.profile = profiles.id() === "main" ? "" : profiles.id();
       view.notices.push(...ops.notices(profiles.id()));
       view.controls={...limits,linked:profiles.id()!=="main"&&!profiles.independent()};view.display=ops.prefs();
-      view.switchable=allowedAccounts().map(({id,name,token})=>({id,name,connected:!!token}));
+      view.appearance=appearance(profiles.id());
+      view.switchable=allowedAccounts().map(({id,name,token})=>({id,name,connected:!!token,appearance:appearance(id)}));
       view.profileName = accounts.get().name;
       if (profiles.independent() || profiles.id()==="main") access.refresh(req,avatar);
       const viewer = session(req);

@@ -36,5 +36,21 @@ const css =
     )
     .join("\n") +
   read("node_modules/tailwindcss/preflight.css") +
-  read("studio/three.css").replace(/^@(import|source).*$/gm, "") + read("studio/connect.css")+read("studio/upgrade.css")+read("studio/island.css");
+  read("studio/three.css").replace(/^@(import|source).*$/gm, "") + read("studio/connect.css")+read("studio/upgrade.css")+read("studio/island.css")+read("studio/portrait.css");
 fs.writeFileSync(dir + "/app.css", esbuild.transformSync(css, {loader:"css",minify:true,target:"es2021"}).code);
+
+// Render the same art for account pages that don't load the Studio client.
+esbuild.buildSync({
+  entryPoints:["studio/portrait.tsx"],bundle:true,platform:"node",packages:"external",
+  jsx:"automatic",outfile:dir+"/portrait.cjs"
+});
+const {Frame,Scene}=require("./dist/portrait.cjs");
+const {createElement}=require("react");
+const {renderToStaticMarkup}=require("react-dom/server");
+const render=(component,props)=>renderToStaticMarkup(createElement(component,props),{identifierPrefix:"lockerArtId"});
+const art={};
+for(const frame of ["Wings","Lotus","Crown","Inferno","Frost","Bare"]){
+  art[frame]=render(Frame,{frame,children:"INSERT_FACE"});
+}
+for(const scene of ["Vice","Alpine","Metro","Bloom"])art[scene]=render(Scene,{scene});
+fs.writeFileSync(dir+"/portrait.json",JSON.stringify(art));

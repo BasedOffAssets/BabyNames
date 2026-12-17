@@ -590,13 +590,12 @@ dialog.pass11.studio27>section{padding:18px 20px 10px;gap:16px}
 .portrait27 .meta27 small{color:#cccbd6;font-size:12px;font-weight:550}
 .meta27 b{color:#ffea24;font-size:12px}
 .access27{position:absolute;top:11px;right:11px;padding:7px 11px;border-radius:20px;background:#090911cc;color:#fff;font:700 10px monospace;text-transform:uppercase;letter-spacing:.1em}
-.frame27{display:inline-grid;place-items:center;position:relative;isolation:isolate;flex:none;width:82px;aspect-ratio:1}
 .meta27>.frame27{margin-top:-34px;border-radius:50%;background:#242426;box-shadow:0 0 0 5px #242426}
 .frame27.mini27{width:36px;margin-inline:5px}
 .frame27 .dummy27{width:100%;height:100%;border-radius:50%;background:radial-gradient(circle at 36% 31%,#50505d,#141418 75%)}
 .portrait27 .frame27 :is(.face11,.friendBadge,.groupIcon),.cx .frame27 .friendBadge{width:100%;height:100%;border-radius:50%;transform:none;display:grid;place-items:center;overflow:hidden}
 .portrait27 .face11 img{max-width:none}
-.frame27 svg.orn27{position:absolute;height:155%;width:155%;max-width:none;inset:-27.5%;pointer-events:none;z-index:1;overflow:visible;filter:drop-shadow(0 2px 2px #16162970)}
+
 .studio27 .segments27{display:flex;padding:4px;border-radius:17px;background:#242428;gap:2px}
 .studio27 .segments27 button{flex:1;display:flex;align-items:center;justify-content:center;gap:4px;color:#c0c0c8;border-radius:13px;min-height:39px;font-size:13px;padding:0 10px;border:0;background:none;font-weight:750}
 .studio27 .segments27 button[aria-pressed=true]{background:#414148;color:#fff;box-shadow:0 1px 5px #100f1466}
@@ -649,26 +648,6 @@ dialog.pass11.studio27>section{padding:18px 20px 10px;gap:16px}
  .cxDialog .modes27 button{font-size:12px;padding:9px 5px}
 }
 @media(max-width:365px){.studio27 .segments27 button svg{display:none}}
-@media(prefers-reduced-motion:no-preference){
- html:not([data-motion=true]):not([data-lite=true]) :is(.scene27,.orn27) .tw27{animation:spark27 2.4s ease-in-out infinite alternate}
- html:not([data-motion=true]):not([data-lite=true]) :is(.scene27,.orn27) :is(.rise27,.float27){animation:rise27 4s ease-in-out infinite alternate}
- html:not([data-motion=true]):not([data-lite=true]) .scene27 .surf27{animation:surf27 3s infinite alternate ease-in-out}
- html:not([data-motion=true]):not([data-lite=true]) .scene27 .sway27{animation:sway27 5s ease-in-out infinite alternate}
- html:not([data-motion=true]):not([data-lite=true]) .scene27 .train27{animation:rail27 7s linear infinite}
- html:not([data-motion=true]):not([data-lite=true]) .scene27 .aur27{animation:aur27 6s ease-in-out infinite alternate}
- html:not([data-motion=true]):not([data-lite=true]) .scene27 .fall27{animation:fall27 6s linear infinite}
- html:not([data-motion=true]):not([data-lite=true]) .orn27 .flap27{animation:flap27 2s ease-in-out infinite alternate;transform-origin:38px 16px}
- html:not([data-motion=true]):not([data-lite=true]) .orn27 .flame27{animation:fire27 1s ease-in-out infinite alternate}
-}
-@keyframes spark27{from{opacity:.18}to{opacity:1}}
-@keyframes rise27{to{transform:translateY(-6px)}}
-@keyframes surf27{from{transform:translateX(-13px);opacity:.5}to{transform:translateX(14px)}}
-@keyframes sway27{to{transform:rotate(6deg)}}
-@keyframes rail27{from{transform:translateX(-230px)}to{transform:translateX(510px)}}
-@keyframes aur27{to{transform:translate(42px,-14px);opacity:.57}}
-@keyframes fall27{from{transform:translate(-22px,-112px) rotate(0)}to{transform:translate(40px,160px) rotate(270deg)}}
-@keyframes flap27{to{transform:rotate(-9deg)}}
-@keyframes fire27{to{transform:scale(.96,1.09)}}
 .studio27 .segments27{display:grid;grid-template-columns:1fr 1fr 1fr 1.55fr}
 .studio27 .segments27 button{padding-inline:2px;min-width:0;line-height:1.15}
 @media(max-width:405px){.studio27 .segments27 button svg{display:none}}
@@ -676,9 +655,3 @@ dialog.pass11.studio27>section{padding:18px 20px 10px;gap:16px}
 .cxDialog .portrait27 .frame27 .friendBadge img{max-height:none;max-width:none;width:194%;height:auto}
 .cxDialog .portrait27 .friendBadge{position:relative}
 .portrait27 .meta27 small{font-family:inherit;letter-spacing:0}
-@media(prefers-reduced-motion:no-preference){
- html:not([data-motion=true]):not([data-lite=true]) .orn27 .blossom27{animation:blossom27 3.2s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:center}
- html:not([data-motion=true]):not([data-lite=true]) .orn27 .ice27{animation:ice27 3.6s ease-in-out infinite alternate}
-}
-@keyframes blossom27{to{transform:rotate(20deg) scale(1.1)}}
-@keyframes ice27{0%,30%{opacity:.75}to{opacity:1;transform:scale(1.04)}}

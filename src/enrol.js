@@ -15,7 +15,7 @@ const field = (label, name, type="text", auto="off", extra="required") =>
   `<label for="join-${name}">${label}</label><div class="field"><input id="join-${name}" name="${name}" type="${type}" autocomplete="${auto}" ${extra}></div>`;
 const nameField = field("Locker username","username","text","username",'required minlength="1" maxlength="128" pattern="[a-zA-Z0-9_]{1,128}" autocapitalize="none"');
 const remember = '<label class="remember"><input name="remember" type="checkbox" value="yes">Remember me for 30 days</label>';
-function create({locked, vault, resetSessions, accounts, render, send, issue, readForm, session, previewUrl, esc}) {
+function create({decorateShortcut=(_,html)=>html,locked, vault, resetSessions, accounts, render, send, issue, readForm, session, previewUrl, esc}) {
   const purpose = "locker-profile-picker-v1";
   const cookie = "__Host-locker-profiles";
   const cookieAttrs = "; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=";
@@ -105,7 +105,7 @@ function create({locked, vault, resetSessions, accounts, render, send, issue, re
     const usePicker=selected && !params.has("manual");
     const picker=usePicker ? `<div class="profileChoices" aria-label="Saved on this browser">
       ${rows.map((row,i)=>`<a href="/signin?pick=${i}${suffix}" ${row===selected?'aria-current="true"':""}>
-        <span>${picture(portrait(row.id))}</span><b>${esc(row.name)}</b></a>`).join("")}
+        ${decorateShortcut(row.id,`<span>${picture(portrait(row.id))}</span>`)}<b>${esc(row.name)}</b></a>`).join("")}
       </div><input type="hidden" name="username" value="${esc(selected.name)}">
       <a class="joinLink" href="/signin?manual${suffix}">Use another account</a>
       ` :

@@ -15,7 +15,7 @@ function Flower({x,y,r=1}){
  {repeat(5,i=><path key={i} d="M0 1Q-10 -6 -3 -11L0 -9L3 -11Q10 -6 0 1" fill={i%2?"#ffd8e4":"#ff91bd"} stroke="#fff1f9" strokeWidth=".7" transform={"rotate("+i*72+")"}/>)}
  <circle r="3" fill="#ffda63"/></g>
 }
-function Scene({scene}){
+export function Scene({scene}){
  const id=useId().replace(/[^a-zA-Z0-9]/g,""),[,a,b,c,d]=scenes[scene]||scenes.Vice;
  const paint=k=>"url(#"+id+k+")";
  return <svg aria-hidden="true" className="scene27" viewBox="0 0 500 160" preserveAspectRatio="xMidYMid slice">

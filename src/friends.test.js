@@ -393,11 +393,13 @@ test("Profile scenes and frames persist and only reach friends with visibility e
  run("jess","profile",{scene:"Metro",frame:"Lotus",visible:"yes",music:"Neon",theme:"Orbit",badge:"Creator"});
  restart();
  const friend=run("lou","list",{thread}).friend;
+ assert.deepEqual(run("lou","list").people[0].appearance,{scene:"Metro",frame:"Lotus"});
  assert.equal(friend.scene,"Metro");
  assert.equal(friend.frame,"Lotus");
  for(const k of ["music","theme","effect","badge"])assert.equal(friend[k],undefined);
  run("jess","profile",{scene:"bogus",frame:"bad"});
  assert.equal(run("lou","list",{thread}).friend,undefined);
+ assert.equal(run("lou","list").people[0].appearance,undefined);
  assert.equal(run("jess","list").profile.scene,"Vice");
  assert.equal(run("jess","list").profile.frame,"Wings");
 });

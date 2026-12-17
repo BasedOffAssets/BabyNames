@@ -1,3 +1,6 @@
+import {useAppearance} from "./account";
+import {Scene,Frame} from "./portrait";
+import {Face11} from "./experience";
 import {useCommunity} from "./community";
 import {exportStarted} from "./island-events";
 import { useEffect, useRef, useState } from "react";
@@ -528,6 +531,7 @@ try {
   if (Date.now() - t < 90000 && !prefs.motion) document.documentElement.classList.add("unlock19");
 } catch {}
 export function Settings({ s, show, go, sync, next, toast, setTarget, initial }) {
+  const style=useAppearance();
   const [options, set] = useState(prefs),
     [tab, pick] = useState(initial||"Account"),
     [space, refresh] = useState(0);
@@ -586,8 +590,9 @@ export function Settings({ s, show, go, sync, next, toast, setTarget, initial })
       {query.trim()&&<div className="tools22">{results.length===0&&<small>No matching settings</small>}{results.map(name=><button key={name} onClick={()=>{pick(name);search("")}}>{name} ↗</button>)}</div>}
       <div className="columns19">
         <aside>
-          <div className="pass19">
-            <img alt="" src={src(live.current)} />
+          <div className="pass19 art28">
+            <Scene scene={style.scene}/>
+            <Frame frame={style.frame}><Face11 name={live.profileName||"L"} url={src(live.current)}/></Frame>
             <b>@{live.profileName}</b>
             <small>{sync.status}</small>
           </div>

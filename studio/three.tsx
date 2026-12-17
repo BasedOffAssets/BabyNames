@@ -1,3 +1,6 @@
+import {Frame} from "./portrait";
+import {useAppearance} from "./account";
+function ToneIcon({children}){return <Frame compact frame={useAppearance().frame}>{children}</Frame>}
 import {Spotlight,Editorial} from "./spotlight";
 import {exportStarted} from "./island-events";
 import {Settings,Library,Explorer} from "./upgrade";
@@ -1210,7 +1213,7 @@ export default function Locker() {
           </div>}
           <div className={tone(k)?"line sub toneHeader":"line sub"}>
             {tone(k)&&<button className="tonePortrait" aria-label="Return to avatar" onClick={()=>window.scrollTo(0,0)}>
-              <span className="shot"><Art v={peek||v} k={face?"glasses":""} r={rotation}/></span>
+              <ToneIcon><span className="shot"><Art v={peek||v} k={face?"glasses":""} r={rotation}/></span></ToneIcon>
             </button>}
             <span>
               {title(tab)} <em>{ids.length}</em>

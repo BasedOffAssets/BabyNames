@@ -3,6 +3,7 @@ const fs = require("node:fs"),
   path = require("node:path"),
   crypto = require("node:crypto");
 const security = require("./security");
+const atelier=require("./atelier");
 const DAY = 86400000;
 const purpose = "locker-friends-v1";
 const uid = () => crypto.randomBytes(16).toString("hex");
@@ -128,8 +129,15 @@ function create(accounts, paused, root = process.env.DATA_DIR || "/data", now = 
     }
     return data;
   }
+  function tick(){
+    const d=read(), next=atelier.advance(d,now());
+    if(next!==d)commit(next);
+    return next;
+  }
   function erase(id) {
     const d = read();
+    const artVotes={...d.artVotes};
+    delete artVotes[id];
     const profiles = { ...d.profiles };
     delete profiles[id];
     const settings = { ...d.settings },
@@ -144,7 +152,7 @@ function create(accounts, paused, root = process.env.DATA_DIR || "/data", now = 
       groups: d.groups
         .map((p) => (p.users.includes(id) ? removeUser(p, id, true) : p))
         .filter((p) => p.users.length),
-      profiles,
+      profiles,artVotes,
       proposals:d.proposals?.filter(p=>p.by!==id),
       follows:d.follows?.filter(f=>f.by!==id&&f.who!==id),
       posts:d.posts?.filter(p=>p.by!==id&&!d.posts.some(x=>x.id===p.source&&x.by===id)).map(p=>({...p,comments:p.comments.filter(c=>c.by!==id),reactions:p.reactions.filter(c=>c.by!==id)})),
@@ -259,6 +267,7 @@ function create(accounts, paused, root = process.env.DATA_DIR || "/data", now = 
     const slow = () => deny(429, "Too many attempts. Try again later.");
     const get = (k) => form.get(k) || "",
       ok = (extra = {}) => reply(200, { ok: true, ...extra });
+    if(op==="atelier")return atelier.handle({d:tick(),id,get,commit,ok,bad,deny,slow,limit});
     if(op==="showcase"){
       if(!limit(id,"profile",10,60000))return slow();
       let collection;
@@ -291,8 +300,11 @@ function create(accounts, paused, root = process.env.DATA_DIR || "/data", now = 
       const count = Math.min(999, Math.max(0, Number.parseInt(get("count"), 10) || 0));
       const pick=(key,choices)=>choices.includes(get(key))?get(key):choices[0];
       if (id !== "main" && (get("scene")==="Eclipse" || get("frame")==="Regalia")) return deny();
-      const scene=pick("scene",["Vice","Alpine","Bloom","Metro","Eclipse"]);
-      const frame=pick("frame",["Wings","Crown","Lotus","Inferno","Frost","Bare","Regalia"]);
+      for(const key of ["scene","frame"]){
+        if(/^A[0-9]/.test(get(key))&&!atelier.allowed(d,id,key,get(key)))return deny(409,"This design is unavailable. Reopen Atelier.");
+      }
+      const scene=/^A[0-9]/.test(get("scene"))?get("scene"):pick("scene",["Vice","Alpine","Bloom","Metro","Eclipse"]);
+      const frame=/^A[0-9]/.test(get("frame"))?get("frame"):pick("frame",["Wings","Crown","Lotus","Inferno","Frost","Bare","Regalia"]);
       const profile={scene,frame,badge:d.profiles?.[id]?.badge,collection:d.profiles?.[id]?.collection,bio,fits,count,visible:get("visible")==="yes"};
       commit({ ...d, profiles: { ...d.profiles, [id]: profile } });
       emit(id, "sync");
@@ -857,6 +869,7 @@ function create(accounts, paused, root = process.env.DATA_DIR || "/data", now = 
     portrait,
     erase,
     reports,
+    tick,
     sweep: read,
   };
 }

@@ -1378,6 +1378,11 @@ function startWeb({ password, port, state, persist, store }) {
   server.maxRequestsPerSocket = 100;
   const cleanCases=()=>{try{notices.prune();friends.sweep();ops.prune()}catch{console.error("Privacy retention check unavailable")}};
   cleanCases();
+  const refreshArt=()=>{try{friends.tick()}catch{console.error("Atelier update unavailable. Will retry.")}};
+  refreshArt();
+  const artTimer=setInterval(refreshArt,60000);
+  artTimer.unref();
+  server.once("close",()=>clearInterval(artTimer));
   const rollup=setInterval(centre.flush,60000);rollup.unref();
   server.once("close",()=>{clearInterval(rollup);centre.flush();scans.close()});
   const retention=setInterval(cleanCases,86400000);

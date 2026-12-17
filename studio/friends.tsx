@@ -1182,7 +1182,7 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
       )}
       {look && box && (
         <LookSheet
-          {...{ box, looks, current, thread, act, preview, saveLook }}
+          {...{ box, looks, current, thread, act, preview, saveLook, api }}
           preferences={()=>modal({title:"Preferences"})} error={notice}
           mode={look}
           close={() => present(null)}

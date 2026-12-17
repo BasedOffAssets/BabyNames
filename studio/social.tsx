@@ -1,3 +1,4 @@
+import {Atelier} from "./atelier-panel";
 import {Portrait,Picker} from "./portrait";
 import {Settings2} from "lucide-react";
 import { Island } from "./island";
@@ -174,7 +175,7 @@ export const clothes = (v: any) =>
         ) && Number.isInteger(n),
     ),
   );
-export function LookSheet({ preferences,error,mode, box, looks, current, thread, act, close, preview, saveLook }: any) {
+export function LookSheet({ api,preferences,error,mode, box, looks, current, thread, act, close, preview, saveLook }: any) {
   const dialog = useRef<HTMLDialogElement>(null);
   const profile = box.profile || {};
   const [scene,setScene]=useState(profile.scene||"Vice"),[frame,setFrame]=useState(profile.frame||"Wings");
@@ -232,10 +233,11 @@ export function LookSheet({ preferences,error,mode, box, looks, current, thread,
            label={visible?"Friends only":"Private"} badge={profile.badge}>
              <Face11 name={box.name} url={src(live.current)}/>
           </Portrait>
-          <div className="segments27">
-            {["Style","About","Outfits"].map(tab=><button key={tab} aria-pressed={panel===tab} onClick={()=>changePanel(tab)}>{tab}</button>)}
+          <div className="segments27 tabs30">
+            {["Style","Atelier","About","Outfits"].map(tab=><button key={tab} aria-pressed={panel===tab} onClick={()=>changePanel(tab)}>{tab}</button>)}
             <button onClick={preferences}><Settings2 size={15}/> Preferences</button>
           </div>
+          {panel==="Atelier"&&<Atelier {...{api,scene,frame,setScene,setFrame}} owner={live.isAdmin}/>}
           {panel==="Style"&&<Picker owner={live.isAdmin} {...{scene,frame,setScene,setFrame}}/>}
           {panel==="About"&&<>
           <label className="bio11">

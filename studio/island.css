@@ -655,3 +655,33 @@ dialog.pass11.studio27>section{padding:18px 20px 10px;gap:16px}
 .cxDialog .portrait27 .frame27 .friendBadge img{max-height:none;max-width:none;width:194%;height:auto}
 .cxDialog .portrait27 .friendBadge{position:relative}
 .portrait27 .meta27 small{font-family:inherit;letter-spacing:0}
+
+.studio27 .segments27.tabs30{grid-template-columns:.82fr 1fr .86fr 1fr 1.47fr}
+.studio27 .segments27.tabs30 button{font-size:clamp(10px,3vw,13px)}
+.studio27 .tabs30 button svg{display:none}
+.atelier30{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0}
+.atelier30 :is(.head30,.row30,.hero30>div){display:flex;align-items:center;justify-content:space-between;gap:7px}
+.atelier30 .head30 strong{font-size:20px;letter-spacing:-.04em}
+.atelier30 small{font-family:inherit;letter-spacing:0;font-size:12px;color:#c5c5cf;line-height:1.4}
+.atelier30 p{color:#eee;font-size:14px}
+.studio27 .atelier30 :is(button,select){border:1px solid #ffffff18;background:#26262e;border-radius:13px;color:white;min-height:42px;padding:8px 10px;font-size:13px;font-weight:700;min-width:0}
+.atelier30 select{width:100%}
+.atelier30 .row30 button{flex:1;display:grid;place-items:center}
+.atelier30 button svg{width:18px;height:18px}
+.studio27 .atelier30 button[aria-pressed=true]{color:#ffea35;border-color:#ffea35;background:#363229}
+.studio27 .atelier30 button.use30{color:#131315;background:#ffea35}
+.atelier30 button:disabled{opacity:.48}
+.atelier30 .hero30{border-radius:18px;overflow:hidden;border:1px solid #ffffff20}
+.atelier30 .hero30>.scene27{width:100%;height:auto;display:block}
+.atelier30 .hero30>div{padding:10px 12px 13px 20px;gap:18px}
+.atelier30 .hero30 .frame27{width:55px;margin-top:-23px}
+.atelier30 .hero30>div>div{flex:1;display:grid;gap:3px}
+.atelier30 .hero30 strong{font-size:18px;line-height:1.1}
+.atelier30 .thumbs30{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.studio27 .atelier30 .thumbs30 button{position:relative;padding:0;overflow:hidden;border-width:2px}
+.atelier30 .thumbs30 button .scene27{height:45px;width:100%;display:block}
+.atelier30 .thumbs30 .scene27 *{animation-play-state:paused!important}
+.atelier30 .thumbs30 .scene27+svg{position:absolute;bottom:2px;right:2px;color:#111;background:#ffea35;border-radius:50%;padding:2px}
+.portrait27[style] .meta27 strong{color:var(--accent30)}
+.portrait27[style] .meta27>.frame27{box-shadow:0 0 20px var(--accent30)}
+@media(max-width:355px){.studio27 .atelier30 button{font-size:11px;padding-inline:6px}.atelier30 .hero30 strong{font-size:15px}}

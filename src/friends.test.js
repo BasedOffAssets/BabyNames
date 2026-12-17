@@ -7,7 +7,7 @@ const test = require("node:test"),
   crypto = require("node:crypto");
 process.env.LOCKER_STORAGE_KEY = crypto.randomBytes(32).toString("hex");
 const { create } = require("./friends");
-function setup(t) {
+function setup(t, start=Date.now()) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "friends-"));
   t.after(() => fs.rmSync(root, { force: true, recursive: true }));
   const members = ["main", "jess", "lou", "linked"].map((id) => ({
@@ -17,7 +17,7 @@ function setup(t) {
     token: "private",
   }));
   const accounts = { get: (id) => members.find((m) => m.id === id), all: () => members };
-  let now = Date.now(),
+  let now = start,
     mute = "",
     db;
   const restart = () =>
@@ -425,4 +425,78 @@ test("Owner art is reserved independently of names and client role claims",t=>{
  restart();
  const {scene,frame}=run("main","list").profile;
  assert.deepEqual([scene,frame],["Eclipse","Regalia"]);
+});
+
+test("Atelier generates ten per day and releases three once per UTC Monday, including approvals",t=>{
+ const {run,advance,restart,db}=setup(t,Date.parse("2026-12-17T17:00:00Z"));
+ const day=86400000;
+ db.tick();
+ const launch=run("main","atelier");
+ assert.equal(launch.live.length,3);
+ assert.equal(launch.queue.length,7);
+ assert.equal(launch.next,Date.parse("2026-12-21T00:00:00Z"));
+ const code=launch.queue[0].code;
+ for(let i=0;i<3;i++)assert.equal(run("main","atelier",{cmd:"approve",code:launch.queue[i].code}).status,200);
+ assert.equal(run("main","atelier",{cmd:"approve",code:launch.queue[3].code}).status,409);
+ advance(day);restart();
+ assert.equal(run("main","atelier").queue.length,17);
+ advance(3*day);
+ const weekly=run("main","atelier");
+ assert.equal(weekly.live.length,6);
+ assert.ok(weekly.live.some(x=>x.code===code));
+ restart();
+ assert.deepEqual(run("main","atelier"),weekly);
+ advance(14*day);
+ const caught=run("main","atelier");
+ assert.equal(caught.live.length,12);
+ assert.equal(new Set(caught.live.map(x=>x.code.slice(0,5))).size,12);
+});
+test("Atelier keeps drafts and moderation private, supports retirement without changing saved looks",t=>{
+ const {run,db}=setup(t);
+ const {live,queue}=run("main","atelier");
+ const code=live[0].code;
+ assert.equal(run("jess","atelier").queue,undefined);
+ for(const cmd of ["approve","retire","regenerate","restore"])assert.equal(run("jess","atelier",{cmd,code}).status,403);
+ assert.equal(run("jess","profile",{scene:queue[0].code}).status,409);
+ assert.equal(run("jess","profile",{scene:code,frame:code}).status,200);
+ const changed=run("main","atelier",{cmd:"regenerate",code:queue[0].code});
+ assert.equal(changed.queue.length,7);
+ assert.ok(!changed.queue.some(x=>x.code===queue[0].code));
+ run("main","atelier",{cmd:"retire",code});
+ assert.equal(run("jess","profile",{scene:code,frame:code,bio:"hello"}).status,200);
+ assert.equal(run("lou","profile",{scene:code}).status,409);
+ assert.equal(db.appearance("jess").frame,code);
+ run("main","atelier",{cmd:"restore",code});
+ assert.equal(run("lou","profile",{frame:code}).status,200);
+});
+test("Feedback is reversible, counts a set once per wearer, and changes model preferences",t=>{
+ const {run,db}=setup(t);
+ const code=run("jess","atelier").live[0].code;
+ const rate=vote=>run("jess","atelier",{cmd:"vote",code,vote});
+ const fit=()=>require("./atelier").model(db.sweep())(require("../studio/atelier").decode(code));
+ assert.equal(fit(),0);
+ rate("-1");assert.ok(fit()<0);
+ rate("1");rate("1");assert.ok(fit()>0);
+ assert.equal(run("main","atelier").live[0].likes,1);
+ assert.equal(run("lou","atelier").live[0].vote,0);
+ assert.equal(run("lou","atelier").live[0].likes,undefined);
+ rate("0");assert.equal(fit(),0);
+ run("jess","profile",{frame:code,scene:code});rate("1");
+ assert.equal(run("main","atelier").live[0].worn,1);
+ db.erase("jess");assert.equal(fit(),0);
+});
+test("Each collection renders bounded SVG with unique IDs and contrasting colours",()=>{
+ const {validateSet,decorate,banner}=require("./portrait");
+ const {palettes}=require("../studio/atelier"),{contrast}=require("./atelier");
+ for(const [,dark,,light,accent] of palettes){
+  assert.ok(contrast(light,dark)>=4.5&&contrast(accent,dark)>=3);
+ }
+ for(let i=0;i<9;i++){
+  const code="A"+i+"07"+i+"zzzz";
+  assert.equal(validateSet(code),true);
+  const card=()=>banner({scene:code})+decorate("<img>",{frame:code});
+  const ids=[...(card()+card()).matchAll(/ id="([^"]+)"/g)].map(m=>m[1]);
+  assert.ok(ids.length>0);
+  assert.equal(new Set(ids).size,ids.length);
+ }
 });

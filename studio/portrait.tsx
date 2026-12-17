@@ -1,3 +1,5 @@
+import {decode} from "./atelier";
+import {ArtScene,ArtFrame} from "./collection-art";
 import {Eclipse,Regalia} from "./eclipse";
 import {useId,useState} from "react";
 import {Check, Bell, BellOff, MailCheck, Volume2, MessageSquareText, Timer} from "lucide-react";
@@ -18,6 +20,7 @@ function Flower({x,y,r=1}){
 }
 export function Scene({scene}){
  const id=useId().replace(/[^a-zA-Z0-9]/g,""),[,a,b,c,d]=scenes[scene]||scenes.Vice;
+ if(decode(scene))return <ArtScene id={id} art={decode(scene)}/>;
  if(scene==="Eclipse")return <Eclipse id={id}/>;
  const paint=k=>"url(#"+id+k+")";
  return <svg aria-hidden="true" className="scene27" viewBox="0 0 500 160" preserveAspectRatio="xMidYMid slice">
@@ -66,6 +69,7 @@ export function Frame({frame,children,compact=false}){
  const id="f"+useId().replace(/[^a-zA-Z0-9]/g,"");
  const color=({Wings:"#9a75ff",Crown:"#f99416",Lotus:"#fc539d",Inferno:"#ff3f16",Frost:"#34bcff"})[frame];
  return <span className={"frame27 "+(compact?"mini27":"")}>{children}
+ {decode(frame)&&<ArtFrame id={id} art={decode(frame)}/>}
  {frame==="Regalia"&&<Regalia id={id}/>}
  {color&&<svg className="orn27" aria-hidden="true" viewBox="-70 -70 140 140">
  <defs><linearGradient id={id} x2=".35" y2="1"><stop stopColor="#fff"/><stop offset=".3" stopColor={frame==="Crown"?"#ffff72":color}/><stop offset=".58" stopColor="#fff"/><stop offset="1" stopColor={color}/></linearGradient></defs>
@@ -86,7 +90,8 @@ export function Frame({frame,children,compact=false}){
  </svg>}</span>
 }
 export function Portrait({scene,frame,name,detail,label,badge,children}:any){
- return <div className="portrait27"><Scene scene={scene}/><div className="meta27"><Frame frame={frame}>{children}</Frame>
+ const art=decode(scene)||decode(frame);
+ return <div className="portrait27" style={art?{background:"linear-gradient(115deg,"+art.dark+",#15151ef5),"+art.mid,boxShadow:"inset 0 0 0 1px "+art.light+"55","--accent30":art.light}:undefined}><Scene scene={scene}/><div className="meta27"><Frame frame={frame}>{children}</Frame>
  <div><strong>{name}</strong><small>{detail}</small>{badge&&<b>✦ {badge}</b>}</div></div>
  {label&&<span className="access27">{label}</span>}</div>
 }
@@ -96,9 +101,9 @@ export function Picker({scene,frame,setScene,setFrame,owner}){
    <Scene scene="Eclipse"/><b><small>OWNER EXCLUSIVE</small>Prism Eclipse</b>
    <Frame frame="Regalia"><span className="dummy27"/></Frame>
  </button>}
- <h3>Animated banner <small>{scene==="Eclipse"?"Prism Eclipse":scenes[scene][0]}</small></h3>
+ <h3>Animated banner <small>{scene==="Eclipse"?"Prism Eclipse":decode(scene)?.title||scenes[scene]?.[0]}</small></h3>
  <div className="scenes27">{Object.entries(scenes).map(([key,[title]])=><button key={key} aria-label={title} title={title} aria-pressed={scene===key} onClick={()=>setScene(key)}><Scene scene={key}/>{scene===key&&<Check size={14}/>}</button>)}</div>
- <h3>Avatar decoration <small>{frame==="Regalia"?"Regalia":frames[frame]}</small></h3>
+ <h3>Avatar decoration <small>{frame==="Regalia"?"Regalia":decode(frame)?.decoration||frames[frame]}</small></h3>
  <div className="frames27">{Object.entries(frames).map(([key,title])=><button key={key} aria-pressed={frame===key} onClick={()=>setFrame(key)}><Frame frame={key}><span className="dummy27"/></Frame>{title}</button>)}</div>
  </div>
 }

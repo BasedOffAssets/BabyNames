@@ -1,3 +1,4 @@
+import {useCommunity} from "./community";
 import {exportStarted} from "./island-events";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -526,9 +527,9 @@ try {
   sessionStorage.removeItem("locker.entry19");
   if (Date.now() - t < 90000 && !prefs.motion) document.documentElement.classList.add("unlock19");
 } catch {}
-export function Settings({ s, show, go, sync, next, toast, setTarget }) {
+export function Settings({ s, show, go, sync, next, toast, setTarget, initial }) {
   const [options, set] = useState(prefs),
-    [tab, pick] = useState("Account"),
+    [tab, pick] = useState(initial||"Account"),
     [space, refresh] = useState(0);
   const [query,search]=useState("");
   const sections = [
@@ -713,6 +714,7 @@ export function Settings({ s, show, go, sync, next, toast, setTarget }) {
                       favourites: s.stars,
                       folders: s.folders,
                       notes: read("notes", {}),
+                      labels: read("labels", {}),
                       searches: read("savedSearch", []),
                     },
                     "Locker-archive",
@@ -746,6 +748,8 @@ export function Explorer({
   discoveries,
   inspect,
 }) {
+  const {data:community,send,busy,error}=useCommunity("catalog");
+  const [labels,label]=useState(()=>read("labels",{})),[colour,tint]=useState(""),[date,since]=useState("");
   const [notes, set] = useState(() => read("notes", {})),
     [recent, remember] = useState(() => read("recentSearch", [])),
     [saved, save] = useState(() => read("savedSearch", [])),
@@ -761,21 +765,33 @@ export function Explorer({
       const [category, id] = k.split(":");
       if (k.includes(q.toLowerCase().trim().replace(/^#/, ""))) unique.set(k, { k: category, id: Number(id) });
     }
-  const verified = (r) => discoveries[r.k]?.includes(r.id) || (r.k === "top" && discoveries.dress?.includes(r.id));
+  const verifiedIds = new Set(Object.entries(discoveries).flatMap(([k,ids])=>ids.map(n=>(k==="dress"?"top":k)+":"+n)));
+  const verified = r=>verifiedIds.has(key(r));
   const unavailable = (r) => (live as any).recentMisses?.[key(r)] > Date.now();
   const [variant, selectVariant] = useState<any>();
-  const list = [...unique.values()].filter(
+  const stamp=r=>live.foundAt?.[key(r)]|| (r.k==="top"?live.foundAt?.["dress:"+r.id]:0)||0;
+  const hue=(n:number)=>{
+    const r=n>>16&255,g=n>>8&255,b=n&255,m=Math.max(r,g,b),d=m-Math.min(r,g,b);
+    if(d<28)return "Neutral";
+    const h=((m===r?(g-b)/d:m===g?2+(b-r)/d:4+(r-g)/d)*60+360)%360;
+    return h<18||h>=338?"Red":h<50?"Orange":h<72?"Yellow":h<165?"Green":h<252?"Blue":"Purple";
+  };
+  const list = [...unique.values()].filter(r=>
+    (!date||stamp(r)>=new Date(date+"T00:00:00").getTime())&&
+    (!colour||choicesFor(live.gender,live.version,r.k,r.id).some(c=>hue(c.primary)===colour))&&
+    (!q.trim()||[itemName(r.k,r.id),r.k,r.id,labels[key(r)],community.labels?.[key(r)],notes[key(r)]].join(" ").toLowerCase().includes(q.trim().toLowerCase().replace(/^#/,"")))
+  ).filter(
     (r) =>
       mode === "All" ||
-      (mode === "Annotated" && notes[key(r)]) ||
-      (mode === "Found" && verified(r)) ||
+      (mode === "Annotated" && (notes[key(r)]||labels[key(r)])) ||
+      ((mode === "Found"||mode==="Newest") && verified(r)) ||
       (mode === "No preview" && unavailable(r)) ||
       (mode === "Recent" && s.recent.includes(key(r))) ||
       (mode === "Colours" && choicesFor(live.gender, live.version, r.k, r.id).length) ||
       (mode === "Selected" && picked.includes(key(r))),
   );
   const filtered =
-    mode === "Recent" ? list.sort((a, b) => s.recent.indexOf(key(a)) - s.recent.indexOf(key(b))) : list;
+    mode==="Newest"?list.sort((a,b)=>stamp(b)-stamp(a)):mode === "Recent" ? list.sort((a, b) => s.recent.indexOf(key(a)) - s.recent.indexOf(key(b))) : list;
   function record(pin) {
     const word = q.trim().slice(0, 80);
     if (!word) return;
@@ -809,9 +825,18 @@ export function Explorer({
   }
   return (
     <div className="u19 explorer19">
+      <div className="catalog26">
+        <label>Colour family<select value={colour} onChange={e=>{tint(e.target.value);L(20)}}><option value="">All colours</option>{["Neutral","Red","Orange","Yellow","Green","Blue","Purple"].map(c=><option key={c}>{c}</option>)}</select></label>
+        <label>Discovered since<input type="date" value={date} onChange={e=>{since(e.target.value);L(20)}}/></label>
+        <button onClick={()=>{tint("");since("");Q("");F("All");choose("All");L(20)}}>Reset filters</button>
+      </div>
+      {error&&<p role="alert">{error}</p>}
+      {!live.profile&&!!community.pending?.length&&<details><summary>Review corrections · {community.pending.length}</summary>{community.pending.map(p=><div className="tools22" key={p.id}><b>{p.key} → {p.label}</b>{["Approve","Reject"].map(a=><button key={a} disabled={busy} onClick={()=>send("reviewLabel",{proposal:p.id,approve:a==="Approve"?"yes":"no"})}>{a}</button>)}</div>)}</details>}
+      {mode==="Newest"&&<p>Most recently verified first. Finds from before date tracking appear last.</p>}
       <div className="buttons19">
         {[
           "All",
+          "Newest",
           "Found",
           ...(Object.keys((live as any).recentMisses || {}).length ? ["No preview"] : []),
           "Recent",
@@ -904,6 +929,10 @@ export function Explorer({
         {filtered.slice(0, limit).map((r) => (
           <div className="entry19" key={key(r)}>
             {tile(r.k, r.id)}
+            <section className="status26">
+              <b>{labels[key(r)]||community.labels?.[key(r)]||r.k.toUpperCase()}</b>
+              <small>{unavailable(r)?"No recent preview":verified(r)?"✓ Previously verified":"Unconfirmed"}{stamp(r)?" · "+new Date(stamp(r)).toLocaleDateString():""}</small>
+            </section>
             <div>
               <button
                 onClick={() => {
@@ -975,6 +1004,23 @@ export function Explorer({
               >
                 Open item study
               </button>
+              <form onSubmit={async e=>{
+                e.preventDefault();const text=String(new FormData(e.currentTarget).get("label")||"").trim();
+                const copy={...labels,[key(item)]:text};
+                if(store("labels",copy)){label(copy);toast("Personal label saved")}else toast("Storage unavailable")
+              }}>
+                <label>Personal label<input name="label" maxLength={60} defaultValue={labels[key(item)]||""}/></label>
+                <button>Save label</button>
+              </form>
+              {!live.controls?.linked&&!live.controls?.chat&&<form onSubmit={async e=>{
+                e.preventDefault();const el=e.currentTarget;
+                if(await send("suggestLabel",{item:key(item),text:new FormData(el).get("correction")})){el.reset();toast("Sent for approval")}
+              }}>
+                <label>Suggest a catalogue correction<input required name="correction" maxLength={60} placeholder="Correct item name"/></label>
+                <button disabled={busy}>Submit for review</button>
+                {community.pending?.some(p=>p.key===key(item))&&<small>Awaiting administrator review</small>}
+                {error&&<small>{error}</small>}
+              </form>}
               <form
                 onSubmit={(e) => {
                   e.preventDefault();

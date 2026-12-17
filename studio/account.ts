@@ -1,6 +1,7 @@
 import type { Fit, Look } from "./model";
 type Account = {
   scanKeys?: string[];
+  foundAt?: Record<string,number>;
   itemFinds?: Record<string,number[]>;
   controls?: {linked?: boolean; chat?: boolean; editing?: boolean};
   display?: {room:number;finish:number};

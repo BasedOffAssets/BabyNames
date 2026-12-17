@@ -145,6 +145,9 @@ function create(accounts, paused, root = process.env.DATA_DIR || "/data", now = 
         .map((p) => (p.users.includes(id) ? removeUser(p, id, true) : p))
         .filter((p) => p.users.length),
       profiles,
+      proposals:d.proposals?.filter(p=>p.by!==id),
+      follows:d.follows?.filter(f=>f.by!==id&&f.who!==id),
+      posts:d.posts?.filter(p=>p.by!==id&&!d.posts.some(x=>x.id===p.source&&x.by===id)).map(p=>({...p,comments:p.comments.filter(c=>c.by!==id),reactions:p.reactions.filter(c=>c.by!==id)})),
       open: d.open.filter((x) => x !== id),
       pairs: d.pairs.filter((p) => !p.users.includes(id)),
       blocks: d.blocks.filter((b) => !b.includes(id)),
@@ -279,7 +282,10 @@ function create(accounts, paused, root = process.env.DATA_DIR || "/data", now = 
       }
       const theme = ["Orbit", "Lagoon", "Sunset"].includes(get("theme")) ? get("theme") : "Orbit";
       const count = Math.min(999, Math.max(0, Number.parseInt(get("count"), 10) || 0));
-      const profile = { collection:d.profiles?.[id]?.collection,bio, fits, theme, count, visible: form.get("visible") === "yes" };
+      const pick=(key,choices)=>choices.includes(get(key))?get(key):choices[0];
+      const banner=get("banner");
+      if(banner&&!/^#[a-f0-9]{6}$/i.test(banner))return bad();
+      const profile = { banner,badge:d.profiles?.[id]?.badge,effect:pick("effect",["Still","Shimmer","Pulse"]),layout:pick("layout",["Classic","Centred","Wide"]),music:pick("music",["Off","Coast","Neon","Midnight"]),collection:d.profiles?.[id]?.collection,bio, fits, theme, count, visible: form.get("visible") === "yes" };
       commit({ ...d, profiles: { ...d.profiles, [id]: profile } });
       return reply(200, { ok: true });
     }
@@ -293,6 +299,8 @@ function create(accounts, paused, root = process.env.DATA_DIR || "/data", now = 
     };
     const contacts = (x) =>
       d.pairs.filter((p) => p.accepted && p.users.includes(x)).map((p) => p.users.find((y) => y !== x));
+    if(["publish","unpost","comment","removeComment","votePost","feed","follow","badge","catalog","suggestLabel","reviewLabel","lookup"].includes(op))
+      return require("./community")({op,id,d,handle,pair,get,ok,bad,deny,commit,limit,slow,name,enabled,blocked,uid,time,outfit,allowed});
     const settings = pref(d, id);
     if (op === "pushKey") {
       if (!d.keys) commit({ ...d, keys: require("web-push").generateVAPIDKeys() });
@@ -526,6 +534,8 @@ function create(accounts, paused, root = process.env.DATA_DIR || "/data", now = 
           out.mutual = contacts(other)
             .filter((x) => known.has(x) && enabled(x))
             .map(name);
+          if(id==="main")out.issuedBadge=d.profiles?.[other]?.badge||"";
+          out.following=!!d.follows?.some(f=>f.by===id&&f.who===other);
           if(d.profiles?.[other]?.collection)out.showcase=d.profiles[other].collection;
           if (d.profiles?.[other]?.visible) out.friend = d.profiles[other];
         }
@@ -579,6 +589,8 @@ function create(accounts, paused, root = process.env.DATA_DIR || "/data", now = 
       commit({
         ...d,
         pairs: d.pairs.filter((p) => p !== pair),
+        follows:d.follows?.filter(f=>!pair.users.includes(f.by)||!pair.users.includes(f.who)),
+        posts:d.posts?.filter(p=>p.audience!==handle&&!(p.source&&pair.users.includes(p.by)&&d.posts.some(src=>src.id===p.source&&src.by!==p.by&&pair.users.includes(src.by)))),
         groups:
           op === "block"
             ? d.groups.map((p) => (mine(p) && p.users.includes(other) ? removeUser(p, id) : p))

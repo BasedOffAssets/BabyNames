@@ -97,6 +97,10 @@ async function render(address){
 }
 function create(root=process.env.DATA_DIR||"/data",preview=render,interval=800){
   const file=path.join(root,"item-finds.json");
+  const timeFile=path.join(root,"discovery-times.json");
+  let times={};
+  try{times=JSON.parse(fs.readFileSync(timeFile,"utf8"))||{}}catch(e){if(e.code!=="ENOENT")console.warn("Discovery dates unavailable")}
+  const dates=style=>times[style]||{};
   let data,busy=0,after=0,cooldown=0;
   const cooldownFile=path.join(root,"preview-cooldown.json");
   let blocked=false,recovered=false;
@@ -221,7 +225,12 @@ function create(root=process.env.DATA_DIR||"/data",preview=render,interval=800){
       atomic(file,next);
       data=next;
       try{atomic(file+".bak",next);recovered=false}catch{recovered=true}
-      return {status:"found",classification:"verified"};
+      const at=Date.now();
+      try{
+        times[style]={...dates(style),[k+":"+id]:at};
+        atomic(timeFile,times);
+      }catch{console.warn("Discovery date could not be saved")}
+      return {status:"found",classification:"verified",at};
     }catch(e){
       if(e.retry)hold(e.retry);
       else if(e.name==="TimeoutError"||e.name==="AbortError"||e.message==="fetch failed")hold(60);
@@ -232,6 +241,6 @@ function create(root=process.env.DATA_DIR||"/data",preview=render,interval=800){
     const now=Date.now(),prefix=style+":";
     return Object.fromEntries([...misses].filter(([tag,until])=>tag.startsWith(prefix)&&until>now).slice(-200).map(([tag,until])=>[tag.slice(prefix.length),until]));
   }
-  return {items,keys,check,recent,recentMisses,health,deadline:()=>cooldown};
+  return {dates,items,keys,check,recent,recentMisses,health,deadline:()=>cooldown};
 }
 module.exports={create,sample,distinct,visible,url};

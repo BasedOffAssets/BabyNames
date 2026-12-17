@@ -155,7 +155,7 @@ function create(tester,root=process.env.DATA_DIR||"/data",authority=null){
        }
        settled[at]={status:result.status,classification:result.classification};
        if(result.status==="found"){
-         job.recent=[{key,id},...job.recent].slice(0,12);
+         job.recent=[{key,id,...(result.at?{at:result.at}:{})},...job.recent].slice(0,12);
          job.added++;
        }else if(result.classification==="inconclusive"){
          stats.inconclusive++;

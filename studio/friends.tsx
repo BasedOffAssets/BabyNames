@@ -1,4 +1,5 @@
-import { LookSheet } from "./social";
+import {Feed,Sound,banner} from "./community";
+import { LookSheet,clothes } from "./social";
 import { useEffect, useRef, useState } from "react";
 import { Shirt, ArrowLeft, ArrowUpRight, Send, UserPlus, Users, X, MoreHorizontal } from "lucide-react";
 import { csrf, live } from "./account";
@@ -253,6 +254,7 @@ export default function Friends(props: any) {
   return <Inbox {...props} />;
 }
 function Inbox({ current, looks, preview, target, saveLook }: any) {
+  const [feedOpen,setFeed]=useState(false);
   const [box, set] = useState<any>(),
     [thread, pick] = useState(""),
     [tab, change] = useState(0),
@@ -336,7 +338,9 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
   }
   useEffect(() => {
     const value = target?.id ?? new URLSearchParams(location.search).get("connect");
-    if (value) open(value);
+    setFeed(target?.panel==="Feed");
+    if(target?.panel==="Feed")open("");
+    else if (value){open(value);if(target?.query)filterText(target.query)}
     if(target?.panel==="My profile")present({edit:true});
     else if(["Preferences","Add a friend"].includes(target?.panel))modal({title:target.panel});
   }, [target]);
@@ -585,9 +589,9 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
   );
   const details = active && (
     <>
-      <div
+      <div style={banner(box.friend||{}).style}
         className={
-          "cxCover v" +
+          banner(box.friend||{}).className+" cxCover v" +
           (box.friend ? ["Orbit", "Lagoon", "Sunset"].indexOf(box.friend.theme) : active.name.charCodeAt(0) % 3)
         }
       >
@@ -601,8 +605,12 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
       </div>
       {!group && (
         <>
+          <button onClick={()=>act("follow",{on:box.following?"no":"yes"})}>{box.following?"Unfollow collection":"Follow collection"}</button>
+          {!live.profile&&<label>Administrator badge<select value={box.issuedBadge||""} onChange={e=>act("badge",{text:e.target.value})}><option value="">None</option>{["Creator","Curator","Founding member","Stylist"].map(b=><option key={b}>{b}</option>)}</select></label>}
           {box.friend && (
             <>
+              {box.friend.badge&&<strong>✦ {box.friend.badge}</strong>}
+              <Sound key={thread} track={box.friend.music}/>
               <p>{box.friend.bio}</p>
               <small>
                 {box.friend.count || 0} saved at last update · {box.friend.fits.length} featured
@@ -693,6 +701,7 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
     find("");
     open("");
   };
+  if(feedOpen&&box)return <Feed {...{box,looks,current,preview,clothes}} back={()=>setFeed(false)}/>;
   return (
     <section className={"cx" + (active ? " active" : "")} ref={pane} aria-label="Connect">
       <header>
@@ -702,6 +711,7 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
             Connect<span>.</span>
           </h1>
         </div>
+        <button className="gold" onClick={()=>{open("");setFeed(true)}}>Feed</button>
         <button onClick={() => present({ edit: true })}>My profile</button>
         <button aria-label="Chat preferences" onClick={() => modal({ title: "Preferences" })}>
           <Settings2 />

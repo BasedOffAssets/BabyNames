@@ -2,7 +2,7 @@ import React,{useState,useEffect,useRef} from "react";
 import {ScanLine,Play,Pause,ArrowUpRight,History,ChevronRight,Check,ChevronDown,X} from "lucide-react";
 import {live,csrf} from "./account";
 
-const number16=(n:number)=>n.toLocaleString("en-US");
+const number16=(n:number)=>Number.isFinite(n)?n.toLocaleString("en-US"):"—";
 const status16={complete:"Complete",running:"Running",paused:"Paused",pausing:"Pausing",replaced:"Partial"};
 const when16=new Intl.DateTimeFormat(undefined,{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
 function Countdown({until}){
@@ -173,7 +173,8 @@ export default function Tester({keys,names,found,inspect}){
        else select(scope,rows);
      }else save(rows[scope]||null);
      if(!j)return;
-     if(j.style===live.style)for(const {key,id} of [...j.recent].reverse()){
+     if(j.style===live.style)for(const {key,id,at} of [...j.recent].reverse()){
+       if(at)(live.foundAt||={})[key+":"+id]=at;
        if(!live.itemFinds?.[key]?.includes(id))found(key,id);
      }
      if(!data.running){rate(0);return}
@@ -196,6 +197,18 @@ export default function Tester({keys,names,found,inspect}){
    if(!row)return "";
    return row.done?" · Finished":" · #"+(row.first+Math.floor(row.pos/row.keys.length));
  }
+ // Union completed ranges per category, including the partial final ID.
+ const overlaps=valid&&!active?list.flatMap(k=>{
+   const intervals=history.flatMap(r=>{
+     const i=r.keys.indexOf(k);
+     if(i<0||r.pos<=i||(match&&!complete&&r.startedAt===job.startedAt&&r.scope===job.scope))return [];
+     const start=Math.max(+first,r.first),end=Math.min(continuous?max:+first+(+length)-1,r.first+Math.floor((r.pos-1-i)/r.keys.length));
+     return start<=end?[[start,end]]:[];
+   }).sort((a,b)=>a[0]-b[0]);
+   let last=-1,total=0;
+   for(const [a,b] of intervals){total+=Math.max(0,b-Math.max(a,last+1)+1);last=Math.max(last,b)}
+   return total?[names(k)+" · "+number16(total)]:[];
+ }):[];
  const results=list.filter(key=>live.itemFinds?.[key]?.length);
  return <section className="idRunner" aria-label="ID tester">
    <div className="runHeading"><ScanLine size={26}/><h2>ID tester</h2><small>{cool?"Cooling down":active?"Testing":complete?"Finished":match?"Paused":"Ready"}</small></div>
@@ -268,6 +281,8 @@ export default function Tester({keys,names,found,inspect}){
        else command(match?"resume":"start");
      }}>{active?<Pause/>:<Play/>}{stopping?"Pausing…":active?"Pause":complete?"Next range":match?"Resume":"Start testing"}</button>
    </div>
+   {!!overlaps.length&&<details className="overlap26"><summary>Previous sessions overlap this range · {overlaps.length} {overlaps.length===1?"category":"categories"}</summary>
+     <p>Completed positions in the latest 50 sessions, including cached and known items. Overlapping ranges count once. No checks are skipped by this notice.</p>{overlaps.map(x=><div key={x}>{x}</div>)}</details>}
    <label className="auto26"><input type="checkbox" checked={continuous} disabled={active||loading} onChange={e=>auto(e.target.checked)}/>Run for up to 12 hours</label>
    <p>One scan runs at a time, for up to 12 hours. Pause before signing out to stop it.</p>
    {!valid?<p>Choose a valid starting ID and a batch of 1–1,000 IDs per category.</p>:<>

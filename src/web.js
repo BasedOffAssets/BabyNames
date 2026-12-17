@@ -955,7 +955,7 @@ function startWeb({ password, port, state, persist, store }) {
       portraits.set(session(req),preview);
       if(profiles.id()!=="main")roster.set(accounts.get(),{until:Date.now()+120000,url:Promise.resolve(preview)});
       const view = studio.studioState(avatar, store, revision);
-      try{view.itemFinds = tester.items(view.style)}
+      try{view.itemFinds = tester.items(view.style);view.foundAt=tester.dates(view.style)}
       catch{view.notices.push("Item catalogue unavailable.")}
       if(profiles.id()==="main"){
         view.scanKeys=tester.keys(view.style);

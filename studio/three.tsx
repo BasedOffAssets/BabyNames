@@ -1,3 +1,4 @@
+import {Spotlight,Editorial} from "./spotlight";
 import {exportStarted} from "./island-events";
 import {Settings,Library,Explorer} from "./upgrade";
 import {Alerts} from "./social";
@@ -334,7 +335,7 @@ function TileImage({v,k}:{v:Fit;k:string}){
     if(!el||!window.IntersectionObserver)return;
     tileObserver??=new IntersectionObserver(entries=>{
       for(const entry of entries)tiles16.get(entry.target)?.(entry.isIntersecting);
-    },{rootMargin:"240px 0px"});
+    },{rootMargin:innerWidth<=820?"90px 0px":"240px 0px"});
     tiles16.set(el,setNear);
     tileObserver.observe(el);
     return ()=>{tiles16.delete(el);tileObserver?.unobserve(el)};
@@ -678,14 +679,30 @@ export default function Locker() {
     L(20);
     T(null);
   }
+  const scroll=useRef(new Map<number,{top:number,category:string,filter:string,q:string,limit:number}>());
+  const [broadcast,announce]=useState("");
+  const [settingsTab,setSettings]=useState("Account");
+  const [menu,context]=useState<any>(null);
+  const hold=useRef(0);
+  const suppress=useRef(0);
+  const haptic=()=>{if(document.documentElement.dataset.motion!=="true")navigator.vibrate?.(8)};
+  useEffect(()=>{return()=>clearTimeout(hold.current)},[]);
   function go(page: string, x?: string) {
     const j = pages.indexOf(page);
+    if(j<0)return;
+    if(pg!==j)scroll.current.set(pg,{top:window.scrollY,category,filter,q,limit});
+    const previous=pg!==j&&!x?scroll.current.get(j):undefined;
+    if(j!==6)setSettings("Account");
+    if(j!==4)setTarget(null);
+    if(j!==pg)haptic();
     P(j);
-    select(x || (j === 1 ? "pupil_tone" : "hat"));
+    select(x || previous?.category || (j === 1 ? "pupil_tone" : "hat"));
+    if(previous&&j<=2){F(previous.filter);Q(previous.q);L(previous.limit)}
     Z(false);
     R(0);
     if (readPage() !== j) window.history.pushState(null, "", "#" + routes[j]);
-    window.scrollTo(0, 0);
+    const top=previous?.top||0;
+    requestAnimationFrame(()=>window.scrollTo({top,behavior:"instant"}));
   }
   useEffect(() => {
     const fn = () => {
@@ -855,7 +872,16 @@ export default function Locker() {
           title={name + " · #" + n}
           aria-pressed={active}
           aria-label={"Try " + name + " " + n}
-          onClick={() => { equip(x, n); }}
+          onContextMenu={e=>{e.preventDefault();clearTimeout(hold.current);context({x,n,name})}}
+          onPointerDown={e=>{
+            if(e.pointerType==="mouse")return;
+            clearTimeout(hold.current);
+            hold.current=window.setTimeout(()=>{haptic();suppress.current=Date.now()+700;context({x,n,name})},520)
+          }}
+          onPointerMove={e=>{if(Math.abs(e.movementX)+Math.abs(e.movementY)>5)clearTimeout(hold.current)}}
+          onPointerCancel={()=>clearTimeout(hold.current)}
+          onPointerUp={()=>clearTimeout(hold.current)}
+          onClick={()=>{if(Date.now()>=suppress.current)equip(x,n)}}
         >
           {n<0?<span className="shot"><X/></span>:
             <TileImage v={change(v,x,n)} k={group(x,n)==="dress"?"":x}/>}
@@ -1232,7 +1258,7 @@ export default function Locker() {
       ...codes,
     ];
     const codeRows = (filter === linkFolder ? linked.rows : index).filter(
-      (r) => (filter === "All" || filter === linkFolder || group(r.k,r.id) === filter) && found(r.k, r.id),
+      (r) => (filter === "All" || filter === linkFolder || group(r.k,r.id) === filter),
     );
     const known = (k: string, id: number) =>
       isIndexed(k, id) || all[k]?.includes(id) ||
@@ -1991,7 +2017,8 @@ export default function Locker() {
             })}
           </nav>
           <div className="row">
-            <Alerts go={go} select={setTarget} sync={sync} page={pg} busy={busy} message={message} draft={diff.length} review={()=>show("Review changes")}/>
+            <Spotlight {...{pages,go,all,title,inspect,apply,show}} name={itemName} looks={s.saved} target={setTarget} settings={tab=>{setSettings(tab);go("Settings")}}/>
+            <Alerts announce={announce} go={go} select={setTarget} sync={sync} page={pg} busy={busy} message={message} draft={diff.length} review={()=>show("Review changes")}/>
             <Icon
               name="Studio settings"
               onClick={() => go("Settings")}
@@ -2009,6 +2036,14 @@ export default function Locker() {
           </div>
         </div>
       </header>
+      {menu&&<Modal name={menu.name+" #"+menu.n} close={()=>context(null)}>
+        <div className="actions26">
+          <button onClick={()=>{context(null);equip(menu.x,menu.n)}}>Try on</button>
+          <button onClick={()=>{context(null);inspect(menu.x,menu.n)}}>Inspect details</button>
+          <button onClick={()=>{context(null);next({stars:toggle(s.stars,tag(menu.x,menu.n))})}}>{s.stars.includes(tag(menu.x,menu.n))?"Remove favourite":"Add favourite"}</button>
+          <button onClick={()=>context(null)}>Cancel</button>
+        </div>
+      </Modal>}
       <main className="shell" key={pg} onTouchStart={e=>{
         e.currentTarget.ontouchend=null;
         if(pg===6||(window.visualViewport?.scale??1)>1.01||e.touches.length!==1||e.target.closest("button,input,select,textarea,a,dialog,.rail,.feed24,.reel12,.stage,.cx,.friends24,.row"))return;
@@ -2029,8 +2064,8 @@ export default function Locker() {
         {live.notices?.map((n) => (
           <p key={n}>{n}</p>
         ))}
-        {pg===6?<Settings {...{s,show,go,sync,next,toast,setTarget}}/>:pg === 5 ? (
-          <ClubHome {...{ s, go, apply, p, show }} />
+        {pg===6?<Settings key={settingsTab} initial={settingsTab} {...{s,show,go,sync,next,toast,setTarget}}/>:pg === 5 ? (
+          <ClubHome {...{ broadcast,s, go, apply, p, show,inspect,setTarget }} />
         ) : pg < 2 ? (
           studio()
         ) : pg === 2 ? (
@@ -2074,7 +2109,7 @@ function CoverSlide({issue,v,leaving}:any){
       <div className="shot"><Art v={v} r={issue.view} priority/></div>
   </article>
 }
-function ClubHome({ s, go, apply, p, show }: any) {
+function ClubHome({ broadcast,s, go, apply, p, show,inspect,setTarget }: any) {
   const [day, setDay] = useState(londonDate);
   const [offset, turn] = useState(0);
   const [pose, setPose] = useState(()=>randomView());
@@ -2170,7 +2205,9 @@ function ClubHome({ s, go, apply, p, show }: any) {
     return ()=>clearTimeout(id);
   },[nextImage,reduced,paused,visible]);
   return (
-    <div className="club" style={style}>
+    <div className={"club season26 "+seasonal(day).season} style={style} onPointerMove={e=>{
+      if(!reduced&&e.pointerType==="mouse")e.currentTarget.style.setProperty("--glow",Math.round(e.clientX/innerWidth*100)+"%")
+    }}>
       <aside className="clubSide">
         <div className="receipt">
           <b>FIT RECEIPT</b>
@@ -2188,10 +2225,11 @@ function ClubHome({ s, go, apply, p, show }: any) {
       <section className="pit">
         <div className="clubLine">
           <b>
-            <i /> MY LOCKER
+            <i /> @{live.profileName} · {seasonal(day).season.toUpperCase()} / {String(seasonal(day).day%365+1).padStart(3,"0")}
           </b>
           <span>{day.split("-").reverse().join(" / ")}</span>
         </div>
+        {broadcast&&<aside className="broadcast26" role="status"><strong>Studio news</strong>{broadcast}</aside>}
         <div className="coverGrid">
           <div className={"reel12"+(previous?" moving12":"")+(direction<0?" reverse12":"")}
             ref={stage} role="region" aria-roledescription="carousel" aria-label="Weekly covers" tabIndex={0}
@@ -2215,14 +2253,14 @@ function ClubHome({ s, go, apply, p, show }: any) {
               <button onClick={()=>go("Wardrobe")}>Edit fit <ArrowRight/></button>
             </div>
           </div>
-          <button className="pitPass" onClick={() => go("Friends")}>
-            <b>LOCKER　/　MESSAGES</b>
+          <button className="pitPass" onClick={() => {setTarget({panel:"Feed"});go("Friends")}}>
+            <b>LOCKER　/　FRIENDS</b>
             <strong>
               Connect.
             </strong>
             <img alt="" src="/club.svg" />
             <span>
-              Open inbox <ArrowRight />
+              Outfit feed <ArrowRight />
             </span>
           </button>
         </div>
@@ -2248,6 +2286,7 @@ function ClubHome({ s, go, apply, p, show }: any) {
             ),
           )}
         </div>
+        <Editorial looks={s.saved} day={day} {...{v,go,inspect,apply,setTarget}} name={itemName}/>
         <section className="fit22" aria-label="Fit check">
           <div className="model22">
             <span aria-hidden="true">{String(view+1).padStart(2,"0")}</span>

@@ -1,3 +1,4 @@
+import {Sound,banner} from "./community";
 import { Island } from "./island";
 import { Face11 } from "./experience";
 import { Plus, LockKeyhole, UsersRound, Star } from "lucide-react";
@@ -56,6 +57,7 @@ export function Alerts(props: any) {
         const data = await response.json();
         if (alive) {
           set(data.items);
+          props.announce?.(data.items.find(n=>n.kind==="Studio")?.text||"");
           if(data.seen)read(old=>Math.max(old,data.seen));
           task(data.activity || null);
           fail(false);
@@ -162,7 +164,7 @@ export function Alerts(props: any) {
   }
   return <Island {...props} {...{ items, error, activity, last, mark }} />;
 }
-const clothes = (v: any) =>
+export const clothes = (v: any) =>
   Object.fromEntries(
     Object.entries(v).filter(
       ([k, n]) =>
@@ -175,6 +177,8 @@ export function LookSheet({ mode, box, looks, current, thread, act, close, previ
   const dialog = useRef<HTMLDialogElement>(null);
   const profile = box.profile || {};
   const [theme, pickTheme] = useState(profile.theme || "Orbit");
+  const [custom,customise]=useState({banner:profile.banner||"",music:profile.music||"Off",layout:profile.layout||"Classic",effect:profile.effect||"Still"});
+  const identity=banner(custom);
   const [bio, write] = useState(profile.bio || "");
   const [visible, toggle] = useState(!!profile.visible),
     [fits, set] = useState<any[]>(profile.fits || []);
@@ -223,7 +227,7 @@ export function LookSheet({ mode, box, looks, current, thread, act, close, previ
               <X />
             </button>
           </div>
-          <div className={"cover11 " + theme}>
+          <div className={"cover11 "+theme+" "+identity.className} style={identity.style}>
             <div>
               <small>
                 {visible ? (
@@ -243,9 +247,15 @@ export function LookSheet({ mode, box, looks, current, thread, act, close, previ
             </div>
             <Face11 name={box.name} url={src(live.current)} />
           </div>
+          {profile.badge&&<strong>✦ {profile.badge}</strong>}
+          <div className="profile26">
+            <label>Banner colour<input type="color" value={custom.banner||"#ffdf32"} onChange={e=>customise({...custom,banner:e.target.value})}/></label>
+            {Object.entries({layout:["Classic","Centred","Wide"],effect:["Still","Shimmer","Pulse"],music:["Off","Coast","Neon","Midnight"]}).map(([k,values])=><label key={k}>{k}<select value={custom[k]} onChange={e=>customise({...custom,[k]:e.target.value})}>{values.map(v=><option key={v}>{v}</option>)}</select></label>)}
+          </div>
+          <Sound key={custom.music} track={custom.music}/>
           <div className="cxThemes">
             {["Orbit", "Lagoon", "Sunset"].map((t) => (
-              <button key={t} aria-pressed={theme === t} onClick={() => pickTheme(t)}>
+              <button key={t} aria-pressed={theme === t} onClick={() => {pickTheme(t);customise({...custom,banner:""})}}>
                 {t}
               </button>
             ))}
@@ -324,7 +334,7 @@ export function LookSheet({ mode, box, looks, current, thread, act, close, previ
               className="hot"
               onClick={() =>
                 submit("profile", {
-                  bio,
+                  ...custom,bio,
                   theme,
                   count: String(looks.length),
                   visible: visible ? "yes" : "no",

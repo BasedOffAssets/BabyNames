@@ -1,0 +1,213 @@
+/* Limit the new workspace surfaces to the four redesigned routes.
+   Dialogs are independent because they are also opened from the editors. */
+:root{
+ --card34:linear-gradient(125deg,#1d2134,#151825 70%);
+ --edge34:1px solid #c8d4ff20;--muted34:#b5bed9;--glow34:#b1aeff;
+ --depth34:inset 0 1px #ffffff07,0 12px 44px #04051438;
+}
+body:has(.shell:is([data-view=vault],[data-view=looks],[data-view=settings],[data-view=friends])){
+ background:radial-gradient(ellipse at 8% 0,#26224b75,transparent 52%),#0c0e17;background-attachment:fixed
+}
+#studio-root:has(.shell:is([data-view=vault],[data-view=looks],[data-view=settings],[data-view=friends]))>.top{background:#10121ef2;border-color:#ffffff12}
+.shell:is([data-view=vault],[data-view=looks],[data-view=settings],[data-view=friends]) .accountBar16{background:#111421;border-color:#ffffff10;color:#c4cae4}
+.shell .hero34{position:relative;isolation:isolate;overflow:hidden;min-width:0;padding:clamp(18px,2.3vw,30px);border:var(--edge34);border-radius:24px;background:radial-gradient(ellipse at 65% 170%,#5344b6,transparent 70%),linear-gradient(105deg,#17192d,#282851);box-shadow:var(--depth34);margin:0 0 22px}
+.shell .hero34>svg.wave34{display:block;position:absolute;inset:0 0 0 auto;width:78%;height:100%;max-width:none;color:#beb1ff;opacity:.56;z-index:-1;pointer-events:none}
+.shell .hero34 h1{margin:4px 0 0;line-height:1.15;font:800 clamp(31px,3.9vw,52px)/1.12 "Manrope Variable",sans-serif;letter-spacing:-.055em;transform:none;text-transform:none;color:white}
+.shell .hero34 :is(.kicker,small){text-transform:uppercase;color:#d2d6ff;font:750 10px/1.4 "Manrope Variable",sans-serif;letter-spacing:.17em}
+.shell .hero34 button:not(.hot,.gold){background:#12152bdd;border:1px solid #ffffff29;border-radius:15px;box-shadow:0 4px 16px #12132423;color:white;font-weight:700}
+.shell .hero34 .jump34{padding:12px 16px;display:flex;align-items:center;gap:9px;font-variant-numeric:tabular-nums}
+.shell .hero34 .jump34 svg{width:17px;color:#ffec42}
+.shell :is(.vault,.book,.settings19,.feed26) :is(h2,h3){letter-spacing:-.04em}
+:is(.shell .vault,.shell .book,.shell .settings19,.shell .cx,.shell .feed26,dialog[open]) :is(input:not([type=checkbox],[type=radio],[type=range],[type=hidden],[type=color],[type=file]),select,textarea){
+ min-width:0;max-width:100%;border:1px solid #ccd3ff25;border-radius:14px;color:white;background:#0d101e;box-shadow:inset 0 2px 5px #0002;accent-color:#ffec49;font-size:16px;caret-color:#ffed40;padding:12px
+}
+:is(.vault,.book,.settings19,.cx,.feed26,dialog[open]) :is(input,textarea)::placeholder{color:#909ab9}
+:is(.vault,.book,.settings19,.cx,.feed26,dialog[open]) :is(button,a,input,textarea,select,summary):focus-visible{outline:2px solid #ada9ff;outline-offset:2px}
+.shell :is(.vault,.book,.cx) :is(.search,.cxSearch),.shell .settings19 .heading33 label{border:1px solid #c3caff29;background:#0f1221ee;border-radius:16px}
+.shell :is(.vault,.book,.cx,.settings19) :is(.search,.cxSearch,.heading33 label) input[type=search]{border:0;background:none;box-shadow:none;padding-inline:4px}
+:is(.vault,.book,.settings19,.cx,.feed26,dialog[open]) button:is(.hot,.gold):not(:disabled){
+ border-radius:15px;background:linear-gradient(115deg,#fff17d,#ffe137);color:#171420;box-shadow:0 5px 16px #ffeb2611,inset 0 2px #fff6;font-weight:800;border-color:transparent
+}
+@media(hover:hover){
+ .shell .hero34 button:not(:disabled):hover,dialog[open] button:not(:disabled):hover,.shell :is(.book,.vault,.settings19,.feed26) button:not(:disabled):hover{filter:brightness(1.14)}
+}
+/* Catalogue and ID tester */
+.shell .vault>.hero34{background:radial-gradient(ellipse at 63% 130%,#155a81,transparent 64%),linear-gradient(100deg,#171c36,#172f49)}
+.shell .vault .wave34{color:#7fffe3}
+.shell .vault :is(.idRunner,.linkPanel,.consoleBox,.explorer19,.vaultSearch){background:var(--card34);border:var(--edge34);border-radius:23px;box-shadow:var(--depth34);padding:clamp(14px,2vw,26px);margin-block:16px}
+.shell .vault .runHeading{gap:12px;margin-bottom:20px}
+.shell .vault .runHeading>svg{width:44px;height:44px;background:#8ef0db14;border-radius:14px;padding:10px;color:#80efd1}
+.shell .vault .runHeading h2{font-size:26px}
+.shell .vault .runHeading small{color:#83f2d8;background:#78ffd411;border:1px solid #7affdc20;padding:7px 12px;border-radius:24px}
+.shell .vault .dash23{border:none;background:transparent;padding:0}
+.shell .vault .top23{color:#bcc7e3;font-family:inherit;flex-wrap:wrap;gap:5px}
+.shell .vault .tiles23{gap:12px;margin:14px 0}
+.shell .vault .tiles23>div{--metric:#83f2d8;position:relative;border-radius:17px;border:1px solid #ffffff0e;background:radial-gradient(ellipse at right top,color-mix(in srgb,var(--metric) 15%,transparent),transparent 72%),#101321;color:var(--metric);padding:clamp(12px,1.5vw,20px);min-width:0;overflow:hidden}
+.shell .tiles23>div:after{content:"";position:absolute;top:16px;right:16px;background:var(--metric);width:7px;height:7px;border-radius:50%;box-shadow:0 0 13px var(--metric)}
+.shell .vault .tiles23>div:nth-child(2){--metric:#b2bcdf}
+.shell .vault .tiles23>div:nth-child(3){--metric:#ffbc85}
+.shell .vault .tiles23>div:nth-child(4){--metric:#b4a6ff}
+.shell .vault .tiles23 strong{color:inherit;font:800 clamp(24px,2.6vw,35px)/1.2 "Manrope Variable",sans-serif;letter-spacing:-.045em}
+.shell .vault .tiles23>div small{font:650 13px/1.5 "Manrope Variable",sans-serif;color:#cbd2ed}
+.shell .vault :is(.dash23 details,.overlap26,.find25,.rows25>div,.history16,.explorer19 details,.tray19){border-radius:15px;background:#ffffff05;border:var(--edge34);padding:12px 16px}
+.shell .vault .dash23 summary{padding:5px 0;font-size:14px}
+.shell .vault .runInputs{padding-top:20px;border-top:var(--edge34)}
+.shell .vault .runInputs label{color:#ccd2ec;font-size:13px;font-weight:700}
+.shell .vault .runInputs button:not(.hot){background:#0d101e;border:1px solid #ccd3ff25;border-radius:14px}
+.shell .vault .auto26{background:#111522;border:var(--edge34);border-radius:16px;padding:12px 15px;width:fit-content}
+.shell .vault .idRunner progress{height:8px;border-radius:8px;background:#090c17;accent-color:#76eadd}
+.shell .vault progress::-webkit-progress-value{background:linear-gradient(90deg,#8586ff,#68efce)}
+.shell .vault .runMeter{font:650 13px/1.5 "Manrope Variable",sans-serif;color:#bec9ea}
+.shell .vault .runMeter strong{color:#80e9cd}
+.shell .vault .explorer19{margin-top:8px}
+.shell .vault .vaultSearch{margin-bottom:0;scroll-margin:90px}
+.shell :is(.explorer19,.library19) .buttons19>button:not(.hot,[aria-pressed=true]),.shell .vault :is(.consoleBox,.linkPanel,.catalog26,.runResults) button:not(.hot){background:#262c43;border:var(--edge34);color:#e1e6fc;border-radius:13px}
+.shell :is(.vault,.book) :is(.tile,.entry19,.looks19 article,.gallery article){background:#1a1f32;border:var(--edge34);border-radius:20px;box-shadow:0 6px 18px #07091133;overflow:hidden}
+.shell .vault .entry19 .tile{border:none;border-radius:0;box-shadow:none}
+.shell :is(.vault,.book) .tile.active{outline:2px solid #ffef62;outline-offset:-2px}
+.shell :is(.vault,.book) .tile .shot,.shell .book .frame19{background:radial-gradient(ellipse at 50% 38%,#424767,transparent 72%),#161a29}
+.shell .vault .status26{border-top:var(--edge34);background:#121625;color:#a7efe1}
+.shell .vault .status26 small{color:var(--muted34)}
+/* Looks */
+.shell .book .hero34{background:radial-gradient(ellipse at 68% 140%,#b34c82,transparent 64%),linear-gradient(110deg,#241d37,#4b284b)}
+.shell .book .wave34{color:#ffb6df}
+.shell .book .hero34 .backup34{display:inline-flex;align-items:center;gap:6px;padding:7px 11px;margin-top:10px;font-size:12px;min-height:36px}
+.shell .book .runway{border:var(--edge34);border-radius:24px;box-shadow:var(--depth34);background:#141624}
+.shell .book .runway:before{background:linear-gradient(100deg,#151828 14%,transparent 75%),repeating-radial-gradient(ellipse at 76% 100%,transparent 0 21px,#d8cfff20 22px 23px),radial-gradient(ellipse at 76% 75%,#dd96ad,#735291 36%,#28254a 66%)}
+.shell .book .runway small{color:#ffd3e8}
+.shell .book .runway button{background:#ffffff12;border:var(--edge34);border-radius:14px;color:white}
+.shell .book .library19{background:var(--card34);padding:clamp(12px,2vw,24px);border:var(--edge34);border-radius:22px;box-shadow:var(--depth34)}
+.shell .book .empty{border:1px dashed #becbff36;border-radius:17px;padding:28px 14px;text-align:center;background:#111422;color:var(--muted34)}
+.shell .book .looks19 article h3{color:white}
+.shell .book .frame19{border-radius:15px;box-shadow:inset 0 -3px var(--cover)}
+.shell .book .strip{background:#151927;border:var(--edge34);padding:6px;border-radius:21px}
+/* Settings */
+.shell .settings19 .columns19{margin-top:0;gap:20px}
+.shell .settings19 .columns19 aside,.shell .settings19 .panel19{background:var(--card34);border:var(--edge34);box-shadow:var(--depth34);border-radius:22px}
+.shell .settings19 .columns19 aside{padding:12px}
+.shell .settings19 .columns19 aside button{border:1px solid transparent;color:#d8dff9;border-radius:13px}
+.shell .settings19 .columns19 aside button svg:first-child{color:#a4b4e3}
+.shell .settings19 .columns19 aside button[aria-pressed=true]{color:#fff;background:linear-gradient(110deg,#454272,#313256);border-color:#bcb2ff40}
+.shell .settings19 .columns19 aside button[aria-pressed=true] svg{color:#fff184}
+.shell .settings19 .panel19 header{padding-bottom:20px;border-bottom:var(--edge34)}
+.shell .settings19 .panel19 header>svg{border:1px solid #c6c1ff38;background:#b7b3ff1a;color:#beb7ff}
+.shell .settings19 .panel19 header small{line-height:1.4;color:var(--muted34)}
+.shell .settings19 .panel19>:is(a,.setting19,button:not(.hot)){margin:8px 0;padding:18px;border-radius:16px;background:#24293e;border:var(--edge34);box-shadow:inset 0 1px #ffffff06}
+.shell .settings19 .panel19>:is(a,.setting19,button:not(.hot)):hover{background:#2a314d}
+.shell .settings19 .panel19 a svg{color:#b6bcff}
+.shell .settings19 .panel19 small{color:#bfc6dc}
+.shell .settings19 .panel19 form[action="/logout"] button{border-radius:13px;min-height:44px;color:#ffb4bf;background:#ff7e9c14}
+.motion34{display:flex;align-items:center;flex-wrap:wrap;gap:12px;border-radius:16px;background:#101320;padding:16px;border:var(--edge34);margin:8px 0}
+.motion34 div{flex:1 1 170px}
+.motion34 i{width:34px;aspect-ratio:1;background:conic-gradient(#84eaff,#a491ff,#ff7ad3,#ffda80,#84eaff);border-radius:50%;mask:radial-gradient(transparent 43%,#000 45%)}
+.motion34 button{color:#141624;background:#ffec48;padding:10px 18px;border-radius:15px;font-weight:750}
+
+/* Connect, feed, chat inspector */
+.shell .cx .hero34{background:radial-gradient(ellipse at 55% 160%,#4547a2,transparent 65%),linear-gradient(105deg,#131c38,#1c3352)}
+.shell .cx .hero34 .wave34{color:#8fb8ff}
+.shell .cx .cxLayout{background:#141828;border:var(--edge34);box-shadow:var(--depth34)}
+.shell .cx .cxLayout aside{border-color:#ffffff10}
+.shell .cx .cxLayout aside nav{background:#101321;padding:4px;border-radius:17px}
+.shell .cx .cxLayout aside nav button{background:none;border:0;color:#bec8e7}
+.shell .cx .cxLayout aside nav button[aria-pressed=true]{background:#343756;color:#fff596}
+.shell .cx .cxLayout .tools22 button[aria-pressed=true]{background:#d2d5ff;color:#141832}
+.shell .cx .cxPerson[aria-current=true]{background:#242b47;box-shadow:inset 3px 0 #a5a1ff}
+.shell .cx .cxWelcome,.shell .cx article .cxFeed{background:radial-gradient(ellipse at 85% -25%,#444b9452,transparent 60%),radial-gradient(ellipse at 5% 105%,#19436a47,transparent 52%),radial-gradient(#c5cbff0b .9px,transparent 1px) 0 0/19px 19px,#0e111e}
+.shell .cx .cxWelcome h2{font:800 clamp(26px,3vw,46px)/1.15 "Manrope Variable",sans-serif;letter-spacing:-.05em}
+.shell .cx .cxWelcome p,.shell .cx .cxBlank p{color:#b5c0de}
+.shell .cx article,.shell .cx article>header{background:#141827}
+.shell .cx .cxLine:not(.mine24) .cxBubble{background:linear-gradient(125deg,#2d3555,#292e48);border:1px solid #ffffff08}
+.shell .cx .cxLine.mine24 .cxBubble{background:linear-gradient(115deg,#fff294,#ffde39)}
+.shell .cx article .cxCompose{background:#20263b;border:var(--edge34);box-shadow:0 4px 20px #0003}
+.shell .cx article .cxCompose textarea{border:0;padding:8px;background:none;box-shadow:none}
+.shell .cx .cxLayout .cxDetails,dialog.cxDialog:has(.details33) section>header{background:#121624}
+.details33 .portrait27,dialog.studio27 .portrait27{background:linear-gradient(130deg,#292e4a,#1c2034)}
+.details33 .links33,dialog.cxDialog .cxGrid button{background:#20263c;border:var(--edge34)}
+.details33 .links33 button:hover{background:#323956}
+.details33 button.follow33{background:#cfd5ff;border:0;font-weight:800}
+.shell .feed26>header,.shell .feed26 .composer26,.shell .feed26 .posts26 article{border:var(--edge34);background:var(--card34);border-radius:22px;box-shadow:var(--depth34);padding:clamp(12px,1.8vw,22px)}
+.shell .feed26 .portrait26{border-radius:16px;background:radial-gradient(ellipse at 50% 34%,#48476f,#171b2e 74%)}
+.shell .feed26 .tools22 button:not([aria-pressed=true]){background:#222942;color:#d4dcff;border:var(--edge34)}
+@media(min-width:761px){
+ .shell .cx.active .hero34{padding:15px 22px;margin-bottom:14px}
+ .shell .cx.active .hero34 h1{font-size:32px}
+ .shell .cx.active .cxLayout{height:clamp(480px,calc(100dvh - 265px),990px)}
+}
+/* Shared forms, search, profile editing, activity and account switching */
+body dialog[open],body dialog[open]#activity20{background:linear-gradient(155deg,#21263e,#131726 55%);border:1px solid #bfc8ff30;box-shadow:inset 0 1px #ffffff0a,0 30px 100px #000a;color:#f4f5ff;scrollbar-width:thin;scrollbar-color:#485273 transparent}
+body dialog[open]::backdrop{background:#040615be;backdrop-filter:blur(12px)}
+body dialog :is(.sheet,.heading11,header,.sheet19,.heading29) h2,body dialog#activity20 h2{font:800 clamp(21px,2.6vw,29px)/1.18 "Manrope Variable",sans-serif;letter-spacing:-.045em;overflow-wrap:anywhere;text-transform:none;transform:none}
+body dialog :is(.heading11,.sheet>.pull10+.line,section>header){border-bottom:var(--edge34);padding-bottom:14px}
+body dialog :is(.heading11 small,.sheet p,.sheet19 small,.prefs27 small,.bio11 small){color:var(--muted34)}
+body dialog :is(.sheet,.heading11,header) button[aria-label^="Close"]{background:#ffffff0d;border:var(--edge34);color:#ecefff;border-radius:50%;width:40px;height:40px;display:grid;place-items:center;flex:none;padding:0}
+body dialog .sheet :is(.shot.detail,.compare>.shot,.try10,.receiptPreview){background:radial-gradient(ellipse at 50% 31%,#51547a,#22273e 70%);border:var(--edge34);border-radius:20px}
+body dialog .sheet :is(details,.tones22),body dialog :is(.backupHub,.sheet19 form,.try10,.log16 article,.rows25>div,.summary20,.options14,.scope14){background:#101422;border:var(--edge34);padding:14px;border-radius:16px}
+body dialog .sheet .backupHub{min-width:0}
+body dialog .sheet :is(.row,.line,.backupHub) button:not(.hot,[aria-pressed=true],.heart,[aria-label^="Close"]){border:var(--edge34);background:#2a314b;border-radius:14px;color:#eef1ff}
+body dialog:is(.pass11,.social10) .heading11{background:none}
+body dialog.pass11 :is(.member11,.links11 a,.bio11,.share11,.slots11>button,.rail11,.picker27,.segments27),body dialog.cxDialog .prefs27 :is(fieldset,.push27),body dialog :is(.atelier30,.pick11){background:#171c30;border:var(--edge34);border-radius:18px}
+body dialog.pass11 .picker27{padding:12px}
+body dialog .segments27 button[aria-pressed=true],body dialog .modes27 button[aria-pressed=true]{color:#16172b;background:#d0d3ff;border-color:transparent}
+body dialog .frames27 button:not([aria-pressed=true]),body dialog .row30 button:not(.use30,[aria-pressed=true]),body dialog .prefs27 button:not(.gold,[aria-pressed=true]){background:#252b44;color:#dce1fc;border:var(--edge34);border-radius:13px}
+body dialog :is(.frames27,.scenes27,.thumbs30) button[aria-pressed=true]{outline:2px solid #ffee66;outline-offset:-2px}
+body dialog.studio27 .save11,body dialog.picker14 .apply14,body dialog.log16 header,body dialog#activity20 header{background:#15192af5;backdrop-filter:blur(14px)}
+body dialog.finder26 section,body dialog#activity20 section{background:transparent}
+body dialog.finder26 section>button,body dialog#activity20 .notice20,body dialog#activity20 article{background:#20263d;border:var(--edge34);border-radius:16px}
+body dialog :is(.finder26,.prefs27,.backupHub) label{font-weight:650;color:#d0d9fb}
+body dialog.picker14 .options14 button,body dialog.log16 article{background:#222841;border:var(--edge34);border-radius:16px}
+body dialog.picker14 .options14 button[aria-pressed=true]{background:#383e61;border-color:#bbb9ff}
+body .toast{background:#262c46;border:1px solid #a9baff42;color:#fff;box-shadow:0 12px 48px #0006}
+/* Context actions */
+body dialog:has(.quick34){width:min(440px,96vw)}
+.quick34{display:flex;align-items:center;gap:21px;background:radial-gradient(ellipse at 10% 50%,#555687,transparent 76%),#191e34;border:var(--edge34);border-radius:21px;padding:0 16px;overflow:hidden;margin:14px 0}
+.quick34 .shot{display:grid;place-items:center;width:104px;aspect-ratio:1;height:auto;flex:none;background:none;border:0}
+.quick34 .shot img{max-height:none}
+.quick34>div{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+.quick34 small{color:#c5c9ff;font-weight:700}
+.quick34 b{font-size:22px;letter-spacing:-.045em}
+.quick34>div span{color:#c6cce0;font-size:13px}
+body .sheet .actions26 button{display:flex;align-items:center;justify-content:flex-start;gap:13px;text-align:left;border-radius:15px;background:#252b43;border:var(--edge34);min-height:49px;font:700 15px "Manrope Variable",sans-serif;padding:12px 16px}
+body .sheet .actions26 button svg{width:19px;height:19px}
+body .sheet .actions26 button:first-child:not(.remove34){color:#171721;background:linear-gradient(110deg,#fff395,#ffe335)}
+body .sheet .actions26 button:last-child{background:transparent;justify-content:center;border:0;color:#b6bfdc}
+.panel .line.sub button.remove34,body .sheet .actions26 button.remove34{color:#ffb8c7;background:#ff719014;border:1px solid #ff809b26;border-radius:16px;font-size:13px;gap:6px;padding:7px 12px;display:inline-flex;align-items:center;min-height:38px}
+.panel .line.sub:has(.remove34){flex-wrap:wrap;gap:6px;height:auto}
+.panel .line.sub .remove34{margin-left:auto}
+@media(max-width:760px){
+ .shell .hero34{padding:16px;gap:10px;margin-bottom:14px;border-radius:19px}
+ .shell .cx:not(.active)>.hero34{display:flex;flex-wrap:wrap}
+ .shell .cx>.hero34>div{flex-basis:100%}
+ .shell .cx>.hero34 button{min-height:42px;flex:1}
+ .shell .cx>.hero34 button:last-child{flex:none;width:44px}
+ .shell .cx.active .cxLayout{border-radius:0;border:none}
+ .shell .vault .hero34{flex-wrap:wrap}
+ .shell .vault .hero34 h1{font-size:27px;white-space:nowrap}
+ .shell .vault .hero34 .jump34{font-size:12px;padding:10px;gap:4px}
+ .shell .vault .tiles23{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ .shell .vault .tiles23>div small{font-size:12px}
+ .shell .book>.hero34>div:not(.row){display:flex;align-items:center;gap:12px;justify-content:space-between}
+ .shell .book>.hero34 .kicker{display:none}
+ .shell .book>.hero34 .backup34{margin:0}
+ .shell .book>.strip,.shell .book .library19 .shelf19{flex-wrap:wrap;gap:5px}
+ .shell .book>.strip button,.shell .book .library19 .shelf19 button{padding:9px 8px;font-size:12px}
+ .shell .book .bar19{display:flex;flex-wrap:wrap}
+ .shell .book .bar19 label{flex:1 1 100%}
+ .shell .settings19 .columns19{gap:12px}
+ .shell .settings19 .columns19 aside{padding:8px}
+ .shell .settings19 .panel19>:is(a,.setting19,button:not(.hot)){padding:14px}
+ body dialog.pass11 .picker27{padding:7px}
+ body dialog:has(.quick34){width:100%}
+ .quick34 .shot{width:80px}
+}
+body dialog[open] .sheet{background:transparent}
+body dialog[open] .heading11 h2{font:800 26px/1.25 "Manrope Variable",sans-serif;text-transform:none;transform:none;letter-spacing:-.05em}
+body dialog[open] :is(.scenes27,.frames27,.thumbs30) button:is(:hover,:focus-visible,[aria-pressed=true]) :is(.scene27,.orn27) *{animation-play-state:running!important}
+body dialog .sheet .quick34 .shot{min-height:0;box-shadow:none}
+body dialog .sheet .quick34 img{filter:drop-shadow(0 5px 8px #090b255e)}
+.shell .book .library19 .bar19 label{background:#0d101e;border:var(--edge34);border-radius:14px}
+.shell .book .library19 .bar19 input[type=search]{border:none;box-shadow:none;background:none}
+.shell .settings19 .panel19>header+.motion34{margin-top:0}
+@media(max-width:390px){
+ .shell .vault .hero34 .jump34 svg:first-child{display:none}
+ .shell .vault .hero34 h1{font-size:25px}
+}

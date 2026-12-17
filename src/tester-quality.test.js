@@ -161,3 +161,20 @@ test("Idle review removes old fallback results without erasing their source IDs"
  assert.deepEqual(tester.items("1-5").hat,[]);
  assert.deepEqual(JSON.parse(fs.readFileSync(file))["1-5"].hat,[12000001]);
 });
+
+test("Vault renders a previously saved session on first open",()=>{
+ const React=require("react"),{renderToStaticMarkup}=require("react-dom/server");
+ const dir=path.join(__dirname,"../studio");
+ const text=fs.readFileSync(path.join(dir,"tester.tsx"),"utf8");
+ const code=require("esbuild").buildSync({
+   stdin:{contents:text+'\nexport {ScanHistory}',resolveDir:dir,loader:"tsx"},
+   bundle:true,write:false,platform:"node",packages:"external",external:["./account"],jsx:"automatic"
+ }).outputFiles[0].text;
+ const mod={exports:{}};
+ new Function("module","require",code)(mod,k=>k==="./account"?{}:require(k));
+ const html=renderToStaticMarkup(React.createElement(mod.exports.ScanHistory,{
+   rows:[{scope:"hat",keys:["hat"],first:1,pos:2,total:5,last:2,status:"paused"}],names:k=>k
+ }));
+ assert.match(html,/Paused/);
+ assert.match(html,/#1 – #2/);
+});

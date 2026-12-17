@@ -1,3 +1,4 @@
+import {Wave} from "./wave";
 import {updateAppearance,useAppearance} from "./account";
 import {Face11} from "./experience";
 import {Portrait,Preferences,Frame,presenceLabels} from "./portrait";
@@ -708,9 +709,10 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
   if(feedOpen&&box)return <Feed {...{box,looks,current,preview,clothes}} back={()=>setFeed(false)}/>;
   return (
     <section className={"cx" + (active ? " active" : "")} ref={pane} aria-label="Connect">
-      <header>
+      <header className="hero34">
+        <Wave/>
         <div>
-          <small>LOCKER / SOCIAL</small>
+          <small>Messages & community</small>
           <h1>
             Connect<span>.</span>
           </h1>

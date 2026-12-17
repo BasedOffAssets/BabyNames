@@ -88,7 +88,6 @@ function ScanHistory({rows,names}){
            {row.status!=="complete"&&<progress aria-label="Range progress" value={row.pos} max={row.total}/>}
            {!row.pos?<small>No IDs checked</small>:row.partial>0?<small>Last ID covered {row.keys.slice(0,row.partial).map(names).join(", ")} only.</small>:null}
            {row.stats&&<small>{row.stats.invalid} no match · {row.stats.inconclusive} uncertain · {row.stats.interruptions} interrupted checks</small>}
-           {health.pending>0&&<p>Rechecking {number16(health.pending)} earlier finds while the scanner is idle. Older outfits stay hidden until verified. Reload to refresh the catalogue.</p>}
      <Breakdown row={row} names={names}/>
            {!!(row.recent?.length||row.stats?.issues?.length)&&<details><summary>Recent finds & issues</summary>
            {row.recent?.map(x=><p key={x.key+x.id}>{names(x.key)} #{x.id} · Found during scan</p>)}
@@ -174,7 +173,7 @@ export default function Tester({keys,names,found,inspect}){
        else select(scope,rows);
      }else save(rows[scope]||null);
      if(!j)return;
-     if(j.style===live.style)for(const {key,id,at} of [...j.recent].reverse()){
+     if(j.style===live.style&&!initial)for(const {key,id,at} of [...(j.recent||[])].reverse()){
        if(at)(live.foundAt||={})[key+":"+id]=at;
        if(!live.itemFinds?.[key]?.includes(id))found(key,id);
      }
@@ -224,6 +223,7 @@ export default function Tester({keys,names,found,inspect}){
      {(health.blocked||health.damaged)&&<p role="alert">Storage needs attention. Testing paused to protect saved data.</p>}
      {health.recovered&&<p role="alert">Catalogue backup in use or unavailable. Check storage.</p>}
      {health.count>=4500&&<p role="alert">Catalogue nearing capacity. Export your discoveries.</p>}
+     {health.pending>0&&<p>Rechecking {number16(health.pending)} earlier finds while the scanner is idle. Older outfits stay hidden until verified. Reload to refresh the catalogue.</p>}
      <Breakdown row={shown} names={names}/>
      <details><summary>Result guide & catalogue export</summary>
        <p>Verified means visible in both previews. No match means unchanged, fallback or single-piece output. Missing or conflicting previews are uncertain. Known and cached checks use earlier results. Verification does not guarantee an item can be worn.</p>

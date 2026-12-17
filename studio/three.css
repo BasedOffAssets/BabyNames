@@ -1780,7 +1780,8 @@ body:has(dialog[open]) {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  *,
+  html:not([data-effects=true]) *,
+  html[data-effects=true] *:not(.wardrobeSet .set15,.scene27,.scene27 *,.orn27,.orn27 *,.prism29,.spin29),
   *:before,
   *:after {
     animation: none !important;
@@ -2627,9 +2628,7 @@ dialog.picker14{padding:0;background:#19191b;overflow:auto;overscroll-behavior:c
   --light:#ffea1d;--edge:#fff9a2;--ink:#171617;
 }
 @keyframes lightCycle33{from{filter:hue-rotate(0deg)}to{filter:hue-rotate(360deg)}}
-@media(prefers-reduced-motion:no-preference){
- html:not([data-motion=true]):not([data-lite=true]) .wardrobeSet .set15{animation:lightCycle33 24s linear infinite}
-}
+html:not([data-motion=true]):not([data-lite=true]) .wardrobeSet .set15{animation:lightCycle33 24s linear infinite}
 .set15 .type15{
   position:absolute;left:7%;top:29%;writing-mode:vertical-rl;transform:rotate(180deg);
   font:700 clamp(9px,1.65cqmin,13px)/1 monospace;letter-spacing:.19em;

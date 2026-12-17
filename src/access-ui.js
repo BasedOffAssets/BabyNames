@@ -1,4 +1,12 @@
 (() => {
+  const profileKey=document.querySelector(".vaultHead")?.dataset.displayProfile;
+  if(profileKey){
+    try{
+      const mode=sessionStorage.getItem("locker.motion34."+profileKey);
+      if(mode==="on")document.documentElement.dataset.effects="true";
+      if(mode==="off")document.documentElement.dataset.motion="true";
+    }catch{}
+  }
   const all = selector => Array.from(document.querySelectorAll(selector));
   for(const image of all(".rosterFace img")){
     const reveal=()=>image.classList.toggle("loaded",image.naturalWidth>0);

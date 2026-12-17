@@ -54,7 +54,7 @@ const page = (
 ) => `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="icon" href="/sign.svg"><title>Locker 3.0 · Bitmoji studio</title><meta name="description" content="A private panel for changing the item IDs on your own Bitmoji.">
 <meta name="theme-color" content="#101011"><style>${gateFonts}${CSS}</style></head><body>
-<header class="top"><div class="top-in"><a href="/studio" class="word">${entryArt}LOCKER</a><span>STUDIO SETTINGS</span></div></header>
+<header class="top"><div class="top-in"><a href="/studio" class="word">${entryArt}LOCKER</a><a href="/studio#settings" class="settings34">Studio settings <span aria-hidden="true">↗</span></a></div></header>
 <main${narrow ? ' class="narrow"' : ""}>
 ${body}${notices.links}</main><script>${uiScript}</script></body></html>`;
 class FormTooLarge extends Error {}
@@ -83,15 +83,17 @@ const loginForm = (message, custom=null) => {
 <body>
 <div class="artwork" aria-hidden="true"><aside></aside><canvas></canvas></div>
 <main>
-<div class="mast"><div class="brand">${entryArt}LOCKER</div>
+<div class="mast"><div class="brand">${entryArt}LOCKER</div><span class="entryTag34">Avatar studio</span>
 </div>
 <div class="access">
 <div class="posterDeck" aria-label="Locker Motor Club">
 ${["FAST<br>LANE","HIGH<br>TIDE","CLUB<br>VIP"].map((title,i)=>`<section class="poster" data-paint="${i}" aria-hidden="true">
 <div class="edition">LKR®　 /　 MOTOR CLUB <b>№ 0${i+1}</b></div>
 <strong><span class="headline">${title}</span><span>.</span></strong>
-<img src="/club.svg" alt="">
-<div class="stripClub">MIAMI　 ✦　 25°46′ N <i></i> LKR / 03</div>
+<svg class="trail34" viewBox="0 0 600 690" preserveAspectRatio="none" fill="none" aria-hidden="true">
+${Array.from({length:28},(_,j)=>`<path d="M-20 ${170+j*10} C310 ${610+j*5} 410 ${-95+j*13} 630 ${170+j*6}" stroke="currentColor" stroke-opacity="${.12+j*.018}"/>`).join("")}
+</svg><img src="/club.svg" alt="">
+<div class="stripClub">LOCKER STUDIO <i></i> 0${i+1} / 03</div>
 </section>`).join("")}
 </div>
 <form method="post" action="${custom.action}" class="joinForm">
@@ -302,12 +304,16 @@ function startWeb({ password, port, state, persist, store }) {
     const url=profile.token?(portraits.get(auth)||"/security/portrait"):"/sign.svg";
     const style=appearance(profiles.id());
     const role=main?"Administrator":profile.login?"Member":"Linked profile";
-    return `<div class="vaultHead">
+    return `<div class="vaultHead" data-display-profile="${esc(profiles.id())}">
       <nav><a href="/studio">← Locker</a><a href="/security" ${!admin?'aria-current="page"':""}>Security</a>${main?`<a href="/security/admin" ${admin?'aria-current="page"':""}>Admin</a>`:""}</nav>
       <div class="memberPass art28">${decorate(`<div class="passFace"><img src="${esc(url)}" referrerpolicy="no-referrer" alt=""></div>`,style)}
       <div><small>${role}</small><b>@${esc(profile.name)}</b><span>${ops.connection(profile)}</span></div>
       <a href="/connection">Accounts →</a>${banner(style)}</div>
-      <h2>${admin?"Administration":"Security Centre"}</h2></div>`;
+      <div class="title34"><h2>${admin?"Administration":"Security Centre"}</h2>
+      <nav aria-label="Jump to section">${(admin?
+        [["overview34","Overview"],["members34","Members"],["reports28","Reports"],["office","Inbox"],["/security/invitations","Invitations ↗"]]:
+        [["section01","Password"],["section02","Two-factor"],["section03","Devices"],["section04","Events"],["section05","Backups"],["section06","Privacy"]]
+      ).map(([to,text])=>`<a href="${to.startsWith("/")?to:"#"+to}">${text}</a>`).join("")}</nav></div></div>`;
   }
   function manager(req,res){
     const auth=session(req);
@@ -700,7 +706,7 @@ function startWeb({ password, port, state, persist, store }) {
     return page(
       '<a href="/studio">← Locker</a><h2>Accounts</h2>' + note(message) +
       '<p class="intro">Switching reloads this device. Use a separate sign-in for accounts with their own password.</p>' +
-      list + '<a href="/signin?switch=1">Sign in to another account</a> · <a href="/join">Create account</a>' + controls +
+      list + '<div class="accountLinks34"><a href="/signin?switch=1">Sign in to another account</a><a href="/join">Create account</a></div>' + controls +
       '<a href="/security">Sign-in &amp; security</a><form method="post" action="/logout"><button>Sign out</button></form>',
       { narrow: true },
     );

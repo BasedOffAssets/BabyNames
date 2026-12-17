@@ -1,6 +1,6 @@
 .frame27{display:inline-grid;place-items:center;position:relative;isolation:isolate;flex:none;width:82px;aspect-ratio:1}
 .frame27 svg.orn27{position:absolute;height:155%;width:155%;max-width:none;inset:-27.5%;pointer-events:none;z-index:1;overflow:visible;filter:drop-shadow(0 2px 2px #16162970)}
-@media(prefers-reduced-motion:no-preference){
+@media screen{
  html:not([data-motion=true]):not([data-lite=true]) :is(.scene27,.orn27) .tw27{animation:spark27 2.4s ease-in-out infinite alternate}
  html:not([data-motion=true]):not([data-lite=true]) :is(.scene27,.orn27) :is(.rise27,.float27){animation:rise27 4s ease-in-out infinite alternate}
  html:not([data-motion=true]):not([data-lite=true]) .scene27 .surf27{animation:surf27 3s infinite alternate ease-in-out}
@@ -20,7 +20,7 @@
 @keyframes fall27{from{transform:translate(-22px,-112px) rotate(0)}to{transform:translate(40px,160px) rotate(270deg)}}
 @keyframes flap27{to{transform:rotate(-9deg)}}
 @keyframes fire27{to{transform:scale(.96,1.09)}}
-@media(prefers-reduced-motion:no-preference){
+@media screen{
  html:not([data-motion=true]):not([data-lite=true]) .orn27 .blossom27{animation:blossom27 3.2s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:center}
  html:not([data-motion=true]):not([data-lite=true]) .orn27 .ice27{animation:ice27 3.6s ease-in-out infinite alternate}
 }
@@ -75,14 +75,14 @@
 .owner29 .frame27{width:42px}
 .owner29 b{font-size:15px;text-shadow:0 1px 4px black}
 .owner29 small{display:block;font:bold 10px monospace;letter-spacing:.12em;margin-bottom:4px;color:#fff}
-@media(prefers-reduced-motion:no-preference){
+@media screen{
  html:not([data-motion=true]):not([data-lite=true]) .prism29{animation:prism29 12s infinite linear}
  html:not([data-motion=true]):not([data-lite=true]) .spin29{animation:spin29 32s infinite linear}
 }
 @keyframes prism29{from{filter:hue-rotate(0deg)}to{filter:hue-rotate(360deg)}}
 @keyframes spin29{to{transform:rotate(360deg)}}
 
-@media(prefers-reduced-motion:no-preference){
+@media screen{
  html:not([data-motion=true]):not([data-lite=true]) .northern32{animation:veil32 8s ease-in-out infinite alternate}
  html:not([data-motion=true]):not([data-lite=true]) .meteor32{animation:shoot32 7s cubic-bezier(.25,.3,.6,1) infinite}
  html:not([data-motion=true]):not([data-lite=true]) .crown32{animation:lift32 3s ease-in-out infinite alternate}
@@ -94,3 +94,7 @@
 @keyframes lift32{from{transform:translateY(2px)}to{transform:translateY(-1px)}}
 @keyframes unfold32{from{transform:rotate(3deg)}to{transform:rotate(-6deg)}}
 @keyframes veil32{to{transform:translate(-26px,-10px);opacity:.5}}
+
+@media(prefers-reduced-motion:reduce){
+ html:not([data-effects=true]) :is(.scene27,.scene27 *,.orn27,.orn27 *,.prism29,.spin29){animation:none!important}
+}

@@ -1,3 +1,5 @@
+import {Wave} from "./wave";
+import defaults34 from "./base.json";
 import {Frame} from "./portrait";
 import {useAppearance} from "./account";
 function ToneIcon({children}){return <Frame compact frame={useAppearance().frame}>{children}</Frame>}
@@ -793,6 +795,24 @@ export default function Locker() {
     }
     apply(fit, tag(x, n));
   }
+  // Optional layers have an explicit empty value. Required parts revert to
+  // the connected avatar or a clothed default when replacing a dress.
+  function removal(key:string){
+    if(!(v[key]>=0))return null;
+    const optional=catalog[key]?.includes(-1)||Object.hasOwn(jewels,key)||
+      extraWearables.includes(key)||["outfit","bag","outerwear","sock","hat","glasses","hair_treatment_tone"].includes(key);
+    const original=live.current[key];
+    const paired=(key==="top"||key==="bottom")&&isDress(v[key]);
+    const fallback=paired||original==null?defaults34[key]:original;
+    const n=optional?-1:fallback;
+    if(n==null||n===v[key])return null;
+    return <button className="remove34" onClick={()=>{
+      context(null);
+      const fit=change(v,key,n,locks);
+      if(fit!==v&&n===-1&&!tone(key))clearTones(fit,key);
+      apply(fit);
+    }}>{optional||paired?<><Trash2 size={14}/>Remove</>:<><RotateCcw size={14}/>Reset</>}</button>;
+  }
   function inspect(x: string, n: number) {
     I([x, n]);
     H("all");
@@ -1214,7 +1234,8 @@ export default function Locker() {
             <span>
               {title(tab)} <em>{ids.length}</em>
             </span>
-            {v[k] != null && (tab!=="dress"||isDress(v.top)) && (
+            {(tab!=="dress"||isDress(v.top))&&removal(k)}
+            {v[k] != null && v[k]>=0 && (tab!=="dress"||isDress(v.top)) && (
               <button
                 onClick={() =>
                   tone(k) ? show("Equipped IDs") : inspect(k, v[k])
@@ -1271,12 +1292,12 @@ export default function Locker() {
           : Math.max(16777215, ...(all[idKey] || [])));
     return (
       <section className="vault workspace">
-        <div className="line">
+        <div className="line hero34"><Wave/>
           <div>
             <span className="kicker">Item library</span>
             <h1>Code index</h1>
           </div>
-          <small>{index.length} imported</small>
+          <button className="jump34" onClick={()=>document.getElementById("indexFilters")?.scrollIntoView({block:"center"})}><Hash/>{index.length.toLocaleString()} items <ChevronDown/></button>
         </div>
         {!!live.scanKeys?.length && <Tester keys={live.scanKeys} names={title} found={addFind}
 
@@ -1382,11 +1403,11 @@ export default function Locker() {
     const list = groups[focus];
     return (
       <section className="book workspace">
-        <div className="line">
+        <div className="line hero34"><Wave/>
           <div>
             <span className="kicker">Personal archive</span>
             <h1>Looks</h1>
-            <button onClick={() => show("Backup centre")}>Backup centre</button>
+            <button className="backup34" onClick={() => show("Backup centre")}><Cloud size={16}/>Backup centre</button>
           </div>
           <div className="row">
             <Icon
@@ -2040,15 +2061,21 @@ export default function Locker() {
           </div>
         </div>
       </header>
-      {menu&&<Modal name={menu.name+" #"+menu.n} close={()=>context(null)}>
+      {menu&&<Modal name={menu.name.replace(new RegExp(" #"+menu.n+"$"),"")} close={()=>context(null)}>
+        <div className="quick34">
+          <span className="shot">{menu.n<0?<X/>:<Art v={change(v,menu.x,menu.n)} k={group(menu.x,menu.n)==="dress"?"":menu.x} priority/>}</span>
+          <div><small>{title(menu.x)} · #{menu.n}</small><b>{v[menu.x]===menu.n?"Equipped":"Preview"}</b>
+            {s.stars.includes(tag(menu.x,menu.n))&&<span>In favourites</span>}</div>
+        </div>
         <div className="actions26">
-          <button onClick={()=>{context(null);equip(menu.x,menu.n)}}>Try on</button>
-          <button onClick={()=>{context(null);inspect(menu.x,menu.n)}}>Inspect details</button>
-          <button onClick={()=>{context(null);next({stars:toggle(s.stars,tag(menu.x,menu.n))})}}>{s.stars.includes(tag(menu.x,menu.n))?"Remove favourite":"Add favourite"}</button>
+          {v[menu.x]===menu.n&&removal(menu.x)}
+          <button onClick={()=>{context(null);equip(menu.x,menu.n)}}><Shirt/>Try on</button>
+          <button onClick={()=>{context(null);inspect(menu.x,menu.n)}}><ScanEye/>Inspect details</button>
+          <button onClick={()=>{context(null);next({stars:toggle(s.stars,tag(menu.x,menu.n))})}}><Heart/>{s.stars.includes(tag(menu.x,menu.n))?"Remove favourite":"Add favourite"}</button>
           <button onClick={()=>context(null)}>Cancel</button>
         </div>
       </Modal>}
-      <main className="shell" key={pg} onTouchStart={e=>{
+      <main className="shell" data-view={routes[pg]} key={pg} onTouchStart={e=>{
         e.currentTarget.ontouchend=null;
         if(pg===6||(window.visualViewport?.scale??1)>1.01||e.touches.length!==1||e.target.closest("button,input,select,textarea,a,dialog,.rail,.feed24,.reel12,.stage,.cx,.friends24,.row"))return;
         const {clientX:x,clientY:y}=e.touches[0],node=e.currentTarget;

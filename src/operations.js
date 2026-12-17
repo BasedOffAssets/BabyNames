@@ -128,7 +128,7 @@ function dashboard(accounts,esc,credentials,sessions,mainPortrait,decorate=(_,ht
  };
  return `<div class="ops">
  <div class="gauges">${metric(rows.filter(x=>x.login).length,"Members")}${metric(sessions.length,"Sessions")}${metric(inv.filter(x=>state(x)==="Active").length,"Open invitations")}${metric(rows.filter(r=>permissions(r.id).suspended).length,"Suspended")}</div>
- <div class="adminGrid">
+ <div class="adminGrid" id="members34">
  <section class="centre"><h3><em>01</em>Profiles</h3>
  <div class="filters28"><input type="search" id="search28" aria-label="Search profiles" placeholder="Find a username"><select id="filter28" aria-label="Filter profiles"><option value="all">All profiles</option><option value="limited">Restricted</option><option value="suspended">Suspended</option><option value="warned">Warned</option><option value="member">Members</option></select></div><span id="count28" role="status"></span>
  ${rows.map(row=>{const p=permissions(row.id);const flags=[row.login?"member":"",p.suspended?"suspended":"",p.editing||p.chat?"limited":"",active(policy.limits[row.id]?.warn)?"warned":""].join(" ");

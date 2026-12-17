@@ -38,7 +38,7 @@ function get() {
   };
 }
 function panel(fields, config) {
-  return `<section class="centre monitor19"><small>MAIN / LIVE · 15 SEC</small><h3>Service overview</h3>
+  return `<section class="centre monitor19" id="overview34"><small>MAIN / LIVE · 15 SEC</small><h3>Service overview</h3>
  <p id="deploy19" role="status">Loading measurements…</p>
  <div class="metrics19">${["Response p95", "Memory", "Volume free", "5xx responses"].map((x, i) => "<div><small>" + x + '</small><b id="metric19-' + i + '">—</b></div>').join("")}</div>
  <div id="plot19" aria-label="Response time in milliseconds"></div>

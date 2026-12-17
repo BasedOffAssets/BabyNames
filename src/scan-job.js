@@ -104,9 +104,23 @@ function create(tester,root=process.env.DATA_DIR||"/data",authority=null){
      // A durable three-slot window retains successful checks beyond a failed slot.
      const settled=job.settled ||= {};
      const stats=job.stats ||= {invalid:0,inconclusive:0,interruptions:0,issues:[]};
+     // Track completed slots only. A resumed legacy range has no earlier breakdown.
+     if(!stats.categories){
+       stats.categories={};
+       stats.partial=job.pos>0||Object.keys(settled).length>0;
+     }
      function commit(){
        while(settled[job.pos]){
          const result=settled[job.pos];
+         const key=keys[job.pos%keys.length];
+         const row=stats.categories[key] ||= {tested:0,verified:0,uncertain:0,known:0,cached:0};
+         if(result.status==="known")row.known++;
+         else if(result.status==="cached")row.cached++;
+         else {
+           row.tested++;
+           if(result.status==="found")row.verified++;
+           if(result.classification==="inconclusive")row.uncertain++;
+         }
          delete settled[job.pos++];
          if(result.status==="known")job.skipped++;
          else if(result.status==="cached")job.cached=(job.cached||0)+1;
@@ -139,7 +153,7 @@ function create(tester,root=process.env.DATA_DIR||"/data",authority=null){
          if(!result.retry)failure=result.error;
          continue;
        }
-       settled[at]={status:result.status};
+       settled[at]={status:result.status,classification:result.classification};
        if(result.status==="found"){
          job.recent=[{key,id},...job.recent].slice(0,12);
          job.added++;

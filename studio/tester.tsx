@@ -17,6 +17,36 @@ function exportReport(rows){
  link.download=(Array.isArray(rows)?"Locker-sessions-":"Locker-catalogue-")+Date.now()+".json";link.click();
  setTimeout(()=>URL.revokeObjectURL(link.href),30000);
 }
+function Breakdown({row,names}){
+ const stats=row?.stats;
+ if(!stats?.categories)return null;
+ return <details className="break25">
+   <summary>Session by category</summary>
+   {stats.partial&&<p>Earlier checks predate this breakdown. Counts start when this session resumed.</p>}
+   <div className="rows25">{row.keys.map(key=>{
+     const c=stats.categories[key];
+     return <div key={key}><b>{names(key)}</b>
+       <span>{number16(c?.tested||0)} tested</span>
+       <span>{number16(c?.verified||0)} verified</span>
+       <span>{number16(c?.uncertain||0)} uncertain</span>
+       <span>{number16((c?.known||0)+(c?.cached||0))} known or cached</span>
+     </div>
+   })}</div>
+ </details>
+}
+
+function CategoryFinds({category,ids,names,inspect}){
+ const [limit,more]=useState(4);
+ return <section className="find25">
+   <h4>{names(category)} <span>{number16(ids.length)}</span></h4>
+   <div className="runResults">{ids.slice(0,limit).map(id=>
+     <button key={id} aria-label={names(category)+" #"+id} onClick={()=>inspect(category,id)}>#{id}<ArrowUpRight size={15}/></button>)}
+   </div>
+   {ids.length>limit&&<button className="more25" onClick={()=>more(n=>n+12)}>Show more · {number16(ids.length-limit)} left</button>}
+   {limit>4&&<button className="more25" onClick={()=>more(4)}>Collapse</button>}
+ </section>
+}
+
 function ScanHistory({rows,names}){
  const ref=useRef<HTMLDialogElement>(null);
  const [filter,pick]=useState("All");
@@ -58,6 +88,7 @@ function ScanHistory({rows,names}){
            {row.status!=="complete"&&<progress aria-label="Range progress" value={row.pos} max={row.total}/>}
            {!row.pos?<small>No IDs checked</small>:row.partial>0?<small>Last ID covered {row.keys.slice(0,row.partial).map(names).join(", ")} only.</small>:null}
            {row.stats&&<small>{row.stats.invalid} no match · {row.stats.inconclusive} uncertain · {row.stats.interruptions} interrupted checks</small>}
+           <Breakdown row={row} names={names}/>
            {!!(row.recent?.length||row.stats?.issues?.length)&&<details><summary>Recent finds & issues</summary>
            {row.recent?.map(x=><p key={x.key+x.id}>{names(x.key)} #{x.id} · Verified</p>)}
            {row.stats?.issues?.map((x,i)=><p key={i}>{names(x.key)} #{x.id} · {x.reason}</p>)}</details>}
@@ -165,12 +196,7 @@ export default function Tester({keys,names,found,inspect}){
    if(!row)return "";
    return row.done?" · Finished":" · #"+(row.first+Math.floor(row.pos/row.keys.length));
  }
- const results:{key:string,id:number}[]=[];
- for(const [key,ids] of Object.entries(live.itemFinds||{})){
-   if(!list.includes(key))continue;
-   for(const id of ids.slice(0,8-results.length))results.push({key,id});
-   if(results.length===8)break;
- }
+ const results=list.filter(key=>live.itemFinds?.[key]?.length);
  return <section className="idRunner" aria-label="ID tester">
    <div className="runHeading"><ScanLine size={26}/><h2>ID tester</h2><small>{cool?"Cooling down":active?"Testing":complete?"Finished":match?"Paused":"Ready"}</small></div>
    <div className="dash23">
@@ -184,6 +210,7 @@ export default function Tester({keys,names,found,inspect}){
      {(health.blocked||health.damaged)&&<p role="alert">Storage needs attention. Testing paused to protect saved data.</p>}
      {health.recovered&&<p role="alert">Catalogue backup in use or unavailable. Check storage.</p>}
      {health.count>=4500&&<p role="alert">Catalogue nearing capacity. Export your discoveries.</p>}
+     <Breakdown row={shown} names={names}/>
      <details><summary>Result guide & catalogue export</summary>
        <p>Verified means visible in both previews. No match means unchanged, fallback or single-piece output. Missing or conflicting previews are uncertain. Known and cached checks use earlier results. Verification does not guarantee an item can be worn.</p>
        <button onClick={downloadCatalogue}>Export catalogue JSON</button>
@@ -253,7 +280,10 @@ export default function Tester({keys,names,found,inspect}){
    {job&&!match&&!active&&!job.done&&<p>A new range replaces only this selection’s progress. <button onClick={()=>select(scope)}>Restore #{job.first+Math.floor(job.pos/job.keys.length)}</button></p>}
    {error&&<p role="alert">{error} <button onClick={()=>command("status",true)}>Refresh status</button></p>}
    <ScanHistory rows={history} names={names}/>
-   {results.length>0&&<div className="runResults">{results.map(({key,id})=>
-     <button key={key+":"+id} onClick={()=>inspect(key,id)}>{names(key)} #{id}<ArrowUpRight size={15}/></button>)}</div>}
+   {results.length>0&&<section className="catalogue25" aria-label="Discoveries by category">
+     <h3>Discoveries by category</h3>
+     <p>All saved finds for the selected categories, across sessions.</p>
+     <div>{results.map(key=><CategoryFinds key={key} category={key} ids={live.itemFinds![key]} names={names} inspect={inspect}/>)}</div>
+   </section>}
  </section>
 }

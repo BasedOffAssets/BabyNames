@@ -470,3 +470,15 @@
 .report23 input,.report23 button,.dash23 details button{max-width:100%;min-width:0;min-height:44px;border-radius:14px;border:1px solid #ffffff26;padding:8px 12px;background:#242428;color:white;font-size:16px}
 .report23>*{flex:1 1 140px}
 @container(max-width:500px){.tiles23{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.catalogue25{margin-top:22px;min-width:0}
+.catalogue25 h3{font-size:18px;font-weight:800}
+.catalogue25>div,.rows25{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));align-items:start}
+.find25,.rows25>div{min-width:0;padding:14px;border-radius:16px;background:#ffffff08;border:1px solid #ffffff1c}
+.find25 h4{display:flex;align-items:center;justify-content:space-between;font-weight:750}
+.find25 h4 span{color:#ffed28;font:600 13px monospace}
+.find25 .runResults{margin-top:10px;gap:6px}
+.find25 .runResults button,.find25 .more25{min-height:44px;max-width:100%;font-size:13px;padding:8px 10px}
+.find25 .more25{margin:8px 6px 0 0;background:transparent;color:#ffed28}
+.break25 summary{cursor:pointer;min-height:44px;padding:12px 0}
+.rows25>div{display:flex;flex-wrap:wrap;gap:5px 12px;font-size:12px;color:#d1d1da;font-variant-numeric:tabular-nums}
+.rows25>div b{width:100%;font-size:14px;color:white}

@@ -77,3 +77,27 @@ test("Corrupt catalogue recovers from its backup and damaged checkpoints fail cl
  const runner=jobs.create(second,dir);assert.ok(runner.command(form(),yes).error);
  assert.equal(fs.readFileSync(file,"utf8"),"{");runner.close();
 });
+test("Category totals survive restart without double counting later settled slots",async t=>{
+ const dir=root(t);
+ let fail=true;
+ const mock={keys:()=>["hat","top"],check:async f=>{
+   const hat=f.get("key")==="hat",id=Number(f.get("id"));
+   if(fail&&hat){fail=false;return {error:"offline"}}
+   if(id===12000002)return {status:hat?"known":"cached"};
+   return hat?{status:"found"}:{status:"miss",classification:"inconclusive"};
+ }};
+ for(const action of ["start","resume"]){
+   const runner=jobs.create(mock,dir),f=form(action);f.set("scope","all");
+   assert.ok(runner.command(f,yes).running);
+   for(let n=0;n<200&&runner.status().running;n++)await new Promise(r=>setTimeout(r,5));
+   runner.close();
+ }
+ const runner=jobs.create(mock,dir);
+ const row=runner.status().history[0];
+ assert.equal(row.pos,6);
+ assert.deepEqual(row.stats.categories,{
+   hat:{tested:2,verified:2,uncertain:0,known:1,cached:0},
+   top:{tested:2,verified:0,uncertain:2,known:0,cached:1}
+ });
+ runner.close();
+});

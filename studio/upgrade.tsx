@@ -1,4 +1,3 @@
-import {Wave} from "./wave";
 import {useAppearance} from "./account";
 import {Scene,Frame} from "./portrait";
 import {Face11} from "./experience";
@@ -609,7 +608,7 @@ export function Settings({ s, show, go, sync, next, toast, setTarget, initial })
   } catch {}
   return (
     <section className="workspace u19 settings19">
-      <div className="heading33 hero34"><Wave/>
+      <div className="heading33 hero34">
         <div><small className="kicker">Studio preferences</small><h1>Settings</h1></div>
         <label><Search/><input type="search" className="search22" placeholder="Search settings" aria-label="Find settings" value={query} onChange={e=>search(e.target.value)}/></label>
       </div>

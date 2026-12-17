@@ -413,58 +413,58 @@ body label:has(>input[type=checkbox]){display:flex;align-items:center;gap:12px;m
 .centre:target{outline:1px solid #ffed3088;scroll-margin-top:20px}
 
 /* Account, safety, administration and public documents */
-body{--line:#ffffff19;--ice:#c2caff;--surface10:#171a29;--edge10:#ffffff17;background:#0b0d16;color:#f4f5ff;font-size:15px}
-body:before{background:radial-gradient(ellipse at 8% -5%,#322b664f,transparent 55%),radial-gradient(ellipse at 94% 10%,#173d5740,transparent 48%);pointer-events:none}
-body .top{background:#0d101be8;backdrop-filter:blur(20px);border-color:#ffffff13}
+body{--line:#ffffff19;--ice:#d2d2d4;--surface10:#18181a;--edge10:#ffffff17;background:#0a0a0c;color:#f6f6f8;font-size:15px}
+body:before{background:radial-gradient(ellipse at 8% -5%,#38383a4f,transparent 55%),radial-gradient(ellipse at 94% 10%,#36363840,transparent 48%);pointer-events:none}
+body .top{background:#0d0d0fe8;backdrop-filter:blur(20px);border-color:#ffffff13}
 body .top-in{width:min(1180px,93%);min-height:68px}
-.top-in .settings34{color:#e3e5ff;font:700 13px Manrope,sans-serif;background:#ffffff09;border:1px solid #ffffff1a;padding:10px 15px;border-radius:24px;text-decoration:none}
-.settings34 span{color:#ffec41;margin-left:6px}
+.top-in .settings34{color:#e9e9eb;font:700 13px Manrope,sans-serif;background:#ffffff09;border:1px solid #ffffff1a;padding:10px 15px;border-radius:24px;text-decoration:none}
+.settings34 span{color:#fffc00;margin-left:6px}
 body main:not(.narrow){width:min(1160px,93%);max-width:none;padding-block:22px 60px}
-body main.narrow,body main:not(:has(.vaultHead,.centre,.adminGrid)){background:linear-gradient(140deg,#1c2035,#121420 55%);border:1px solid var(--line);box-shadow:0 22px 72px #0004;border-radius:26px;max-width:min(92%,760px);padding:clamp(18px,4vw,40px);margin:5vh auto}
+body main.narrow,body main:not(:has(.vaultHead,.centre,.adminGrid)){background:linear-gradient(140deg,#232325,#111113 55%);border:1px solid var(--line);box-shadow:0 22px 72px #0004;border-radius:26px;max-width:min(92%,760px);padding:clamp(18px,4vw,40px);margin:5vh auto}
 body main.narrow{max-width:min(92%,560px)}
 main .vaultHead>nav{gap:8px;flex-wrap:wrap}
-main .vaultHead nav a,main .memberPass a,.profileRow button{border:1px solid #ffffff19;background:#1c2031;color:#ebedff;border-radius:14px;text-decoration:none;padding:10px 16px;font-weight:700}
-main .vaultHead nav [aria-current]{color:#161720;background:#ffeb43}
+main .vaultHead nav a,main .memberPass a,.profileRow button{border:1px solid #ffffff19;background:#222224;color:#f0f0f2;border-radius:14px;text-decoration:none;padding:10px 16px;font-weight:700}
+main .vaultHead nav [aria-current]{color:#141416;background:#fffc00}
 main .vaultHead .memberPass{border-radius:24px;box-shadow:inset 0 1px #fff2,0 14px 48px #0003;padding:clamp(18px,3vw,34px);border-color:#ffffff20}
-main .memberPass a{background:#0c0e1bc9;backdrop-filter:blur(12px)}
+main .memberPass a{background:#0c0c0ec9;backdrop-filter:blur(12px)}
 body main h2,body main .vaultHead h2{font:800 clamp(30px,4.2vw,50px)/1.14 Manrope,sans-serif;letter-spacing:-.055em;text-transform:none;transform:none;margin:18px 0}
 .title34{display:flex;align-items:center;justify-content:space-between;gap:8px 18px;flex-wrap:wrap;margin:20px 0}
 main .vaultHead .title34 h2{margin:0}
 main .vaultHead .title34 nav{display:flex;gap:5px;flex-wrap:wrap;margin:0;padding:0}
-main .vaultHead .title34 a{padding:9px 12px;border-radius:22px;font-size:12px;background:#ffffff06;color:#c7cdea;margin:0;white-space:nowrap}
-main .vaultHead nav a:hover,main .memberPass a:hover{border-color:#b0bcff}
-body main :is(.centre,.profileRow,.profileEditor,.part,.sub,.msg,.notice){color:#f2f3ff;border:1px solid #ffffff14;background:#171a28;border-radius:20px;min-width:0}
-body main .centre{padding:clamp(16px,2.2vw,27px);box-shadow:0 9px 26px #04050b33,inset 0 1px #ffffff07}
-body main .centre:target,#members34:target{outline:2px solid #a8a2ff;outline-offset:3px;scroll-margin-top:22px}
+main .vaultHead .title34 a{padding:9px 12px;border-radius:22px;font-size:12px;background:#ffffff06;color:#d1d1d3;margin:0;white-space:nowrap}
+main .vaultHead nav a:hover,main .memberPass a:hover{border-color:#c5c5c7}
+body main :is(.centre,.profileRow,.profileEditor,.part,.sub,.msg,.notice){color:#f5f5f7;border:1px solid #ffffff14;background:#171719;border-radius:20px;min-width:0}
+body main .centre{padding:clamp(16px,2.2vw,27px);box-shadow:0 9px 26px #0a0a0c33,inset 0 1px #ffffff07}
+body main .centre:target,#members34:target{outline:2px solid #b6b6b8;outline-offset:3px;scroll-margin-top:22px}
 body main .centre h3,body main h3{font:800 clamp(19px,2vw,23px)/1.32 Manrope,sans-serif;text-transform:none;letter-spacing:-.035em;color:#fff}
-body main .centre h3 em{display:inline-grid;place-items:center;background:#a39afe18;color:#c3bfff;border:1px solid #a39afe32;font:750 12px Manrope,sans-serif;border-radius:12px;width:34px;height:34px;flex:none}
-body main :is(.intro,p,.centre p,.centre small,.part small){color:#b9c0d9;line-height:1.65}
+body main .centre h3 em{display:inline-grid;place-items:center;background:#b0b0b218;color:#cdcdcf;border:1px solid #b0b0b232;font:750 12px Manrope,sans-serif;border-radius:12px;width:34px;height:34px;flex:none}
+body main :is(.intro,p,.centre p,.centre small,.part small){color:#c2c2c4;line-height:1.65}
 body main :is(.guards,.gauges,.metrics19){gap:12px}
-body main :is(.guards article,.gauges article,.metrics19>div){--tone:#a998ff;position:relative;overflow:hidden;background:radial-gradient(ellipse at 110% 0%,color-mix(in srgb,var(--tone) 22%,transparent),transparent 75%),#171b2b;border:1px solid #ffffff14;padding:clamp(12px,1.6vw,22px);border-radius:18px}
-body main :is(.guards article,.gauges article,.metrics19>div):nth-child(2){--tone:#65e7cd}
-body main :is(.guards article,.gauges article,.metrics19>div):nth-child(3){--tone:#ffc878}
+body main :is(.guards article,.gauges article,.metrics19>div){--tone:#b1b1b3;position:relative;overflow:hidden;background:radial-gradient(ellipse at 110% 0%,color-mix(in srgb,var(--tone) 22%,transparent),transparent 75%),#19191b;border:1px solid #ffffff14;padding:clamp(12px,1.6vw,22px);border-radius:18px}
+body main :is(.guards article,.gauges article,.metrics19>div):nth-child(2){--tone:#41d78b}
+body main :is(.guards article,.gauges article,.metrics19>div):nth-child(3){--tone:#fffc00}
 body main :is(.guards article,.gauges article,.metrics19>div):after{content:"";width:26px;height:3px;background:var(--tone);border-radius:4px;position:absolute;top:0;left:16px}
-body main :is(.guards,.gauges,.metrics19) small{font:650 13px/1.4 Manrope,sans-serif;text-transform:none;letter-spacing:0;color:#d5daf2}
+body main :is(.guards,.gauges,.metrics19) small{font:650 13px/1.4 Manrope,sans-serif;text-transform:none;letter-spacing:0;color:#dddddf}
 body main :is(.guards,.gauges,.metrics19) b{font-weight:800;letter-spacing:-.05em;font-size:clamp(20px,2.4vw,32px);font-variant-numeric:tabular-nums}
-body main .monitor19{background:linear-gradient(125deg,#222444,#151925 55%);margin-bottom:18px}
+body main .monitor19{background:linear-gradient(125deg,#29292b,#161618 55%);margin-bottom:18px}
 main #plot19{height:110px;background:repeating-linear-gradient(0deg,#ffffff0e 0 1px,transparent 1px 25%);border-bottom:1px solid #ffffff24;gap:5px}
-main #plot19 i,main .bars10 i{background:linear-gradient(#95ffe8,#7483ff 80%,#6a5cff66);border-radius:5px 5px 0 0;max-width:none}
-body main .centre details,body main details.control{border-radius:15px;border:1px solid #ffffff12;background:#222638;padding:0 15px;margin:8px 0}
+main #plot19 i,main .bars10 i{background:linear-gradient(#41d78b,#979799 80%,#80808266);border-radius:5px 5px 0 0;max-width:none}
+body main .centre details,body main details.control{border-radius:15px;border:1px solid #ffffff12;background:#28282a;padding:0 15px;margin:8px 0}
 body main .centre summary{font-size:15px;font-weight:700;padding:13px 0;cursor:pointer}
-body main .centre details[open]{border-color:#999bff55;background:#1a1e30;padding-bottom:15px}
-body main .centre details[open]>summary{color:#d8d8ff}
-body main .centre :is(.part,.sub),body main .log28{padding:14px;background:#101420;border:1px solid #ffffff0e;border-radius:14px;margin:8px 0}
-body main :is(input:not([type=checkbox],[type=radio],[type=hidden]),textarea,select),body main .centre :is(input:not([type=checkbox],[type=hidden]),select,textarea){min-width:0;max-width:100%;border:1px solid #ffffff24;border-radius:13px;background:#0c0f1b;color:white;box-shadow:inset 0 2px 5px #0002;padding:12px 14px;min-height:46px;font:550 16px/1.35 Manrope,sans-serif}
+body main .centre details[open]{border-color:#aeaeb055;background:#202022;padding-bottom:15px}
+body main .centre details[open]>summary{color:#dfdfe1}
+body main .centre :is(.part,.sub),body main .log28{padding:14px;background:#111113;border:1px solid #ffffff0e;border-radius:14px;margin:8px 0}
+body main :is(input:not([type=checkbox],[type=radio],[type=hidden]),textarea,select),body main .centre :is(input:not([type=checkbox],[type=hidden]),select,textarea){min-width:0;max-width:100%;border:1px solid #ffffff24;border-radius:13px;background:#0c0c0e;color:white;box-shadow:inset 0 2px 5px #0002;padding:12px 14px;min-height:46px;font:550 16px/1.35 Manrope,sans-serif}
 body main .secretWrap input,body main .centre .secretWrap input{padding-right:76px}
-body main :is(input,select,textarea,button,a,summary):focus-visible{outline:2px solid #b2b8ff;outline-offset:3px}
-body main button:not(.revealSecret){font:750 14px/1.4 Manrope,sans-serif;letter-spacing:0;border-radius:13px;min-height:44px;background:#2a3048;border:1px solid #ffffff1c;color:white}
-body main button.primary,body main .action28>button:not(.revealSecret){background:#ffeb44;color:#161725}
-body main button.danger{background:#46202f;color:#ffb6c6;border-color:#ff91a337}
+body main :is(input,select,textarea,button,a,summary):focus-visible{outline:2px solid #c4c4c6;outline-offset:3px}
+body main button:not(.revealSecret){font:750 14px/1.4 Manrope,sans-serif;letter-spacing:0;border-radius:13px;min-height:44px;background:#333335;border:1px solid #ffffff1c;color:white}
+body main button.primary,body main .action28>button:not(.revealSecret){background:#fffc00;color:#151517}
+body main button.danger{background:#2e2e30;color:#ffb6c6;border-color:#ff91a337}
 body main button:hover:not(:disabled){filter:brightness(1.15)}
 body main .profileRow{padding:14px;gap:12px}
-body main .profileRow[aria-current],body main .profileRow:has([aria-current]){border-color:#b79dff}
+body main .profileRow[aria-current],body main .profileRow:has([aria-current]){border-color:#b8b8ba}
 body main .policyLinks{gap:10px 22px;border-top:1px solid #ffffff14;margin-top:28px;padding-top:16px}
-body main .policyLinks a{color:#c7cdeb;font-weight:650}
+body main .policyLinks a{color:#d1d1d3;font-weight:650}
 @media(max-width:640px){
  main .vaultHead .title34 nav{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
  main .vaultHead .title34 a{font-size:11px;padding:9px 2px;text-align:center}
@@ -477,15 +477,65 @@ body main .policyLinks a{color:#c7cdeb;font-weight:650}
  body main .centre details{padding-inline:10px}
 }
 .accountLinks34{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
-body .accountLinks34 a,body main.narrow>a{display:inline-flex;min-height:42px;align-items:center;justify-content:center;color:#d4d8ff;background:#ffffff0a;border:1px solid #ffffff17;padding:8px 14px;border-radius:14px;text-decoration:none;font-size:14px}
-body .accountLinks34 a:first-child{background:#d0d5ff;color:#171628}
+body .accountLinks34 a,body main.narrow>a{display:inline-flex;min-height:42px;align-items:center;justify-content:center;color:#dedee0;background:#ffffff0a;border:1px solid #ffffff17;padding:8px 14px;border-radius:14px;text-decoration:none;font-size:14px}
+body .accountLinks34 a:first-child{background:#dbdbdd;color:#151517}
 body main.narrow form[action="/logout"] button{color:#ffb8c7;background:#ff719014}
-body main .notice20 aside,body main .ticket{padding:18px;border-radius:18px;background:linear-gradient(125deg,#292d4a,#1e243b);border:1px solid #c9d1ff22}
+body main .notice20 aside,body main .ticket{padding:18px;border-radius:18px;background:linear-gradient(125deg,#313133,#262628);border:1px solid #d7d7d922}
 body main .notice20 h3{padding-top:22px;border-top:1px solid #ffffff16}
-body main .notice20 a{color:#c0cbff;text-underline-offset:4px}
-body main #newCodes,body main pre{color:#c8f9ed;border:1px solid #88ffe62b;border-radius:16px;padding:15px;background:#0e1620}
+body main .notice20 a{color:#d2d2d4;text-underline-offset:4px}
+body main #newCodes,body main pre{color:#e7e7e9;border:1px solid #41d78b2b;border-radius:16px;padding:15px;background:#111113}
 body main .centre .pulse18,body main .centre .filters28{gap:8px;flex-wrap:wrap}
-body main .inviteGrid label{min-width:0;color:#d6dcfa}
+body main .inviteGrid label{min-width:0;color:#e0e0e2}
 body main .centre .person28 summary{min-height:64px}
-body main .centre .person28 .rosterFace{border:1px solid #d4d7ff33}
+body main .centre .person28 .rosterFace{border:1px solid #dedee033}
 body main .msg[role=alert],body main p[role=alert]{padding:16px;color:#ffc4cc;border:1px solid #fb8aac36;background:#ff789215;border-radius:16px}
+
+
+/* Account navigation and grouped lists */
+body{--font35:-apple-system,BlinkMacSystemFont,"SF Pro Display",Manrope,sans-serif;font-family:var(--font35);background:#09090b;color:#f5f5f7}
+body:before{background:none}
+body .top{background:#111113ea;border-color:#ffffff0c}
+body .word{font:800 25px var(--font35);letter-spacing:-.055em;text-transform:none;transform:none}
+body .word svg{width:36px;height:36px}
+.top-in .settings34{background:#29292b;border:none;color:white;font-size:14px}
+body main.narrow,body main:not(:has(.vaultHead,.centre,.adminGrid)){background:#1c1c1e;box-shadow:none;border:0;border-radius:30px}
+body main .vaultHead>nav a{border:0;border-radius:30px;padding-inline:19px}
+body main .vaultHead>nav a:first-child{background:none;padding-left:0;color:#fffc00}
+body main .vaultHead .memberPass{border:0;box-shadow:none;border-radius:28px;padding:24px 30px}
+body main .memberPass a{border-radius:25px;background:#111113cf;border:0}
+body main .memberPass small{font:650 13px var(--font35);letter-spacing:0;text-transform:none;color:white}
+body main .title34{margin:26px 0 20px}
+body main .title34 h2,body main h2{font:800 clamp(31px,3.5vw,45px)/1.1 var(--font35);letter-spacing:-.05em}
+body main .vaultHead .title34 nav a{background:#222224;border:none;color:#e5e5e7;padding:10px 15px;font-size:13px;min-height:39px}
+body main .vaultHead .title34 nav a:hover{background:#373739}
+body main :is(.centre,.profileRow,.profileEditor,.part,.sub),body main .monitor19{background:#1c1c1e;border:0;border-radius:25px;box-shadow:none}
+body main .centre h3{font:750 clamp(19px,2vw,23px) var(--font35);letter-spacing:-.03em}
+body main .centre h3 em{background:#fffc00;border:0;color:#09090b;border-radius:50%;font-weight:800}
+body main .centre details,body main .centre details[open],body main .centre .part,body main .centre .sub{background:#29292b;border:none;border-radius:16px}
+body main .centre details[open]>summary{color:#fffc00}
+body main .centre :is(input:not([type=checkbox],[type=hidden]),select,textarea),body main :is(input:not([type=checkbox],[type=hidden]),textarea,select){background:#111113;border:1px solid #ffffff0d;border-radius:16px;font-family:var(--font35)}
+body main .centre .secretWrap input{padding-right:74px}
+body main :is(.guards article,.gauges article,.metrics19>div){border-radius:20px;border:0;background:#2c2c2e;padding:19px;gap:6px;color:white}
+body main :is(.guards article,.gauges article,.metrics19>div):after{display:none}
+body main .guards article{background:#1c1c1e}
+body main .guards article:first-child,body main .metrics19>div:first-child{background:#fffc00;color:#101010}
+body main .guards article:first-child small,body main .metrics19>div:first-child small{color:#343400}
+body main #plot19 i,body main .bars10 i{background:linear-gradient(#fffc00,#ffed0088);border-radius:7px 7px 0 0}
+body main :is(.monitor19,.trends10)>small:first-child{font:700 12px var(--font35);letter-spacing:.03em}
+body main button:not(.revealSecret),body main .accountLinks34 a,body main.narrow>a{border:0;border-radius:26px;background:#363638;font-family:var(--font35)}
+body main button.primary:not(.revealSecret),body main .action28>button:not(.revealSecret),body main .accountLinks34 a:first-child{background:#fffc00;color:#0b0b0d}
+body main button.danger:not(.revealSecret),body main.narrow form[action="/logout"] button{background:#ff536317;color:#ff949e}
+body main .notice20 aside,body main .ticket{background:#2c2c2e;border:none;border-radius:19px}
+body main .notice20 a{color:#fffc00}
+body main .policyLinks a{color:#c5c5ca}
+body label input[type=checkbox]:checked:not([disabled]){background:#30d158}
+body label input[type=checkbox]:checked:before{background:white}
+body main :is(input,select,textarea,button,a,summary):focus-visible{outline-color:#fffc00}
+@media(max-width:640px){
+ body main .vaultHead .memberPass{padding:18px}
+ body main .vaultHead .title34 nav a{font-size:12px;padding-inline:3px}
+ body main :is(.guards article,.gauges article,.metrics19>div){padding:13px 9px;border-radius:16px}
+ body main .guards small{font-size:10px}
+ body main .guards b{font-size:16px}
+ body main .vaultHead>nav a{padding-inline:12px}
+}

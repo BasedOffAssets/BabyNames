@@ -9,7 +9,7 @@ const security = require("./security");
 const accessTools = require("./access");
 const scenes=fs.readFileSync(path.join(__dirname,"entry-scene.js"),"utf8");
 const uiScript = fs.readFileSync(path.join(__dirname,"access-ui.js"),"utf8")+
-  "\nif(document.querySelector('.poster')){"+scenes+"\n}";
+  "\nif(document.querySelector('.joinForm')){"+scenes+"\n}";
 const uiSource = "'sha256-"+crypto.createHash("sha256").update(uiScript).digest("base64")+"'";
 const { Sessions, REMEMBER_MS, valid: validSession } = require("./sessions");
 const OWNER_COOKIE_SECONDS=400*86400;
@@ -54,7 +54,7 @@ const page = (
 ) => `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="icon" href="/sign.svg"><title>Locker 3.0 · Bitmoji studio</title><meta name="description" content="A private panel for changing the item IDs on your own Bitmoji.">
 <meta name="theme-color" content="#101011"><style>${gateFonts}${CSS}</style></head><body>
-<header class="top"><div class="top-in"><a href="/studio" class="word">${entryArt}LOCKER</a><a href="/studio#settings" class="settings34">Studio settings <span aria-hidden="true">↗</span></a></div></header>
+<header class="top"><div class="top-in"><a href="/studio" class="word">${entryArt}Locker</a><a href="/studio#settings" class="settings34">Studio settings</a></div></header>
 <main${narrow ? ' class="narrow"' : ""}>
 ${body}${notices.links}</main><script>${uiScript}</script></body></html>`;
 class FormTooLarge extends Error {}
@@ -81,24 +81,20 @@ const club = fs.readFileSync(path.join(__dirname,"../studio/club.svg"));
 const loginForm = (message, custom=null) => {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101011"><link rel="icon" href="/sign.svg"><title>Locker · Studio access</title><style>${entryCSS}</style></head>
 <body>
-<div class="artwork" aria-hidden="true"><aside></aside><canvas></canvas></div>
+
 <main>
-<div class="mast"><div class="brand">${entryArt}LOCKER</div><span class="entryTag34">Avatar studio</span>
+<div class="mast"><div class="brand">${entryArt}Locker</div><span class="entryTag34">Avatar studio</span>
 </div>
 <div class="access">
-<div class="posterDeck" aria-label="Locker Motor Club">
-${["FAST<br>LANE","HIGH<br>TIDE","CLUB<br>VIP"].map((title,i)=>`<section class="poster" data-paint="${i}" aria-hidden="true">
-<div class="edition">LKR®　 /　 MOTOR CLUB <b>№ 0${i+1}</b></div>
-<strong><span class="headline">${title}</span><span>.</span></strong>
-<svg class="trail34" viewBox="0 0 600 690" preserveAspectRatio="none" fill="none" aria-hidden="true">
-${Array.from({length:28},(_,j)=>`<path d="M-20 ${170+j*10} C310 ${610+j*5} 410 ${-95+j*13} 630 ${170+j*6}" stroke="currentColor" stroke-opacity="${.12+j*.018}"/>`).join("")}
-</svg><img src="/club.svg" alt="">
-<div class="stripClub">LOCKER STUDIO <i></i> 0${i+1} / 03</div>
-</section>`).join("")}
+<div class="posterDeck" aria-hidden="true">
+  <div class="welcome35"><strong>Your avatar.<br>Your style.</strong>
+    <div class="orbit35"><span>✦</span><span>♡</span><span>✦</span></div>
+    <img src="/club.svg" alt="">
+  </div>
 </div>
 <form method="post" action="${custom.action}" class="joinForm">
-      <div class="signal"><i></i> PRIVATE STUDIO</div>
-      <h1>${esc(custom.title)}<span>.</span></h1>
+      <div class="signal"><i></i> Locker account</div>
+      <h1>${esc(custom.title)}</h1>
       ${message ? '<p class="notice" role="alert">'+esc(message)+'</p>' : ""}
       ${custom.body}</form></div>
 <footer>${notices.links}<time></time></footer>

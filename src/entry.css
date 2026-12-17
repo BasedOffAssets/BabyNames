@@ -584,49 +584,81 @@ body label:has(>input[type=checkbox]){display:flex;align-items:center;gap:12px;m
 @media(prefers-reduced-motion:reduce){.progress19 i{transition:none}}
 
 /* Studio entry */
-body .artwork{background:radial-gradient(ellipse at 16% 65%,#272056,transparent 54%),#080911}
+body .artwork{background:radial-gradient(ellipse at 16% 65%,#2c2c2e,transparent 54%),#0a0a0c}
 .artwork aside{opacity:.17}
-.artwork:after{background:radial-gradient(#a4aeff1c .8px,transparent 1px) 0 0/18px 18px;mask-image:linear-gradient(100deg,#000,transparent)}
+.artwork:after{background:radial-gradient(#bbbbbd1c .8px,transparent 1px) 0 0/18px 18px;mask-image:linear-gradient(100deg,#000,transparent)}
 body main{max-width:1440px;padding:clamp(18px,3vw,42px) 5vw;gap:26px}
 .mast .brand{font-size:28px}
 .mast .brand svg{width:38px;height:38px}
-.entryTag34{font-size:13px;background:#ffffff08;padding:8px 16px;border:1px solid #ffffff19;border-radius:24px;color:#cdd1e9}
+.entryTag34{font-size:13px;background:#ffffff08;padding:8px 16px;border:1px solid #ffffff19;border-radius:24px;color:#d4d4d6}
 main .access{grid-template-columns:1.1fr minmax(370px,1fr);max-width:1150px;gap:clamp(20px,5vw,70px)}
-.access .posterDeck{border-radius:32px;box-shadow:0 30px 85px #0006,0 0 0 1px #ffffff24}
-.access .posterDeck .poster{color:white;min-height:clamp(555px,73svh,730px);border-radius:inherit;background:radial-gradient(circle at 77% 56%,#fff8b5 0 12%,#ffb896 12.3% 16%,transparent 16.2%),radial-gradient(ellipse at 88% 78%,#ff795e,transparent 53%),linear-gradient(150deg,#131335,#3937ac 44%,#a052e2 75%,#f19b88)}
-.access .poster[data-paint="1"]{background:radial-gradient(circle at 78% 50%,#a4ffed 0 14%,transparent 14.2%),linear-gradient(150deg,#091c37,#0b748b 51%,#4c74ec 82%,#141b72)}
-.access .poster[data-paint="2"]{background:radial-gradient(circle at 72% 55%,#fffbc7 0 15%,transparent 15.3%),linear-gradient(145deg,#211023,#a7336e 50%,#f69157)}
-.access .poster:before{background:radial-gradient(#fff5 1px,transparent 1px) 0 0/7px 7px;mask-image:linear-gradient(40deg,black,transparent 60%)}
-.access .poster strong{font-size:min(22cqw,15vh);line-height:.99;letter-spacing:-.045em;color:#fff;top:13%;left:7%;text-shadow:0 8px 38px #0d0b5330}
-.access .poster strong span:last-child{color:#ffec46}
-.trail34{position:absolute;inset:0;width:100%;height:100%;z-index:-1;color:#e4e9ff}
-.access .poster img{bottom:6%;width:83%;max-height:61%;filter:drop-shadow(0 18px 20px #0008)}
-.access .poster .stripClub{background:#090b21ba;color:white;border:0;font-size:11px}
-.access .stripClub i{filter:invert(1);opacity:.8}
-.access form.joinForm{min-width:0;padding:clamp(23px,3vw,44px);border-radius:32px;border:1px solid #ffffff1c;background:linear-gradient(130deg,#1d2032e8,#11121df5 54%);box-shadow:inset 0 1px #ffffff0c,0 20px 64px #0004}
+.access form.joinForm{min-width:0;padding:clamp(23px,3vw,44px);border-radius:32px;border:1px solid #ffffff1c;background:linear-gradient(130deg,#222224e8,#0f0f11f5 54%);box-shadow:inset 0 1px #ffffff0c,0 20px 64px #0004}
 .access .joinForm h1{font:800 clamp(34px,4vw,54px)/1.08 Manrope,sans-serif;text-transform:none;transform:none;letter-spacing:-.058em;overflow-wrap:anywhere;margin:18px 0 24px}
-.joinForm .signal{color:#b9bef4;letter-spacing:.13em;font-size:10px;overflow-wrap:anywhere}
-.joinForm .signal i{background:#61ecc4;box-shadow:0 0 12px #61ecc466}
+.joinForm .signal{color:#c7c7c9;letter-spacing:.13em;font-size:10px;overflow-wrap:anywhere}
+.joinForm .signal i{background:#41d78b;box-shadow:0 0 12px #41d78b66}
 .joinForm .progress19{max-width:115px;gap:4px}
-.joinForm .field,.joinForm .profileChoices a,.joinForm .verifiedAvatar,.joinForm .saveKey{background:#0c0e19;border:1px solid #ffffff21;border-radius:15px;box-shadow:inset 0 2px 4px #0002}
+.joinForm .field,.joinForm .profileChoices a,.joinForm .verifiedAvatar,.joinForm .saveKey{background:#0b0b0d;border:1px solid #ffffff21;border-radius:15px;box-shadow:inset 0 2px 4px #0002}
 .joinForm .field{min-height:53px;padding-inline:16px}
-.joinForm .field:focus-within{background:#111324;box-shadow:0 0 0 3px #958bff2a;border-color:#a19cff}
+.joinForm .field:focus-within{background:#111113;box-shadow:0 0 0 3px #a5a5a72a;border-color:#b1b1b3}
 .joinForm .field input{background:transparent;color:white}
-.joinForm .field svg{color:#a7aed0}
-.joinForm label{font:650 14px/1.5 Manrope,sans-serif;letter-spacing:0;text-transform:none;color:#d8dbed}
-.joinForm .joinNext,.joinForm #unlock{background:linear-gradient(110deg,#fff276,#ffdf22);color:#14111e;border:0;box-shadow:0 6px 22px #ffdf2212,inset 0 2px #fff6;border-radius:16px;min-height:52px;font:800 16px Manrope,sans-serif}
-.joinForm .useKey10,.joinForm .joinTabs a{border-radius:14px;border-color:#ffffff20;background:#25283a;color:#fff}
+.joinForm .field svg{color:#b2b2b4}
+.joinForm label{font:650 14px/1.5 Manrope,sans-serif;letter-spacing:0;text-transform:none;color:#dddddf}
+.joinForm .joinNext,.joinForm #unlock{background:#fffc00;color:#101012;border:0;box-shadow:0 6px 22px #fffc0012,inset 0 2px #fff6;border-radius:16px;min-height:52px;font:800 16px Manrope,sans-serif}
+.joinForm .useKey10,.joinForm .joinTabs a{border-radius:14px;border-color:#ffffff20;background:#2a2a2c;color:#fff}
 .joinForm .joinNext:hover,.joinForm .useKey10:hover{filter:brightness(1.1)}
-.joinForm .notice{background:#471e32;color:#ffcada;border:1px solid #ff92a536;border-radius:14px;padding:13px}
-.joinForm .joinLink{color:#c0caff}
+.joinForm .notice{background:#2e2e30;color:#dddddf;border:1px solid #ff92a536;border-radius:14px;padding:13px}
+.joinForm .joinLink{color:#d1d1d3}
 @media(max-width:820px){
  body main{gap:16px;padding:16px 4vw}
  main .access{grid-template-columns:minmax(0,1fr);gap:14px;max-width:510px}
- .access .posterDeck,.access form.joinForm{border-radius:22px}
- .access .posterDeck .poster{height:clamp(126px,39vw,185px);min-height:0}
- .access .poster strong{font-size:14cqw;top:16%;left:7%}
- .access .poster img{max-height:105%;width:59%;bottom:-7%}
- .access .poster .edition,.access .poster .stripClub{display:none}
  .access form.joinForm{padding:20px 17px}
  .access .joinForm h1{margin:15px 0;font-size:34px}
+}
+
+/* Welcome and sign-in */
+:root{--font35:-apple-system,BlinkMacSystemFont,"SF Pro Display",Manrope,sans-serif;--aqua:#fffc00}
+body{font-family:var(--font35);background:#09090b}
+body .artwork{background:#09090b}
+.artwork :is(canvas,aside),.artwork:after,.posterDeck:after{display:none}
+body main{max-width:1360px;padding:24px 5vw;gap:22px}
+.mast .brand{transform:none;font:800 26px/1 var(--font35);letter-spacing:-.06em}
+.mast .entryTag34{background:transparent;border:0;padding:0;color:#aaaab1;font-size:14px}
+main .access{max-width:1080px;gap:0;grid-template-columns:1fr 1fr;background:#1c1c1e;border-radius:38px;box-shadow:0 25px 75px #0005;overflow:hidden}
+.access .posterDeck{border-radius:0;overflow:hidden;align-self:stretch;background:#fffc00;display:grid;position:relative;isolation:isolate}
+.welcome35{color:#09090b;position:relative;container-type:inline-size;min-height:550px;overflow:hidden}
+.welcome35 strong{display:block;position:absolute;left:8%;top:8%;font:850 12.3cqw/.99 var(--font35);letter-spacing:-.072em;z-index:2}
+.welcome35 img{position:absolute;right:1%;width:96%;height:66%;object-fit:contain;object-position:bottom center;bottom:-1%;filter:drop-shadow(0 10px 18px #0002)}
+.orbit35{position:absolute;inset:auto 9% -14%;aspect-ratio:1;border-radius:50%;background:#fffff05e;box-shadow:0 0 0 5cqw #fff4,0 0 0 11cqw #fff2}
+.orbit35 span{position:absolute;font:800 7cqw var(--font35);left:2%;top:12%;rotate:-14deg}
+.orbit35 span+span{left:86%;top:0;rotate:17deg;font-size:9cqw}
+.orbit35 span:last-child{top:40%;left:-6%;font-size:4cqw}
+.access form.joinForm{background:none;border:0;border-radius:0;box-shadow:none;padding:clamp(30px,4vw,56px)}
+.access form.joinForm h1{font:800 clamp(34px,3.7vw,46px)/1.12 var(--font35);letter-spacing:-.055em;margin-top:12px;margin-bottom:14px}
+.access .joinForm label{font:650 14px/1.4 var(--font35)}
+.joinForm .signal{font:650 14px var(--font35);letter-spacing:0;color:#adadb3;text-transform:none}
+.joinForm .signal i{display:none}
+.joinForm .progress19{display:none}
+.access .joinForm .field{border:1px solid transparent;border-radius:17px;background:#303033;box-shadow:none}
+.access .joinForm .field:focus-within{border-color:#fffc00;box-shadow:0 0 0 3px #fffc0010}
+.access .joinForm .field input{font-family:var(--font35);font-size:16px}
+.access .joinForm :is(.joinNext,.useKey10,#unlock){border-radius:28px;font:750 16px var(--font35);box-shadow:none;min-height:51px}
+.access .joinForm .useKey10{background:white;color:#111}
+.access .joinForm .joinLink{color:#fffc00;text-decoration:none}
+.access .joinForm .verifiedAvatar{background:#2c2c2e;border:none}
+.access .joinForm .remember input:checked{background:#30d158}
+.access .joinForm .remember input:checked:before{background:white}
+main footer{max-width:1080px;width:100%;margin:auto;color:#acacb2}
+main .policyLinks a{color:#b4b4ba;text-decoration:none;font-family:var(--font35)}
+@media(max-width:820px){
+ main .access{grid-template-columns:minmax(0,1fr);max-width:490px;border-radius:27px}
+ body main{padding:15px 4vw;gap:16px}
+ .welcome35{min-height:0;height:clamp(116px,36vw,160px)}
+ .welcome35 strong{top:50%;transform:translateY(-50%);left:6%;font-size:8cqw}
+ .welcome35 img{width:48%;height:98%;bottom:0}
+ .welcome35 .orbit35{inset:auto 5% -27% auto;width:40%}
+ .access form.joinForm{padding:24px 6%}
+ .access form.joinForm h1{font-size:32px;margin:5px 0 13px}
+ .joinForm .signal{font-size:12px}
+ .mast .brand{font-size:23px}
+ .mast .brand svg{width:34px;height:34px}
 }

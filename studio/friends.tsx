@@ -1,4 +1,3 @@
-import {Wave} from "./wave";
 import {updateAppearance,useAppearance} from "./account";
 import {Face11} from "./experience";
 import {Portrait,Preferences,Frame,presenceLabels} from "./portrait";
@@ -710,11 +709,11 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
   return (
     <section className={"cx" + (active ? " active" : "")} ref={pane} aria-label="Connect">
       <header className="hero34">
-        <Wave/>
+        
         <div>
           <small>Messages & community</small>
           <h1>
-            Connect<span>.</span>
+            Connect
           </h1>
         </div>
         <button className="gold" onClick={()=>{open("");setFeed(true)}}>Feed</button>

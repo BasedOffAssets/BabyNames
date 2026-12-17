@@ -1,6 +1,5 @@
-import {Wave} from "./wave";
 import defaults34 from "./base.json";
-import {Frame} from "./portrait";
+import {Frame,Scene} from "./portrait";
 import {useAppearance} from "./account";
 function ToneIcon({children}){return <Frame compact frame={useAppearance().frame}>{children}</Frame>}
 import {Spotlight,Editorial} from "./spotlight";
@@ -24,7 +23,6 @@ import {
   Backups,
   preferences,
   savePrefs,
-  seasonal,
 } from "./club-tools";
 import { House } from "lucide-react";
 import { useState, useEffect, useRef, useMemo, type ReactNode } from "react";
@@ -958,22 +956,7 @@ export default function Locker() {
     return (
       <section className={face ? "stage faceSet" : "stage wardrobeSet"} aria-label="Your avatar">
         <div className="set15" aria-hidden="true">
-          {face ? <>
-            <div className="print15"/>
-            <div className="lens15"/>
-            <div className="marks15"/>
-            <svg className="flash15" viewBox="0 0 78 86" fill="currentColor">
-              <path d="M32 3Q35 40 63 48Q32 49 24 83Q23 52 0 43Q27 39 32 3"/>
-              <path d="M63 0Q63 15 78 19Q63 20 59 34Q58 20 46 16Q59 15 63 0"/>
-            </svg>
-            <b className="type15">LKR / STUDIO</b>
-          </> : <>
-            <div className="bay15"><i/><i/></div>
-            <div className="strip15"/>
-            <div className="track15"/>
-            <div className="deck15"/>
-            <b className="type15">LKR / 01</b>
-          </>}
+          {face?<div className="halo35"/>:<><div className="softbox35"/><div className="floor35"/></>}
         </div>
         <div className="line stageTitle">
           <b>
@@ -1127,7 +1110,7 @@ export default function Locker() {
         <section className="panel">
           <div className="line">
             <div>
-              <span className="kicker">Avatar studio</span>
+              <span className="kicker">{face?"Appearance":"Your closet"}</span>
               <h1>{pages[pg]}</h1>
             </div>
             <div className="row">
@@ -1292,7 +1275,7 @@ export default function Locker() {
           : Math.max(16777215, ...(all[idKey] || [])));
     return (
       <section className="vault workspace">
-        <div className="line hero34"><Wave/>
+        <div className="line hero34">
           <div>
             <span className="kicker">Item library</span>
             <h1>Code index</h1>
@@ -1403,7 +1386,7 @@ export default function Locker() {
     const list = groups[focus];
     return (
       <section className="book workspace">
-        <div className="line hero34"><Wave/>
+        <div className="line hero34">
           <div>
             <span className="kicker">Personal archive</span>
             <h1>Looks</h1>
@@ -2020,7 +2003,7 @@ export default function Locker() {
             onClick={() => go("Home")}
           >
             <img src="/studio/mark.svg" width={35} alt="" />
-            <span>LOCKER</span>
+            <span>Locker</span>
           </button>
           <nav>
             {[5, 0, 1, 2, 3, 4].map((i) => {
@@ -2131,16 +2114,16 @@ function randomView(last=-1){
   return views[Math.floor(Math.random()*views.length)];
 }
 function CoverSlide({issue,v,leaving}:any){
-  const spec=seasonal(issue.date);
-  const paint={"--paint":issue.colors[0],"--shade":issue.colors[1]} as React.CSSProperties;
-  return <article aria-hidden={leaving} style={paint}
-    className={`raceCover variant${spec.layout} ${spec.season}${spec.special?" weekend":""}${leaving?" leaving12":""}`}>
-      <b>{spec.special?"★ SUNDAY SPECIAL":spec.season.toUpperCase()+"　/　"+issue.date.slice(5)}</b>
-      <h1>{issue.first}<br/>{issue.last}<em>.</em></h1>
+  
+  return <article aria-hidden={leaving}
+    className={"raceCover"+(leaving?" leaving12":"")}>
+      <b><Shirt/>Daily style</b>
+      <h1>{issue.first}<br/>{issue.last}</h1>
       <div className="shot"><Art v={v} r={issue.view} priority/></div>
   </article>
 }
 function ClubHome({ broadcast,s, go, apply, p, show,inspect,setTarget }: any) {
+  const appearance=useAppearance();
   const [day, setDay] = useState(londonDate);
   const [offset, turn] = useState(0);
   const [pose, setPose] = useState(()=>randomView());
@@ -2172,26 +2155,21 @@ function ClubHome({ broadcast,s, go, apply, p, show,inspect,setTarget }: any) {
       .toISOString()
       .slice(0, 10);
     const n = Math.floor(Date.parse(d) / 86400000) % 7;
-    const [first, last, c, b] = [
-      ["Full", "Tilt", "#ffed19", "#ff9322"],
-      ["Pink", "Slip", "#ffc0ec", "#fc6783"],
-      ["Night", "Drive", "#bbadff", "#8173ff"],
-      ["Pit", "Stop", "#94efdd", "#18bd96"],
-      ["Sun", "Club", "#ffbc69", "#ff6445"],
-      ["Blue", "Line", "#9bdfff", "#459afd"],
-      ["Fast", "Lane", "#e6ff72", "#67eda4"],
+    const [first, last] = [
+      ["Your", "look"],
+      ["Soft", "glow"],
+      ["After", "dark"],
+      ["Fresh", "fit"],
+      ["Golden", "hour"],
+      ["Blue", "sky"],
+      ["Day", "out"],
     ][n];
     return (
-      { date: d, first, last, colors: [c, b], view: [0, 1, 7][i % 3] }
+      { date: d, first, last }
     );
   }),[day]);
   const issue = editions[offset],
     v = s.v;
-  const style = {
-    "--paint": issue.colors[0],
-    "--shade": issue.colors[1],
-  } as React.CSSProperties;
-
   const pinned=useMemo(()=>{
     if(!p.pins.length)return [];
     const byId=new Map(s.saved.map(l=>[dna(l.v),l]));
@@ -2236,36 +2214,26 @@ function ClubHome({ broadcast,s, go, apply, p, show,inspect,setTarget }: any) {
     return ()=>clearTimeout(id);
   },[nextImage,reduced,paused,visible]);
   return (
-    <div className={"club season26 "+seasonal(day).season} style={style} onPointerMove={e=>{
-      if(!reduced&&e.pointerType==="mouse")e.currentTarget.style.setProperty("--glow",Math.round(e.clientX/innerWidth*100)+"%")
-    }}>
+    <div className="club season26">
       <aside className="clubSide">
-        <b>01　/　FIT STRIP</b>
-        <button className="film32" aria-label="Open wardrobe" onClick={()=>go("Wardrobe")}>
-          {[7,0,1].map((r,i)=><span key={r} className="shot">
-            <Art v={v} k={i===1?"":"glasses"} r={r}/><small>0{i+1}</small>
-          </span>)}
-          <b>LKR / {dna(v)}</b>
-        </button>
-        <div className="receipt">
-          <b>FIT RECEIPT</b>
-          <button onClick={() => show("Fit receipt")}>View items ↗</button>
-          {wardrobes
-            .filter((k) => v[k] > 0)
-            .map((k) => (
-              <div key={k}>
-                {title(k)} <span>#{v[k]}</span>
-              </div>
-            ))}
-          <i />
+        <div className="user35">
+          <Scene scene={appearance.scene}/>
+          <Frame frame={appearance.frame}><span className="shot"><Art v={v} k="glasses"/></span></Frame>
+          <strong>@{live.profileName}</strong>
+          <button onClick={()=>show("Member pass")}><BadgeCheck/>Member pass</button>
+        </div>
+        <div className="rail35">
+          <h3>My Locker</h3>
+          <button onClick={()=>go("Looks")}><FolderHeart/>Looks <b>{s.saved.length}</b></button>
+          <button onClick={()=>show("Fit receipt")}><Rows3/>Fit receipt <b>{wardrobes.filter(k=>v[k]>0).length}</b></button>
+          <button onClick={()=>go("Friends")}><MessageCircle/>Connect</button>
+          <button onClick={()=>go("Settings")}><Settings2/>Settings</button>
         </div>
       </aside>
       <section className="pit">
         <div className="clubLine">
-          <b>
-            <i /> @{live.profileName} · {seasonal(day).season.toUpperCase()} / {String(seasonal(day).day%365+1).padStart(3,"0")}
-          </b>
-          <span>{day.split("-").reverse().join(" / ")}</span>
+          <h2>Home</h2>
+          <span>{new Date(day+"T12:00Z").toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"})}</span>
         </div>
         {broadcast&&<aside className="broadcast26" role="status"><strong>Studio news</strong>{broadcast}</aside>}
         <div className="coverGrid">
@@ -2289,16 +2257,17 @@ function ClubHome({ broadcast,s, go, apply, p, show,inspect,setTarget }: any) {
             <CoverSlide key={selected.date} issue={selected} v={v} leaving={false}/>
             <div className="coverControls">
               <button onClick={()=>go("Wardrobe")}>Edit fit <ArrowRight/></button>
+              <button className="next35" aria-label="Next style" onClick={()=>jump(1)}><ArrowRight/></button>
             </div>
           </div>
           <button className="pitPass" onClick={() => {setTarget({panel:"Feed"});go("Friends")}}>
-            <b>LOCKER　/　FRIENDS</b>
+            <b><MessageCircle/> Connect</b>
             <strong>
-              Connect.
+              Outfit feed
             </strong>
             <img alt="" src="/club.svg" />
             <span>
-              Outfit feed <ArrowRight />
+              Explore <ArrowRight />
             </span>
           </button>
         </div>
@@ -2334,7 +2303,7 @@ function ClubHome({ broadcast,s, go, apply, p, show,inspect,setTarget }: any) {
           </div>
           <div className="fitInfo22">
             <div className="flag22"><i/>{count&&!compareLive?"Draft":"On Bitmoji"}</div>
-            <h2>Fit check<em>.</em></h2>
+            <h2>Fit check</h2>
             <div className="ink22">{deck.map(ink=><span key={ink} style={{background:ink}}/>)}<small>#{dna(activeFit)}</small></div>
             <div className="layers22">{fitted.map(x=><button key={x} onClick={()=>go("Wardrobe",x)}>
               <CategoryIcon kind={x}/><span>{title(x)}</span><ArrowUpRight/></button>)}</div>
@@ -2345,7 +2314,7 @@ function ClubHome({ broadcast,s, go, apply, p, show,inspect,setTarget }: any) {
         </section>
         <div className="clubLine">
           <h2>
-            Studio tools<em>.</em>
+            Studio tools
           </h2>
         </div>
         <div className="pitLinks">
@@ -2362,23 +2331,20 @@ function ClubHome({ broadcast,s, go, apply, p, show,inspect,setTarget }: any) {
         </div>
       </section>
       <aside className="clubSide">
-        <b>02　/　DAILY COVER</b>
-        <button className="sleeve32" aria-label="Next daily cover" onClick={()=>jump(1)}>
-          <strong>{issue.first}<br/>{issue.last}.</strong>
-          <span className="shot"><Art v={v} r={selected.view}/></span>
-          <small>0{offset+1} / 07　→</small>
-        </button>
-        <div className="swatch32" aria-label="Current look colours">{deck.map(c=><i key={c} style={{background:c}}/>)}</div>
-        <button onClick={() => show("Member pass")}>Member pass ↗</button>
-        <div className="receipt passClub">
-          <b>MEMBER PASS</b>
-          <strong>{String(s.saved.length).padStart(2, "0")}</strong>Saved looks
-          <strong>{String(s.stars.length).padStart(2, "0")}</strong>Favourites
-          <i />
+        <div className="rail35">
+          <h3>Quick look</h3>
+          <button className="mirror35" aria-label="Open wardrobe" onClick={()=>go("Wardrobe")}>
+            <span className="shot"><Art v={v} r={0}/></span>
+            Edit outfit <ArrowUpRight/>
+          </button>
+          <div className="swatch32" aria-label="Current look colours">{deck.map(c=><i key={c} style={{background:c}}/>)}</div>
         </div>
-        <button onClick={() => go("Friends")}>
-          Open Connect <ArrowRight />
-        </button>
+        <div className="rail35">
+          <h3>Collection</h3>
+          <button onClick={()=>go("Looks")}><Heart/>Favourites <b>{s.stars.length}</b></button>
+          <button onClick={()=>go("Code index")}><Hash/>Code index</button>
+          <button aria-label="Next daily cover" onClick={()=>jump(1)}><Shuffle/>Next style</button>
+        </div>
       </aside>
     </div>
   );

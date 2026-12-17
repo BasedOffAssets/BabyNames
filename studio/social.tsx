@@ -179,7 +179,7 @@ export function LookSheet({ offline,api,preferences,error,mode, box, looks, curr
   const dialog = useRef<HTMLDialogElement>(null);
   const profile = box.profile || {};
   const friendCount=box.people.filter(x=>x.state==="friend").length;
-  const [scene,setScene]=useState(profile.scene||"Vice"),[frame,setFrame]=useState(profile.frame||"Wings");
+  const [scene,setScene]=useState(profile.scene||"Vice"),[frame,setFrame]=useState(profile.frame||"Bare");
   const [panel,changePanel]=useState("Style");
   const [bio, write] = useState(profile.bio || "");
   const [visible, toggle] = useState(!!profile.visible),

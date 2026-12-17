@@ -74,22 +74,6 @@
  const q=s=>document.querySelector(s),form=q(".joinForm"),deck=q(".posterDeck");
  if(!form||!deck||!(form.getAttribute("action")||"").includes("/signin"))return;
  const user=form.elements.username,profile=q(".profileChoices [aria-current]"),second=!!q("#join-code"),reduced=matchMedia("(prefers-reduced-motion: reduce)");
- const dial=document.createElement("div");
- dial.className="dial19";dial.setAttribute("aria-hidden","true");
- dial.innerHTML='<div><i></i><b>LKR</b></div>';
- const disc=dial.firstChild;
- for(let i=0;i<10;i++){const n=document.createElement("span");n.textContent=i*5;n.style.transform="rotate("+36*i+"deg)";disc.append(n)}
- deck.append(dial);
- let offset=0,last=0;
- function phase(){
-  const n=user?.value?.length||0,step=second?2:form.elements.password?.value?2:n?1:0;
-  disc.style.rotate=offset+step*96+"deg";
-  dial.dataset.step=String(step);
- }
- const angle=e=>{const b=dial.getBoundingClientRect();return Math.atan2(e.clientY-b.y-b.height/2,e.clientX-b.x-b.width/2)*180/Math.PI};
- dial.onpointerdown=e=>{last=angle(e);dial.setPointerCapture(e.pointerId);disc.style.transition="none"};
- dial.onpointermove=e=>{if(!dial.hasPointerCapture(e.pointerId))return;const a=angle(e);offset+=(a-last+540)%360-180;last=a;phase()};
- dial.onlostpointercapture=()=>{offset=Math.round(offset/7.2)*7.2;disc.style.transition="";phase()};
  const label=q(".signal");
  if(profile){
   label.textContent="WELCOME BACK · @"+profile.querySelector("b").textContent;
@@ -98,11 +82,11 @@
  }
  const track=document.createElement("div");track.className="progress19";track.innerHTML="<i></i><i></i><i></i>";
  label.after(track);
- const update=()=>{phase();track.dataset.step=dial.dataset.step};
+ const update=()=>{track.dataset.step=second||form.elements.password?.value?"2":user?.value?"1":"0"};
  form.addEventListener("input",update);update();
  form.addEventListener("submit",e=>{
   if(e.submitter?.formNoValidate)return;
-  offset+=360;phase();track.dataset.step="3";label.textContent="CHECKING ACCESS…";
+  track.dataset.step="3";label.textContent="CHECKING ACCESS…";
   try{sessionStorage.setItem("locker.entry19",String(Date.now()))}catch{}
   setTimeout(()=>{label.textContent="PRIVATE STUDIO";update()},6000);
  });

@@ -461,3 +461,44 @@ html[data-lite="true"] .shell * {
     padding-bottom: env(safe-area-inset-bottom);
   }
 }
+
+/* Settings navigation and grouped preference rows */
+.settings19 .heading33{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.settings19 .heading33 h1{font:800 clamp(32px,4vw,48px)/1.1 "Manrope Variable",sans-serif;letter-spacing:-.055em;text-transform:none;margin:0}
+.settings19 .heading33 label{display:flex;align-items:center;gap:10px;background:#232327;border-radius:26px;padding:0 17px;width:min(100%,360px);color:#ccc}
+.settings19 .heading33 input.search22{margin:0;width:100%;border:0;background:none;padding:13px 0;font-size:16px}
+.settings19 .heading33 label:focus-within{outline:2px solid #ffeb28}
+.settings19 .columns19{gap:clamp(16px,3vw,46px)}
+.settings19 .columns19 aside{background:none;border:none;padding:0;gap:3px}
+.settings19 .columns19 aside .pass19{margin-bottom:12px;border-radius:21px}
+.settings19 .columns19 aside button{display:flex;justify-content:flex-start;background:transparent;border:none;gap:13px;border-radius:14px;font-size:15px;color:#d0d0db;min-height:46px}
+.settings19 .columns19 aside button svg:last-child{margin-left:auto;width:16px;opacity:.5}
+.settings19 .columns19 aside button:hover,.settings19 .panel19>:is(a,button:not(.hot)):hover{background:#303036}
+.settings19 .columns19 aside button[aria-pressed=true]{color:#ffeb34;background:#ffeb3414}
+.settings19 .panel19{background:#18181d;min-width:0;box-shadow:0 14px 46px #0002;gap:0;padding:clamp(12px,2vw,28px)}
+.settings19 .panel19 header{display:flex;align-items:center;gap:15px;margin-bottom:20px}
+.settings19 .panel19 header>svg{background:#ffea30;color:#151515;width:52px;height:52px;flex:none;border-radius:18px;padding:13px}
+.settings19 .panel19 header h2{margin:0;font:800 26px/1.2 "Manrope Variable",sans-serif;letter-spacing:-.045em}
+.settings19 .panel19 header small{font-weight:500;line-height:1.4;color:#b4b4c0;font-family:inherit;font-size:14px;letter-spacing:0}
+.settings19 .panel19>:is(a,.setting19,button:not(.hot)){width:100%;min-height:58px;background:#222228;border:0;border-radius:0;border-bottom:1px solid #ffffff0c;padding:17px;line-height:1.4}
+.settings19 .panel19 header+:is(a,.setting19,button:not(.hot)){border-radius:18px 18px 0 0}
+.settings19 .panel19>:is(a,.setting19,button:not(.hot)):last-child{border-radius:0 0 18px 18px;border-bottom:0}
+.settings19 .panel19>:is(a,button) svg{color:#c1c1ca;flex:none}
+.settings19 .panel19>p,.settings19 .panel19>h3{margin:14px 0}
+.settings19 .panel19 .setting19 input{appearance:none;flex:none;width:46px;height:27px;border:none;border-radius:16px;background:#54545e;padding:3px;cursor:pointer}
+.settings19 .panel19 .setting19 input:before{display:block;content:"";width:21px;height:21px;border-radius:50%;background:white;transition:transform .18s}
+.settings19 .panel19 .setting19 input:checked{background:#ffeb34}
+.settings19 .panel19 .setting19 input:checked:before{transform:translateX(19px);background:#151515}
+@media(max-width:740px){
+ .settings19 .heading33 label{width:100%}
+ .settings19 .columns19 aside{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;overflow:visible}
+ .settings19 .columns19 aside button{background:#1e1e23;gap:7px;font-size:clamp(12px,3.45vw,14px);padding:8px;min-width:0}
+ .settings19 .columns19 aside button svg:first-child{display:block;width:17px;flex:none}
+ .settings19 .panel19>:is(a,.setting19,button:not(.hot)){padding:14px 12px;font-size:15px}
+ .settings19 .panel19 header{gap:11px}
+ .settings19 .panel19 header>svg{width:42px;height:42px;padding:10px;border-radius:14px}
+}
+.settings19 .panel19>:is(a,.setting19,button):has(+ :is(form,p)){border-radius:0 0 18px 18px}
+.settings19 .panel19>header+:is(a,button):has(+ p){border-radius:18px}
+.settings19 .panel19>form[action="/logout"]{margin-top:20px}
+.settings19 .panel19>form[action="/logout"] button{background:#ff808012;color:#ff9eaa;border-color:transparent;padding-inline:20px}

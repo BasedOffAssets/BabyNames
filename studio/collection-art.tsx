@@ -20,6 +20,10 @@ export function ArtScene({art,id}){
   </defs>
   <rect width="500" height="160" fill={url("sky")}/>
   <ellipse cx={cx} cy={cy} rx="172" ry="105" fill={url("aura")} opacity=".82"/>
+  <g className="northern32" fill="none" stroke={light} opacity=".24">
+   {series(5,i=><path key={i} d={'M-10 '+(20+i*3)+' C140 '+(v*9)+' 274 '+(93-i*6)+' 556 '+(25-i*3)}/>)}
+  </g>
+  <g transform={'translate('+cx+' 29)'}><path className="meteor32" fill={light} d="M0 2L92 -27L1 4Z"/></g>
   <g fill="#fff" className="tw27">{series(40,i=><circle key={i} cx={rand(i)*500} cy={rand(i+45)*97} r={i%5?.74:1.42}/>)}</g>
   {[0,4,6].includes(f)&&<g className="aur27">
    {series(11,i=><path key={i} d={'M-55 '+(22+i*2)+' Q92 '+(83+i*3)+' 169 '+(31+i)+' T356 '+(23+i*2)+' T540 0'} fill="none" stroke={i<6?light:accent} strokeWidth="2.2" opacity={.06+i*.01}/>)}
@@ -83,13 +87,21 @@ export function ArtFrame({id,art}){
  const {m,v,light,accent,mid}=art,metal="url(#"+id+")";
  return <svg className="orn27" aria-hidden="true" viewBox="-70 -70 140 140">
   <defs><linearGradient id={id} x2=".32" y2="1"><stop stopColor="white"/><stop offset=".3" stopColor={light}/><stop offset=".56" stopColor={accent}/><stop offset=".82" stopColor={light}/><stop offset="1" stopColor="white"/></linearGradient></defs>
+  <g className="orb32">
+    {series(3,i=><g key={i} transform={'rotate('+i*120+') translate(52 0)'}><circle r="6" fill={light} opacity=".32"/><circle r="2.3" fill="white"/></g>)}
+  </g>
   <circle r="45" fill="none" stroke={metal} strokeWidth="4"/>
   <circle className="spin29" r="49" fill="none" stroke={light} strokeWidth="1.6" strokeDasharray={(6+v*2)+" 5 1 5"}/>
   {[-1,1].map(side=><g key={side} transform={'scale('+side+' 1)'}>
+   <g className="pinion32" fill={metal} stroke={mid} strokeWidth=".8">
+    {[1,5,7].includes(m)?<path d="M42 -5L65 -34L59 -11L65 -14L56 10L38 24Z"/>:
+      [0,2,3].includes(m)?<path d="M42 12L54 -26L61 -7L55 17L38 32Z"/>:
+      <path d="M35 26Q68 7 48 -30Q53 -5 38 9Q47 4 52 -3Q48 10 35 26Z"/>}
+   </g>
    {[0,1,2].map(i=><g key={i} transform={'rotate('+(-34+i*40+v*2)+') translate(49 0) scale('+(i===1?1:.72)+')'}>
     <path d={ornaments[m]} stroke={mid} strokeWidth="1.3" fill={metal}/><path d={star} fill="white" className="tw27"/>
    </g>)}
   </g>)}
-  <g className="float27"><path d={ornaments[m]} transform="translate(0 -50) scale(.84)" fill={metal} stroke="white"/></g>
+  <g className="crown32"><path d={ornaments[m]} transform="translate(0 -50) scale(.84)" fill={metal} stroke="white"/></g>
  </svg>
 }

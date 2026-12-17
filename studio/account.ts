@@ -75,7 +75,7 @@ function subscribe(fn:()=>void) {
 export function useAppearance(){
   return useSyncExternalStore(subscribe,()=>live.appearance);
 }
-export function updateAppearance({scene="Vice",frame="Wings"}={}) {
+export function updateAppearance({scene="Vice",frame="Bare"}={}) {
   if(scene===live.appearance?.scene && frame===live.appearance?.frame)return;
   live.appearance={scene,frame};
   listeners.forEach(fn=>fn());

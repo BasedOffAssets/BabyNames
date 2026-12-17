@@ -12,7 +12,7 @@ import {
   ChevronRight,
   Contrast,
   Database,
-  FolderHeart,
+  FolderHeart, UserRound, LockKeyhole, Bell, Gauge,
   LayoutGrid,
   List,
   Monitor,
@@ -546,6 +546,9 @@ export function Settings({ s, show, go, sync, next, toast, setTarget, initial })
     "Accessibility",
     "Data",
   ];
+  const symbols=[UserRound,Shield,LockKeyhole,Bell,Database,Gauge,Contrast,Archive];
+  const summaries=["Your identity and linked profiles","Sign-in methods and active devices","Who can find you and see your looks","How Connect gets your attention","Local files and recent activity","Rendering effects and layer locks","Reading and motion preferences","Backups and transfers"];
+  const CurrentIcon=symbols[sections.indexOf(tab)]||Settings2;
   const results=sections.filter((name,i)=>[name,["username linked profile admin","password devices passkey recovery MFA authenticator","visibility friends","messages alerts sound","cache","memory motion","contrast text","backup restore export"][i]].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
   function update(k, v) {
     const d = { ...options, [k]: v };
@@ -584,9 +587,10 @@ export function Settings({ s, show, go, sync, next, toast, setTarget, initial })
   } catch {}
   return (
     <section className="workspace u19 settings19">
-      <small className="kicker">LOCKER / CONTROL CENTRE</small>
-      <h1>Studio settings</h1>
-      <input type="search" className="search22" placeholder="Find settings, e.g. password" aria-label="Find settings" value={query} onChange={e=>search(e.target.value)}/>
+      <div className="heading33">
+        <h1>Settings</h1>
+        <label><Search/><input type="search" className="search22" placeholder="Search settings" aria-label="Find settings" value={query} onChange={e=>search(e.target.value)}/></label>
+      </div>
       {query.trim()&&<div className="tools22">{results.length===0&&<small>No matching settings</small>}{results.map(name=><button key={name} onClick={()=>{pick(name);search("")}}>{name} ↗</button>)}</div>}
       <div className="columns19">
         <aside>
@@ -596,17 +600,17 @@ export function Settings({ s, show, go, sync, next, toast, setTarget, initial })
             <b>@{live.profileName}</b>
             <small>{sync.status}</small>
           </div>
-          {sections.map((name) => (
-            <button key={name} aria-pressed={tab === name} onClick={() => pick(name)}>
-              {name}
-              <ChevronRight />
+          {sections.map((name,i) => {
+            const Symbol=symbols[i];
+            return <button key={name} aria-pressed={tab === name} onClick={() => pick(name)}>
+              <Symbol/>{name}<ChevronRight />
             </button>
-          ))}
+          })}
         </aside>
         <div className="panel19">
           <header>
-            <small>0{sections.indexOf(tab) + 1} / 0{sections.length}</small>
-            <h2>{tab}</h2>
+            <CurrentIcon/>
+            <div><h2>{tab}</h2><small>{summaries[sections.indexOf(tab)]}</small></div>
           </header>
           {tab === "Account" && (
             <>

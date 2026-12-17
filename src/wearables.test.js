@@ -86,3 +86,15 @@ test("All locally indexed garment previews have a complete colour set for both a
   }
  }
 });
+test("Accessory switches drop the previous item's colours and keep deliberate new colours",()=>{
+ for(const key of ["hat","glasses","bag"]){
+  const before={...current,[key]:2357,[key+"_tone1"]:15591134,[key+"_tone9"]:13416874};
+  const next=change(before,key,8770);
+  assert.equal(next[key],8770);
+  assert.equal(next[key+"_tone1"],undefined);
+  assert.equal(next[key+"_tone9"],undefined);
+  assert.equal(change(before,key,8770,[],{[key+"_tone1"]:0})[key+"_tone1"],0);
+  assert.equal(change(before,key,8770,[key+"_tone1"]),before);
+  assert.equal(before[key+"_tone1"],15591134);
+ }
+});

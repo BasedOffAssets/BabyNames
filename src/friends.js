@@ -206,7 +206,7 @@ function create(accounts, paused, root = process.env.DATA_DIR || "/data", now = 
   function appearance(id, sharedOnly = false) {
     const p = read().profiles?.[id];
     if (sharedOnly && !p?.visible) return undefined;
-    return { scene: p?.scene || "Vice", frame: p?.frame || "Wings" };
+    return { scene: p?.scene || "Vice", frame: p?.frame || "Bare" };
   }
   function portrait(id, thread) {
     if (!member(accounts.get(id)) || paused(id)) return null;
@@ -333,7 +333,7 @@ function create(accounts, paused, root = process.env.DATA_DIR || "/data", now = 
         if(/^A[0-9]/.test(get(key))&&!atelier.allowed(d,id,key,get(key)))return deny(409,"This design is unavailable. Reopen Atelier.");
       }
       const scene=/^A[0-9]/.test(get("scene"))?get("scene"):pick("scene",["Vice","Alpine","Bloom","Metro","Eclipse"]);
-      const frame=/^A[0-9]/.test(get("frame"))?get("frame"):pick("frame",["Wings","Crown","Lotus","Inferno","Frost","Bare","Regalia"]);
+      const frame=/^A[0-9]/.test(get("frame"))?get("frame"):pick("frame",["Bare","Wings","Crown","Lotus","Inferno","Frost","Regalia"]);
       const profile={scene,frame,badge:d.profiles?.[id]?.badge,collection:d.profiles?.[id]?.collection,bio,fits,count,visible:get("visible")==="yes"};
       commit({ ...d, profiles: { ...d.profiles, [id]: profile } });
       emit(id, "sync");

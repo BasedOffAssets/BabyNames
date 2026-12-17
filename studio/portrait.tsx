@@ -33,6 +33,12 @@ export function Scene({scene}){
   <g className="tw27">{repeat(43,i=><circle key={i} cx={i*173%503} cy={i*41%84} r={i%4===0?1.35:.7} fill="#fff"/>)}</g>
   <circle cx="327" cy="68" r="98" fill={paint("h")}/>
   {scene==="Alpine"?<g className="aur27">{repeat(80,i=><rect key={i} x={i*8-60} y={-48+Math.cos(i/7)*22+Math.sin(i/3)*8} width="9" height={114+i%4*4} fill={paint("a")}/>)}</g>:null}
+  <g className="northern32" fill="none" stroke={c} opacity=".23">
+   {repeat(7,i=><path key={i} d={"M-20 "+(26+i*3)+"Q74 "+(100-i*5)+" 181 39T530 "+(60+i*6)}/>)}
+  </g>
+  {scene!=="Bloom"&&[0,1].map(i=><g key={i} transform={"translate("+(110+i*264)+" "+(21+i*24)+")"}>
+   <path className="meteor32" style={{animationDelay:-3*i+"s"}} fill="white" d="M0 0L64 -21L2 2Z"/>
+  </g>)}
   <g className="rise27"><circle cx="327" cy="68" r={scene==="Vice"?44:31} fill={scene==="Vice"?"#fff884":"#fff5e6"}/>
   {scene==="Vice"&&repeat(7,i=><path key={i} d={"M280 "+(68+i*7)+"h94"} stroke={b} strokeWidth={1+i*.6}/>)}</g>
   {scene!=="Metro"&&<>
@@ -48,6 +54,11 @@ export function Scene({scene}){
    <g transform="translate(56 47)"><g className="sway27">{[-165,-130,-85,-40,0,40,76,121].map(n=><path key={n} transform={"rotate("+n+")"} d="M0 0Q29 -32 74 7Q53 -4 49 1L41 -6L44 1L28 -5L31 1L17 -3Z"/>)}</g></g>
    <path d="M-20 115L40 130L163 160H-20Z"/>
   </g>)}
+  {scene==="Vice"&&<g fill={d} className="surf27"><path d="M185 129H211L206 133H190ZM198 127V105L186 127ZM200 111V127H209Z"/></g>}
+  {scene==="Bloom"&&<g fill="#ffe9a5" className="northern32">
+    {repeat(8,i=><g key={i} transform={"translate("+(70+i*51)+" "+(85+i*23%55)+")"}><g className="rise27">
+     <rect width="6" height="8" rx="2"/><circle cx="3" cy="4" r="8" opacity=".23"/></g></g>)}
+  </g>}
   {scene==="Alpine"&&repeat(15,i=><path key={i} transform={"translate("+(i<8?i*16:510-(i-8)*20)+" 163) scale("+(1.6-i%8*.17)+")"} d="M0 -65L-9 -42L-4 -45L-15 -24L-8 -27L-20 0H20L8 -27L15 -24L4 -45L9 -42Z" fill={d}/>)}
   {scene==="Bloom"&&<><path fill={d} d="M0 2Q70 55 151 13L222 0L161 19L195 38L150 24Q111 47 71 45L114 96L34 48L0 43ZM500 16L391 59L476 41L446 88L500 53Z"/>
   {repeat(42,i=><Flower key={i} x={i<28?i*47%211:500-i*41%110} y={i<28?37-i*17%42:20+i*7%45} r={.6+i%4*.33}/>)}</>}
@@ -74,12 +85,18 @@ export function Frame({frame,children,compact=false}){
  {color&&<svg className="orn27" aria-hidden="true" viewBox="-70 -70 140 140">
  <defs><linearGradient id={id} x2=".35" y2="1"><stop stopColor="#fff"/><stop offset=".3" stopColor={frame==="Crown"?"#ffff72":color}/><stop offset=".58" stopColor="#fff"/><stop offset="1" stopColor={color}/></linearGradient></defs>
  <g fill={"url(#"+id+")"} stroke={color} strokeWidth=".9" strokeLinejoin="round">
+ <g className="orb32" fill={color}>
+   <circle r="50" fill="none" stroke={color} strokeWidth="1.2" strokeDasharray="20 7 1 8 1 6"/>
+   {[0,120,240].map(a=><g key={a} transform={"rotate("+a+") translate(50 0)"}><circle r="6" opacity=".25"/><path d={star} fill="white" transform="scale(.65)"/></g>)}
+ </g>
  <circle r="45" fill="none" stroke={"url(#"+id+")"} strokeWidth="4"/>
  {[-1,1].map(side=><g key={side} transform={"scale("+side+" 1)"}>
  {frame==="Wings"&&<g className="flap27"><path d="M38 22Q25 -12 51 -17Q62 -20 68 -38Q75 -13 55 -6Q67 -9 68 -14Q68 6 50 6L62 4Q56 21 38 22Z"/><path d="M39 16Q42 0 59 -12Q47 3 49 10Z" fill="#fff"/></g>}
+ {frame==="Wings"&&<g className="pinion32"><path d="M32 24Q48 28 61 9Q56 34 21 40Z"/><path d="M27 36L48 32L20 46Z" fill="#eee2ff"/></g>}
  {frame==="Crown"&&<g>{repeat(6,i=><path key={i} transform={"rotate("+(-10+i*13)+")"} d="M46 0Q41 -9 51 -16Q56 -6 46 0Z"/>)}</g>}
  {frame==="Lotus"&&<g transform="rotate(-30)"><path d="M43 -25Q69 -16 47 4Q63 0 61 20Q37 16 43 -25Z" fill="#65dca7"/><g className="blossom27"><Flower x={45} y={-11} r={1.16}/></g><Flower x={45} y={9} r={.83}/></g>}
  {frame==="Inferno"&&<g className="flame27"><path d="M4 45C57 57 69 9 56 -3Q56 4 50 8C60 -21 35 -27 42 -45C20 -24 61 -1 27 32Z"/><path fill="#ffea69" d="M21 42Q51 28 47 10Q60 35 21 42Z"/></g>}
+ {frame==="Inferno"&&<g className="rise27" fill="#ffea66"><path d="M48 -30L51 -41L55 -30L51 -24ZM59 -10L62 -18L65 -10L62 -3Z"/></g>}
  {frame==="Frost"&&<g className="ice27">{[0,22,45,70].map(i=><path key={i} transform={"rotate("+i+")"} d="M41 3L46 -12L61 -25L55 -4L44 7Z"/>)}</g>}
  </g>)}
  {frame==="Crown"&&<g className="float27"><path d="M-23 -41L-31 -61L-13 -51L0 -68L13 -51L31 -61L23 -41Q0 -47 -23 -41Z"/><path d="M-5 -54L0 -61L5 -54L0 -49Z" fill="#ff4073"/></g>}

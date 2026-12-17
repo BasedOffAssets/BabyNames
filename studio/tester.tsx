@@ -88,9 +88,10 @@ function ScanHistory({rows,names}){
            {row.status!=="complete"&&<progress aria-label="Range progress" value={row.pos} max={row.total}/>}
            {!row.pos?<small>No IDs checked</small>:row.partial>0?<small>Last ID covered {row.keys.slice(0,row.partial).map(names).join(", ")} only.</small>:null}
            {row.stats&&<small>{row.stats.invalid} no match · {row.stats.inconclusive} uncertain · {row.stats.interruptions} interrupted checks</small>}
-           <Breakdown row={row} names={names}/>
+           {health.pending>0&&<p>Rechecking {number16(health.pending)} earlier finds while the scanner is idle. Older outfits stay hidden until verified. Reload to refresh the catalogue.</p>}
+     <Breakdown row={row} names={names}/>
            {!!(row.recent?.length||row.stats?.issues?.length)&&<details><summary>Recent finds & issues</summary>
-           {row.recent?.map(x=><p key={x.key+x.id}>{names(x.key)} #{x.id} · Verified</p>)}
+           {row.recent?.map(x=><p key={x.key+x.id}>{names(x.key)} #{x.id} · Found during scan</p>)}
            {row.stats?.issues?.map((x,i)=><p key={i}>{names(x.key)} #{x.id} · {x.reason}</p>)}</details>}
            <footer><span>{number16(row.tested)} tested</span><span>{number16(row.skipped+row.cached)} known or cached</span><span>{number16(row.added)} found</span></footer>
          </article>

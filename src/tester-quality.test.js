@@ -101,3 +101,63 @@ test("Category totals survive restart without double counting later settled slot
  });
  runner.close();
 });
+test("An in-range fallback is not a find in any category even when the large sentinel returns HTTP 400",async t=>{
+ const tester=create(root(t),async address=>{
+   const p=new URL(address).searchParams;
+   if([...p.values()].includes("2147483647"))return null;
+   return [...p.values()].some(n=>n==="12000001"||n==="16777214")?fallback:plain;
+ },0);
+ for(const k of tester.keys("1-5")){
+  const f=form();f.set("key",k);
+  assert.equal((await tester.check(f,yes)).status,"miss",k);
+ }
+});
+test("Grey cross-style outfits are excluded, real differences survive both angles and restart",async t=>{
+ const dir=root(t);
+ const file=path.join(dir,"item-finds.json");
+ fs.writeFileSync(file,JSON.stringify({"1-5":{outfit:[1018255,12000001],hat:[9999]}}));
+ const body=n=>{const a=structuredClone(plain);for(let i=3400;i<5600;i++)a.data[i*4]=n;return a};
+ const grey=body(230),real=body(0);
+ for(let i=3400;i<5600;i++)real.data[i*4+1]=200;
+ const tester=create(dir,async address=>{
+  const p=new URL(address).searchParams;
+  if(!p.has("outfit"))return plain;
+  if(["2147483647","16777214"].includes(p.get("outfit")))return null;
+  return p.get("outfit")==="12000001"?real:grey;
+ },0);
+ assert.deepEqual(tester.items("1-5").outfit,[]);
+ const f=form();f.set("key","outfit");f.set("review","yes");
+ f.set("id","1018255");
+ assert.equal((await tester.check(f,yes)).reason,"style-default");
+ f.set("id","12000001");
+ assert.equal((await tester.check(f,yes)).status,"found");
+ const saved=create(dir);
+ assert.deepEqual(saved.items("1-5"),{outfit:[12000001],hat:[9999]});
+ assert.equal(saved.pending("1-5").length,1);
+ assert.deepEqual(JSON.parse(fs.readFileSync(file))["1-5"].outfit,[1018255,12000001]);
+});
+test("Missing outfit controls cannot certify a preview",async t=>{
+ const tester=create(root(t),async address=>{
+  const p=new URL(address).searchParams;
+  if(p.get("clothing_type")==="1")return plain;
+  if(p.get("outfit")!=="12000001")return null;
+  const body=structuredClone(plain);
+  for(let i=3400;i<5600;i++)body.data[i*4+1]=245;
+  return body;
+ },0);
+ const f=form();f.set("key","outfit");
+ assert.equal((await tester.check(f,yes)).classification,"inconclusive");
+ assert.deepEqual(tester.items("1-5"),{});
+});
+test("Idle review removes old fallback results without erasing their source IDs",async t=>{
+ const dir=root(t);
+ const file=path.join(dir,"item-finds.json");
+ fs.writeFileSync(file,JSON.stringify({"1-5":{hat:[12000001]}}));
+ const tester=create(dir,async()=>plain,0);
+ const stop=tester.maintain(yes,1);
+ t.after(stop);
+ for(let i=0;i<100&&tester.pending("1-5").length;i++)await new Promise(r=>setTimeout(r,5));
+ assert.equal(tester.health("1-5").pending,0);
+ assert.deepEqual(tester.items("1-5").hat,[]);
+ assert.deepEqual(JSON.parse(fs.readFileSync(file))["1-5"].hat,[12000001]);
+});

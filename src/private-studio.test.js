@@ -28,6 +28,10 @@ api.fetchAvatar = async () => {
 };
 api.saveAvatar = async (payload) => {
   writes++;
+  if(payload.option_ids.hat===8770){
+    assert.equal(payload.option_ids.hat_tone1,undefined);
+    throw Object.assign(Error("declined"),{status:403,auth:true});
+  }
   avatar.option_ids = payload.option_ids;
   if (writes === 2) avatar.option_ids.top = 61;
   return {};
@@ -189,6 +193,13 @@ test("signed-in account, private assets, named fits, stale drafts, write confirm
   assert.equal(tone.status, 200);
   assert.equal(avatar.option_ids.pupil_tone, 16730759);
   assert.equal(avatar.option_ids.hat, 2776);
+  avatar.option_ids.hat_tone1=15591134;
+  const beforeReject=JSON.parse((await (await get("/studio")).text()).match(/id="account-view">([^<]+)/)[1]);
+  const rejected=await post("/studio/apply",{_base:beforeReject.base,reviewed:"yes",changes:JSON.stringify({hat:8770})});
+  assert.equal(rejected.status,409);
+  assert.match((await rejected.json()).error,/403.*draft and connection were kept/);
+  assert.equal(writes,4);
+  assert.equal((await get("/studio")).status,200);
   unavailable = true;
   assert.equal((await get("/studio")).status, 503);
   await post("/logout", {});

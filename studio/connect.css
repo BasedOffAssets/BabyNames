@@ -757,3 +757,62 @@
   height: 100%;
   object-fit: cover;
 }
+
+/* Shared conversation inspector */
+.cxLayout .cxDetails,.cxDialog:has(.details33){background:#131316;scrollbar-width:thin;scrollbar-color:#46464e transparent}
+.cxDialog:has(.details33) header h2{font-size:21px;letter-spacing:-.04em}
+.details33{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;overflow-wrap:anywhere}
+.details33 .portrait27 .meta27{flex-direction:column;align-items:center;text-align:center;padding:0 10px 15px;gap:14px}
+.details33 .portrait27 .scene27{min-height:98px}
+.details33 .portrait27 .meta27>div{width:100%;padding:0;justify-items:center;gap:4px}
+.details33 .portrait27 .meta27 strong{font-size:19px;line-height:1.25}
+.details33 .portrait27 .meta27 .presence31{justify-self:center;white-space:nowrap;background:#10101480;border-radius:40px;padding:3px 10px;font-size:12px}
+.details33 .portrait27 .meta27>.frame27{width:72px;margin-top:-39px}
+.details33 :is(p,.cxFits):empty{display:none}
+.details33 label{display:grid;gap:6px;font-size:12px;color:#c3c3cf;padding:6px 2px}
+.details33 label select{width:100%;min-width:0}
+.details33 .links33{background:#202025;border-radius:18px;overflow:hidden}
+.details33 .links33 button{justify-content:flex-start;width:100%;border-radius:0;background:none;border:0;gap:11px;font-size:14px;padding:12px 14px;min-height:46px}
+.details33 .links33 button+button{border-top:1px solid #ffffff0e}
+.details33 .links33 button svg:first-child{color:#d6d6e0;flex:none}
+.details33 .links33 button :is(span,svg:not(:first-child)){margin-left:auto;color:#b2b2bf;font-size:12px}
+.details33 button.follow33{background:#fff;color:#171719;border-radius:30px;font-weight:750}
+.details33 button.follow33:hover{background:#ffed38}
+.details33 .danger33{display:flex;gap:4px;flex-wrap:wrap}
+.details33 .danger33 button{flex:1;color:#ff939d;border:none;background:#ff72720a;padding:10px 6px}
+.details33 .danger33 button:hover{background:#ff72721a}
+@media(min-width:1160px){
+ .cx.active .cxLayout{grid-template-columns:clamp(282px,22vw,338px) minmax(0,1fr) clamp(268px,21vw,320px)}
+}
+.cx .cxLayout{background:#161619;border-radius:22px}
+.cx .cxLayout aside:first-child{gap:13px;padding:12px;scrollbar-width:thin}
+.cx .cxLayout aside nav{border:0;background:transparent;padding:0;gap:2px}
+.cx .cxLayout aside nav button{border-radius:14px;font-size:12px}
+.cx .cxLayout aside nav button[aria-pressed=true]{background:#ffec2414;color:#fff148}
+.cx .cxLayout .tools22{display:flex;flex-wrap:nowrap;gap:3px;overflow:auto;scrollbar-width:thin}
+.cx .cxLayout .tools22 button{font-weight:650;font-size:12px;padding:6px 3px;flex:1;min-width:max-content;min-height:34px;border-radius:22px;background:transparent;border:0;color:#c5c5ce}
+.cx .cxLayout .tools22 button[aria-pressed=true]{color:#181818;background:#ffec32}
+.cx .cxSearch{background:#25252a;border:0;border-radius:24px}
+.cx .cxSearch button,.cx article>header>button:not(.cxIdentity),.cx .cxCompose button{border-radius:50%}
+.cx .cxPerson{padding:14px 10px;gap:12px;border-radius:18px}
+.cx .cxPerson[aria-current=true]{background:#2a2a32;box-shadow:inset 3px 0 #ffed30;border-color:transparent}
+.cx .cxPerson small,.cx .cxIdentity small{font-family:inherit;letter-spacing:0;font-size:12px}
+.cx article>header{background:#19191de8}
+.cx article .cxFeed{background:radial-gradient(ellipse at 92% 5%,#7166cc19,transparent 58%),radial-gradient(ellipse at 0 96%,#20516825,transparent 62%),#101014;padding-inline:clamp(12px,2vw,28px)}
+.cx .cxLine time{padding:5px 12px;background:#ffffff0b;border-radius:20px;width:fit-content;color:#ceced8}
+.cx .cxBubble{background:#2c2d37;border-radius:21px 21px 21px 6px;box-shadow:0 2px 5px #0002;padding:9px 15px 3px}
+.cx .mine24 .cxBubble{background:linear-gradient(130deg,#fff391,#ffdf34);border-radius:21px 21px 6px 21px}
+.cx .cxReacts button{border-radius:18px;background:#303039;color:white;border:2px solid #151519}
+.cx article .cxCompose{background:#202026;border:1px solid #ffffff14;border-radius:27px;margin:8px;padding:5px;gap:4px}
+.cx article .cxCompose textarea{font-size:16px;background:none;border:0;min-width:0}
+.cx article .cxCompose button:not(.gold){background:transparent;border:0}
+.cx article .cxCompose button:hover{background:#ffffff15}
+.cx article .cxCompose button.gold:hover{background:#fff476}
+.cxDialog:has(.details33) section>header{position:sticky;top:0;z-index:3;background:#131316;margin:-18px -18px 0;padding:14px 18px 10px}
+.cxDialog:has(.details33) section>header button{border-radius:50%}
+.details33>label{order:1}
+.details33>.danger33{order:2}
+@media(max-width:760px){
+ .cx.active .cxLayout{border-radius:0}
+ .cx article .cxCompose{margin-bottom:calc(8px + env(safe-area-inset-bottom))}
+}

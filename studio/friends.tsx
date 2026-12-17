@@ -74,7 +74,7 @@ import {
   ArrowDown,
   Image as ImageIcon,
   Clock,
-  BarChart3,
+  BarChart3, AtSign, BellOff, Bell, History, UserMinus, Ban, CalendarClock, Library,
 } from "lucide-react";
 import { src, resolveLook } from "./model";
 const tabs = ["Chats", "Friends", "Groups", "Activity"],
@@ -593,16 +593,17 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
       {notice} <X />
     </button>
   );
+  const detailIcons = {pins:Pin,saved:Bookmark,media:ImageIcon,mentions:AtSign};
   const details = active && (
-    <>
-      <Portrait scene={box.friend?(box.friend.scene||"Vice"):"Metro"} frame={box.friend?(box.friend.frame||"Wings"):"Bare"} name={heading(active)}
+    <div className="details33">
+      <Portrait scene={box.friend?(box.friend.scene||"Vice"):"Metro"} frame={box.friend?(box.friend.frame||"Bare"):"Bare"} name={heading(active)}
         presence={group?undefined:offline?"offline":active.presence||"offline"} status={active.status}
         detail={group?box.members?.length+" members":"Friends since "+new Date(box.since).toLocaleDateString()}>
         {badge(active)}
       </Portrait>
       {!group && (
         <>
-          <button onClick={()=>act("follow",{on:box.following?"no":"yes"})}>{box.following?"Unfollow collection":"Follow collection"}</button>
+          <button className="follow33" onClick={()=>act("follow",{on:box.following?"no":"yes"})}><Library/>{box.following?"Unfollow collection":"Follow collection"}</button>
           {!live.profile&&<label>Administrator badge<select value={box.issuedBadge||""} onChange={e=>act("badge",{text:e.target.value})}><option value="">None</option>{["Creator","Curator","Founding member","Stylist"].map(b=><option key={b}>{b}</option>)}</select></label>}
           {box.friend && (
             <>
@@ -631,8 +632,10 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
           </div>
         </>
       )}
-      <div className="cxGrid">
-        {Object.entries(filters).map(([k, label]) => (
+      <div className="links33">
+        {Object.entries(filters).map(([k, label]) => {
+          const Glyph=detailIcons[k];
+          return (
           <button
             key={k}
             onClick={() => {
@@ -643,33 +646,37 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
               close();
             }}
           >
-            {label}
+            <Glyph/>{label}<ChevronRight/>
           </button>
-        ))}
-        <button onClick={() => act("mute")}>{active.muted ? "Unmute" : "Mute"}</button>
+        )})}
       </div>
+      <div className="links33">
+        <button onClick={() => act("mute")}>{active.muted?<Bell/>:<BellOff/>}{active.muted ? "Unmute" : "Mute"}</button>
       {group && (
         <button onClick={() => modal({ title: "Manage group" })}>
           Members & invitations <ChevronRight />
         </button>
       )}
-      <button onClick={() => modal({ title: "Scheduled" })}>Scheduled · {box.scheduled?.length || 0}</button>
-      <button onClick={() => modal({ title: "History" })}>History · {box.days} days</button>
+      <button onClick={() => modal({ title: "Scheduled" })}><CalendarClock/>Scheduled <span>{box.scheduled?.length || 0}</span></button>
+      <button onClick={() => modal({ title: "History" })}><History/>History <span>{box.days} days</span></button>
+      </div>
+      <div className="danger33">
       {group ? (
         <button onClick={() => modal({ title: "Leave group", op: "leave" })}>Leave group</button>
       ) : (
-        <div className="cxGrid">
+        <>
           {["remove", "block"].map((op) => (
             <button
               key={op}
               onClick={() => modal({ title: op === "block" ? "Block member" : "Remove friend", op })}
             >
-              {op === "block" ? "Block" : "Remove"}
+              {op==="block"?<Ban/>:<UserMinus/>}{op === "block" ? "Block" : "Remove"}
             </button>
           ))}
-        </div>
+        </>
       )}
-    </>
+      </div>
+    </div>
   );
   const menu = (m: any) => modal({ title: "Message", m });
   const respond = (m) => {

@@ -58,14 +58,14 @@ test("Concurrent previews merge separate hits and pace request starts",async t=>
     const id=new URL(address).searchParams.get("hat");
     await new Promise(r=>setTimeout(r,8));
     if(id==="-1")return plain;
-    if(id==="2147483647")return null;
+    if(id==="2147483647"||id==="16777214")return null;
     return item;
   },5);
   const ids=[11000001,11000002,11000003];
   const results=await Promise.all(ids.map(id=>tester.check(request(id),allow)));
   assert.ok(results.every(x=>x.status==="found"));
   assert.deepEqual(tester.items("1-5").hat.slice().sort(),ids);
-  assert.equal(times.length,10);
+  assert.equal(times.length,12);
   assert.ok(times.at(-1)-times[0]>=36);
 });
 test("Hat noise, a shifted shoe or blank render cannot be a hat",()=>{

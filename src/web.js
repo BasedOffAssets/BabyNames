@@ -783,6 +783,10 @@ function startWeb({ password, port, state, persist, store }) {
         if([400,422].includes(e.status))return "Bitmoji rejected this combination (HTTP "+e.status+"). Try the default colours or remove the last item. Your draft is still here.";
         return "Save could not be confirmed"+(e.status?" (HTTP "+e.status+")":"")+". Reload to check your avatar before retrying.";
       }
+      if(submitted && e.status===403){
+        ops.record("Bitmoji declined an avatar update");
+        return "Bitmoji refused this save (HTTP 403). Your avatar was readable, but a preview does not confirm permission to wear an item. Check availability in Snapchat or remove the last change. Your draft and connection were kept.";
+      }
       store.logToken(token, "rejected", e.status);
       if (activeToken() === token) {
         ops.record("Save rejected · check connection");
@@ -1111,6 +1115,10 @@ function startWeb({ password, port, state, persist, store }) {
       const auth=session(req);
       if(!isAdmin(auth))return reply(403,{error:"Access denied."});
       const result=scans.command(form,jobAccess(sessionId(req),auth,activeToken()));
+      if(result.job&&!result.storage?.blocked&&result.job.style===form.get("style")&&result.job.recent?.length){
+        const active= tester.items(result.job.style);
+        result.job={...result.job,recent:result.job.recent.filter(x=>active[x.key]?.includes(x.id))};
+      }
       return reply(result.error?400:200,result);
     }
     if(path==="/studio/test-item"){
@@ -1376,6 +1384,8 @@ function startWeb({ password, port, state, persist, store }) {
   server.requestTimeout = 30000;
   server.keepAliveTimeout = 5000;
   server.maxRequestsPerSocket = 100;
+  const stopReview=tester.maintain(()=>!locked()&&!scans.activity()?.running);
+  server.once("close",stopReview);
   const cleanCases=()=>{try{notices.prune();friends.sweep();ops.prune()}catch{console.error("Privacy retention check unavailable")}};
   cleanCases();
   const refreshArt=()=>{try{friends.tick()}catch{console.error("Atelier update unavailable. Will retry.")}};

@@ -40,6 +40,14 @@ function setup(t, start=Date.now()) {
   }
   return { run, invite, root, restart, db, advance: (n) => (now += n), mute: (id) => (mute = id) };
 }
+test("Decorations require an explicit selection",t=>{
+ const {db,run}=setup(t);
+ assert.equal(db.appearance("jess").frame,"Bare");
+ run("jess","profile",{scene:"Metro"});
+ assert.equal(db.appearance("jess").frame,"Bare");
+ run("jess","profile",{scene:"Metro",frame:"Wings"});
+ assert.equal(db.appearance("jess").frame,"Wings");
+});
 test("Opt-in and mutual acceptance, private conversations even from Main", (t) => {
   const { run, invite, mute } = setup(t);
   assert.equal(run("linked", "list").status, 403);
@@ -401,7 +409,7 @@ test("Profile scenes and frames persist and only reach friends with visibility e
  assert.equal(run("lou","list",{thread}).friend,undefined);
  assert.equal(run("lou","list").people[0].appearance,undefined);
  assert.equal(run("jess","list").profile.scene,"Vice");
- assert.equal(run("jess","list").profile.frame,"Wings");
+ assert.equal(run("jess","list").profile.frame,"Bare");
 });
 test("Untimed presence and an existing expiry survive edits to chat preferences",t=>{
  const {run,advance}=setup(t);

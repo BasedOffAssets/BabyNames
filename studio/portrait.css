@@ -81,3 +81,16 @@
 }
 @keyframes prism29{from{filter:hue-rotate(0deg)}to{filter:hue-rotate(360deg)}}
 @keyframes spin29{to{transform:rotate(360deg)}}
+
+@media(prefers-reduced-motion:no-preference){
+ html:not([data-motion=true]):not([data-lite=true]) .northern32{animation:veil32 8s ease-in-out infinite alternate}
+ html:not([data-motion=true]):not([data-lite=true]) .meteor32{animation:shoot32 7s cubic-bezier(.25,.3,.6,1) infinite}
+ html:not([data-motion=true]):not([data-lite=true]) .crown32{animation:lift32 3s ease-in-out infinite alternate}
+ html:not([data-motion=true]):not([data-lite=true]) .pinion32{animation:unfold32 2.8s ease-in-out infinite alternate;transform-origin:42px 0}
+ html:not([data-motion=true]):not([data-lite=true]) svg.prism29{animation:prism29 9s linear infinite}
+ html:not([data-motion=true]):not([data-lite=true]) .orb32{animation:spin29 15s linear infinite reverse}
+}
+@keyframes shoot32{0%{opacity:0;transform:translate(95px,-42px)}8%{opacity:1}21%,100%{opacity:0;transform:translate(-112px,50px)}}
+@keyframes lift32{from{transform:translateY(2px)}to{transform:translateY(-1px)}}
+@keyframes unfold32{from{transform:rotate(3deg)}to{transform:rotate(-6deg)}}
+@keyframes veil32{to{transform:translate(-26px,-10px);opacity:.5}}

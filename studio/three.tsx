@@ -11,7 +11,7 @@ import Tester from "./tester";
 import {isDress} from "./model";
 import Friends from "./friends";
 import {MessageCircle} from "lucide-react";
-import {dress} from "../src/wearables";
+import {dress,clearTones} from "../src/wearables";
 import {AccountBar,syncDisplay} from "./experience";
 import { storageStyle } from "./account";
 import { LinkPanel } from "./link-panel";
@@ -592,8 +592,7 @@ export default function Locker() {
     return () => obs.disconnect();
   }, [pg]);
   const [history, G] = useState<{ text: string; fit: Fit }[]>([]),
-    [raw, D] = useState(""),
-    [room, O] = useState(0);
+    [raw, D] = useState("");
   const timer = useRef(0),
     drag = useRef<number | null>(null),
     sync = useSync(s, true, set);
@@ -937,7 +936,7 @@ export default function Locker() {
   const stage = () => {
     const enlarged = (face && k !== "body") !== zoom;
     return (
-      <section className={"stage scene" + room + (face ? " faceSet" : " wardrobeSet")} aria-label="Your avatar">
+      <section className={face ? "stage faceSet" : "stage wardrobeSet"} aria-label="Your avatar">
         <div className="set15" aria-hidden="true">
           {face ? <>
             <div className="print15"/>
@@ -1016,9 +1015,6 @@ export default function Locker() {
           )}
         </div>
         <div className="tools">
-          <Icon name="Change lighting" onClick={() => O((room + 1) % 3)}>
-            <Palette />
-          </Icon>
           <Icon
             name={enlarged ? "Zoom out" : "Zoom in"}
             onClick={() => Z(!zoom)}
@@ -1660,6 +1656,11 @@ export default function Locker() {
                 <summary>{title(key)} · {edits.length} colour {edits.length===1?"change":"changes"}{" "}
                   {Array.from(new Set(edits.map(([,n])=>n))).map(n=><i key={n} className="dot" style={{background:hex(n)}}/>)}
                 </summary>{list(edits)}
+                {["hat","glasses","bag"].includes(key)&&v[key]!==live.current[key]&&<button disabled={busy} onClick={()=>{
+                  const cleanFit={...v};
+                  clearTones(cleanFit,key);
+                  if(apply(cleanFit)!==false)E("");
+                }}>Use default colours for {title(key).toLowerCase()}</button>}
               </details>
             })}
             <button
@@ -2212,6 +2213,13 @@ function ClubHome({ broadcast,s, go, apply, p, show,inspect,setTarget }: any) {
       if(!reduced&&e.pointerType==="mouse")e.currentTarget.style.setProperty("--glow",Math.round(e.clientX/innerWidth*100)+"%")
     }}>
       <aside className="clubSide">
+        <b>01　/　FIT STRIP</b>
+        <button className="film32" aria-label="Open wardrobe" onClick={()=>go("Wardrobe")}>
+          {[7,0,1].map((r,i)=><span key={r} className="shot">
+            <Art v={v} k={i===1?"":"glasses"} r={r}/><small>0{i+1}</small>
+          </span>)}
+          <b>LKR / {dna(v)}</b>
+        </button>
         <div className="receipt">
           <b>FIT RECEIPT</b>
           <button onClick={() => show("Fit receipt")}>View items ↗</button>
@@ -2327,6 +2335,13 @@ function ClubHome({ broadcast,s, go, apply, p, show,inspect,setTarget }: any) {
         </div>
       </section>
       <aside className="clubSide">
+        <b>02　/　DAILY COVER</b>
+        <button className="sleeve32" aria-label="Next daily cover" onClick={()=>jump(1)}>
+          <strong>{issue.first}<br/>{issue.last}.</strong>
+          <span className="shot"><Art v={v} r={selected.view}/></span>
+          <small>0{offset+1} / 07　→</small>
+        </button>
+        <div className="swatch32" aria-label="Current look colours">{deck.map(c=><i key={c} style={{background:c}}/>)}</div>
         <button onClick={() => show("Member pass")}>Member pass ↗</button>
         <div className="receipt passClub">
           <b>MEMBER PASS</b>

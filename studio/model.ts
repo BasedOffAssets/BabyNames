@@ -236,6 +236,12 @@ export function change(v: Fit, k: string, n: number, locks: string[] = [], tones
       if (!(out[key] >= 0)){ restored.push(key);clearTones(out,key);
         out[key] = live.current[key] >= 0 ? live.current[key] : base[key]; }
   }
+  // Do not carry palette channels from an unrelated accessory into a save.
+  if(["hat","bag","glasses"].includes(k)&&v[k]!==n){
+    if(locks.some(x=>x.startsWith(k+"_tone")&&x in v))return v;
+    clearTones(out,k);
+    if(n>=0)Object.assign(out,observed({...tones,[k]:n},k,n));
+  }
   if(parts.includes(k)&&v[k]!==n){
     if(locks.some(x=>x.startsWith(k+"_tone")&&x in v))return v;
     clearTones(out,k);

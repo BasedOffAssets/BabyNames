@@ -81,6 +81,7 @@ function notice(route,esc){
  <p>__Host-locker keeps you signed in for up to eight hours, with a 30-minute idle limit. Selecting Remember me extends this to 30 days. Owner sessions persist until sign-out or revocation, with a device cookie renewed for up to 400 days. __Host-lkr- cookies recognise browsers for new-device warnings for 90 days.</p>
  <p>__Host-enrol lasts up to 30 minutes for setup. __Host-locker-check lasts five minutes for verification. The optional __Host-locker-profiles shortcut lasts 30 days and can display your name and Bitmoji after sign-out. Remove the shortcut from sign-in or leave it off on shared devices.</p>
  <h3>On your device</h3>
+ <p>If you choose device restore when verifying the owner account, Locker stores a non-exportable signing key in this browser. It can restore that session for 30 days if the cookie is lost. Signing out or revoking the session ends this access. Use it only on a private device.</p>
  <p>Browser storage keeps the time you last marked notifications seen, drafts, recent choices, settings and favourites. These can persist until removed. Clear site data in your browser or use Security → Clear this browser. Save unsynced work first. Blocking security cookies can prevent sign-in.</p>${operator}`,
  "/terms":`<h2>Terms of use</h2>
  <p>Locker is an independent, invitation-based avatar studio. It is not affiliated with or endorsed by Snap. Snapchat and Bitmoji belong to their respective owners. These terms do not grant rights to their artwork, APIs or accounts.</p>

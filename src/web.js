@@ -149,7 +149,7 @@ function startWeb({ password, port, state, persist, store }) {
     // Rotate the form secret. Tabs opened before the switch cannot post on
     // behalf of the newly selected account, even for identical avatars.
     sessions.set(sessionId(req), {
-      ...auth, account, csrf: security.random(), studioSaved: false, setup: undefined,
+      ...auth, account, resumeKey:null, resumeUntil:0, csrf: security.random(), studioSaved: false, setup: undefined,
     });
     return send(res, 303, "", { Location: "/studio" });
   }
@@ -177,13 +177,14 @@ function startWeb({ password, port, state, persist, store }) {
     return value;
   }
   const signedIn = (req) => Boolean(session(req));
-  function issue(req, res, location = "/", remember = false, account = profiles.id(), fresh = false, shortcut = null, newKey = null) {
+  function issue(req, res, location = "/", remember = false, account = profiles.id(), fresh = false, shortcut = null, newKey = null, resumeKey = null) {
     if(locked()&&account!=="main")return send(res,503,page('<p>Member access is paused.</p><a href="/signin">Back to sign-in</a>'));
     if(ops.permissions(account).suspended){
       const reason=ops.notices(account)[0];
       return send(res,403,page('<h2>Access suspended</h2><p>'+esc(reason)+'</p><a href="/contact">Request a review</a> · <a href="/signin?manual">Sign in to another account</a>'));
     }
     const permanent=account==="main";
+    if(!permanent||!deviceKey(resumeKey))resumeKey=null;
     if(permanent)remember=true;
     const duration = permanent ? OWNER_COOKIE_SECONDS*1000 : remember ? REMEMBER_MS : SESSION_MS;
     const id = security.random(),
@@ -215,7 +216,7 @@ function startWeb({ password, port, state, persist, store }) {
         v.alert="New sign-in on "+device+" · "+new Date(now).toISOString().slice(0,16).replace("T"," ")+" UTC. Review devices in Security.";
     }
     sessions.set(sha(id).toString("hex"), {
-      newKey,
+      newKey, resumeKey, resumeUntil:resumeKey?now+REMEMBER_MS:undefined,
       remember, account, fresh,
       device:device+" · "+(/Edg/.test(agent)?"Edge":/Firefox|FxiOS/.test(agent)?"Firefox":/Chrome|CriOS/.test(agent)?"Chrome":/Safari/.test(agent)?"Safari":"Web"),
       ref: security.random(),
@@ -227,7 +228,7 @@ function startWeb({ password, port, state, persist, store }) {
     });
     return send(res, 303, "", {
       Location: location,
-      "Set-Cookie": [cookie(id,duration/1000),browser.cookie,...(shortcut?[shortcut]:[]),...(fresh?[accessTools.expire("__Host-enrol")]:[])],
+      "Set-Cookie": [cookie(id,duration/1000),browser.cookie,accessTools.expire("__Host-locker-check"),...(shortcut?[shortcut]:[]),...(fresh?[accessTools.expire("__Host-enrol")]:[])],
     });
   }
   function guard(req, form) {
@@ -323,6 +324,7 @@ function startWeb({ password, port, state, persist, store }) {
           '<div class="part"><span>' +
           esc(v.label?v.label+" · "+v.device:v.device) +
           (v.expiry===Number.MAX_SAFE_INTEGER ? " · Until signed out" : v.remember ? " · Remembered until " + new Date(v.expiry).toISOString().slice(0,10) : "") +
+          (v.resumeKey&&v.resumeUntil>now?" · Device restore through "+new Date(v.resumeUntil).toISOString().slice(0,10):"")+
           " · Last active " +
           new Date(v.active).toISOString().slice(0, 16).replace("T", " ") +
           " UTC</span>" +
@@ -842,6 +844,50 @@ function startWeb({ password, port, state, persist, store }) {
       req.on("error", reject);
     });
 
+  // The browser stores a non-exportable private key. The server only keeps its
+  // public half in the existing revocable session, never a separate login grant.
+  const pendingRestores=new Map();
+  function deviceKey(data){
+    if(typeof data!=="string"||data.length!==124)return null;
+    try{
+      const der=Buffer.from(data,"base64");
+      const key=crypto.createPublicKey({key:der,format:"der",type:"spki"});
+      return key.asymmetricKeyType==="ec"&&key.asymmetricKeyDetails?.namedCurve==="prime256v1"&&
+        key.export({format:"der",type:"spki"}).toString("base64")===data?key:null;
+    }catch{return null}
+  }
+  function resumeDevice(req,res,path,form,reply){
+    const denied=()=>reply(401,{error:"Sign in to continue."});
+    if(session(req))return reply(409,{error:"Already signed in."});
+    const now=Date.now();
+    const encoded=form.get("deviceKey");
+    if(!encoded||encoded.length!==124)return denied();
+    if(path==="/session/challenge"){
+      const nonce=security.random();
+      for(const [id,entry] of pendingRestores)if(entry.until<=now)pendingRestores.delete(id);
+      if(pendingRestores.size>=256)pendingRestores.delete(pendingRestores.keys().next().value);
+      // Capture the exact session generation. Parallel tabs cannot rotate
+      // the same cookie twice. Unrecognised keys get an identical challenge.
+      const match=[...sessions].find(([,a])=>a.account==="main"&&a.resumeKey===encoded&&a.resumeUntil>now);
+      pendingRestores.set(nonce,{id:match?.[0],until:now+60000});
+      return reply(200,{nonce});
+    }
+    const nonce=form.get("nonce"),entry=pendingRestores.get(nonce);
+    pendingRestores.delete(nonce);
+    if(!entry?.id||entry.until<=now)return denied();
+    const oldId=entry.id,auth=sessions.get(oldId);
+    if(!auth||auth.account!=="main"||auth.resumeKey!==encoded||!(auth.resumeUntil>now)||
+       !validSession(auth,now)||ops.permissions("main").suspended||!accounts.get("main"))return denied();
+    const sig=Buffer.from(form.get("signature")||"","base64");
+    const key=deviceKey(encoded);
+    if(!key||sig.length!==64||!crypto.verify("sha256",Buffer.from("Locker restore v1:"+nonce),
+      {key,dsaEncoding:"ieee-p1363"},sig))return denied();
+    const raw=security.random();
+    sessions.rotate(oldId,sha(raw).toString("hex"),{...auth,active:now,renewed:now,
+      csrf:security.random(),fresh:false,newKey:null,setup:undefined});
+    vault.audit("main","Session restored · "+auth.device);
+    return send(res,204,"",{"Set-Cookie":cookie(raw,OWNER_COOKIE_SECONDS)});
+  }
   const access = enrol.create({
     locked, accounts, send, issue, readForm, session, previewUrl, esc, vault, resetSessions,
     render: (action,title,body,message) => loginForm(message,{action,title,body}),
@@ -952,6 +998,8 @@ function startWeb({ password, port, state, persist, store }) {
       )
         return send(res, 415, "Unsupported form");
     }
+    if(req.method==="POST"&&(path==="/session/challenge"||path==="/session/restore"))
+      return resumeDevice(req,res,path,await readForm(req,1600),reply);
     if(req.method==="POST"&&path.startsWith("/passkey/")){
       const form=await readForm(req,48000);
       if(path==="/passkey/options"){

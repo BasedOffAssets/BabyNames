@@ -128,20 +128,21 @@ function create({locked, vault, resetSessions, accounts, render, send, issue, re
     return raw && digest(raw);
   }
   function askCode(res,check,error="") {
-    return view(res,"/signin","Verify sign-in",
+    return view(res,check.switching?"/signin?switch=1":"/signin","Verify sign-in",
       `<small data-until="${check.until}">Five minutes to verify</small>`+
       '<p>Enter the six-digit code from your authenticator or a single-use recovery code.</p>'+
       `<input type="hidden" name="challenge" value="${check.nonce}">`+
       field("Authenticator or recovery code","code","text","one-time-code",
         'required autofocus maxlength="32" autocapitalize="none" spellcheck="false"')+
+      (check.id==="main"?'<label class="remember" data-trust style="display:none"><input type="checkbox" name="trust" value="yes">Trust this private device for 30 days</label><small data-trust-note hidden role="status">Restore Main without another code if this browser loses its cookie. Leave off on shared devices.</small>':"")+
       button("Open Locker")+'<a class="joinLink" href="/signin">Back to sign-in</a>',
       error,error ? 401 : 200);
   }
-  function complete(req,res,id,options) {
+  function complete(req,res,id,options,resumeKey=null) {
     vault.clear("login:"+id);
     vault.clear("factor:"+id);
     const target=options.get("destination")==="security/invitations"?"/security/invitations":options.get("destination")==="security"?"/security":options.get("destination")==="connection"?"/connection":"/studio";
-    if(id==="main")return profiles.run("main",()=>issue(req,res,target,options.get("remember")==="yes","main",false,pickerCookie(req,options,id)));
+    if(id==="main")return profiles.run("main",()=>issue(req,res,target,options.get("remember")==="yes","main",false,pickerCookie(req,options,id),null,resumeKey));
     return profiles.run(id,()=>issue(req,res,target,options.get("remember")==="yes",
       id,false,pickerCookie(req,options,id)),true);
   }
@@ -153,7 +154,7 @@ function create({locked, vault, resetSessions, accounts, render, send, issue, re
         const options=new URLSearchParams({destination:destination(req)});
         for(const name of ["remember","showProfile"])
           if(form.get(name)==="yes") options.set(name,"yes");
-        const check={id:row.id, credential:vault.get(row.id), nonce:sec.random(), factor:digest(factor.secret),
+        const check={id:row.id,switching:new URL(req.url,"https://locker.invalid").searchParams.has("switch"),credential:vault.get(row.id), nonce:sec.random(), factor:digest(factor.secret),
           options, until:Date.now()+300000, failures:0};
         if(checks.size>=100) checks.delete(checks.keys().next().value);
         checks.set(key,check);
@@ -184,7 +185,9 @@ function create({locked, vault, resetSessions, accounts, render, send, issue, re
       return askCode(res,check,"That code didn’t work. Try a fresh code.");
     }
     checks.delete(key);
-    return complete(req,res,check.id,check.options);
+    // Only a successful Main second-factor verification can enrol a restore key.
+    const keyData=check.id==="main"&&form.get("trust")==="yes"?form.get("deviceKey"):null;
+    return complete(req,res,check.id,check.options,keyData);
   }
   function finish(res,nonce,error="",status=200) {
     const {avatar,suggestion,chosen,until}=pending.get(nonce);

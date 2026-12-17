@@ -76,7 +76,7 @@
     input.addEventListener("input",compare);
     original.addEventListener("input",compare);
   }
-  window.addEventListener("pageshow",event=>{if(event.persisted)location.reload()});
+  window.addEventListener("pageshow",event=>{if(event.persisted&&!document.querySelector('form[action^="/signin"].joinForm'))location.reload()});
 })();
 
 document.querySelector("[data-copy-codes]")?.addEventListener("click",async event=>{
@@ -171,24 +171,90 @@ for(const button of document.querySelectorAll("[data-key-login],[data-key-add]")
  if(add)form.onsubmit=e=>{e.preventDefault();button.click()};
 }
 
-// A restored sign-in page or a cross-site navigation can omit the Strict cookie.
-// Recheck same-origin, retaining all server-side validation and revocation.
+// Recheck a restored login tab even if Safari has autofilled its fields.
+// Explicit account switching must always stay on the sign-in form.
 (()=>{
  const url=new URL(location.href);
- if(!document.querySelector('form[action^="/signin"] #join-password')||url.searchParams.has("switch")||
+ const form=document.querySelector('form[action^="/signin"].joinForm');
+ if(!form||!form.querySelector('#join-password,#join-code'))return;
+ const trust=form.querySelector('[data-trust]'),note=form.querySelector('[data-trust-note]');
+ const encode=data=>btoa(String.fromCharCode(...new Uint8Array(data)));
+ function storage(value){
+   return new Promise((resolve,reject)=>{
+     const open=indexedDB.open("locker-main-device",1);
+     open.onupgradeneeded=()=>open.result.createObjectStore("key");
+     open.onerror=open.onblocked=()=>reject(Error());
+     open.onsuccess=()=>{
+       const db=open.result;
+       try{
+         const tx=db.transaction("key",value===undefined?"readonly":"readwrite");
+         const keys=tx.objectStore("key");
+         const q=value===undefined?keys.get("main"):value===null?keys.delete("main"):keys.put(value,"main");
+         tx.oncomplete=()=>resolve(q.result);
+         tx.onabort=tx.onerror=()=>reject(Error());
+       }catch(e){reject(e)}finally{db.close()}
+     };
+   });
+ }
+ let submitting=false;
+ if(trust&&window.crypto?.subtle&&window.indexedDB){
+   trust.style.removeProperty("display");
+   note.hidden=false;
+   form.addEventListener("submit",async e=>{
+     if(!form.elements.trust.checked){submitting=true;return}
+     e.preventDefault();
+     if(submitting)return;
+     submitting=true;
+     form.querySelector(".joinNext").disabled=true;
+     note.textContent="Saving this device…";
+     try{
+       const pair=await crypto.subtle.generateKey({name:"ECDSA",namedCurve:"P-256"},false,["sign","verify"]);
+       const deviceKey=encode(await crypto.subtle.exportKey("spki",pair.publicKey));
+       await storage({deviceKey,privateKey:pair.privateKey,until:Date.now()+30*86400000});
+       const input=document.createElement("input");
+       input.type="hidden";input.name="deviceKey";input.value=deviceKey;
+       form.append(input);
+       HTMLFormElement.prototype.submit.call(form);
+     }catch{
+       note.textContent="Device storage unavailable. Continue without device restore.";
+       form.elements.trust.checked=false;
+       form.querySelector(".joinNext").disabled=false;
+       submitting=false;
+     }
+   });
+ }
+ if(url.searchParams.has("clear")){storage(null).catch(()=>{});return}
+ if(url.searchParams.has("switch")||
    !["/","/signin","/studio","/security","/security/admin","/security/invitations","/connection"].includes(url.pathname))return;
+ const request=(path,fields)=>fetch(path,{credentials:"same-origin",cache:"no-store",redirect:"error",
+   ...(fields?{method:"POST",body:new URLSearchParams(fields)}:{})});
  let checking=false;
  async function resume(){
-   if(checking||document.hidden)return;
+   if(checking||submitting||document.hidden)return;
    checking=true;
    try{
-     const res=await fetch("/session/current",{credentials:"same-origin",cache:"no-store",redirect:"error"});
-     if(res.status===204&&!document.querySelector("#join-password").value){
-       if(url.pathname==="/signin")location.replace("/studio");
-       else location.replace(url.href);
+     let res=await request("/session/current");
+     if(res.status===200&&window.crypto?.subtle&&window.indexedDB){
+       const record=await storage();
+       if(!record||submitting)return;
+       if(record.until<=Date.now()){await storage(null);return}
+       const challenge=await request("/session/challenge",{deviceKey:record.deviceKey});
+       if(!challenge.ok)return;
+       const {nonce}=await challenge.json();
+       const signature=encode(await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},
+         record.privateKey,new TextEncoder().encode("Locker restore v1:"+nonce)));
+       if(submitting)return;
+       const restored=await request("/session/restore",{nonce,deviceKey:record.deviceKey,signature});
+       if(restored.status!==204&&restored.status!==409&&restored.status!==401)return;
+       // Confirm the new cookie was actually accepted before navigating.
+       res=await request("/session/current");
+     }
+     if(res.status===204&&!submitting){
+       location.replace(url.pathname==="/signin"?"/studio":url.href);
      }
    }catch{}finally{checking=false}
  }
  window.addEventListener("pageshow",resume);
+ window.addEventListener("online",resume);
  document.addEventListener("visibilitychange",resume);
 })();

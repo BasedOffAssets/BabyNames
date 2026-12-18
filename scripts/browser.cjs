@@ -42,7 +42,49 @@ let h=Object.fromEntries(res.headers);delete h['content-encoding'];delete h['con
 const assert=require("node:assert/strict")
 const navigate=async(p,name)=>p.goto(origin+'/studio?test='+Math.random()+'#'+name,{waitUntil:'domcontentloaded'})
 const button=(p,name)=>p.getByRole('button',{name,exact:true})
-if(prefix==="outage"){
+if(prefix==="selfies"){
+ assert.equal((await fetch(root+"/studio/selfies.webp")).status,401)
+ for(const w of [320,390,1440]){
+  const p=await page(w)
+  p.setDefaultTimeout(8000)
+  await p.addInitScript(()=>Object.defineProperty(navigator,"clipboard",{value:{writeText:async t=>window.copied=t}}))
+  const requests=[]
+  await p.route("https://cf-st.sc-cdn.net/**",r=>{
+    requests.push(r.request().url())
+    return r.fulfill({status:404,body:""})
+  })
+  await navigate(p,w===390?"studio":"vault")
+  await button(p,"Selfie IDs").click()
+  const d=p.getByRole("dialog",{name:"Selfie IDs"})
+  await d.locator(".selfieThumb").first().waitFor()
+  assert.equal(await d.locator(".selfieGrid button").count(),86)
+  await p.waitForTimeout(500)
+  await p.screenshot({path:process.env.TMPDIR+"/self"+w+".png"})
+  assert.ok(await d.evaluate(el=>el.scrollWidth<=el.clientWidth))
+  await button(d,"Next selfie").click()
+  await button(d,"Copy ID").click()
+  assert.equal(await p.evaluate(()=>window.copied),"35835789")
+  const search=d.getByLabel("Search selfie IDs")
+  await search.fill("#10226843")
+  assert.equal(await d.locator(".selfieGrid button").count(),1)
+  await search.fill("99999999")
+  await button(d,"Clear search").click()
+  await d.locator("summary").click()
+  await d.getByLabel("Selfie image URL").fill("https://example.test/3d/render/10226021-12345_1-s5-v1.webp")
+  await button(d,"Preview").click()
+  await d.getByRole("alert").waitFor()
+  assert.equal(requests.length,0)
+  await d.getByLabel("Selfie image URL").fill("https://cf-st.sc-cdn.net/3d/render/10226021-12345_1-s5-v1.webp?discard=1")
+  await button(d,"Preview").click()
+  await d.getByText(/Reference shown/).waitFor()
+  assert.deepEqual(requests,["https://cf-st.sc-cdn.net/3d/render/10226021-12345_1-s5-v1.webp?scale=1"])
+  await button(d,"Close").click()
+  await button(p,"Selfie IDs").click()
+  assert.equal(await d.getByLabel("Selfie image URL").inputValue(),"")
+  console.log(w,"Selfie gallery, search, copy, URL validation, fallback and close passed")
+  await p.close()
+ }
+}else if(prefix==="outage"){
  for(const w of [320,1440]){
   const p=await page(w)
   let until=0

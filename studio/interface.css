@@ -722,3 +722,53 @@ body :focus-visible{outline:3px solid var(--locker-action);outline-offset:2px}
  html:not([data-motion=true],[data-lite=true]) .cap20 .sweep44{animation:sweep44 2s ease-in-out infinite}
  html:not([data-motion=true],[data-lite=true]) .shell .panel .rail .strip button[aria-pressed=true]:after{animation:select44 .25s ease-out}
 }
+
+/* Selfie reference viewer */
+.shell .workspace .selfieOpen,.shell .panel .selfieOpen{
+ display:flex;align-items:center;gap:12px;width:100%;padding:12px 16px;margin:14px 0;
+ background:#202022;border-radius:19px;font-size:15px;font-weight:760;color:white;
+}
+.selfieOpen svg:first-child{color:#fffc00}
+.selfieOpen small{margin-left:auto;color:#bdbdc4;font-size:12px}
+.selfieOpen svg:last-child{width:18px}
+body dialog[open]:has(.selfieBrowser){width:min(92vw,780px);max-height:92dvh;overflow:auto;overscroll-behavior:contain;background:#151517}
+.selfieBrowser{color:#fff;min-width:0;font-variant-numeric:tabular-nums}
+.selfieBrowser p,.selfieBrowser small{color:#c4c4ca;font-size:13px;line-height:1.5;margin:6px 0}
+.selfieBrowser summary,.selfieBrowser .selfieReset{cursor:pointer;font-weight:680;color:#fffc00;font-size:14px;min-height:36px;text-align:left}
+.selfieBrowser form,.selfieTools label,.selfieFocus{display:flex;gap:10px;align-items:center}
+.selfieBrowser form{flex-wrap:wrap;margin:12px 0}
+.selfieBrowser form input{flex:1 1 200px;min-width:0;padding:12px}
+.selfieBrowser form button,.selfieBrowser p button,.selfieFocus button{border-radius:14px;min-height:44px;padding:0 14px;background:#303034;font-weight:750;font-size:14px;display:inline-flex;gap:7px;align-items:center;justify-content:center}
+.selfieTools{position:sticky;top:-1px;z-index:3;background:#151517;padding:8px 0 12px}
+.selfieTools label{border-radius:15px;background:#242427;padding:0 14px;min-height:46px}
+.selfieTools label:focus-within{box-shadow:inset 0 0 0 2px #fffc00}
+body dialog[open] .sheet .selfieTools label input{background:none;padding:0;border:0;box-shadow:none;outline:none;min-width:0;flex:1;width:10px;font-size:16px}
+.selfieFocus{margin-top:10px;border-radius:20px;background:linear-gradient(112deg,#080808 15%,#252527);padding:12px;gap:clamp(8px,3vw,24px)}
+.selfieFocus>div:not(.selfieNav){flex:1;min-width:0}
+.selfieFocus strong{display:block;font-size:clamp(17px,4vw,26px);letter-spacing:-.04em;user-select:text;margin-bottom:9px}
+.selfieFocus>div:not(.selfieNav) button{background:#fffc00;color:#101012}
+.selfieFocus .selfieNav{display:flex;gap:6px;flex-wrap:wrap}
+.selfieFocus .selfieNav button{width:44px;padding:0;border-radius:50%}
+.selfieFocus button svg{width:18px;height:18px}
+.selfieGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px}
+.selfieGrid button{background:#060606;padding:8px 2px 10px;display:grid;justify-items:center;gap:5px;border-radius:17px;color:#e8e8ed;min-width:0;font-size:13px;font-weight:700;scroll-margin-top:240px}
+.selfieThumb,.selfieFocus img{display:block;width:66px;aspect-ratio:48/53;object-fit:contain;border-radius:10px;background:#000}
+.selfieThumb{background-image:url('/studio/selfies.webp');background-size:2000% 1103.773585%;background-repeat:no-repeat}
+.selfieFocus :is(.selfieThumb,img){width:clamp(80px,20vw,110px);height:auto}
+.selfieGrid button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #fffc00;color:#fffc00}
+@media(hover:hover){.selfieGrid button:hover{outline:1px solid #fffffc88}}
+@media(max-width:560px){
+ body dialog[open]:has(.selfieBrowser){width:100%;max-width:100vw}
+ .sheet:has(.selfieBrowser){padding:12px 12px calc(20px + env(safe-area-inset-bottom))}
+ .selfieGrid{grid-template-columns:repeat(auto-fill,minmax(86px,1fr));gap:6px}
+ .selfieGrid button{font-size:12px}
+ .selfieFocus .selfieNav{flex-direction:column}
+ .selfieFocus{padding:8px;gap:7px}
+ .selfieFocus small{font-size:11px}
+ .selfieFocus>div:not(.selfieNav) button{font-size:13px;padding:0 10px}
+}
+@media(max-height:510px){.selfieTools{position:static}}
+body dialog[open] .sheet .selfieBrowser .selfieGrid button[aria-pressed=true]{background:#fffc00;color:#101012}
+.selfieFocus .selfieNav{flex:none}
+.selfieFocus>.selfieThumb,.selfieFocus>img{flex:none}
+.selfieFocus strong{white-space:nowrap}

@@ -1,3 +1,4 @@
+import {Selfies,SelfieButton} from "./selfies";
 import {WindowGrid,CachedShot} from "./precision";
 import {ProfileName} from "./portrait";
 import {clothes} from "./social";
@@ -1229,6 +1230,7 @@ export default function Locker() {
               ) : null}
             </div>
           </div>
+          {face&&<SelfieButton open={()=>show("Selfie IDs")}/>}
           <div className="rail">
             <Switcher withIcons items={tabs} value={tab} on={select} />
           </div>
@@ -1366,6 +1368,7 @@ export default function Locker() {
           </div>
           <button className="jump34" onClick={()=>document.getElementById("indexFilters")?.scrollIntoView({block:"center"})}><Hash/>{index.length.toLocaleString()} {Object.keys(cursors).length?"loaded":"items"} <ChevronDown/></button>
         </div>
+        <SelfieButton open={()=>show("Selfie IDs")}/>
         {!!live.scanKeys?.length && <Tester keys={live.scanKeys} names={title} found={addFind}
 
           inspect={(key,n)=>inspect(key==="dress"?"top":key,n)} />}
@@ -1624,6 +1627,7 @@ export default function Locker() {
       );
     }
     switch (dialog) {
+      case "Selfie IDs": return <Selfies/>;
       case "Member pass":
         return <Pass {...{ s, p, update, Art }} />;
       case "Backup centre":

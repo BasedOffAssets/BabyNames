@@ -59,7 +59,7 @@ function attach(server, db, session, enabled) {
         .sendNotification(sub, JSON.stringify({ thread, body }), {
           TTL: 300,
           timeout: 8000,
-          vapidDetails: { subject: "https://bot-production-2d28331f.up.railway.app", ...keys },
+          vapidDetails: { subject: "https://bitmoji.up.railway.app", ...keys },
         })
         .catch(() => {});
     }

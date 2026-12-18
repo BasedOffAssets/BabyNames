@@ -1,5 +1,5 @@
 // Railway can advertise the custom domain while still serving the generated URL.
-const railwayHost = "bot-production-2d28331f.up.railway.app";
+const railwayHost = "bitmoji.up.railway.app";
 
 module.exports = function sameSiteForm(headers, publicDomain) {
   const host = (headers.host || "").toLowerCase();

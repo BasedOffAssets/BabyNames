@@ -1,7 +1,7 @@
 const test=require("node:test"),assert=require("node:assert/strict");
 const {mergeFit,dress,fabric}=require("./wearables");
 const code=require("esbuild").buildSync({stdin:{
- contents:'export {change,fillFabric,resolveLook} from "./studio/model";export {delta} from "./studio/account";export {paint,palette} from "./studio/palette";',
+ contents:'export {change,fillFabric,resolveLook,resettableFabric,originalFabric,src} from "./studio/model";export {delta} from "./studio/account";export {paint,palette} from "./studio/palette";',
  resolveDir:require("path").join(__dirname,"..")},bundle:true,platform:"node",format:"cjs",write:false}).outputFiles[0].text;
 const m={exports:{}};
 const current={clothing_type:1,top:689,top_tone1:123,footwear:5,footwear_tone10:32,bottom:134};
@@ -19,12 +19,12 @@ test("Unlisted items drop old colours but keep explicitly reapplied channels",()
  const fit=change(change(current,"top",509),"footwear",892);
  assert.notEqual(fit.top_tone1,current.top_tone1);
  assert.notEqual(fit.footwear_tone10,current.footwear_tone10);
- for(const key of ["top","footwear"])for(let i=1;i<=10;i++)assert.equal(fit[key+"_tone"+i],0xf4f3ed);
+ for(const key of ["top","footwear"])for(let i=1;i<=10;i++)assert.equal(fit[key+"_tone"+i],undefined);
  const fresh=change(current,"footwear",760);
  const red=paint(fresh,"footwear",Object.fromEntries(Array.from({length:10},(_,i)=>["footwear_tone"+(i+1),0xff0000])),[]);
  const payload=mergeFit(current,delta(red));
  for(let i=1;i<=10;i++)assert.equal(payload["footwear_tone"+i],0xff0000);
- assert.equal(change(fit,"footwear",745).footwear_tone10,0xf4f3ed);
+ assert.equal(change(fit,"footwear",745).footwear_tone10,undefined);
  const painted=paint(fit,"top",{top_tone1:123},[]);
  assert.deepEqual(mergeFit(current,delta(painted)),painted);
 });
@@ -36,12 +36,12 @@ test("One dress, two matching pieces and ten paired channels",()=>{
  assert.equal(change(current,"top",dress,["bottom"]),current);
  assert.notEqual(change(fit,"bottom",134).top,dress);
 });
-test("Missing fabric channels are filled for every garment class, without an ID list",()=>{
+test("Unknown clothing does not get made-up colour channels",()=>{
  for(const [key,id] of Object.entries({top:179,outerwear:531,bottom:362,footwear:574,sock:1036})){
   for(const item of [id,12345678]){
    const next=change(current,key,item);
    const end=key==="sock"?4:10;
-   for(let i=1;i<=end;i++)assert.equal(next[key+"_tone"+i],0xf4f3ed);
+   for(let i=1;i<=end;i++)assert.equal(next[key+"_tone"+i],undefined);
    assert.equal(next[key+"_tone"+(end+1)],undefined);
    assert.deepEqual(mergeFit(current,delta(next)),next);
   }
@@ -67,7 +67,7 @@ test("Imported and equipped partial colourways keep their accent colours",()=>{
    assert.equal(fit.footwear_tone3,0);
  }
 });
-test("All locally indexed garment previews have a complete colour set for both avatars",()=>{
+test("Both avatars use known palettes and omit unknown colours across the entire index",()=>{
  const indexed=require("../studio/dispatch.json");
  const refs=require("../studio/refs.json");
  for(const gender of [1,2]){
@@ -82,7 +82,12 @@ test("All locally indexed garment previews have a complete colour set for both a
   for(const tag of keys){
    const [k,id]=tag.split(":");
    const fit=model.exports.change(current,k,+id);
-   for(let i=1;i<=(k==="sock"?4:10);i++)assert.ok(Number.isInteger(fit[k+"_tone"+i]),tag);
+   const swatch=model.exports.palette(gender,5,k,+id)[0]?.values;
+   for(let i=1;i<=(k==="sock"?4:10);i++){
+     const field=k+"_tone"+i;
+     if(!swatch && current[k]!==+id)assert.equal(fit[field],undefined,tag);
+     if(swatch&&current[k]!==+id)assert.equal(fit[field],swatch[field],tag);
+   }
   }
  }
 });
@@ -97,4 +102,31 @@ test("Accessory switches drop the previous item's colours and keep deliberate ne
   assert.equal(change(before,key,8770,[key+"_tone1"]),before);
   assert.equal(before[key+"_tone1"],15591134);
  }
+});
+
+test("Review an existing uniform fallback without swapping garments, changing hair or ignoring locks",()=>{
+ const worn={top:1234567,bottom:2345678,footwear:3456789,sock:4567890,clothing_type:1,hair:5};
+ for(const k of ["top","bottom","footwear","sock"])
+   for(let i=1;i<=(k==="sock"?4:10);i++)worn[k+"_tone"+i]=0xf4f3ed;
+ const api={exports:{}};
+ new Function("module","document",code)(api,{
+   getElementById:()=>({textContent:JSON.stringify({current:worn,gender:1,version:5,catalog:{}})}),
+   querySelector:()=>({content:"test"})
+ });
+ const {originalFabric,resettableFabric,src,delta}=api.exports;
+ assert.equal(resettableFabric(worn).length,4);
+ const next=originalFabric(worn);
+ const edits=delta(next);
+ assert.equal(Object.keys(edits).length,34);
+ assert.ok(Object.values(edits).every(v=>v===-1));
+ assert.deepEqual(mergeFit(worn,edits),{top:1234567,bottom:2345678,footwear:3456789,sock:4567890,clothing_type:1,hair:5});
+ assert.ok(!src(next).includes("_tone"));
+ assert.equal(originalFabric(worn,["top_tone1"]).top_tone2,0xf4f3ed);
+ assert.equal(originalFabric({...worn,sock_tone1:0}).sock_tone2,0xf4f3ed);
+});
+test("Hidden separates cannot satisfy an active outfit check",()=>{
+ const {activeFit}=require("./wearables");
+ const both={...current,outfit:123};
+ assert.deepEqual(activeFit(both),current);
+ assert.deepEqual(activeFit({...both,clothing_type:3}),{clothing_type:3,outfit:123});
 });

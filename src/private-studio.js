@@ -61,7 +61,7 @@ for (const [file, name, type] of [
 const available = ["app.js","app.css","mark.svg","circuit.svg","suite.webp","terrace.webp"].every(name => assets["/studio/"+name]);
 function studioState(avatar, store, revision) {
   const style = avatar.gender + "-" + avatar.style;
-  const current = filter(avatar.option_ids);
+  const current = require("./wearables").activeFit(filter(avatar.option_ids));
   if (!Object.keys(current).length) throw Error("Avatar unavailable");
   const notices = [];
   const load = (name, fn, alt) => {

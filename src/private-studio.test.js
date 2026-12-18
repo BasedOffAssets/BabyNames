@@ -238,3 +238,23 @@ test("confirmation requires consecutive matches and never retries the write", as
 });
 
 test.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+
+test("original colours must settle and cannot be confirmed by unchanged or hidden fields",async()=>{
+  async function reset(reads){
+    const changes={top_tone1:-1};
+    const result=await archive.change("test",changes,"Test",()=>true,{
+      expected:{...changes,clothing_type:1,top:5},
+      wait:async()=>{},
+      fetchAvatar:async()=>({gender:1,style:5,option_ids:{clothing_type:1,top:5,...reads.shift()}}),
+      saveAvatar:async payload=>assert.equal(Object.hasOwn(payload.option_ids,"top_tone1"),false)
+    });
+    return result.missed;
+  }
+  const old={top_tone1:0xf4f3ed}, black={top_tone1:0};
+  assert.deepEqual(await reset([old,{},{}]),[]);
+  assert.deepEqual(await reset([old,old,black,black]),[]);
+  assert.ok((await reset([old,old,old,old])).length);
+  assert.ok((await reset([old,{},black,{}])).length);
+  const hidden={clothing_type:3,outfit:42};
+  assert.ok((await reset([old,hidden,hidden,hidden])).length);
+});

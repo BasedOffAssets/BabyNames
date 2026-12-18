@@ -97,7 +97,8 @@ async function change(token,changes,source,stillCurrent,api){
     const avatar=await api.fetchAvatar(token);
     if(!stillCurrent())throw Error('Account changed');
     try{snapshot(avatar,source);}catch{throw Object.assign(Error('Backup unavailable'),{backup:true});}
-    const payload={...avatar,option_ids:require("./wearables").mergeFit(avatar.option_ids,changes)};
+    const {mergeFit,activeFit}=require("./wearables");
+    const payload={...avatar,option_ids:mergeFit(activeFit(avatar.option_ids),changes)};
     const result=await api.saveAvatar(payload,token);
     // A successful POST can be followed by an optimistic echo or a stale read.
     // Only retry reads. Never replay a write, including after a timeout.
@@ -110,7 +111,7 @@ async function change(token,changes,source,stillCurrent,api){
       if(!stillCurrent())throw Error('Account changed');
       if(current.style!==avatar.style || current.gender!==avatar.gender)
         throw Error('Avatar changed');
-      const values=current.option_ids;
+      const values=activeFit(current.option_ids);
       if(!values || !Object.keys(values).length)throw Error('Empty avatar');
       // Do not interpret a truncated response as successful removal.
       for(const key of ["hair","skin_tone","eye","body"]){
@@ -118,13 +119,21 @@ async function change(token,changes,source,stillCurrent,api){
           throw Error("Incomplete avatar");
       }
       missed=Object.entries(api.expected || changes)
-        .filter(([k,v])=>values[k]!==v && !(v===-1 && values[k]==null))
+        .filter(([k,v])=>{
+          // Defaults may be omitted or returned as real RGB values.
+          if(v===-1 && /^(top|bottom|sock|footwear|outerwear)_tone\d+$/.test(k))
+            return values[k]!=null && values[k]!==-1 && values[k]===avatar.option_ids[k];
+          return values[k]!==v && !(v===-1 && values[k]==null);
+        })
         .map(([k,v])=>k+" (wanted "+v+", now "+(values[k]??"absent")+")");
-      if(!missed.length && previous){
+      // The service may choose its own colours on reset. Require those
+      // values to settle too, even when both differ from the old override.
+      const signature=JSON.stringify(Object.keys(api.expected||changes).map(k=>values[k]??null));
+      if(!missed.length && previous===signature){
         audit(source+' · confirmed update');
         return {result,after:values,current,missed};
       }
-      previous=!missed.length;
+      previous=missed.length?null:signature;
     }
     audit(source+' · update not confirmed');
     return {result,after:current.option_ids,current,missed:missed.length?missed:["inconsistent readback"]};

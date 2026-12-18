@@ -87,7 +87,7 @@ export function hydrate(local: Store) {
     );
   if (!usable(data?.mine) || (data.base && !usable(data.base))) data = null;
   const remote = live.collection;
-  if (!remote) return { ...local, ...data?.mine };
+  if (!remote) return data ? { ...local, ...shelf(data.mine) } : local;
   const mine = data?.mine || local;
   return {
     ...local,
@@ -145,8 +145,8 @@ export function useSync(
     if (same(remote, mine)) {
       report(
         remote.updated
-          ? "Synced · " + new Date(remote.updated).toLocaleString()
-          : "Ready to sync",
+          ? "Collection synced · " + new Date(remote.updated).toLocaleString()
+          : "Collection ready",
       );
       return;
     }

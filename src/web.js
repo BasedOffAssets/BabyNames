@@ -750,6 +750,11 @@ function startWeb({ password, port, state, persist, store }) {
             return avatar;
           },
           async saveAvatar(payload, t) {
+            // A matching hidden ID is not sufficient if the active clothing mode changed.
+            if(Object.keys(changes).some(k=>/^(top|bottom|footwear|sock|outerwear|outfit|clothing_type)(?:_tone\d+)?$/.test(k))){
+              for(const k of ["clothing_type","outfit","top","bottom","footwear","sock","outerwear"])
+                if(payload.option_ids[k]>=0)expected[k]=payload.option_ids[k];
+            }
             // A tone readback alone cannot confirm that the intended item is still equipped.
             for (const field of Object.keys(changes)) {
               const root = field.match(/^([a-zA-Z0-9_]+)_tone(?:10|[1-9])$/)?.[1];
@@ -771,7 +776,11 @@ function startWeb({ password, port, state, persist, store }) {
       roster.delete(accounts.get());
       for(const auth of sessions.values())if(auth.account===profiles.id())portraits.delete(auth);
       store.logToken(token, "ok");
-      if(missed.length)return "Could not verify the update on Bitmoji. Your draft is here. Check "+missed.join(", ")+".";
+      if(missed.length){
+        if(Object.entries(changes).every(([k,n])=>n===-1 && /^(top|bottom|footwear|outerwear|sock)_tone\d+$/.test(k)))
+          return "Bitmoji did not confirm the original colours. Check your outfit before trying again. Use Outfit check to try a catalogue replacement.";
+        return "Could not verify the update on Bitmoji. Your draft is here. Check "+missed.join(", ")+".";
+      }
       return {base:revision(current),at:Date.now(),profile:profiles.id()};
     } catch (e) {
       if (e.stale) return conflict;

@@ -42,7 +42,33 @@ let h=Object.fromEntries(res.headers);delete h['content-encoding'];delete h['con
 const assert=require("node:assert/strict")
 const navigate=async(p,name)=>p.goto(origin+'/studio?test='+Math.random()+'#'+name,{waitUntil:'domcontentloaded'})
 const button=(p,name)=>p.getByRole('button',{name,exact:true})
-if(prefix==="selfies"){
+if(prefix==="fitcheck"){
+ for(const w of [414,320,390,600,768,1440]){
+  const p=await page(w)
+  await navigate(p,"home")
+  const model=p.locator(".fit22 .model22")
+  await model.scrollIntoViewIfNeeded()
+  await p.waitForTimeout(350)
+  const box=await model.evaluate(el=>{
+   const frame=el.getBoundingClientRect(), bar=el.querySelector("div").getBoundingClientRect()
+   const avatar=el.querySelector("img").getBoundingClientRect()
+   return {width:frame.width,barWidth:bar.width,gap:bar.left-avatar.right,
+     bottom:frame.bottom-bar.bottom,right:frame.right-bar.right,
+     center:Math.abs(bar.left+bar.width/2-frame.left-frame.width/2),
+     targets:[...el.querySelectorAll("button")].map(b=>[b.offsetWidth,b.offsetHeight])}
+  })
+  console.log(w,box)
+  if(box.width<=610&&w<700){
+   assert.ok(box.barWidth<=48&&box.gap>=4&&box.right>0&&box.bottom>0)
+   assert.ok(box.targets.every(([x,y])=>x>=44&&y>=44))
+  }else if(w===1440)assert.ok(box.center<2)
+  await button(model,"Rotate right").click()
+  assert.equal(await model.locator("small").textContent(),"45°")
+  await button(model,"Rotate left").click()
+  assert.equal(await model.locator("small").textContent(),"0°")
+  await p.close()
+ }
+}else if(prefix==="selfies"){
  assert.equal((await fetch(root+"/studio/selfies.webp")).status,401)
  for(const w of [320,390,1440]){
   const p=await page(w)

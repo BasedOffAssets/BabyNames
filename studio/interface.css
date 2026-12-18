@@ -305,7 +305,14 @@ body :is(button,a,input,textarea,select,summary):focus-visible{outline-color:#ff
 .club .fit22{background:#1c1c1e}
 .club .fit22 .model22{background:radial-gradient(circle at 50% 45%,#fff 0 30%,transparent 30.2%),linear-gradient(155deg,#f7f7f9,#ceced3)}
 .club .fit22 .model22:before,.club .model22>span{display:none}
-.club .fit22 .model22 :is(img,div){left:50%}
+.club .fit22 .model22>img{left:50%}
+.club .fit22 .model22>div{left:50%}
+@container(max-width:610px){
+ /* Reserve a separate right rail for the two touch targets. */
+ .club .fit22 .model22>div{left:auto;right:4%;width:44px}
+ .club .fit22 .model22>div button{width:44px;min-height:44px}
+ .club .fit22 .model22>img{width:calc(92% - 104px)!important}
+}
 .club .fitInfo22{padding:clamp(18px,4cqw,40px)}
 .club .fitInfo22 h2{font-size:clamp(27px,6cqw,50px)}
 .club .fitInfo22 .layers22 button{background:#303033}

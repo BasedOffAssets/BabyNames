@@ -1,3 +1,4 @@
+import {Runway,PortraitRoom} from "./stages";
 import defaults34 from "./base.json";
 import {Frame,Scene,frames as frameNames} from "./portrait";
 import {useAppearance} from "./account";
@@ -960,7 +961,7 @@ export default function Locker() {
     return (
       <section className={face ? "stage faceSet" : "stage wardrobeSet"} aria-label="Your avatar">
         <div className="set15" aria-hidden="true">
-          {face?<div className="halo35"/>:<><div className="softbox35"/><div className="floor35"/></>}
+          {face?<PortraitRoom/>:<Runway/>}
         </div>
         <div className="line stageTitle">
           <b>

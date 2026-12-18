@@ -520,7 +520,7 @@ function Switcher({
   },[withIcons,items.length]);
   function page(direction:number){
     const row=el.current!;
-    row.scrollBy({left:direction*Math.max(64,row.clientWidth-110),
+    row.scrollBy({left:direction*Math.max(64,row.clientWidth-72),
       behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
   }
   useEffect(() => {
@@ -529,8 +529,8 @@ function Switcher({
     if (row && active) {
       const left =
         active.getBoundingClientRect().left - row.getBoundingClientRect().left;
-      const inset=withIcons?46:0;
-      if (left < inset || left + active.offsetWidth > row.clientWidth - (inset||6))
+      const inset=withIcons?0:6;
+      if (left < 0 || left + active.offsetWidth > row.clientWidth - inset)
         row.scrollLeft += left - (row.clientWidth - active.offsetWidth) / 2;
     }
   }, [value]);

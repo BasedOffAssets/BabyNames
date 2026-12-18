@@ -78,6 +78,13 @@ if(prefix==="controls"){
      const height=await row.evaluate(r=>r.offsetHeight)
      for(const step of [next,prev]){
        for(let i=0;i<40&&await step.count();i++){
+         assert.ok(await row.evaluate(r=>{
+           const strip=r.getBoundingClientRect()
+           return [...r.parentElement.querySelectorAll(".railStep")].every(button=>{
+             const rect=button.getBoundingClientRect()
+             return rect.right<=strip.left-7||rect.left>=strip.right+7
+           })
+         }),"Category arrows must sit outside the scroll area")
          await step.click()
          await p.waitForTimeout(70)
        }

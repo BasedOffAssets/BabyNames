@@ -650,13 +650,19 @@ main .policyLinks a{color:#b4b4ba;text-decoration:none;font-family:var(--font35)
  .mast .brand{font-size:23px}
  .mast .brand svg{width:34px;height:34px}
 }
-/* Keep the first poster underneath. Fade Metro out only while Alpine covers it. */
+/* Keep the first poster underneath. Fade the selfie out behind the final poster. */
 .frame36{position:absolute;inset:0;isolation:isolate;background:#fffc00}
-.metro45{background:linear-gradient(150deg,#17102d,#452874);color:#f0e7ff;animation:metro45 18s ease-in-out infinite}
-.alpine45{background:linear-gradient(130deg,#d1fff2,#76dedb);color:#072641;animation:alpine45 18s ease-in-out infinite}
-@keyframes metro45{0%,28%,74%,100%{opacity:0}33.333%,68%{opacity:1}}
-@keyframes alpine45{0%,61.333%,100%{opacity:0}66.666%,94.666%{opacity:1}}
-.frame36 svg.scene27{width:100%;height:61%;position:absolute;top:auto;bottom:0;left:0;border-radius:47% 47% 0 0/23% 23% 0 0}
+.selfie46{background:#bba3ff;animation:selfie46 18s ease-in-out infinite}
+.peace46{background:#61e8de;animation:peace46 18s ease-in-out infinite}
+@keyframes selfie46{0%,28%,74%,100%{opacity:0}33.333%,68%{opacity:1}}
+@keyframes peace46{0%,61.333%,100%{opacity:0}66.666%,94.666%{opacity:1}}
+.pose46{position:absolute;inset:auto 2% -1%;height:66%}
+.pose46 svg,.welcome35 .pose46 img{width:100%;height:100%;position:absolute;inset:0;object-position:center bottom}
+.pose46 svg{overflow:visible}
+.selfie46 img{transform:translate(4%,2%) scaleX(-1) rotate(-5deg)}
+.peace46 img{transform:translate(-2%,2%) rotate(-9deg)}
+.pose46 img{transform-origin:50% 100%}
+.peace46 .orbit35 span:nth-child(2),.selfie46 .orbit35 span:first-child{display:none}
 .slides45{position:absolute;z-index:3;display:flex;gap:5px;right:7%;top:8%;padding:6px;background:#101014a6;border-radius:20px}
 .slides45 i{width:14px;height:4px;background:#fff5;border-radius:9px;overflow:hidden}
 .slides45 i:before{content:"";display:block;height:100%;background:white;transform-origin:left;animation:progress45 18s linear infinite}
@@ -664,7 +670,7 @@ main .policyLinks a{color:#b4b4ba;text-decoration:none;font-family:var(--font35)
 .slides45 i:nth-child(3):before{animation-delay:-6s}
 @keyframes progress45{0%,33.34%,100%{transform:scaleX(0)}33.33%{transform:scaleX(1)}}
 @media(max-width:820px){
- .frame36 svg.scene27{inset:0 0 0 auto;width:48%;height:100%;border-radius:44% 0 0 44%}
+ .pose46{inset:auto 1% 0 auto;width:48%;height:98%}
  .welcome35 strong{top:43%}
  .slides45{inset:auto auto 10% 6%;padding:4px;gap:3px}
  .slides45 i{height:3px;width:11px}

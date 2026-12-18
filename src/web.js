@@ -92,11 +92,45 @@ const loginForm = (message, custom=null) => {
       <div class="orbit35"><span>✦</span><span>♡</span><span>✦</span></div>
       <strong>Your avatar.<br>Your style.</strong><img src="/club.svg" alt="">
     </div>
-    <div class="frame36 metro45">
-      <strong>Share your<br>looks.</strong>${banner({scene:"Metro"})}
+    <div class="frame36 selfie46">
+      <div class="orbit35"><span>✦</span><span>♡</span><span>✦</span></div>
+      <strong>New fit.<br>Post it.</strong>
+      <div class="pose46"><img src="/club.svg" alt="">
+        <svg viewBox="0 0 660 600" preserveAspectRatio="xMidYMax meet" focusable="false" stroke="#101017" stroke-width="9" stroke-linejoin="round" stroke-linecap="round">
+          <g transform="rotate(-14 110 480)">
+            <rect x="28" y="313" width="165" height="303" rx="33" fill="#7865d9"/>
+            <rect x="21" y="313" width="159" height="303" rx="32" fill="#d4c6ff"/>
+            <path d="M43 398v-47q0-15 17-15h80" stroke="white" stroke-width="6" fill="none"/>
+            <rect x="40" y="334" width="51" height="93" rx="24" fill="#292339" stroke-width="6"/>
+            <circle cx="65" cy="360" r="14" fill="#8785ff"/><circle cx="65" cy="401" r="14" fill="#8785ff"/>
+            <circle cx="113" cy="357" r="9" fill="white" stroke-width="4"/>
+            <path fill="#fffc00" d="M94 473q-42-41-43-3 1 23 45 52 49-35 43-56-9-26-45 7Z" stroke-width="6"/>
+            <path fill="#2ddc85" d="M240 618q5-89-47-117l-40-11q-35 7-17 35l28 10q-43-6-37 22 0 11 24 16-31 1-23 32Z"/>
+            <path fill="#2ddc85" d="M24 513q-34-43 0-78 32-12 39 9 4 17-19 31l-20 4"/>
+            <path fill="#101017" d="M134 588h108l28 77H124Z"/>
+          </g>
+          <path fill="#ff639d" d="M60 175C-18 97 51 68 71 113 119 80 137 147 60 175Z" stroke-width="7"/>
+          <path stroke="white" stroke-width="6" d="M41 124q-1-11 9-12"/>
+        </svg>
+      </div>
     </div>
-    <div class="frame36 alpine45">
-      <strong>Layer up.<br>Stand out.</strong>${banner({scene:"Alpine"})}
+    <div class="frame36 peace46">
+      <div class="orbit35"><span>✦</span><span>♡</span><span>✦</span></div>
+      <strong>Mix it up.<br>Stand out.</strong>
+      <div class="pose46"><img src="/club.svg" alt="">
+        <svg viewBox="0 0 660 600" preserveAspectRatio="xMidYMax meet" focusable="false" stroke="#101017" stroke-width="9" stroke-linejoin="round" stroke-linecap="round">
+          <g transform="rotate(12 532 516)">
+            <path fill="#2ddc85" d="M474 597q-52-49-27-112l44-19-24-104c-6-41 37-44 47-11l24 86 37-98c13-31 55-19 45 15l-38 115q20 84-26 126Z"/>
+            <path fill="#0a9869" stroke="none" d="M458 512q24 62 96 50l-12 37-68-12Z"/>
+            <path fill="#2ddc85" d="M485 493q-20-48 8-51 20-5 31 36l6 18q3 29-23 22m-41 7q-47-50-12-66 17-7 39 34l7 13q5 28-21 28Z"/>
+            <path fill="#39eb94" d="M575 516q5-35-44-38-36 1-25 27 5 10 27 12-23 4-29 24"/>
+            <path fill="#161624" d="M452 559l119 13 3 78H418Z"/>
+            <path fill="#ffed27" d="M441 585l125 12-4 62H421Z"/>
+            <path stroke="white" stroke-width="6" d="M488 359l9 34m98-49-12 32"/>
+          </g>
+          <path fill="white" stroke-width="5" d="M535 38l9 36 33 8-33 9-9 36-9-36-33-9 33-8Z"/>
+        </svg>
+      </div>
     </div>
     <div class="slides45"><i></i><i></i><i></i></div>
   </div>

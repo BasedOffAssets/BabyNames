@@ -178,3 +178,28 @@ test("Vault renders a previously saved session on first open",()=>{
  assert.match(html,/Paused/);
  assert.match(html,/#1 – #2/);
 });
+
+test("A background 429 defers reviews across restarts while keeping the shared deadline intact",async t=>{
+ const dir=root(t);
+ fs.writeFileSync(path.join(dir,"item-finds.json"),JSON.stringify({"1-5":{hat:[12000001]}}));
+ const tester=create(dir,async()=>{throw Object.assign(Error("limited"),{status:429,retry:120})},0);
+ const f=form();f.set("review","yes");
+ const result=await tester.check(f,yes);
+ assert.ok(result.retry>=Date.now()+119000);
+ tester.close();
+ let calls=0;
+ const next=create(dir,async()=>{calls++;return plain},0);
+ const info=next.health("1-5");
+ assert.equal(info.reason,"rate");assert.equal(info.source,"review");
+ assert.equal(info.cooldown,result.retry);assert.equal(info.reviewAfter,result.retry+900000);
+ assert.equal((await next.check(form(),yes)).retry,result.retry);
+ next.close();
+ fs.writeFileSync(path.join(dir,"preview-cooldown.json"),JSON.stringify({until:Date.now()-500}));
+ const resumed=create(dir,async()=>{calls++;return plain},0);
+ const stop=resumed.maintain(yes,1);
+ t.after(()=>{stop();resumed.close()});
+ await new Promise(r=>setTimeout(r,60));
+ assert.equal(calls,0);
+ assert.equal(resumed.pending("1-5").length,1);
+ assert.equal((await resumed.check(form(),yes)).status,"known");
+});

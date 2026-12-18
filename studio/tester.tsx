@@ -134,7 +134,10 @@ export default function Tester({keys,names,found,inspect}){
  const match=job&&job.style===live.style&&job.first===+first&&job.scope===scope&&continuous===job.continuous&&(continuous||job.length===+length);
  const shown=match||active?job:null,pos=shown?.pos||0,complete=shown?.done;
  const currentId=(shown?.first??Number(first))+Math.floor(pos/(shown?.keys||list).length);
- const until=Math.max(health.cooldown||0,shown?.retry||0);
+ const offset=health.offset||0;
+ const until=Math.max(health.cooldown||0,shown?.retry||0)+offset;
+ const reviewsAt=(health.reviewAfter||0)+offset;
+ const reason=({rate:"Preview rate limit",service:"Preview service unavailable",network:"Preview connection failed"})[health.reason]||"Preview cooldown";
  const cool=until>Date.now();
  async function getCatalogue(){
      const r=await fetch("/studio/scan-job",{method:"POST",redirect:"error",body:new URLSearchParams({_csrf:csrf,action:"export",style:live.style})});
@@ -162,7 +165,7 @@ export default function Tester({keys,names,found,inspect}){
        window.dispatchEvent(new Event("connect-alerts"));
      if(action==="status")statusTiming(performance.now()-started);
      const rows=data.checkpoints||{};
-     monitor({...data.storage,damaged:data.damaged});warn("");setHistory(data.history||[]);store(rows);run(data.running);stop(data.stopping);
+     monitor({...data.storage,offset:data.storage?.serverNow?Date.now()-data.storage.serverNow:0,damaged:data.damaged});warn("");setHistory(data.history||[]);store(rows);run(data.running);stop(data.stopping);
      const j=data.job;
      if(j)window.dispatchEvent(new CustomEvent("island-job",{detail:{
        running:data.running,stopping:data.stopping,pos:j.pos,total:j.total,continuous:j.continuous,
@@ -194,10 +197,15 @@ export default function Tester({keys,names,found,inspect}){
  }
  useEffect(()=>{command("status",true);return ()=>{seq.current++}},[]);
  useEffect(()=>{
-   if((!active&&!cool)||loading)return;
+   if(loading)return;
+   if(!active&&!cool){
+     if(!health.pending||reviewsAt<=Date.now())return;
+     const timer=setTimeout(()=>command("status"),Math.min(2147483647,reviewsAt-Date.now()+250));
+     return ()=>clearTimeout(timer);
+   }
    const timer=setTimeout(()=>command("status"),stopping?450:cool?Math.min(5000,Math.max(500,until-Date.now()+50)):2400);
    return ()=>clearTimeout(timer);
- },[active,loading,job,error,cool,round,stopping,until]);
+ },[active,loading,job,error,cool,round,stopping,until,reviewsAt,health.pending]);
  function marker(key:string){
    const row=saved[key];
    if(!row)return "";
@@ -226,10 +234,16 @@ export default function Tester({keys,names,found,inspect}){
        <div key={label}><strong>{shown&&value==null?"—":number16(value||0)}</strong><small>{label}</small></div>)}</div>
      <div className="top23"><span>{health.count!=null?"Catalogue · "+number16(health.count)+" saved":"Checking catalogue"}</span>
      <span>{shown?.stats?.interruptions||0} interrupted checks</span></div>
-     {cool&&<div className="wait23">Preview paused · <Countdown until={until}/></div>}
+     {cool&&<div className="wait23">
+       <strong>{reason}</strong>{health.source==="review"?" · Background review":""} · <Countdown until={until}/>
+       <p>{stopping?"Saving your checkpoint.":active?"Testing will retry automatically after the cooldown.":match&&!complete?"Testing is paused. Press Resume after the countdown.":"No test is running. You can start after the countdown."}</p>
+     </div>}
      {(health.blocked||health.damaged)&&<p role="alert">Storage needs attention. Testing paused to protect saved data.</p>}
      {health.recovered&&<p role="alert">Catalogue backup in use or unavailable. Check storage.</p>}
-     {health.pending>0&&<p>Rechecking {number16(health.pending)} earlier finds while the scanner is idle. Older outfits stay hidden until verified. Reload to refresh the catalogue.</p>}
+     {health.pending>0&&<div className="queue45">
+       <span>{number16(health.pending)} older items awaiting review · {active?"Waiting for testing to finish":reviewsAt>Date.now()?"Reviews deferred until at least "+new Date(reviewsAt).toLocaleTimeString():health.reviewing?"Review in progress":"Reviewed when idle"}</span>
+       <button disabled={loading} onClick={()=>command("status")}>Refresh status</button>
+     </div>}
      <Breakdown row={shown} names={names}/>
      <details><summary>Result guide & catalogue export</summary>
        <p>Verified means visible in both previews. No match means unchanged, fallback or single-piece output. Missing or conflicting previews are uncertain. Known and cached checks use earlier results. Verification does not guarantee an item can be worn.</p>
@@ -298,7 +312,7 @@ export default function Tester({keys,names,found,inspect}){
      {!continuous&&<progress aria-label="Test progress" value={pos} max={shown?.total??Number(length)*list.length}/>}
      <div className="runMeter"><span>{shown?.tested||0} tested · {Math.max(0,(shown?.total||0)-pos)} pending</span><span>{shown?.total&&!continuous?Math.floor(pos*100/shown.total)+"%":""}</span></div>
    </>}
-   {shown?.message&&<p role="status">{shown.message} </p>}
+   {shown?.message&&shown.message!=="Preview cooling down. Progress saved."&&<p role="status">{shown.message} </p>}
    {job&&!match&&!active&&!job.done&&<p>A new range replaces only this selection’s progress. <button onClick={()=>select(scope)}>Restore #{job.first+Math.floor(job.pos/job.keys.length)}</button></p>}
    {error&&<p role="alert">{error} <button onClick={()=>command("status",true)}>Refresh status</button></p>}
    <Finder {...{history,health,names,inspect,list,saved,select}} first={valid?+first:null}

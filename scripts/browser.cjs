@@ -42,7 +42,27 @@ let h=Object.fromEntries(res.headers);delete h['content-encoding'];delete h['con
 const assert=require("node:assert/strict")
 const navigate=async(p,name)=>p.goto(origin+'/studio?test='+Math.random()+'#'+name,{waitUntil:'domcontentloaded'})
 const button=(p,name)=>p.getByRole('button',{name,exact:true})
-if(prefix==="precision"){
+if(prefix==="cooldown"){
+ for(const w of [320,1440]){
+  const p=await page(w)
+  let deadline=0
+  await p.route("**/studio/scan-job",async route=>{
+   const now=Date.now()+3600000
+   deadline||=now+1600
+   await route.fulfill({json:{storage:{serverNow:now,cooldown:deadline,reviewAfter:deadline+900000,source:"review",reason:"rate",pending:1602},running:false,history:[],checkpoints:{}}})
+  })
+  await navigate(p,"vault")
+  await p.getByText("Preview rate limit").waitFor()
+  assert.ok(await button(p,"Start testing").isDisabled())
+  await p.getByText(/No test is running/).waitFor()
+  await p.getByText(/Reviews deferred/).waitFor()
+  await p.getByText("Preview rate limit").waitFor({state:"hidden",timeout:5500})
+  assert.ok(await button(p,"Start testing").isEnabled())
+  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),w)
+  console.log(w,"cooldown released with 1 hour clock difference, review grace period preserved")
+  await p.close()
+ }
+}else if(prefix==="precision"){
  for(const w of [320,1440]){
   const p=await page(w)
   p.setDefaultTimeout(8000)

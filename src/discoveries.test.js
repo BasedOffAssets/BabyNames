@@ -64,3 +64,31 @@ test("Invalid migration rolls back, can retry from legacy backup, and retains hi
  assert.equal(index.get("1-5","outfit",77).decision,null);
  index.close();
 });
+
+test("historic bag scans become paged shirt candidates without overwriting actual shirt decisions",t=>{
+ const dir=temp(t),style="1-5",db=open(dir);
+ for(let id=1;id<=PAGE+6;id++)db.set(style,"bag",id,"verified",1000+id);
+ db.set(style,"top",1,"verified",99);
+ db.set(style,"top",2,"invalid");
+ db.set(style,"dress",3,"verified");
+ db.set(style,"bag",4,"invalid");
+ db.set(style,"bag",2147483647,"verified");
+ db.set("2-5","bag",7000,"verified");
+ db.close();
+ const tester=create(dir,async()=>{throw Error("unexpected preview")},0);
+ t.after(()=>tester.close());
+ const first=tester.firstPage(style);
+ const second=tester.page(style,"top",first.findCursors.top);
+ const shirts=[...first.itemFinds.top,...second.ids];
+ assert.equal(shirts.length,PAGE+3);
+ assert.equal(new Set(shirts).size,shirts.length);
+ assert.equal(first.recoveredShirts[1],undefined);
+ assert.equal(first.recoveredShirts[PAGE+6],true);
+ assert.deepEqual(second.recovered,[7,6,5]);
+ assert.equal(second.dates["top:5"],1005);
+ assert.equal(second.cursor,null);
+ assert.deepEqual(tester.lookup(style,5),[{key:"top",id:5,at:1005,recovered:true}]);
+ for(const n of [2,3,4,7000,2147483647])assert.ok(!shirts.includes(n));
+ assert.deepEqual(tester.items(style).top,[1]);
+ assert.equal(tester.active(style,"top",5),false);
+});

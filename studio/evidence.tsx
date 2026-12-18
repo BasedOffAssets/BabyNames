@@ -29,7 +29,7 @@ export function evidence(k:string,n:number){
   const found=live.itemFinds?.[k]?.includes(n)?tag:k==="top"&&live.itemFinds?.dress?.includes(n)?"dress:"+n:"";
   const worn=live.current[k]===n||live.extra[k]?.includes(n);
   const at=queue[tag]?.at||(!worn&&found&&live.foundAt?.[found]);
-  const status=queue[tag]?"Needs review":worn?"Previously worn":found?"Preview verified":"Needs review";
+  const status=queue[tag]?"Needs review":worn?"Previously worn":k==="top"&&live.recoveredShirts?.[n]?"Recovered from Bags · shirt unverified":found?"Preview verified":"Needs review";
   return status+" · "+live.style+" · "+(at?new Date(at).toLocaleDateString():live.current[k]===n?"loaded today":"date unknown");
 }
 export function Review({slot,id}:{slot:string,id:number}){

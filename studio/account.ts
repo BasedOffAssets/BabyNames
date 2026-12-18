@@ -9,6 +9,7 @@ type Account = {
   scanKeys?: string[];
   findCursors?:Record<string,number>;
   foundAt?: Record<string,number>;
+  recoveredShirts?: Record<number,boolean>;
   itemFinds?: Record<string,number[]>;
   controls?: {linked?: boolean; chat?: boolean; editing?: boolean};
   display?: {room:number;finish:number};

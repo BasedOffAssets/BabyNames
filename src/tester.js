@@ -152,17 +152,20 @@ function create(root=process.env.DATA_DIR||"/data",preview=render,interval=800){
       const row=store().get(style,key,id);
       if(row?.visible)matches.push({key,id,at:row.found});
     }
+    const prior=store().recoveredShirt(style,id);
+    if(prior)matches.push({key:"top",id,at:prior.found,recovered:true});
     return matches;
   }
   function firstPage(style){
-    const itemFinds={},foundAt={},findCursors={};
+    const itemFinds={},foundAt={},findCursors={},recoveredShirts={};
     for(const key of keys(style)){
-      const {ids,dates,cursor}=store().page(style,key);
+      const {ids,dates,cursor,recovered}=store().page(style,key);
+      for(const id of recovered||[])recoveredShirts[id]=true;
       if(ids.length)itemFinds[key]=ids;
       if(cursor)findCursors[key]=cursor;
       Object.assign(foundAt,dates);
     }
-    return {itemFinds,foundAt,findCursors};
+    return {itemFinds,foundAt,findCursors,recoveredShirts};
   }
   // Only background jobs reuse a recent visual comparison. Manual tests stay fresh.
   const misses=new Map();

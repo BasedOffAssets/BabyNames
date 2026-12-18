@@ -95,6 +95,18 @@ function open(root){
       WHERE style=? AND category=? AND decision IS NULL AND seq>? ORDER BY seq LIMIT 64`);
     const batch=db.prepare(`SELECT seq,id,found FROM finds WHERE style=? AND category=? AND visible=1 AND seq<?
       ORDER BY seq DESC LIMIT ?`);
+    // Merge by the original sequence so shirt pagination remains stable.
+    // Real top decisions (including rejected IDs) take precedence. Never
+    // write a recovered ID as a successful top test.
+    const recoverable=`b.category='bag' AND b.visible=1 AND b.id BETWEEN 1 AND 16777215
+      AND NOT EXISTS (SELECT 1 FROM finds t WHERE t.style=b.style AND t.category='top' AND t.id=b.id)
+      AND NOT EXISTS (SELECT 1 FROM finds d WHERE d.style=b.style AND d.category='dress' AND d.id=b.id AND d.visible=1)`;
+    const shirts=db.prepare(`SELECT seq,id,found,0 AS recovered FROM finds
+        WHERE style=:style AND category='top' AND visible=1 AND seq<:before
+      UNION ALL SELECT b.seq,b.id,b.found,1 AS recovered FROM finds b
+        WHERE b.style=:style AND b.seq<:before AND ${recoverable}
+      ORDER BY seq DESC LIMIT :limit`);
+    const recoveredShirt=db.prepare(`SELECT b.found FROM finds b WHERE b.style=? AND b.id=? AND ${recoverable}`);
     let dirty=true,copying=false,lastCopy=0,failed=false;
     let checkedAt=0,corrupt=false,groups={};
     async function snapshot(idle=()=>true){
@@ -120,14 +132,15 @@ function open(root){
       finally{copying=false}
     }
     function page(style,key,before=Number.MAX_SAFE_INTEGER){
-      const list=batch.all(style,key,before,PAGE+1);
+      const list=key==="top"?shirts.all({style,before,limit:PAGE+1}):batch.all(style,key,before,PAGE+1);
       const more=list.length>PAGE;
       if(more)list.pop();
-      return {ids:list.map(x=>x.id),dates:Object.fromEntries(list.filter(x=>x.found!=null).map(x=>[key+":"+x.id,x.found])),
+      return {ids:list.map(x=>x.id),...(key==="top"?{recovered:list.filter(x=>x.recovered).map(x=>x.id)}:{}),dates:Object.fromEntries(list.filter(x=>x.found!=null).map(x=>[key+":"+x.id,x.found])),
         cursor:more?list.at(-1).seq:null};
     }
     return {
       reviewBatch:(style,key,after)=>reviewBatch.all(style,key,after),
+      recoveredShirt:(style,id)=>recoveredShirt.get(style,id),
       page,snapshot,get corrupt(){return corrupt},close:()=>db.close(),
       get:(style,key,id)=>lookup.get(style,key,id),
       set(style,key,id,verdict,at=null,fingerprint=null){

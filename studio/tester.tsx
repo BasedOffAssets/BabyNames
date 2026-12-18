@@ -185,7 +185,7 @@ export default function Tester({keys,names,found,inspect}){
      if(!j)return;
      if(j.style===live.style&&!initial)for(const {key,id,at} of [...(j.recent||[])].reverse()){
        if(at)(live.foundAt||={})[key+":"+id]=at;
-       if(!live.itemFinds?.[key]?.includes(id))found(key,id);
+       if(!live.itemFinds?.[key]?.includes(id)||(key==="top"&&live.recoveredShirts?.[id]))found(key,id);
      }
      if(!data.running){rate(0);return}
      if(!tick.current.time||action!=="status"||j.retry>Date.now()){
@@ -239,7 +239,7 @@ export default function Tester({keys,names,found,inspect}){
      {health.recovered&&<p role="alert">Catalogue backup in use or unavailable. Check storage.</p>}
      <Breakdown row={shown} names={names}/>
      <details><summary>Result guide & catalogue export</summary>
-       <p>Verified means visible in both previews. No match means unchanged, fallback or single-piece output. Missing or conflicting previews are uncertain. Known and cached checks use earlier results. Verification does not guarantee an item can be worn. Bag testing is disabled because clothing can trigger a match. Historical bag results remain in the export only as unverified IDs.</p>
+       <p>Verified means visible in both previews. No match means unchanged, fallback or single-piece output. Missing or conflicting previews are uncertain. Known and cached checks use earlier results. Verification does not guarantee an item can be worn. Bag testing is disabled because clothing can trigger a match. Old bag results appear in Shirts as recovered IDs. The original category is preserved in exports.</p>
        <button disabled={active} onClick={downloadCatalogue}>Export catalogue JSON</button>
      </details>
    </div>

@@ -598,6 +598,7 @@ export default function Locker() {
         const key=fields.category;
         next[key]=[...new Set([...(next[key]||[]),...result.ids])];
         Object.assign(dates,result.dates);
+        for(const id of result.recovered||[])(live.recoveredShirts||={})[id]=true;
         const remaining={...cursors};
         if(result.cursor)remaining[key]=result.cursor;
         else delete remaining[key];
@@ -605,7 +606,8 @@ export default function Locker() {
         setCursors(remaining);
         toast("Loaded "+result.ids.length+" older "+title(key).toLowerCase()+" IDs.");
       }else{
-        for(const {key,id,at} of result.matches){
+        for(const {key,id,at,recovered} of result.matches){
+          if(recovered)(live.recoveredShirts||={})[id]=true;
           if(!next[key]?.includes(id))next[key]=[...(next[key]||[]),id];
           if(at)dates[tag(key,id)]=at;
         }
@@ -617,7 +619,10 @@ export default function Locker() {
     finally{setLoadingPage(false)}
   }
   function addFind(key:string,id:number){
-    const next={...live.itemFinds,[key]:[id,...(live.itemFinds?.[key]||[])]};
+    const recovered=key==="top"&&live.recoveredShirts?.[id];
+    if(recovered)delete live.recoveredShirts![id];
+    const ids=live.itemFinds?.[key]||[];
+    const next={...live.itemFinds,[key]:[id,...(recovered?ids.filter(n=>n!==id):ids)]};
     live.itemFinds=next;
     updateFinds(next);
   }
@@ -990,7 +995,7 @@ export default function Locker() {
           <span className="description">
             <strong>{name}</strong>
             <small>
-              {active ? "Equipped · " : ""}#{n}
+              {active ? "Equipped · " : x==="top"&&live.recoveredShirts?.[n]?"Recovered · ":""}#{n}
             </small>
           </span>
         </button>
@@ -1339,7 +1344,7 @@ export default function Locker() {
               )
             )}
           </div>:<WindowGrid key={k} ids={ids.slice(0,limit)} render={n=>tile(k,n)}/>}
-          {k==="bag"&&!all.bag.length?<p className="empty">No bags found in your avatar history or imported links. ID tests can mistake shirts for bags, so those results are excluded.</p>:
+          {k==="bag"&&!all.bag.length?<p className="empty">No bags found in your avatar history or imported links. Previous bag scan results are now in Shirts.</p>:
           tab==="ring"&&!ids.length?<p className="empty">Try a ring ID above or import a look with rings.</p>:more(ids.length)}
           {older(tab)}
         </section>
@@ -2576,7 +2581,7 @@ function FitMixer({v,apply,go,all,locks,show}){
   const [previous,undo]=useState<{pieces:Fit,fromDraft:boolean}|null>(null);
   const history=useRef<string[]>([]);
   const pools=useMemo(()=>Object.fromEntries(mixerGroups.flat().map(k=>{
-    const trusted=new Set([...(live.extra[k]||[]),...(live.itemFinds?.[k]||[]),live.current[k]]);
+    const trusted=new Set([...(live.extra[k]||[]),...(live.itemFinds?.[k]||[]).filter(n=>k!=="top"||!live.recoveredShirts?.[n]),live.current[k]]);
     const known=new Set(catalog[k]);
     const ids=all[k]?.filter(n=>n>0&&!reports[k+":"+n]&&!((live as any).recentMisses?.[k+":"+n]>Date.now())&&
       (trusted.has(n)||known.has(n))&&(!["top","bottom"].includes(k)||!isDress(n)))||[];

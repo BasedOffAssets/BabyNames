@@ -618,7 +618,7 @@ export function Settings({ s, show, go, sync, next, toast, setTarget, initial })
           <div className="pass19 art28">
             <Scene scene={style.scene}/>
             <Frame frame={style.frame}><Face11 name={live.profileName||"L"} url={src(live.current)}/></Frame>
-            <b>@{live.profileName}</b>
+            <b className={live.isAdmin?"owner36":""}>@{live.profileName}</b>
             <small>{sync.status}</small>
           </div>
           {sections.map((name,i) => {

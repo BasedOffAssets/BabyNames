@@ -596,7 +596,7 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
   const detailIcons = {pins:Pin,saved:Bookmark,media:ImageIcon,mentions:AtSign};
   const details = active && (
     <div className="details33">
-      <Portrait scene={box.friend?(box.friend.scene||"Vice"):"Metro"} frame={box.friend?(box.friend.frame||"Bare"):"Bare"} name={heading(active)}
+      <Portrait scene={box.friend?(box.friend.scene||"Vice"):"Metro"} frame={box.friend?(box.friend.frame||"Bare"):"Bare"} name={<span className={active.admin?"owner36":""}>{heading(active)}</span>}
         presence={group?undefined:offline?"offline":active.presence||"offline"} status={active.status}
         detail={group?box.members?.length+" members":"Friends since "+new Date(box.since).toLocaleDateString()}>
         {badge(active)}
@@ -705,7 +705,7 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
     find("");
     open("");
   };
-  if(feedOpen&&box)return <Feed {...{box,looks,current,preview,clothes}} back={()=>setFeed(false)}/>;
+  if(feedOpen&&box)return <Feed {...{Badge,box,looks,current,preview,clothes}} back={()=>setFeed(false)}/>;
   return (
     <section className={"cx" + (active ? " active" : "")} ref={pane} aria-label="Connect">
       <header className="hero34">
@@ -806,7 +806,7 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
                 >
                   {p.appearance?<Frame compact frame={p.appearance.frame}>{badge(p)}</Frame>:badge(p)}
                   <span>
-                    <b>{heading(p)}</b>
+                    <b className={p.admin?"owner36":""}>{heading(p)}</b>
                     <small>{p.preview || p.status || "Say hello"}</small>
                   </span>
                   <span>
@@ -871,7 +871,7 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
                 <button className="cxIdentity" onClick={() => modal({ title: "Chat details" })}>
                   <Frame frame={active.appearance?.frame||"Bare"} compact>{badge(active)}</Frame>
                   <span>
-                    <b>{heading(active)}</b>
+                    <b className={active.admin?"owner36":""}>{heading(active)}</b>
                     <small>
                       {box.typing?.length
                         ? box.typing.join(", ") + " typing…"
@@ -1014,7 +1014,7 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
                       >
                         {group && (
                           <small>
-                            <b>@{msg.author}</b> · #{msg.topic}
+                            <b className={msg.ownerName?"owner36":""}>@{msg.author}</b> · #{msg.topic}
                           </small>
                         )}
                         {msg.forward && <small>Forwarded</small>}

@@ -8,7 +8,7 @@ const { fetchAvatar, saveAvatar } = require("./bitmoji");
 const security = require("./security");
 const accessTools = require("./access");
 const scenes=fs.readFileSync(path.join(__dirname,"entry-scene.js"),"utf8");
-const uiScript = fs.readFileSync(path.join(__dirname,"access-ui.js"),"utf8")+
+const uiScript = fs.readFileSync(path.join(__dirname,"tap.js"),"utf8")+"\n"+fs.readFileSync(path.join(__dirname,"access-ui.js"),"utf8")+
   "\nif(document.querySelector('.joinForm')){"+scenes+"\n}";
 const uiSource = "'sha256-"+crypto.createHash("sha256").update(uiScript).digest("base64")+"'";
 const { Sessions, REMEMBER_MS, valid: validSession } = require("./sessions");
@@ -89,7 +89,9 @@ const loginForm = (message, custom=null) => {
 <div class="posterDeck" aria-hidden="true">
   <div class="welcome35"><strong>Your avatar.<br>Your style.</strong>
     <div class="orbit35"><span>✦</span><span>♡</span><span>✦</span></div>
-    <img src="/club.svg" alt="">
+    <div class="frame36"><img src="/club.svg" alt=""></div>
+    <div class="frame36">${banner({scene:"Metro"})}</div>
+    <div class="frame36">${banner({scene:"Alpine"})}</div>
   </div>
 </div>
 <form method="post" action="${custom.action}" class="joinForm">
@@ -303,7 +305,7 @@ function startWeb({ password, port, state, persist, store }) {
     return `<div class="vaultHead" data-display-profile="${esc(profiles.id())}">
       <nav><a href="/studio">← Locker</a><a href="/security" ${!admin?'aria-current="page"':""}>Security</a>${main?`<a href="/security/admin" ${admin?'aria-current="page"':""}>Admin</a>`:""}</nav>
       <div class="memberPass art28">${decorate(`<div class="passFace"><img src="${esc(url)}" referrerpolicy="no-referrer" alt=""></div>`,style)}
-      <div><small>${role}</small><b>@${esc(profile.name)}</b><span>${ops.connection(profile)}</span></div>
+      <div><small>${role}</small><b class="${main?"owner36":""}">@${esc(profile.name)}</b><span>${ops.connection(profile)}</span></div>
       <a href="/connection">Accounts →</a>${banner(style)}</div>
       <div class="title34"><h2>${admin?"Administration":"Security Centre"}</h2>
       <nav aria-label="Jump to section">${(admin?
@@ -679,7 +681,7 @@ function startWeb({ password, port, state, persist, store }) {
       const here = current?.id === row.id;
       return `<form class="profileRow" method="post" action="/accounts/switch">
         <input type="hidden" name="account" value="${row.id}">
-        <div><strong>${esc(row.name)}</strong><small>${here ? "Selected" : "Saved profile"}${row.token ? "" : " · Disconnected"}</small></div>
+        <div><strong class="${row.id==="main"?"owner36":""}">${esc(row.name)}</strong><small>${here ? "Selected" : "Saved profile"}${row.token ? "" : " · Disconnected"}</small></div>
         ${here ? '<span aria-label="Selected">●</span>' : '<button>Switch</button>'}
       </form>`;
     }).join("");
@@ -734,12 +736,13 @@ function startWeb({ password, port, state, persist, store }) {
 
       if (!Object.keys(changes).length)
         throw new Error("Pick at least one thing to change.");
-      const { after } = await archive.change(
+      const { current, missed } = await archive.change(
         token,
         changes,
         "Studio",
         () => activeToken() === token,
         {
+          expected,
           async fetchAvatar(t) {
             const avatar = await fetchAvatar(t);
             if (!submitted && stale(form, avatar))
@@ -768,12 +771,8 @@ function startWeb({ password, port, state, persist, store }) {
       roster.delete(accounts.get());
       for(const auth of sessions.values())if(auth.account===profiles.id())portraits.delete(auth);
       store.logToken(token, "ok");
-      const missed = Object.entries(expected)
-        .filter(([k, v]) => after[k] !== v && !(v===-1 && after[k]==null))
-        .map(([k, v]) => `${k} (wanted ${v}, now ${after[k]})`);
-      return missed.length
-        ? `Bitmoji accepted the save but did NOT apply: ${missed.join(", ")}.`
-        : `Bitmoji confirms: ${Object.keys(changes).join(", ")} changed.`;
+      if(missed.length)return "Could not verify the update on Bitmoji. Your draft is here. Check "+missed.join(", ")+".";
+      return {base:revision(current),at:Date.now(),profile:profiles.id()};
     } catch (e) {
       if (e.stale) return conflict;
       if (e.backup)
@@ -985,7 +984,10 @@ function startWeb({ password, port, state, persist, store }) {
       if (profiles.independent() || profiles.id()==="main") access.refresh(req,avatar);
       const viewer = session(req);
       if(viewer.alert){view.notices.push(viewer.alert);delete viewer.alert;}
-      view.saved = !!viewer.studioSaved;
+      const marker=viewer.studioSaved;
+      view.saved = !!marker && marker.base===view.base && Date.now()-marker.at<60000;
+      if(marker && marker.profile===profiles.id() && marker.base!==view.base)
+        view.notices.push("Your Bitmoji changed again after saving. Check your avatar and Looks → History before retrying.");
       delete viewer.studioSaved;
       centre.count("visits");
       if(profiles.independent())centre.count("active",profiles.id());
@@ -1182,12 +1184,13 @@ function startWeb({ password, port, state, persist, store }) {
           return reply(409, { error: "A save is already in progress." });
         busy = true;
         try {
+          delete session(req).studioSaved;
           const message = await applyChanges(form, delta, req);
-          if (!message.startsWith("Bitmoji confirms"))
+          if (typeof message==="string")
             return reply(409, { error: message });
           const viewer = session(req);
-          if (viewer) viewer.studioSaved = true;
-          return reply(200, { ok: true });
+          if (viewer) viewer.studioSaved = message;
+          return reply(200, { ok: true, verified:true });
         } finally {
           busy = false;
         }

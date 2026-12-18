@@ -530,7 +530,7 @@ function create(accounts, paused, root = process.env.DATA_DIR || "/data", now = 
           id: m.id,
           at: m.at,
           mine: m.by === id,
-          author: name(m.by),
+          author: name(m.by), ownerName:m.by==="main",
           text: m.text,
           reply: m.reply,
           quoted: index.get(m.reply)?.text.slice(0, 120),

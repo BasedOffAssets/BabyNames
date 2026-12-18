@@ -99,11 +99,35 @@ async function change(token,changes,source,stillCurrent,api){
     try{snapshot(avatar,source);}catch{throw Object.assign(Error('Backup unavailable'),{backup:true});}
     const payload={...avatar,option_ids:require("./wearables").mergeFit(avatar.option_ids,changes)};
     const result=await api.saveAvatar(payload,token);
-    await new Promise(resolve=>setTimeout(resolve,1500));
-    const after=(await api.fetchAvatar(token)).option_ids;
-    const missed=Object.keys(changes).filter(k=>after[k]!==changes[k]&&!(changes[k]===-1&&after[k]==null));
-    audit(source+(missed.length?' · partial update':' · confirmed update'));
-    return {result,after};
+    // A successful POST can be followed by an optimistic echo or a stale read.
+    // Only retry reads. Never replay a write, including after a timeout.
+    let current, previous, missed;
+    const wait=api.wait || (ms=>new Promise(resolve=>setTimeout(resolve,ms)));
+    for(const delay of [950,1800,2400]){
+      await wait(delay);
+      if(!stillCurrent())throw Error('Account changed');
+      current=await api.fetchAvatar(token);
+      if(!stillCurrent())throw Error('Account changed');
+      if(current.style!==avatar.style || current.gender!==avatar.gender)
+        throw Error('Avatar changed');
+      const values=current.option_ids;
+      if(!values || !Object.keys(values).length)throw Error('Empty avatar');
+      // Do not interpret a truncated response as successful removal.
+      for(const key of ["hair","skin_tone","eye","body"]){
+        if(avatar.option_ids[key]>=0 && changes[key]===undefined && values[key]==null)
+          throw Error("Incomplete avatar");
+      }
+      missed=Object.entries(api.expected || changes)
+        .filter(([k,v])=>values[k]!==v && !(v===-1 && values[k]==null))
+        .map(([k,v])=>k+" (wanted "+v+", now "+(values[k]??"absent")+")");
+      if(!missed.length && previous){
+        audit(source+' · confirmed update');
+        return {result,after:values,current,missed};
+      }
+      previous=!missed.length;
+    }
+    audit(source+' · update not confirmed');
+    return {result,after:current.option_ids,current,missed:missed.length?missed:["inconsistent readback"]};
   }catch(err){audit(source+' · update not confirmed');throw err;}
   finally{busy=false;}
 }

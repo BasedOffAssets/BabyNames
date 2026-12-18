@@ -449,3 +449,106 @@ body dialog .details33 .follow33{background:#fffc00}
  html:not([data-motion=true]):not([data-lite=true]) :is(.club .rail35,.club .mobileClub,.hero34,.edit .panel .rail,.sheet .actions26,.settings19) button{transition:transform .16s ease-out,background-color .16s}
  html:not([data-motion=true]):not([data-lite=true]) :is(.club .rail35,.club .mobileClub,.hero34,.edit .panel .rail,.sheet .actions26,.settings19) button:active{transform:scale(.965)}
 }
+
+/* Outfit feed */
+.social36{max-width:1000px;margin:auto;padding:26px 22px 130px;font:500 15px/1.5 var(--font35);overflow-wrap:anywhere}
+.social36 :is(h2,h3){text-transform:none;font:800 21px/1.2 var(--font35);letter-spacing:-.05em;margin:0}
+.social36 h2{font-size:clamp(20px,3vw,32px)}
+.social36 :is(button,h3,label,small,.by36,.react36,.tabs36,.bar36,.story36 form){display:flex;align-items:center;gap:9px}
+.social36 button{justify-content:center;min-width:40px;min-height:41px;border:none;border-radius:40px;padding:9px 13px;background:#2c2c2e;color:white;font:720 14px var(--font35)}
+.social36 button:hover{filter:brightness(1.17)}
+.social36 button.hot,.tabs36 button[aria-pressed=true]{background:#fffc00;color:#101011}
+.social36 :is(button,h3,small,label)>svg{width:19px;height:19px;flex-shrink:0}
+.social36 small,.social36 summary{font-size:13px;color:#bbbcc4}
+.social36 summary{cursor:pointer;padding:6px 0}
+.bar36{justify-content:space-between;margin-bottom:22px}
+.stream36{display:grid;grid-template-columns:minmax(270px,36%) minmax(0,1fr);gap:24px;align-items:start}
+.stream36>*,.compose36>*{min-width:0}
+.compose36,.stream36>aside>details,.empty36,.story36{background:#1c1c1e;border-radius:26px;margin-bottom:18px;padding:20px;box-shadow:inset 0 1px #ffffff0c}
+.compose36{display:grid;gap:12px}
+.compose36 h3 svg{color:#fffc00}
+.compose36>div{display:flex;position:relative;gap:10px;margin:4px 0}
+.compose36 img{background:radial-gradient(#53535b,#343438);width:29%;object-fit:contain;border-radius:14px}
+.compose36 small{position:absolute;bottom:0;right:0;font-size:11px}
+.social36 :is(select,input,textarea){width:100%;min-width:0;min-height:44px;font:550 16px/1.4 var(--font35);border:0;color:white;caret-color:#fffc00;background:#303033;border-radius:14px;padding:10px}
+.social36 textarea{background:none;padding:2px 0 24px;min-height:112px;resize:vertical;border-radius:0}
+.compose36 label{background:#303033;padding-left:14px;border-radius:14px}
+.tabs36{padding:4px;border-radius:50px;background:#1c1c1e;margin-bottom:16px}
+.tabs36 button{flex:1;background:none}
+.by36{margin-bottom:16px}
+.by36>div:last-of-type{flex:1;min-width:0}
+.by36 button,.story36 details button{background:none;color:#b1b1b6}
+.by36 :is(.initial36,.mini18,.friendBadge){width:44px;height:44px;display:grid;place-items:center;overflow:hidden;border-radius:50%;background:#505056;position:relative}
+.by36 :is(.mini18,.friendBadge) img{position:absolute;width:100%;height:100%;object-fit:cover;inset:0}
+.by36 .mini18 img{height:auto;transform:scale(2.2);transform-origin:50% 10%}
+.story36>small{margin-bottom:10px}
+.photo36{height:clamp(294px,51vh,485px);position:relative;overflow:hidden;isolation:isolate;border-radius:20px;background:radial-gradient(ellipse at 50% 83%,#0006,transparent 27%),radial-gradient(circle at 50% 36%,#9397a2,#444755 62%,#26262c)}
+.story36:nth-of-type(3n+2) .photo36{background:radial-gradient(ellipse at 50% 38%,#bba789,#52443c 70%,#261f19)}
+.story36:nth-of-type(3n+3) .photo36{background:radial-gradient(ellipse at 50% 38%,#98b8b6,#354747 70%,#182a2a)}
+.photo36:before{content:"";position:absolute;inset:9% 9% 16%;border-radius:100%;border:1px solid #ffffff24;box-shadow:0 0 0 3vw #ffffff08,0 0 0 6vw #ffffff06;z-index:-1}
+.photo36 img{width:100%;height:98%;object-fit:contain;filter:drop-shadow(0 12px 10px #0004)}
+.photo36 button,.photo36 small{position:absolute;bottom:13px;right:13px}
+.photo36 button:first-of-type,.photo36 small{left:13px;right:auto;background:#0006;backdrop-filter:blur(18px);color:white}
+.photo36 small{top:13px;bottom:auto;padding:5px 10px;border-radius:18px;font-size:11px}
+.react36{margin:12px 0 6px;flex-wrap:wrap}
+.react36 button{background:#29292c;padding:8px 12px}
+.react36 button[aria-pressed=true]{box-shadow:inset 0 0 0 1px #fffc00;background:#414122}
+.react36 button:last-child{margin-left:auto}
+.story36 p{white-space:pre-wrap;margin:6px 0;color:#ebebee}
+.story36 details button{display:inline-flex;vertical-align:middle}
+.story36 form{margin-top:14px;border-top:1px solid #ffffff14;padding-top:13px}
+.story36 form input{background:none;padding:0}
+.story36 form button{color:#fffc00}
+.empty36{text-align:center;padding:34px 20px}
+.empty36 img{max-width:200px;margin:auto auto 16px}
+@media(min-width:781px) and (min-height:650px){.stream36>aside:not(:has(details[open])){position:sticky;top:106px}}
+@media(max-width:780px){
+ .social36{padding:15px 10px 120px}
+ .stream36{display:block}
+ .story36,.compose36{padding:14px}
+ .compose36{grid-template-columns:minmax(0,1fr) auto;gap:8px}
+ .compose36 :is(h3,div,select,.hot){grid-column:1/-1}
+ .compose36 img{max-height:90px}
+ .compose36 textarea{min-height:85px}
+ .compose36 label{grid-column:1}
+ .compose36 .hot{grid-column:2}
+ .react36{gap:4px}
+ .social36 .react36 button{padding:7px 9px}
+ .social36 .bar36 button{padding:8px}
+ .photo36{height:clamp(290px,98vw,410px)}
+ .tabs36 button{padding:8px 5px}
+}
+.shell .panel .rail{padding-right:49px}
+.shell .panel .rail.open36 .strip{flex-wrap:wrap;overflow:visible;white-space:normal;height:auto;max-height:none}
+.shell .panel .rail .expand36{position:absolute;right:0;top:12px;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:#2c2c2e;padding:0}
+.expand36 svg{transition:transform .24s}
+.expand36[aria-expanded=true] svg{transform:rotate(180deg)}
+.shell .stageActions .hot{flex:1.55}
+@keyframes dissolve36{from{opacity:0}to{opacity:1}}
+.club .moving12 .raceCover{animation:dissolve36 .9s ease both}
+.club .moving12 .raceCover.leaving12{animation:none;z-index:0}
+.club .moving12 .raceCover:not(.leaving12){z-index:1}
+.club .reel12:not(.moving12) .shot img[data-ready=yes]{animation:none}
+.shell .edit .wardrobeSet .set15{background:radial-gradient(ellipse at 50% 37%,#737782,#323642 48%,#0e0f14 84%)}
+.wardrobeSet .softbox35{inset:-14% -12% 24%;border-radius:0 0 50% 50%/0 0 14% 14%;background:linear-gradient(90deg,#00e5ff88,transparent 28% 69%,#ff76deab),repeating-linear-gradient(90deg,#fff1 0 1px,transparent 1px 12.5%);box-shadow:inset 0 -1px 2px white,0 6px 26px #64dcff66}
+.wardrobeSet .softbox35:before{inset:0 16%;background:linear-gradient(90deg,#ebffff,#49ffff2e 2%,transparent 23% 77%,#ff73e234 98%,white);box-shadow:0 0 24px #c9f5ff77}
+.wardrobeSet .floor35{inset:70% 13% auto;height:12%;background:radial-gradient(ellipse,#14141b 12%,#3c3f4f 57%,#9eacbc 73%);box-shadow:0 2px #fff,0 6px 26px #70dfff77,0 12px 0 #101014}
+.shell .edit .faceSet .set15{background:radial-gradient(ellipse at 59% 27%,#fffefa 8%,#f6eed9 36%,#cbb79c 78%,#a58e79)}
+.faceSet .halo35{inset:44% auto auto 50%;width:min(82cqw,75cqh);background:radial-gradient(circle,#fff7dc33 55%,#fffdfa99 69%,white 70%);box-shadow:0 0 0 4px #fffefa,0 0 28px white,inset 0 0 30px #fff,0 0 0 6cqw #ffffff2b,0 0 0 13cqw #ffffff20}
+.faceSet .halo35:before,.faceSet .halo35:after{content:"";position:absolute;inset:14% -6%;background:radial-gradient(circle,white 0 4px,#fff9 5px,transparent 9px) left center/100% 20%;width:20px;filter:drop-shadow(0 0 5px #fff)}
+.faceSet .halo35:after{left:auto}
+.ring36{display:flex;gap:10px;margin-bottom:15px}
+.ring36 input{background:#232325;border-radius:15px;font-size:16px;padding:12px;min-width:0;flex:1}
+.edge36{display:none}
+@media(min-width:1650px) and (min-height:740px){
+ #studio-root:has(>.edge36) .shell{max-width:min(1580px,calc(100% - 384px))}
+ .edge36{display:grid;position:fixed;top:164px;width:168px;border-radius:24px;background:#19191b;padding:12px;gap:4px;font:650 14px var(--font35)}
+ .left36{left:max(16px,50vw - 982px)}
+ .right36{right:max(16px,50vw - 982px)}
+ .edge36 h3{font:800 17px var(--font35);letter-spacing:-.035em;margin:6px}
+ .edge36 button{display:flex;align-items:center;justify-content:space-between;padding:10px 7px;background:transparent;border:0;border-radius:13px;color:#ddd}
+ .edge36 button:hover{background:#303032;color:#fffc00}
+ .edge36 button svg{width:17px;height:17px}
+ .edge36 .shot{width:100%;height:155px;border-radius:17px;background:radial-gradient(#67676e,#29292c);margin-bottom:6px}
+}
+.by36 small{display:block;font-family:var(--font35);font-size:12px}

@@ -77,54 +77,6 @@ function options(label, list, index, set) {
     </label>
   );
 }
-export function Receipt({ s, fields, title, itemName, go, close, inspect }) {
-  const rows = fields.filter((x) => s.v[x] > 0);
-  const receipt = rows.map(
-    (x) => title(x) + "   " + itemName(x, s.v[x]) + "   #" + s.v[x],
-  );
-  return (
-    <div className="ticket">
-      <h3>LOCKER　/　{dna(s.v)}</h3>
-      <p>Inspect any piece or replace its layer in Wardrobe.</p>
-      {rows.map((x, i) => (
-        <div className="line" key={x}>
-          <button onClick={() => inspect(x, s.v[x])}>{receipt[i]}</button>
-          <button
-            onClick={() => {
-              close();
-              go("Wardrobe", x);
-            }}
-          >
-            Replace
-          </button>
-        </div>
-      ))}
-      <button
-        onClick={() =>
-          saveFile(
-            new Blob([receipt.join("\n")], { type: "text/plain" }),
-            "Receipt-" + dna(s.v) + ".txt",
-          )
-        }
-      >
-        Download receipt
-      </button>
-      <button
-        onClick={() =>
-          saveFile(
-            new Blob([JSON.stringify({ style: live.style, v: s.v })], {
-              type: "application/json",
-            }),
-            "Fit-" + dna(s.v) + ".json",
-          )
-        }
-      >
-        Save rebuild file
-      </button>
-      <p>Use Import appearance in Looks to rebuild this outfit.</p>
-    </div>
-  );
-}
 export function Pass({ s, p, update, Art }) {
   const [flip, set] = useState(false);
   const milestones = [

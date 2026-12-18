@@ -1,4 +1,5 @@
 import { createRoot } from "react-dom/client";
+import "../src/tap.js";
 import Locker from "./three";
 createRoot(document.getElementById("studio-root")!).render(<Locker />);
 window.addEventListener("pagehide",event=>{

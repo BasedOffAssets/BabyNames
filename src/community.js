@@ -63,25 +63,25 @@ function community({op,id,d,handle,pair,get,ok,bad,deny,commit,limit,slow,name,e
  const post=posts.find(p=>p.id===get("post"));
  if(op==="feed"){
    const following=new Set(follows.filter(f=>f.by===id&&contact(f.who)).map(f=>f.who));
-   const featured=pairs.filter(p=>d.profiles?.[peer(p)]?.visible&&d.profiles[peer(p)].fits?.length).slice(0,12).map(p=>({name:name(peer(p)),fit:d.profiles[peer(p)].fits[0]}));
+   const featured=pairs.filter(p=>d.profiles?.[peer(p)]?.visible&&d.profiles[peer(p)].fits?.length).slice(0,12).map(p=>({name:name(peer(p)),...(peer(p)==="main"?{owner:true}:{}),fit:d.profiles[peer(p)].fits[0]}));
    if(get("home")==="yes"){
      const seen=new Set(featured.map(f=>f.name));
      for(const p of posts){
        if(featured.length>=12)break;
        if(p.audience==="friends"&&!p.source&&p.by!==id&&visible(p)&&!seen.has(name(p.by))){
-         featured.push({name:name(p.by),fit:p.fit});seen.add(name(p.by));
+         featured.push({name:name(p.by),...(p.by==="main"?{owner:true}:{}),fit:p.fit});seen.add(name(p.by));
        }
      }
      return ok({featured});
    }
    const collections=pairs.filter(p=>following.has(peer(p))&&d.profiles?.[peer(p)]?.collection).slice(0,24).map(p=>({name:name(peer(p)),...d.profiles[peer(p)].collection}));
    return ok({featured,collections,posts:posts.filter(visible).map(p=>({
-     id:p.id,mine:p.by===id,author:name(p.by),at:p.at,text:p.text,fit:source(p).fit,
+     id:p.id,mine:p.by===id,author:name(p.by),owner:p.by==="main",at:p.at,text:p.text,fit:source(p).fit,
      source:p.source?name(source(p).by):"",following:following.has(p.by),
      audience:p.audience==="friends"?"Friends":p.audience==="only"?"Only me":group(p.audience)?.name||"Direct",
      repostable:source(p).audience==="friends"&&p.audience==="friends",
      reactions:p.reactions.filter(x=>!blocked(x.by)).map(x=>({icon:x.icon,mine:x.by===id})),
-     comments:p.comments.filter(x=>!blocked(x.by)&&enabled(x.by)).map(x=>({id:x.id,by:name(x.by),mine:x.by===id,text:x.text}))
+     comments:p.comments.filter(x=>!blocked(x.by)&&enabled(x.by)).map(x=>({id:x.id,by:name(x.by),owner:x.by==="main",mine:x.by===id,text:x.text}))
    }))});
  }
  if(op==="publish"){

@@ -37,7 +37,7 @@ function Finder({pages,go,close,all,name,title,looks,inspect,apply,target,settin
    add("Settings",p,()=>settings(p),({Security:"password passkey login authenticator",Data:"backup restore",Performance:"memory",Accessibility:"motion contrast"})[p]);
  if(live.scanKeys?.length)add("Code index","ID tester",()=>{go("Code index");requestAnimationFrame(()=>document.querySelector(".idRunner")?.scrollIntoView({block:"start"}))},"sessions history discoveries");
  if(!live.controls?.linked&&!live.controls?.chat)for(const panel of ["Feed","My profile","Add a friend"])add("Connect",panel,()=>{target({panel});go("Friends")});
- for(const p of ["Member pass","Fit receipt"])add("Open",p,()=>show(p));
+ for(const p of ["Member pass"])add("Open",p,()=>show(p));
  for(const r of remote)rows.push({kind:"Connect",text:r.title+(r.detail?" · "+r.detail:""),fn:()=>{target({id:r.thread,query:r.detail?q:""});go("Friends")}});
  if(q){
    for(const l of looks.filter(l=>l.name.toLowerCase().includes(q)).slice(0,8))add("Preview look",l.name,()=>{go("Wardrobe");apply(resolveLook(live.current,l.v))});
@@ -88,7 +88,7 @@ export function Editorial({looks,day,v,go,inspect,apply,name,setTarget}){
  {pick&&<button className="dailyPick26" onClick={()=>{go("Wardrobe");apply(resolveLook(v,pick.v))}}>
  <img loading="lazy" src={src(resolveLook(v,pick.v))} alt=""/><span><small>FROM YOUR LOOKS / TODAY</small>{pick.name}</span>↗</button>}
  {featured.length>0&&<section className="edit26"><header><h2>From friends</h2><button onClick={()=>{setTarget({panel:"Feed"});go("Friends")}}>Feed ↗</button></header>
- <div className="strip26">{featured.map(x=><button key={x.name} onClick={()=>{go("Wardrobe");apply(resolveLook(v,x.fit))}}><img loading="lazy" src={src(resolveLook(v,x.fit))} alt="Preview featured outfit"/>@{x.name}</button>)}</div></section>}
+ <div className="strip26">{featured.map(x=><button key={x.name} onClick={()=>{go("Wardrobe");apply(resolveLook(v,x.fit))}}><img loading="lazy" src={src(resolveLook(v,x.fit))} alt="Preview featured outfit"/><span className={x.owner?"owner36":""}>@{x.name}</span></button>)}</div></section>}
  {!!latest.length&&<section className="edit26 finds32"><header><h2>New finds</h2><button onClick={()=>go("Code index")}>Index <ArrowUpRight/></button></header><div className="strip26">{latest.map(item)}</div></section>}
  </div>
 }

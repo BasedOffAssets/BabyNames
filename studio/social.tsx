@@ -229,7 +229,7 @@ export function LookSheet({ offline,api,preferences,error,mode, box, looks, curr
               <X />
             </button>
           </div>
-          <Portrait {...{scene,frame}} name={"@"+box.name}
+          <Portrait {...{scene,frame}} name={<span className={live.isAdmin?"owner36":""}>@{box.name}</span>}
            presence={offline?"offline":box.settings.presence||"invisible"} status={box.settings.status}
            detail={friendCount+(friendCount===1?" friend · ":" friends · ")+fits.length+" featured"}
            label={visible?"Friends only":"Private"} badge={profile.badge}>

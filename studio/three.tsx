@@ -18,7 +18,6 @@ import { storageStyle } from "./account";
 import { LinkPanel } from "./link-panel";
 import { extraWearables, linkFolder, linkItems } from "./avatar-link";
 import {
-  Receipt,
   Pass,
   Backups,
   preferences,
@@ -172,7 +171,7 @@ function localState() {
     };
     try {
       const draft = JSON.parse(localStorage.getItem(key + ".draft") || "null");
-      if (draft && canon(draft.v) !== canon(live.current))
+      if (!live.saved && draft && canon(draft.v) !== canon(live.current))
         loaded.history = [
           { name: "Last device draft", v: clean(draft.v), color: "#ffea22" },
         ];
@@ -203,7 +202,6 @@ const wardrobes = [
   "footwear",
   "sock",
   "bag",
-  "hair",
 ];
 const categories=live.version===5?["dress"]:[];
 const group=(x:string,n?:number)=>(x==="top"||x==="bottom")&&isDress(n)?"dress":x;
@@ -230,6 +228,8 @@ const title = (k: string) =>
 const faces = [
   ...new Set([
     "pupil_tone",
+    "hair",
+    "ring",
     "eye",
     "eye_size",
     "eye_spacing",
@@ -245,7 +245,7 @@ const faces = [
     "brow_tone",
     ...Object.keys(catalog),
   ]),
-].filter((k) => !wardrobes.includes(k) && catalog[k]?.length);
+].filter((k) => !wardrobes.includes(k) && (k==="ring"||k==="hair"||catalog[k]?.length));
 const lookup = new Map(codes.map((row) => [tag(row.k, row.id), row.name]));
 const archived = new Map(
   archive.map((row) => [
@@ -299,7 +299,7 @@ function Art({
       ? [197, 18]
       : k === "hair"
         ? [204, 20]
-        : k === "glasses" || Object.hasOwn(jewels,k) || (faces.includes(k) && k !== "body")
+        : k === "glasses" || Object.hasOwn(jewels,k) || (faces.includes(k) && k !== "body" && k!=="ring")
           ? [245, 22]
           : k === "top" || k === "outerwear" || k === "bag"
             ? [166, 47]
@@ -474,7 +474,7 @@ function CategoryIcon({ kind }: { kind: string }) {
     top: Shirt,
     hair: Scissors,
     bag: Backpack,
-    piercings:Gem,
+    piercings:Gem,ring:CircleDot,
     pupil_tone: ScanEye,
     eye: Eye,
     eye_size: CircleDot,
@@ -674,7 +674,9 @@ export default function Locker() {
       loadItems([]);
     }
   }
+  const [expanded,expand]=useState(false);
   function select(x: string) {
+    expand(false);
     C(x);
     F("All");
     Q("");
@@ -690,6 +692,7 @@ export default function Locker() {
   const haptic=()=>{if(document.documentElement.dataset.motion!=="true")navigator.vibrate?.(8)};
   useEffect(()=>{return()=>clearTimeout(hold.current)},[]);
   function go(page: string, x?: string) {
+    if(page==="Wardrobe" && (x==="hair" || x==="ring"))page="Face studio";
     const j = pages.indexOf(page);
     if(j<0)return;
     if(pg!==j)scroll.current.set(pg,{top:window.scrollY,category,filter,q,limit});
@@ -715,7 +718,7 @@ export default function Locker() {
     };
     window.addEventListener("hashchange", fn);
     try{sessionStorage.removeItem("locker.selfie.tab."+storageStyle);localStorage.removeItem("locker.chat.default."+storageStyle)}catch{}
-    if (live.saved) toast("Bitmoji confirmed your changes.");
+    if (live.saved) toast("Verified on the connected Bitmoji for @"+live.profileName+".");
     else if (s.history.length)
       toast("Previous draft available in Looks → History.");
     return () => window.removeEventListener("hashchange", fn);
@@ -952,7 +955,7 @@ export default function Locker() {
     </>
   );
   const stage = () => {
-    const enlarged = (face && k !== "body") !== zoom;
+    const enlarged = (face && k !== "body" && k!=="ring") !== zoom;
     return (
       <section className={face ? "stage faceSet" : "stage wardrobeSet"} aria-label="Your avatar">
         <div className="set15" aria-hidden="true">
@@ -1070,8 +1073,8 @@ export default function Locker() {
           </Icon>
         </div>
         <div className="stageActions">
-          <button className="hot" onClick={() => show("Save look")}>
-            <BookmarkPlus /> Save look
+          <button className="hot" onClick={() => show(diff.length?"Review changes":"Save look")}>
+            {diff.length?<>Review &amp; apply <ArrowRight/></>:<><BookmarkPlus/> Save to Looks</>}
           </button>
           <button onClick={() => show("Equipped IDs")}>
             <ScanFace />
@@ -1138,20 +1141,9 @@ export default function Locker() {
               ) : null}
             </div>
           </div>
-          <div className="rail">
-            <Switcher withIcons items={tabs} value={tab} on={select} />
-            <select
-              aria-label="All categories"
-              value={tab}
-              onChange={(e) => select(e.target.value)}
-            >
-              {tabs.map((x) => (
-                <option key={x} value={x}>
-                  {title(x)}
-                </option>
-              ))}
-            </select>
-            <ChevronDown />
+          <div className={"rail"+(expanded?" open36":"")}>
+            <Switcher key={String(expanded)} withIcons items={tabs} value={tab} on={select} />
+            <button className="expand36" aria-expanded={expanded} aria-label={expanded?"Collapse categories":"Show all categories"} onClick={()=>expand(!expanded)}><ChevronDown/></button>
           </div>
           {tone(k) ? (
             <div className="tintBox">
@@ -1176,6 +1168,12 @@ export default function Locker() {
               )}
             </div>
           ) : null}
+          {tab==="ring"&&<form className="ring36" onSubmit={e=>{
+            e.preventDefault();
+            const raw=String(new FormData(e.currentTarget).get("ring"));
+            if(/^[0-9]{1,8}$/.test(raw)&&Number(raw)<=16777215)equip("ring",Number(raw));
+            else toast("Enter a valid ring ID.");
+          }}><input name="ring" inputMode="numeric" required maxLength={8} placeholder="Ring ID" aria-label="Ring ID"/><button className="hot">Try ID</button></form>}
           {tab==="piercings"?<div className="jewels26">
             <label>Placement<select value={jewel} onChange={e=>{setJewel(e.target.value);setCustomJewel("")}}>
               {Object.entries(jewels).map(([key,[label]])=><option key={key} value={key}>{label}</option>)}
@@ -1247,7 +1245,7 @@ export default function Locker() {
               ),
             )}
           </div>
-          {more(ids.length)}
+          {tab==="ring"&&!ids.length?<p className="empty">Try a ring ID above or import a look with rings.</p>:more(ids.length)}
         </section>
       </div>
     );
@@ -1544,13 +1542,6 @@ export default function Locker() {
     switch (dialog) {
       case "Member pass":
         return <Pass {...{ s, p, update, Art }} />;
-      case "Fit receipt":
-        return (
-          <Receipt
-            {...{ s, title, itemName, inspect, go, close }}
-            fields={wardrobeTabs}
-          />
-        );
       case "Backup centre":
         return <Backups block={B} {...{ s, p, next, update, close, toast }} />;
       case "Wardrobe file":
@@ -1649,7 +1640,7 @@ export default function Locker() {
               ))}
             </div>
             <p>
-              This updates your connected Bitmoji. Custom colours and imported
+              This updates the Bitmoji linked to @{live.profileName}. Custom colours and imported
               IDs may be ignored. Locker checks the returned values after
               saving.
             </p>
@@ -1673,15 +1664,13 @@ export default function Locker() {
               onClick={() =>
                 task(async () => {
                   await request("apply", v, { reviewed: "yes" });
-                  try {
-                    localStorage.removeItem(key + ".draft");
-                  } catch {}
                   location.reload();
                 })
               }
             >
-              Apply to Bitmoji <ArrowRight />
+              {busy?"Checking Bitmoji…":"Apply to Bitmoji"} <ArrowRight />
             </button>
+            <button className="wide" disabled={busy} onClick={()=>show("Save look")}>Save a copy to Looks</button>
             <button
               className="wide"
               disabled={busy}
@@ -1801,10 +1790,11 @@ export default function Locker() {
                   next({ saved: [{ id, name, v, color }, ...s.saved] });
                   J("Saved");
                 show("");
-                toast("Saved to Looks");
+                toast("Copy saved to Looks · Bitmoji unchanged");
               });
             }}
           >
+            <p>This saves a copy in Locker only. To update @{live.profileName}’s Bitmoji, choose Review &amp; apply.</p>
             <div className="print">
               <div className="shot">
                 <Art v={v} />
@@ -1993,8 +1983,35 @@ export default function Locker() {
       }
     }
   }
+  function shortcuts(){
+    if(pg===5)return null;
+    const actions:[string,string[],(x:string)=>void][]=[
+      ["Quick picks",["hat","outfit","footwear"],select],
+      ["Details",["hair","piercings","ring"],select],
+      ["Look up",["hat","outfit","bag"],x=>{K(x);N("");document.querySelector(".codeForm")?.scrollIntoView({block:"center"})}],
+      ["Library",["Saved","History","Presets"],x=>{J(x);window.scrollTo(0,0)}],
+      ["Connect",["My profile","Feed","Add a friend"],panel=>setTarget({panel})],
+      ["",[],()=>{}],
+      ["Controls",["Privacy","Performance","Accessibility"],x=>{setSettings(x);window.scrollTo(0,0)}]
+    ];
+    const [heading,items,act]=actions[pg];
+    if(pg===4&&(live.controls?.linked||live.controls?.chat))return null;
+    const destinations=[[1,3],[0,2],[0,1],[0,4],[3,6],[],[4,5]][pg];
+    return <>
+      <aside className="edge36 left36"><h3>{heading}</h3>
+        {items.map(x=><button key={x} onClick={()=>{act(x);if(pg<2)window.scrollTo(0,0)}}>{pg<3?title(x):x}<ArrowUpRight/></button>)}
+      </aside>
+      <aside className="edge36 right36">
+        <div className="shot"><Art v={v} k={pg===1?"glasses":""} r={pg===0?1:0}/></div>
+        <h3>{diff.length?"Your draft":"Current look"}</h3>
+        <button onClick={()=>show(diff.length?"Review changes":"Equipped IDs")}>{diff.length?"Review edits":"Inspect IDs"}<ScanEye/></button>
+        {destinations.map(i=>{const Icon=icons[i]||Rows3;return <button key={i} onClick={()=>go(pages[i])}>{i===4?"Connect":pages[i]}<Icon/></button>})}
+      </aside>
+    </>
+  }
   return (
     <>
+      {shortcuts()}
       <header className="top">
         <div className="dock">
           <button
@@ -2038,7 +2055,7 @@ export default function Locker() {
               disabled={!diff.length||live.controls?.editing}
               onClick={() => show("Review changes")}
             >
-              {diff.length ? "Review · " + diff.length : "In sync"}
+              {diff.length ? "Review · " + diff.length : "No edits"}
               {diff.length ? <ArrowRight /> : <Check />}
             </button>
           </div>
@@ -2090,7 +2107,7 @@ export default function Locker() {
           <Friends saveLook={(fit:Fit)=>task(async()=>{
             const outfit=resolveLook(v,fit),name="Connect look";
             const {id}=await (await request("fit",outfit,{name})).json();
-            next({saved:[{id,name,v:outfit,color:"#ffed30"},...s.saved]});toast("Saved to Looks");
+            next({saved:[{id,name,v:outfit,color:"#ffed30"},...s.saved]});toast("Copy saved to Looks · Bitmoji unchanged");
           })} current={v} looks={s.saved} target={target} preview={(fit:Fit)=>{go("Wardrobe");apply(resolveLook(v,fit))}}/>
         )}
       </main>
@@ -2134,7 +2151,7 @@ function ClubHome({ broadcast,s, go, apply, p, show,inspect,setTarget }: any) {
   const [paused,pause]=useState(()=>matchMedia("(prefers-reduced-motion: reduce)").matches);
   const [visible,watch]=useState(false);
   const stage=useRef<HTMLDivElement>(null);
-  const touch=useRef<number[]|null>(null);
+
   useEffect(()=>{
     const el=stage.current!;
     const observer=new IntersectionObserver(([entry])=>watch(entry.intersectionRatio>=.4),{threshold:[0,.4]});
@@ -2191,13 +2208,13 @@ function ClubHome({ broadcast,s, go, apply, p, show,inspect,setTarget }: any) {
   };
   useEffect(()=>{
     if(!previous)return;
-    const id=setTimeout(()=>leave(null),580);
+    const id=setTimeout(()=>leave(null),950);
     return ()=>clearTimeout(id);
   },[previous]);
   useEffect(()=>{
     if(reduced||paused||!visible)return;
     const id=setInterval(()=>{
-      if(!document.hidden&&!document.querySelector("dialog[open]")&&!touch.current
+      if(!document.hidden&&!document.querySelector("dialog[open]")
         &&!stage.current?.matches(":focus-visible, :has(:focus-visible)"))jump(1);
     },6500);
     return ()=>clearInterval(id);
@@ -2219,13 +2236,12 @@ function ClubHome({ broadcast,s, go, apply, p, show,inspect,setTarget }: any) {
         <div className="user35">
           <Scene scene={appearance.scene}/>
           <Frame frame={appearance.frame}><span className="shot"><Art v={v} k="glasses"/></span></Frame>
-          <strong>@{live.profileName}</strong>
+          <strong className={live.isAdmin?"owner36":""}>@{live.profileName}</strong>
           <button onClick={()=>show("Member pass")}><BadgeCheck/>Member pass</button>
         </div>
         <div className="rail35">
           <h3>My Locker</h3>
           <button onClick={()=>go("Looks")}><FolderHeart/>Looks <b>{s.saved.length}</b></button>
-          <button onClick={()=>show("Fit receipt")}><Rows3/>Fit receipt <b>{wardrobes.filter(k=>v[k]>0).length}</b></button>
           <button onClick={()=>go("Friends")}><MessageCircle/>Connect</button>
           <button onClick={()=>go("Settings")}><Settings2/>Settings</button>
         </div>
@@ -2238,26 +2254,12 @@ function ClubHome({ broadcast,s, go, apply, p, show,inspect,setTarget }: any) {
         {broadcast&&<aside className="broadcast26" role="status"><strong>Studio news</strong>{broadcast}</aside>}
         <div className="coverGrid">
           <div className={"reel12"+(previous?" moving12":"")+(direction<0?" reverse12":"")}
-            ref={stage} role="region" aria-roledescription="carousel" aria-label="Weekly covers" tabIndex={0}
-            onKeyDown={e=>{
-              if(e.target!==e.currentTarget)return;
-              if(e.key==="ArrowRight"||e.key==="ArrowLeft"){
-                e.preventDefault();jump(e.key==="ArrowRight"?1:-1);
-              }
-            }}
-            onTouchStart={e=>{const t=e.touches[0];touch.current=e.touches.length===1?[t.clientX,t.clientY]:null}}
-            onTouchCancel={()=>touch.current=null}
-            onTouchEnd={e=>{
-              const start=touch.current;touch.current=null;
-              if(!start)return;
-              const dx=e.changedTouches[0].clientX-start[0],dy=e.changedTouches[0].clientY-start[1];
-              if(Math.abs(dx)>48&&Math.abs(dx)>Math.abs(dy)*1.5)jump(dx<0?1:-1);
-            }}>
+            ref={stage} role="region" aria-label="Weekly covers">
             {previous&&<CoverSlide key={previous.date} issue={previous} v={v} leaving/>}
             <CoverSlide key={selected.date} issue={selected} v={v} leaving={false}/>
             <div className="coverControls">
               <button onClick={()=>go("Wardrobe")}>Edit fit <ArrowRight/></button>
-              <button className="next35" aria-label="Next style" onClick={()=>jump(1)}><ArrowRight/></button>
+
             </div>
           </div>
           <button className="pitPass" onClick={() => {setTarget({panel:"Feed"});go("Friends")}}>
@@ -2272,7 +2274,7 @@ function ClubHome({ broadcast,s, go, apply, p, show,inspect,setTarget }: any) {
           </button>
         </div>
         <div className="mobileClub" aria-label="Locker shortcuts">
-          {["Member pass", "Fit receipt"].map(
+          {["Member pass", "Equipped IDs"].map(
             (name, i) => (
               <button
                 key={name}
@@ -2307,7 +2309,7 @@ function ClubHome({ broadcast,s, go, apply, p, show,inspect,setTarget }: any) {
             <div className="ink22">{deck.map(ink=><span key={ink} style={{background:ink}}/>)}<small>#{dna(activeFit)}</small></div>
             <div className="layers22">{fitted.map(x=><button key={x} onClick={()=>go("Wardrobe",x)}>
               <CategoryIcon kind={x}/><span>{title(x)}</span><ArrowUpRight/></button>)}</div>
-            <div className="fitActions22"><button className="hot" onClick={()=>count?show("Review changes"):go("Wardrobe")}>{count?"Review changes":"Edit fit"} <ArrowRight/></button>
+            <div className="fitActions22"><button className="hot" onClick={()=>count?show("Review changes"):show("Equipped IDs")}>{count?"Review changes":"Inspect IDs"} <ArrowRight/></button>
             {count?<button onClick={()=>baseView(!compareLive)}>{compareLive?"See draft":"Compare"}</button>:<button onClick={()=>go("Looks")}>Saved looks</button>}</div>
           </div>
           {!!pinned.length&&<div className="pinned22">{pinned.map(l=><button key={dna(l.v)} onClick={()=>{if(apply(resolveLook(v,l.v))!==false)go("Wardrobe")}}><span className="shot"><Art v={l.v}/></span>{l.name}</button>)}</div>}
@@ -2333,9 +2335,9 @@ function ClubHome({ broadcast,s, go, apply, p, show,inspect,setTarget }: any) {
       <aside className="clubSide">
         <div className="rail35">
           <h3>Quick look</h3>
-          <button className="mirror35" aria-label="Open wardrobe" onClick={()=>go("Wardrobe")}>
+          <button className="mirror35" aria-label="Open Face studio" onClick={()=>go("Face studio")}>
             <span className="shot"><Art v={v} r={0}/></span>
-            Edit outfit <ArrowUpRight/>
+            Face studio <ArrowUpRight/>
           </button>
           <div className="swatch32" aria-label="Current look colours">{deck.map(c=><i key={c} style={{background:c}}/>)}</div>
         </div>
@@ -2343,7 +2345,7 @@ function ClubHome({ broadcast,s, go, apply, p, show,inspect,setTarget }: any) {
           <h3>Collection</h3>
           <button onClick={()=>go("Looks")}><Heart/>Favourites <b>{s.stars.length}</b></button>
           <button onClick={()=>go("Code index")}><Hash/>Code index</button>
-          <button aria-label="Next daily cover" onClick={()=>jump(1)}><Shuffle/>Next style</button>
+          <button onClick={()=>show("Backup centre")}><Rows3/>Backups</button>
         </div>
       </aside>
     </div>

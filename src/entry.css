@@ -662,3 +662,16 @@ main .policyLinks a{color:#b4b4ba;text-decoration:none;font-family:var(--font35)
  .mast .brand{font-size:23px}
  .mast .brand svg{width:34px;height:34px}
 }
+.frame36{position:absolute;inset:0}
+.frame36+.frame36{opacity:0;inset:0;background:#fffc00}
+.frame36 svg.scene27{width:100%;height:62%;position:absolute;top:auto;bottom:0;left:0;border-radius:48% 48% 0 0/26% 26% 0 0}
+@media(prefers-reduced-motion:no-preference){
+ .frame36+.frame36{animation:postcard36 18s ease-in-out infinite}
+ .frame36+.frame36+.frame36{animation-delay:6s}
+}
+@keyframes postcard36{0%,28%,70%,100%{opacity:0}34%,63%{opacity:1}}
+@media(max-width:820px){.frame36 svg.scene27{inset:0 0 0 auto;width:48%;height:100%;border-radius:44% 0 0 44%}}
+@media(min-width:1310px){
+ body:has(.welcome35):before,body:has(.welcome35):after{content:"✦\A ♡\A ✧";position:fixed;white-space:pre;text-align:center;top:16%;left:calc(25vw - 302px);font:650 clamp(36px,4vw,64px)/21vh var(--font35);color:#fffc00;transform:rotate(-9deg);pointer-events:none;opacity:.62}
+ body:has(.welcome35):after{content:"✧\A ✦\A ♡";left:auto;right:calc(25vw - 302px);color:#fff;transform:rotate(9deg)}
+}

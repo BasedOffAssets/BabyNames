@@ -35,7 +35,7 @@ export function AccountBar({sync}){
    return ()=>{window.removeEventListener("online",update);window.removeEventListener("offline",update);window.removeEventListener("locker-expired",end)}
  },[]);
  return <div className="accountBar16">
-   <button onClick={()=>{choose(true);sheet.current?.showModal()}} aria-label={"Switch profile · "+(live.profileName||"Profile")}><Frame frame={style.frame} compact><span className="mini18"><img alt="" referrerPolicy="no-referrer" src={src(live.current,0)}/></span></Frame><b>@{live.profileName||"Profile"}</b> ⇄</button>
+   <button onClick={()=>{choose(true);sheet.current?.showModal()}} aria-label={"Switch profile · "+(live.profileName||"Profile")}><Frame frame={style.frame} compact><span className="mini18"><img alt="" referrerPolicy="no-referrer" src={src(live.current,0)}/></span></Frame><b className={live.isAdmin?"owner36":""}>@{live.profileName||"Profile"}</b> ⇄</button>
    <a href="/security">Security</a>
    {!live.profile&&<a href="/security/admin">Admin</a>}
    <a href="/privacy" target="_blank" rel="noopener">Privacy &amp; terms</a>
@@ -46,7 +46,7 @@ export function AccountBar({sync}){
      <div className="heading11"><div><small>LOCKER / ACCOUNTS</small><h2>Switch profile</h2></div><button aria-label="Close switcher" onClick={()=>sheet.current?.close()}><X/></button></div>
      <div className="cover11 art28"><Scene scene={style.scene}/>
        <div className="identity29">
-         <b>@{live.profileName}</b>
+         <b className={live.isAdmin?"owner36":""}>@{live.profileName}</b>
          {live.isAdmin&&<span>Administrator</span>}
          <small><Check size={14}/> ACTIVE</small>
          {!live.isAdmin&&<span>{live.controls?.linked?"Linked profile":"Member"}</span>}
@@ -60,7 +60,7 @@ export function AccountBar({sync}){
         <input type="hidden" name="_csrf" value={csrf}/><input type="hidden" name="account" value={row.id}/>
         <button className="member11">
          <Frame frame={row.appearance.frame}><Face11 name={row.name} url={row.connected?"/security/linked-portrait/"+row.id:""}/></Frame>
-         <span><strong>@{row.name}</strong><small>{row.connected?"Switch to this profile":"Reconnect needed"}</small></span><ArrowRightLeft size={18}/>
+         <span><strong className={row.id==="main"?"owner36":""}>@{row.name}</strong><small>{row.connected?"Switch to this profile":"Reconnect needed"}</small></span><ArrowRightLeft size={18}/>
         </button>
        <button type="button" aria-pressed={fav===row.id} onClick={()=>{const next=fav===row.id?"":row.id;pin(next);try{localStorage.setItem(favKey,next)}catch{}}}>{fav===row.id?"★ Pinned · Unpin":"☆ Pin to top"}</button>
        </form>)}</>}

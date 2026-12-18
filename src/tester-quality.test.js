@@ -260,3 +260,29 @@ test("Classic worker restores a valid lease and preserves the retry deadline",t=
  assert.equal(restored.status().job.pos,0);
  restored.close();
 });
+
+test("HTTP errors identify the failed preview without extra requests or saving URLs",async t=>{
+ for(const [i,stage] of ["reference","item","comparison"].entries()){
+   const dir=root(t);
+   let calls=0;
+   const tester=create(dir,async()=>{
+     if(++calls===i+1)throw Object.assign(Error("private-response"),{retry:60,status:500});
+     if(calls===1)return plain;
+     const item=structuredClone(plain);
+     for(let j=2000;j<2350;j++)item.data[4*j]=255;
+     return item;
+   },0);
+   const result=await tester.check(form(),yes);
+   assert.ok(result.retry>Date.now());
+   assert.equal(calls,i+1);
+   assert.equal(tester.health("1-5").stage,stage);
+   assert.equal(tester.health("1-5").count,0);
+   tester.close();
+   const saved=JSON.parse(fs.readFileSync(path.join(dir,"preview-cooldown.json")));
+   assert.deepEqual(saved,{until:result.retry,reason:"service",source:"test",stage,status:500});
+   const restarted=create(dir,async()=>assert.fail("extra request"),0);
+   assert.equal(restarted.health("1-5").stage,stage);
+   assert.equal((await restarted.check(form(),yes)).retry,result.retry);
+   restarted.close();
+ }
+});

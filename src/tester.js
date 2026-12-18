@@ -106,27 +106,35 @@ function create(root=process.env.DATA_DIR||"/data",preview=render,interval=800){
   // preview after a shared cooldown, including across service restarts.
   const reviewAfter=()=>cooldown?cooldown+15*60000:0;
   const reasons=["rate","service","network"];
-  let reason="",source="",blocked=false;
+  const stages=["reference","item","comparison"];
+  let reason="",source="",blocked=false,stage="",status=0;
+  const safeStatus=n=>Number.isInteger(n)&&n>=400&&n<=599?n:0;
   try{
     const saved=JSON.parse(fs.readFileSync(cooldownFile,"utf8"));
     cooldown=saved.until;
+    if(stages.includes(saved.stage))stage=saved.stage;
+    status=safeStatus(saved.status);
     if(reasons.includes(saved.reason))reason=saved.reason;
     if(["review","test"].includes(saved.source))source=saved.source;
     if(!Number.isSafeInteger(cooldown)||cooldown<0)throw Error();
   }catch(e){if(e.code!=="ENOENT")blocked=true}
-  function hold(seconds,kind,review){
+  function hold(seconds,kind,review,error){
     const until=Date.now()+Math.ceil(seconds*1000);
     if(until<=cooldown)return;
     cooldown=until;
     reason=kind;source=review?"review":"test";
-    try{atomic(cooldownFile,{until,reason,source})}catch{blocked=true}
+    stage=stages.includes(error?.previewStage)?error.previewStage:"";
+    status=safeStatus(error?.status);
+    // Never log the URL, avatar, item ID or provider response body.
+    if(stage)console.warn("Locker preview failure",stage,status||kind);
+    try{atomic(cooldownFile,{until,reason,source,stage,status})}catch{blocked=true}
   }
   function ready(){
     try{store().health("");return true}
     catch{return false}
   }
   function health(style){
-    try{const info=store().health(style);return {...info,blocked:blocked||info.corrupt,cooldown,reason,source,reviewAfter:reviewAfter(),reviewing,serverNow:Date.now()}}
+    try{const info=store().health(style);return {...info,blocked:blocked||info.corrupt,cooldown,reason,source,stage,status,reviewAfter:reviewAfter(),reviewing,serverNow:Date.now()}}
     catch{return {blocked:true,cooldown}}
   }
   function pending(style){
@@ -199,7 +207,12 @@ function create(root=process.env.DATA_DIR||"/data",preview=render,interval=800){
         if(at>Date.now())await new Promise(r=>setTimeout(r,at-Date.now()));
         if(!allowed())throw Error("Session ended.");
         if(cooldown>Date.now())throw Error("Preview cooling down. Try later.");
-        return preview(address);
+        try{return await preview(address)}
+        catch(error){
+          if(error instanceof Error&&Object.isExtensible(error))
+            error.previewStage=n===null?"reference":cache||key!==k?"comparison":"item";
+          throw error;
+        }
       }
       if(!cache)return load();
       if(controls.size>=80)controls.delete(controls.keys().next().value);
@@ -273,8 +286,8 @@ function create(root=process.env.DATA_DIR||"/data",preview=render,interval=800){
       const at=store().set(style,k,id,"verified",Date.now(),fingerprint);
       return {status:"found",classification:"verified",at};
     }catch(e){
-      if(e.retry)hold(e.retry,e.status===429?"rate":"service",review);
-      else if(e.name==="TimeoutError"||e.name==="AbortError"||e.message==="fetch failed")hold(60,"network",review);
+      if(e.retry)hold(e.retry,e.status===429?"rate":"service",review,e);
+      else if(e.name==="TimeoutError"||e.name==="AbortError"||e.message==="fetch failed")hold(60,"network",review,e);
       return {retry:cooldown>Date.now()?cooldown:0,error:/^(Preview |Unsupported preview|Session ended|Could not load)/.test(e.message)?e.message:"Preview or storage unavailable. Retry this ID."};
     }finally{busy--}
   }

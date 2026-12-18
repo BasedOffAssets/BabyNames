@@ -138,6 +138,7 @@ export default function Tester({keys,names,found,inspect}){
  const until=Math.max(health.cooldown||0,shown?.retry||0)+offset;
 
  const reason=({rate:"Preview rate limit",service:"Preview service unavailable",network:"Preview connection failed"})[health.reason]||"Preview cooldown";
+ const failedPreview=({reference:"Reference avatar",item:"Item preview",comparison:"Comparison preview"})[health.stage];
  const cool=until>Date.now();
  async function getCatalogue(){
      const r=await fetch("/studio/scan-job",{method:"POST",redirect:"error",body:new URLSearchParams({_csrf:csrf,action:"export",style:live.style})});
@@ -231,7 +232,7 @@ export default function Tester({keys,names,found,inspect}){
      <div className="top23"><span>{health.count!=null?"Catalogue · "+number16(health.count)+" saved":"Checking catalogue"}</span>
      <span>{shown?.stats?.interruptions||0} interrupted checks</span></div>
      {cool&&<div className="wait23">
-       <strong>{reason}</strong>{health.source==="review"?" · Background review":""} · <Countdown until={until}/>
+       <strong>{failedPreview&&health.status?failedPreview+" · HTTP "+health.status:reason}</strong>{health.source==="review"?" · Background review":""} · <Countdown until={until}/>
        <p>{stopping?"Saving your checkpoint.":active?"Waiting for the preview service.":match&&!complete?"Testing is paused. Press Resume after the countdown.":"No test is running. You can start after the countdown."}</p>
      </div>}
      {(health.blocked||health.damaged)&&<p role="alert">Storage needs attention. Testing paused to protect saved data.</p>}

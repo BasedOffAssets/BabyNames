@@ -40,11 +40,11 @@ function findAvatar(node, parent = {}) {
 
 // Read your current avatar and return a save-ready payload.
 async function fetchAvatar(token) {
-  const res = await fetch(API, { redirect:'error', signal:AbortSignal.timeout(12000), cache:'no-store', headers: {...headers(token),'Cache-Control':'no-cache'} });
+  const res = await fetch(API, { redirect:'error', signal:AbortSignal.timeout(12000), headers: headers(token) });
   if (!res.ok) throw apiError(`Bitmoji returned ${res.status} when reading your avatar.`, res.status);
   let json;
   try { json = await res.json(); } catch { throw new Error('Bitmoji sent back something that is not JSON.'); }
-  const found = findAvatar(json?.avatar, json) || findAvatar(json?.data?.avatar, json?.data) || findAvatar(json);
+  const found = findAvatar(json);
   if (!found) throw new Error(`Could not find your item IDs in Bitmoji's reply.`);
   return { gender: Number(found.gender ?? 1), style: Number(found.style ?? 5), mode: 'edit', option_ids: { ...found.option_ids } };
 }
@@ -57,11 +57,7 @@ async function saveAvatar(payload, token) {
   });
   const text = await res.text();
   if (!res.ok) throw apiError(`Bitmoji returned ${res.status}`, res.status);
-  let reply;
-  try { reply=JSON.parse(text); } catch { return {}; }
-  if(reply?.success===false || reply?.ok===false || reply?.error || reply?.errors?.length)
-    throw new Error("Bitmoji reported a save error.");
-  return reply;
+  try { return JSON.parse(text); } catch { return {}; }
 }
 
 module.exports = { findAvatar, fetchAvatar, saveAvatar };

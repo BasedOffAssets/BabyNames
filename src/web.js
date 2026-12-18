@@ -145,6 +145,8 @@ function startWeb({ password, port, state, persist, store }) {
         sessions.delete(id);
     portraits.delete(session(req));
     accounts.update(key, token);
+    friendCache.delete(key);
+    if(key==="main")session(req).alert="Main connection updated. Your Locker profile and saved looks were kept.";
   }
   function selectAccount(req, res, account) {
     const auth = session(req);
@@ -674,7 +676,7 @@ function startWeb({ password, port, state, persist, store }) {
     form.has("_base") && form.get("_base") !== revision(avatar);
   const conflict =
     "Your avatar changed elsewhere. Review the preview before saving again.";
-  function connection(message = "") {
+  function connection(message = "", repair = false) {
     const rows = allowedAccounts();
     const current = accounts.get();
     const list = rows.map(row => {
@@ -690,7 +692,7 @@ function startWeb({ password, port, state, persist, store }) {
         <label for="action">Connection</label>
         <select id="action" name="action">
           ${profiles.independent() ? "" : '<option value="add">Add another account</option>'}
-          <option value="refresh">Reconnect ${esc(current.name)}</option>
+          <option value="refresh"${repair?" selected":""}>Reconnect ${esc(current.name)}</option>
           ${current.id !== "main" && current.token ? '<option value="disconnect">Disconnect this account</option>' : ""}
         </select>
         <p>Use Reconnect only for the same account. It keeps that profile’s wardrobe. Disconnect removes its token and keeps its saved looks.</p>
@@ -736,13 +738,12 @@ function startWeb({ password, port, state, persist, store }) {
 
       if (!Object.keys(changes).length)
         throw new Error("Pick at least one thing to change.");
-      const { current, missed } = await archive.change(
+      const { after } = await archive.change(
         token,
         changes,
         "Studio",
         () => activeToken() === token,
         {
-          expected,
           async fetchAvatar(t) {
             const avatar = await fetchAvatar(t);
             if (!submitted && stale(form, avatar))
@@ -750,11 +751,6 @@ function startWeb({ password, port, state, persist, store }) {
             return avatar;
           },
           async saveAvatar(payload, t) {
-            // A matching hidden ID is not sufficient if the active clothing mode changed.
-            if(Object.keys(changes).some(k=>/^(top|bottom|footwear|sock|outerwear|outfit|clothing_type)(?:_tone\d+)?$/.test(k))){
-              for(const k of ["clothing_type","outfit","top","bottom","footwear","sock","outerwear"])
-                if(payload.option_ids[k]>=0)expected[k]=payload.option_ids[k];
-            }
             // A tone readback alone cannot confirm that the intended item is still equipped.
             for (const field of Object.keys(changes)) {
               const root = field.match(/^([a-zA-Z0-9_]+)_tone(?:10|[1-9])$/)?.[1];
@@ -776,12 +772,12 @@ function startWeb({ password, port, state, persist, store }) {
       roster.delete(accounts.get());
       for(const auth of sessions.values())if(auth.account===profiles.id())portraits.delete(auth);
       store.logToken(token, "ok");
-      if(missed.length){
-        if(Object.entries(changes).every(([k,n])=>n===-1 && /^(top|bottom|footwear|outerwear|sock)_tone\d+$/.test(k)))
-          return "Bitmoji did not confirm the original colours. Check your outfit before trying again. Use Outfit check to try a catalogue replacement.";
-        return "Could not verify the update on Bitmoji. Your draft is here. Check "+missed.join(", ")+".";
-      }
-      return {base:revision(current),at:Date.now(),profile:profiles.id()};
+      const missed = Object.entries(expected)
+        .filter(([k, v]) => after[k] !== v && !(v===-1 && after[k]==null))
+        .map(([k, v]) => `${k} (wanted ${v}, now ${after[k]})`);
+      return missed.length
+        ? `Bitmoji accepted the save but did NOT apply: ${missed.join(", ")}.`
+        : `Bitmoji confirms: ${Object.keys(changes).join(", ")} changed.`;
     } catch (e) {
       if (e.stale) return conflict;
       if (e.backup)
@@ -993,10 +989,7 @@ function startWeb({ password, port, state, persist, store }) {
       if (profiles.independent() || profiles.id()==="main") access.refresh(req,avatar);
       const viewer = session(req);
       if(viewer.alert){view.notices.push(viewer.alert);delete viewer.alert;}
-      const marker=viewer.studioSaved;
-      view.saved = !!marker && marker.base===view.base && Date.now()-marker.at<60000;
-      if(marker && marker.profile===profiles.id() && marker.base!==view.base)
-        view.notices.push("Your Bitmoji changed again after saving. Check your avatar and Looks → History before retrying.");
+      view.saved = !!viewer.studioSaved;
       delete viewer.studioSaved;
       centre.count("visits");
       if(profiles.independent())centre.count("active",profiles.id());
@@ -1015,7 +1008,7 @@ function startWeb({ password, port, state, persist, store }) {
       );
     if (req.method === "GET" && path === "/connection")
       return signedIn(req)
-        ? send(res, 200, connection())
+        ? send(res, 200, connection("",isAdmin(session(req))&&req.url==="/connection?repair=main"))
         : access.login(res,"Please sign in to continue.",401,false);
     if (req.method === "POST") {
       if (!require("./form-origin")(req.headers, process.env.RAILWAY_PUBLIC_DOMAIN)) {
@@ -1122,6 +1115,23 @@ function startWeb({ password, port, state, persist, store }) {
       );
     if(ops.permissions(profiles.id()).maintenance && path.startsWith("/studio/"))return reply(503,{error:"Studio maintenance."});
     if(path==="/studio/apply"&&ops.permissions(profiles.id()).editing)return reply(403,{error:"Avatar saves are paused."});
+    if(path==="/studio/main-check"){
+      const auth=session(req),token=activeToken();
+      if(!isAdmin(auth))return reply(403,{error:"Switch to the main profile first."});
+      if(!token)return reply(409,{error:"No Bitmoji connected."});
+      if(busy)return reply(409,{error:"Finish saving first."});
+      try{
+        const avatar=await fetchAvatar(token);
+        if(session(req)!==auth||!guard(req,form)||!isAdmin(auth)||activeToken()!==token||busy)
+          return reply(409,{error:"The active session changed. Reload Locker."});
+        const fields=Object.entries(studio.filter(avatar.option_ids)).filter(([k])=>
+          /^(clothing_type|outfit|top|bottom|footwear|sock|outerwear|hat|glasses|bag)$/.test(k));
+        if(!fields.length)return reply(502,{error:"No clothing data returned."});
+        return reply(200,{same:!stale(form,avatar),items:Object.fromEntries(fields)});
+      }catch{
+        return reply(502,{error:"Could not read your Bitmoji. Your connection was kept."});
+      }
+    }
     if(path==="/studio/resume")return reply(200,{valid:true});
     if(path==="/studio/display")return reply(ops.prefs({room:Number(form.get("room")||NaN),finish:Number(form.get("finish")||NaN)})?200:400,{});
     if(path==="/studio/scan-job"){
@@ -1193,13 +1203,12 @@ function startWeb({ password, port, state, persist, store }) {
           return reply(409, { error: "A save is already in progress." });
         busy = true;
         try {
-          delete session(req).studioSaved;
           const message = await applyChanges(form, delta, req);
-          if (typeof message==="string")
+          if (!message.startsWith("Bitmoji confirms"))
             return reply(409, { error: message });
           const viewer = session(req);
-          if (viewer) viewer.studioSaved = message;
-          return reply(200, { ok: true, verified:true });
+          if (viewer) viewer.studioSaved = true;
+          return reply(200, { ok: true });
         } finally {
           busy = false;
         }
@@ -1364,6 +1373,10 @@ function startWeb({ password, port, state, persist, store }) {
       const duplicate = rows.find(row => row.token && same(row.token,token));
       if (duplicate && owner(duplicate.id) !== owner(account))
         return send(res,409,connection("Already connected. Use that account’s own sign-in."));
+      if(action==="refresh" && account==="main" && duplicate){
+        if(duplicate.id!==account)return send(res,409,connection("That connection belongs to a different profile. Main has not changed."));
+        return send(res,200,connection("This is already the main connection. Bitmoji accepted the read check. Nothing was replaced."));
+      }
       if (duplicate) return selectAccount(req,res,duplicate.id);
       let selected = account;
       if (action === "add") {

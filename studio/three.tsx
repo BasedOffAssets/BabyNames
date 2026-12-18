@@ -91,7 +91,7 @@ import {
   names,
   label,
   tag,
-  parts, fillFabric, originalFabric, resettableFabric,
+  parts, fillFabric, recoverClothing,
   slots,
   bagIds,
   presets,
@@ -171,7 +171,7 @@ function localState() {
     };
     try {
       const draft = JSON.parse(localStorage.getItem(key + ".draft") || "null");
-      if (!live.saved && draft && canon(draft.v) !== canon(live.current))
+      if (draft && canon(draft.v) !== canon(live.current))
         loaded.history = [
           { name: "Last device draft", v: clean(draft.v), color: "#ffea22" },
         ];
@@ -563,6 +563,7 @@ export default function Locker() {
     [rotation, R] = useState(0),
     [zoom, Z] = useState(false);
   const [target,setTarget]=useState<any>(null);
+  const [mainRead,readMain]=useState<{same:boolean,items:Fit}|null>(null);
   const [dialog, show] = useState(""),
     [message, M] = useState(""),
     [busy, B] = useState(false),
@@ -605,8 +606,6 @@ export default function Locker() {
     face = pg === 1,
     k = category==="piercings"?jewel:category==="dress"?"top":category,
     tab=category;
-  const resetKeys=resettableFabric(v,locks);
-  const garments=parts.filter(x=>v[x]>0 && !isDress(v[x]) && !choicesFor(live.gender,live.version,x,v[x]).length);
   const [dk, dn] = detail,
     detailFit = change(v, dk, dn);
   const linked = useMemo(() => {
@@ -720,7 +719,7 @@ export default function Locker() {
     };
     window.addEventListener("hashchange", fn);
     try{sessionStorage.removeItem("locker.selfie.tab."+storageStyle);localStorage.removeItem("locker.chat.default."+storageStyle)}catch{}
-    if (live.saved) toast("Bitmoji returned the saved IDs. Check the outfit in Snapchat.");
+    if (live.saved) toast("Bitmoji confirmed your changes.");
     else if (s.history.length)
       toast("Previous draft available in Looks → History.");
     return () => window.removeEventListener("hashchange", fn);
@@ -966,7 +965,7 @@ export default function Locker() {
         <div className="line stageTitle">
           <b>
             <i />
-            {peek ? "Comparing" : diff.length ? "In preview" : "Builder preview"}
+            {peek ? "Comparing" : diff.length ? "In preview" : "On Bitmoji"}
           </b>
           <div className="row">
             <Icon
@@ -1075,8 +1074,8 @@ export default function Locker() {
           </Icon>
         </div>
         <div className="stageActions">
-          <button className="hot" onClick={() => show(diff.length?"Review changes":"Save look")}>
-            {diff.length?<>Review &amp; apply <ArrowRight/></>:<><BookmarkPlus/> Save to Looks</>}
+          <button className="hot" onClick={() => show("Save look")}>
+            <BookmarkPlus /> Save look
           </button>
           <button onClick={() => show("Equipped IDs")}>
             <ScanFace />
@@ -1143,6 +1142,7 @@ export default function Locker() {
               ) : null}
             </div>
           </div>
+          {live.isAdmin&&!face&&<button className="main38" onClick={()=>{readMain(null);show("Main account recovery")}}><RefreshCw size={16}/> Main account recovery <ArrowRight size={16}/></button>}
           <div className={"rail"+(expanded?" open36":"")}>
             <Switcher key={String(expanded)} withIcons items={tabs} value={tab} on={select} />
             <button className="expand36" aria-expanded={expanded} aria-label={expanded?"Collapse categories":"Show all categories"} onClick={()=>expand(!expanded)}><ChevronDown/></button>
@@ -1170,7 +1170,6 @@ export default function Locker() {
               )}
             </div>
           ) : null}
-          {!face&&!!garments.length&&<button className="check37" onClick={()=>show("Outfit check")}><ScanEye/><span>Outfit looks different in Snapchat?</span><ArrowRight/></button>}
           {tab==="ring"&&<form className="ring36" onSubmit={e=>{
             e.preventDefault();
             const raw=String(new FormData(e.currentTarget).get("ring"));
@@ -1534,7 +1533,7 @@ export default function Locker() {
                 )}
                 {dialog === "Review changes" &&
                   (live.current[x] ?? "—") + " → "}
-                {tone(x)&&n===-1?"Default":n}
+                {n}
                 {tone(x) && n >= 0 ? " · " + colours(n) : ""}
               </span>
             </div>
@@ -1629,6 +1628,42 @@ export default function Locker() {
             )}
           </>
         );
+      case "Main account recovery": {
+        if(!live.isAdmin)return null;
+        const previous=live.history.flatMap(row=>{
+          const restored=recoverClothing(live.current,row.v);
+          return restored&&canon(restored)!==canon(live.current)?[{...row,v:restored}]:[];
+        }).filter((row,i,all)=>all.findIndex(other=>canon(other.v)===canon(row.v))===i);
+        const changed=mainRead&&Array.from(new Set([...Object.keys(mainRead.items),...Object.keys(live.current)]))
+          .filter(k=>/^(clothing_type|outfit|top|bottom|footwear|sock|outerwear|hat|glasses|bag)$/.test(k)
+            &&mainRead.items[k]!==live.current[k]);
+        return <>
+          <p>Keep this page open. In Snapchat, save a different standard shirt on your main account. Then check whether Locker sees it.</p>
+          <button className="hot wide" disabled={busy} onClick={()=>task(async()=>{
+            readMain(null);
+            const res=await fetch("/studio/main-check",{method:"POST",redirect:"error",cache:"no-store",
+              body:new URLSearchParams({_csrf:csrf,_base:live.base})});
+            const result=await res.json().catch(()=>null);
+            if(!res.ok||!result?.items)throw Error(result?.error||"Check failed. Reload Locker.");
+            readMain(result);
+          })}>Check main connection</button>
+          {mainRead&&<div className="result38" role="status">
+            <strong>{changed?.length?"New clothing data received":mainRead.same?"No change detected":"Avatar changed, clothing IDs unchanged"}</strong>
+            {changed?.map(x=><p key={x}>{title(x)} · {live.current[x]??"—"} → {mainRead.items[x]??"—"}</p>)}
+            {!changed?.length&&<p>If you changed your shirt and the IDs stayed the same, check which account is connected before saving again.</p>}
+            {!mainRead.same&&<button disabled={busy} onClick={()=>location.reload()}>Reload from Bitmoji{diff.length?" · draft in History":""}</button>}
+          </div>}
+          <a className="main38" href="/connection?repair=main">Manage main connection <ArrowRight size={16}/></a>
+          <h3>Recover earlier clothing</h3>
+          <p>Pick a backup from before the issue. Only clothing changes. Review the preview before applying it.</p>
+          {diff.length>0?<p>Finish or reset your draft first.</p>:mainRead?.same===false?<p>Reload before restoring.</p>:previous.length?
+            previous.map(row=><button className="recover38" key={canon(row.v)} disabled={busy} onClick={()=>{
+              if(apply(row.v)!==false)show("Review changes");
+              else E("Unlock the affected clothing layers first.");
+            }}><span className="shot"><Art v={row.v}/></span><span>{new Date(row.time!).toLocaleString()}<br/>Preview clothing</span><ArrowRight size={17}/></button>)
+            :<p>No different clothing backups for this avatar style.</p>}
+        </>;
+      }
       case "Review changes":
         return (
           <>
@@ -1643,15 +1678,16 @@ export default function Locker() {
               ))}
             </div>
             <p>
-              This updates the Bitmoji linked to @{live.profileName}. Locker checks the returned IDs. Snapchat may display a different outfit if an item is unavailable.
+              This updates your connected Bitmoji. Custom colours and imported
+              IDs may be ignored. Locker checks the returned values after
+              saving.
             </p>
-            {garments.length>0&&<button className="wide" disabled={busy} onClick={()=>show("Outfit check")}>Check clothing compatibility</button>}
             {list(diff.filter(([x])=>!tone(x)))}
             {Array.from(new Set(diff.filter(([x])=>tone(x)).map(([x])=>root(x)))).map(key=>{
               const edits=diff.filter(([x])=>tone(x)&&root(x)===key);
               return <details key={key} className="tones22">
                 <summary>{title(key)} · {edits.length} colour {edits.length===1?"change":"changes"}{" "}
-                  {edits.every(([,n])=>n===-1)?"· Use defaults":Array.from(new Set(edits.map(([,n])=>n).filter(n=>n>=0))).map(n=><i key={n} className="dot" style={{background:hex(n)}}/>)}
+                  {Array.from(new Set(edits.map(([,n])=>n))).map(n=><i key={n} className="dot" style={{background:hex(n)}}/>)}
                 </summary>{list(edits)}
                 {["hat","glasses","bag"].includes(key)&&v[key]!==live.current[key]&&<button disabled={busy} onClick={()=>{
                   const cleanFit={...v};
@@ -1666,13 +1702,15 @@ export default function Locker() {
               onClick={() =>
                 task(async () => {
                   await request("apply", v, { reviewed: "yes" });
+                  try {
+                    localStorage.removeItem(key + ".draft");
+                  } catch {}
                   location.reload();
                 })
               }
             >
-              {busy?"Checking Bitmoji…":"Apply to Bitmoji"} <ArrowRight />
+              Apply to Bitmoji <ArrowRight />
             </button>
-            <button className="wide" disabled={busy} onClick={()=>show("Save look")}>Save a copy to Looks</button>
             <button
               className="wide"
               disabled={busy}
@@ -1687,27 +1725,9 @@ export default function Locker() {
             </button>
           </>
         );
-      case "Outfit check":
-        return <>
-          <p>These are builder previews. If Snapchat shows grey sweats, try original colours first. You can also replace one item at a time with a catalogue item.</p>
-          {!!resetKeys.length&&<div className="repair37">
-            <b>Uniform colour overrides</b>
-            <p>{resetKeys.map(title).join(", ")} use the same off-white on every channel. Resetting them keeps the item IDs and asks Bitmoji for its own colours.</p>
-            <button className="hot wide" onClick={()=>{
-              if(apply(originalFabric(v,locks))!==false)show("Review changes")
-            }}>Preview original colours</button>
-          </div>}
-          {garments.length>0&&<p>Locker has no palette for these items. Their availability in Snapchat is unknown.</p>}
-          {garments.map(x=><button className="swap37" key={x} onClick={()=>{
-            close();go("Wardrobe",x);F("With swatches");
-          }}><b>{title(x)} #{v[x]}</b> <span>Find alternatives →</span></button>)}
-          {!garments.length&&<p>No unlisted separates in this preview.</p>}
-          <button className="wide" onClick={()=>show(diff.length?"Review changes":"Equipped IDs")}>{diff.length?"Review changes":"Inspect IDs"}</button>
-        </>;
       case "Equipped IDs":
         return (
           <>
-            <button className="wide" onClick={()=>show("Outfit check")}>Outfit check</button>
             {list(Object.entries(v))}
             <button
               className="wide"
@@ -1810,11 +1830,10 @@ export default function Locker() {
                   next({ saved: [{ id, name, v, color }, ...s.saved] });
                   J("Saved");
                 show("");
-                toast("Copy saved to Looks · Bitmoji unchanged");
+                toast("Saved to Looks");
               });
             }}
           >
-            <p>This saves a copy in Locker only. To update @{live.profileName}’s Bitmoji, choose Review &amp; apply.</p>
             <div className="print">
               <div className="shot">
                 <Art v={v} />
@@ -2072,11 +2091,11 @@ export default function Locker() {
             </Icon>
             <button
               className="hot review"
-              disabled={!!diff.length&&live.controls?.editing}
-              onClick={() => show(diff.length?"Review changes":"Outfit check")}
+              disabled={!diff.length||live.controls?.editing}
+              onClick={() => show("Review changes")}
             >
-              {diff.length ? "Review · " + diff.length : "Outfit check"}
-              {diff.length ? <ArrowRight /> : <ScanEye />}
+              {diff.length ? "Review · " + diff.length : "In sync"}
+              {diff.length ? <ArrowRight /> : <Check />}
             </button>
           </div>
         </div>
@@ -2127,7 +2146,7 @@ export default function Locker() {
           <Friends saveLook={(fit:Fit)=>task(async()=>{
             const outfit=resolveLook(v,fit),name="Connect look";
             const {id}=await (await request("fit",outfit,{name})).json();
-            next({saved:[{id,name,v:outfit,color:"#ffed30"},...s.saved]});toast("Copy saved to Looks · Bitmoji unchanged");
+            next({saved:[{id,name,v:outfit,color:"#ffed30"},...s.saved]});toast("Saved to Looks");
           })} current={v} looks={s.saved} target={target} preview={(fit:Fit)=>{go("Wardrobe");apply(resolveLook(v,fit))}}/>
         )}
       </main>
@@ -2324,7 +2343,7 @@ function ClubHome({ broadcast,s, go, apply, p, show,inspect,setTarget }: any) {
               <small>{view*45}°</small><button aria-label="Rotate right" onClick={()=>rotateFit((view+1)%8)}>→</button></div>
           </div>
           <div className="fitInfo22">
-            <div className="flag22"><i/>{count&&!compareLive?"Draft":"Builder preview"}</div>
+            <div className="flag22"><i/>{count&&!compareLive?"Draft":"On Bitmoji"}</div>
             <h2>Fit check</h2>
             <div className="ink22">{deck.map(ink=><span key={ink} style={{background:ink}}/>)}<small>#{dna(activeFit)}</small></div>
             <div className="layers22">{fitted.map(x=><button key={x} onClick={()=>go("Wardrobe",x)}>

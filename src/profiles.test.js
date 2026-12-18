@@ -62,14 +62,21 @@ test("profiles isolate identical avatars, persist selection and reject stale edi
   const auth={password,code:"valid",remember:"yes"};
   for(const tab of [a,b])assert.equal(await tab.post("/signin",{username:"1",...auth}),303);
   const base=(await a.get()).base;
+  assert.match(await a.get("/connection?repair=main"),/value="refresh" selected>Reconnect 1/);
   const old=a.csrf();
   await b.get();
+  assert.equal(await a.post("/studio/main-check",{_base:base}),200);
+  assert.equal(await a.post("/studio/main-check",{_base:base,_csrf:"bad"}),403);
+  assert.equal(await a.post("/token",{...auth,action:"refresh",token:primary}),200);
   const add={...auth,action:"add",token:extra,nickname:"Second"};
   assert.equal(await a.post("/token",{...add,code:"invalid"}),403);
   assert.equal(await a.post("/token",{...add,token:"bad"}),400);
   assert.equal(await a.post("/token",add),303);
   const second=await a.get();
   assert.notEqual(second.base,base);
+  assert.equal(await a.post("/studio/main-check",{_base:second.base}),403);
+  assert.equal(await b.post("/token",{...auth,action:"refresh",token:extra}),409);
+  assert.equal((await b.get()).profileName,"1");
   assert.equal(second.profileName,"Second");
   assert.match(await a.get("/security/admin"),/Access denied/);
   assert.equal(await a.post("/security/controls",{...auth,account:"site",paused:"yes"}),403);
@@ -113,5 +120,14 @@ test("profiles isolate identical avatars, persist selection and reject stale edi
   assert.equal(await a.post("/token",{...auth,action:"disconnect"}),303);
   assert.equal((await a.get()).profileName,"1");
   assert.match(await a.get("/connection"),/Disconnected/);
+  const replacement=crypto.randomUUID();
+  avatars.set(replacement,{gender:1,style:5,option_ids:{top:45,hat:1}});
+  assert.equal(await a.post("/token",{...auth,action:"refresh",token:replacement}),303);
+  const refreshed=await a.get();
+  assert.equal(refreshed.current.top,45);
+  assert.equal(refreshed.isAdmin,true);
+  assert.equal(await a.post("/studio/apply",{...apply,_base:refreshed.base}),200);
+  assert.deepEqual(saves,[extra,replacement]);
+  assert.equal(avatars.get(primary).option_ids.top,32);
 });
 

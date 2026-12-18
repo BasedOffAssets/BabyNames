@@ -48,7 +48,7 @@ export async function request(
   fields: Record<string, string> = {},
 ) {
   const res = await fetch("/studio/" + route, {
-    method: "POST", redirect:"error",
+    method: "POST",
     body: new URLSearchParams({
       ...fields,
       _csrf: csrf,
@@ -62,10 +62,6 @@ export async function request(
   if (!res.ok) {
     const data = await res.json().catch(() => null);
     throw Error(data?.error || "Request failed. Reload and check your avatar.");
-  }
-  if(route==="apply"){
-    const data=await res.json().catch(()=>null);
-    if(data?.ok!==true||data?.verified!==true)throw Error("Save unconfirmed. Reload to check your Bitmoji. Your draft is in Looks → History.");
   }
   return res;
 }

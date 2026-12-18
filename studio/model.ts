@@ -1,5 +1,5 @@
 import {jewelleryFields} from "../src/jewellery";
-import {clearTones,mergeFit,dress,uniformFabric,activeFit} from "../src/wearables";
+import {clearTones,mergeFit,dress} from "../src/wearables";
 import { palette, forStyle, paint, observed } from "./palette";
 import base from "./base.json";
 import { live } from "./account";
@@ -145,8 +145,7 @@ export function dna(v: Fit) {
   return (n >>> 0).toString(16).toUpperCase().padStart(8, "0");
 }
 export function src(v: Fit, r = 0) {
-  const ids = activeFit({ ...v,...live.fixed });
-  for(const field of Object.keys(ids))if(ids[field]===-1&&/^(top|bottom|sock|footwear|outerwear)_tone\d+$/.test(field))delete ids[field];
+  const ids = { ...v,...live.fixed };
   for (const k of ["outerwear", "sock", "outfit", "bag"])
     if (ids[k] === -1) delete ids[k];
   return (
@@ -189,35 +188,16 @@ export function fillFabric(fit:Fit,keys=parts,locks:string[]=[]):Fit {
     const explicit=observed(fit,key,id);
     const worn=observed(live.current,key,id);
     const defaults=palette(live.gender,live.version,key,id)[0]?.values;
-    const primary=explicit[key+"_tone1"]??worn[key+"_tone1"];
-    // A preview colour is not a catalogue swatch. Unknown items use the
-    // builder defaults until the wearer actually picks a colour.
-    if(primary==null && !defaults)continue;
+    const primary=explicit[key+"_tone1"]??worn[key+"_tone1"]??0xf4f3ed;
     const missing:Fit={};
     for(let i=1;i<=(key==="sock"?4:10);i++){
       const field=key+"_tone"+i;
-      if(fit[field]!==-1&&explicit[field]===undefined&&!locks.includes(field))
-        missing[field]=worn[field]??defaults?.[field]??primary??defaults![key+"_tone1"];
+      if(explicit[field]===undefined&&!locks.includes(field))
+        missing[field]=worn[field]??defaults?.[field]??primary;
     }
     if(Object.keys(missing).length)out={...out,...missing};
   }
   return out;
-}
-export function resettableFabric(v:Fit,locks:string[]=[]){
-  return parts.filter(k=>uniformFabric(v,k)&&!palette(live.gender,live.version,k,v[k]).length
-    &&!locks.some(x=>x===k||x.startsWith(k+"_tone")));
-}
-export function originalFabric(v:Fit,locks:string[]=[]){
-  const next={...v};
-  for(const key of resettableFabric(v,locks)){
-    clearTones(next,key);
-    // Explicit reset only when the old item would otherwise retain its tones.
-    if(v[key]===live.current[key])for(let i=1;i<=(key==="sock"?4:10);i++){
-      const field=key+"_tone"+i;
-      if(live.current[field]>=0)next[field]=-1;
-    }
-  }
-  return next;
 }
 export function change(v: Fit, k: string, n: number, locks: string[] = [], tones:Fit={}) {
   const restored:string[]=[];
@@ -395,3 +375,29 @@ export function importData(raw: any, s: Store): Store {
   return result;
 }
 
+
+// Restore only the active clothing layers. Leave the current face, hair,
+// accessories and all unrelated preferences alone.
+export function recoverClothing(current:Fit,backup:Fit):Fit|null{
+  const fit={...current};
+  const whole=backup.outfit>=0 && backup.clothing_type!==1;
+  if(!whole && (backup.clothing_type===3 || !(backup.top>=0&&backup.bottom>=0&&backup.footwear>=0)))return null;
+  for(const key of parts){
+    delete fit[key];
+    clearTones(fit,key);
+    if(!whole&&backup[key]!=null){
+      fit[key]=backup[key];
+      Object.assign(fit,observed(backup,key,backup[key]));
+    }
+  }
+  if(whole){
+    delete fit.is_tucked;
+    fit.clothing_type=3;
+    fit.outfit=backup.outfit;
+  }else{
+    delete fit.outfit;
+    fit.clothing_type=1;
+    if(backup.is_tucked!=null)fit.is_tucked=backup.is_tucked;
+  }
+  return fit;
+}

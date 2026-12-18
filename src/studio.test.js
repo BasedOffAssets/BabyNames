@@ -144,3 +144,14 @@ test("Bags appear once, work over full outfits and respect layer locks", () => {
   assert.equal(removed.bag,-1);
   assert.equal(new URL(src(removed)).searchParams.has("bag"),false);
 });
+
+test("Main clothing recovery leaves the current identity alone and rejects incomplete snapshots",()=>{
+  const {recoverClothing}=api.exports;
+  const now={hair:35,hat:2,body:7,top:34,top_tone1:22,footwear:5,bottom:12,sock:4,clothing_type:1};
+  const before={top:44,bottom:54,top_tone1:0,footwear:6,hair:70,hat:4,body:9,outfit:12,clothing_type:1};
+  const next=recoverClothing(now,before);
+  assert.deepEqual(next,{hair:35,hat:2,body:7,top:44,bottom:54,footwear:6,top_tone1:0,clothing_type:1});
+  assert.deepEqual(recoverClothing(now,{...before,clothing_type:3}),{hair:35,hat:2,body:7,outfit:12,clothing_type:3});
+  assert.equal(recoverClothing(now,{top:55}),null);
+  assert.equal(now.top,34);
+});

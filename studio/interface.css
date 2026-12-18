@@ -552,10 +552,7 @@ body dialog .details33 .follow33{background:#fffc00}
  .edge36 .shot{width:100%;height:155px;border-radius:17px;background:radial-gradient(#67676e,#29292c);margin-bottom:6px}
 }
 .by36 small{display:block;font-family:var(--font35);font-size:12px}
-.shell button.check37,.sheet button.swap37{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:12px 15px;background:#202023;border:1px solid #ffffff10;border-radius:17px;width:100%;margin:8px 0 14px;text-align:left;font:650 14px/1.35 var(--font35)}
-.shell button.check37 span{flex:1}
-.check37 svg,.swap37 span{color:#fffc00}
-.check37 svg{width:18px;flex:none}
-.sheet .repair37{padding:16px;background:#2a2a2e;border-radius:20px;margin-block:12px}
-.repair37 p{margin-block:8px 14px}
-@media(max-width:420px){.sheet button.swap37,.shell button.check37{font-size:12px}}
+.shell button.main38,.sheet .main38,.sheet button.recover38{display:flex;align-items:center;gap:12px;width:100%;padding:12px 15px;background:#232325;color:#fff;border-radius:18px;margin-block:12px;font:650 14px/1.4 var(--font35);text-align:left}
+.main38 svg:last-child,.recover38 svg:last-child{margin-left:auto;color:#fffc00}
+.sheet .recover38 .shot{flex:none;width:60px;height:76px;border-radius:13px}
+.sheet .result38{padding:14px;border-radius:18px;background:#111113;overflow-wrap:anywhere}

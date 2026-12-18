@@ -40,6 +40,7 @@ api.saveAvatar = async (payload) => {
 const site = require("./web"),
   archive = require("./archive");
 test("signed-in account, private assets, named fits, stale drafts, write confirmation and logout", async (t) => {
+  fs.writeFileSync(dir+"/item-finds.json",JSON.stringify({"2-5":{hat:Array.from({length:301},(_,i)=>12000000+i)}}));
   const server = site.startWeb({
     port: 0,
     items: ["hat", "hair", "outfit"],
@@ -129,6 +130,16 @@ test("signed-in account, private assets, named fits, stale drafts, write confirm
   assert.equal(data.looks.length, 1);
   assert.ok(data.extra.hat.includes(36666));
   csrf = html.match(/name="csrf" content="(.*?)"/)[1];
+  assert.equal(data.itemFinds.hat.length,256);
+  const pageRequest={style:"2-5",category:"hat",before:String(data.findCursors.hat)};
+  const older=await (await post("/studio/discoveries",pageRequest)).json();
+  assert.equal(older.ids.length,45);
+  assert.equal(older.cursor,null);
+  assert.equal((await post("/studio/discoveries",{...pageRequest,style:"1-5"})).status,409);
+  assert.equal((await post("/studio/discoveries",{...pageRequest,_csrf:"invalid"})).status,403);
+  assert.equal((await post("/studio/discoveries",{...pageRequest,category:"unknown"})).status,400);
+  const batch=await (await post("/studio/discoveries",{style:"2-5",items:"hat:12000300,top:12000300"})).json();
+  assert.deepEqual(batch.existing,["hat:12000300"]);
   const edit = { _base: data.base, changes: '{"hat":2776}' };
   assert.equal(
     (await post("/studio/fit", { ...edit, name: "Fit" })).status,

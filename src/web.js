@@ -289,6 +289,7 @@ function startWeb({ password, port, state, persist, store }) {
   const ops=require("./operations");
   const friends=require("./friends").create(accounts,id=>ops.permissions(id).chat);
   const tester=require("./tester").create();
+  const catalogueStyles=new WeakMap();
   const scans=require("./scan-job").create(tester,undefined,()=>{
     const token=accounts.get("main").token;
     return locked()||!token?null:security.digest(JSON.stringify([token,vault.get("main").binding,vault.get("main").hash])).toString("hex");
@@ -1000,7 +1001,11 @@ function startWeb({ password, port, state, persist, store }) {
       const resource=require("./locker-app").get(path);
       if(resource)return send(res,200,resource[1],{"Content-Type":resource[0],"Content-Security-Policy":"default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'"});
     }
-    if (req.method === "GET" && path === "/healthz") return reply(studio.available ? 200 : 503, {ready:studio.available});
+    if(req.method==="GET"&&path==="/healthz"){
+      const catalogueReady=tester.ready();
+      const ready=studio.available&&catalogueReady;
+      return reply(ready?200:503,{ready,catalogueReady});
+    }
     if (req.method === "GET" && Object.hasOwn(studio.assets, path)) {
       if (!signedIn(req)) return send(res, 401, "");
       const asset = studio.assets[path];
@@ -1033,7 +1038,10 @@ function startWeb({ password, port, state, persist, store }) {
       portraits.set(session(req),preview);
       if(profiles.id()!=="main")roster.set(accounts.get(),{until:Date.now()+120000,url:Promise.resolve(preview)});
       const view = studio.studioState(avatar, store, revision);
-      try{view.itemFinds = tester.items(view.style);view.foundAt=tester.dates(view.style)}
+      try{
+        Object.assign(view,tester.firstPage(view.style));
+        catalogueStyles.set(session(req),view.style);
+      }
       catch{view.notices.push("Item catalogue unavailable.")}
       if(profiles.id()==="main"){
         view.scanKeys=tester.keys(view.style);
@@ -1220,13 +1228,34 @@ function startWeb({ password, port, state, persist, store }) {
     }
     if(path==="/studio/resume")return reply(200,{valid:true});
     if(path==="/studio/display")return reply(ops.prefs({room:Number(form.get("room")||NaN),finish:Number(form.get("finish")||NaN)})?200:400,{});
+    if(path==="/studio/discoveries"){
+      const style=catalogueStyles.get(session(req));
+      if(!style||style!==form.get("style"))return reply(409,{error:"Reload your profile."});
+      const key=form.get("category"),before=Number(form.get("before"));
+      try{
+        if(form.has("items")){
+          const tags=form.get("items").split(",");
+          if(tags.length>24||tags.some(tag=>! /^[a-z_]+:\d{1,10}$/.test(tag)))return reply(400,{});
+          return reply(200,{existing:tags.filter(tag=>{
+            const [k,id]=tag.split(":");
+            return tester.active(style,k,+id)||(k==="top"&&tester.active(style,"dress",+id));
+          })});
+        }
+        if(form.has("id")){
+          const raw=form.get("id");
+          if(!/^\d{1,10}$/.test(raw))return reply(400,{});
+          return reply(200,{matches:tester.lookup(style,Number(raw))});
+        }
+        if(!tester.keys(style).includes(key)||!Number.isSafeInteger(before)||before<1)return reply(400,{});
+        return reply(200,tester.page(style,key,before));
+      }catch{return reply(503,{error:"Catalogue unavailable."})}
+    }
     if(path==="/studio/scan-job"){
       const auth=session(req);
       if(!isAdmin(auth))return reply(403,{error:"Access denied."});
       const result=scans.command(form,jobAccess(sessionId(req),auth,activeToken()));
       if(result.job&&!result.storage?.blocked&&result.job.style===form.get("style")&&result.job.recent?.length){
-        const active= tester.items(result.job.style);
-        result.job={...result.job,recent:result.job.recent.filter(x=>active[x.key]?.includes(x.id))};
+        result.job={...result.job,recent:result.job.recent.filter(x=>tester.active(result.job.style,x.key,x.id))};
       }
       return reply(result.error?400:200,result);
     }
@@ -1517,7 +1546,7 @@ function startWeb({ password, port, state, persist, store }) {
   artTimer.unref();
   server.once("close",()=>clearInterval(artTimer));
   const rollup=setInterval(centre.flush,60000);rollup.unref();
-  server.once("close",()=>{clearInterval(rollup);centre.flush();scans.close()});
+  server.once("close",()=>{clearInterval(rollup);centre.flush();scans.close();tester.close()});
   const retention=setInterval(cleanCases,86400000);
   retention.unref();
   server.once("close",()=>clearInterval(retention));

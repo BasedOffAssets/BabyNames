@@ -38,7 +38,7 @@ function Breakdown({row,names}){
 function CategoryFinds({category,ids,names,inspect}){
  const [limit,more]=useState(4);
  return <section className="find25">
-   <h4>{names(category)} <span>{number16(ids.length)}</span></h4>
+   <h4>{names(category)} <span>{number16(ids.length)}{live.findCursors?.[category]?"+":""}</span></h4>
    <div className="runResults">{ids.slice(0,limit).map(id=>
      <button key={id} aria-label={names(category)+" #"+id} onClick={()=>inspect(category,id)}>#{id}<ArrowUpRight size={15}/></button>)}
    </div>
@@ -217,12 +217,11 @@ export default function Tester({keys,names,found,inspect}){
        <span>{shown?.updatedAt?"Saved "+new Date(shown.updatedAt).toLocaleTimeString():"No checkpoint"}</span></div>
      <div className="tiles23">{[["Verified",shown?.added],["No match",shown?.stats?.invalid],["Uncertain",shown?.stats?.inconclusive],["Known + cached",(shown?.skipped||0)+(shown?.cached||0)]].map(([label,value])=>
        <div key={label}><strong>{shown&&value==null?"—":number16(value||0)}</strong><small>{label}</small></div>)}</div>
-     <div className="top23"><span>{health.limit?"Catalogue · "+number16(health.count)+" / "+number16(health.limit):"Checking catalogue"}</span>
+     <div className="top23"><span>{health.count!=null?"Catalogue · "+number16(health.count)+" saved":"Checking catalogue"}</span>
      <span>{shown?.stats?.interruptions||0} interrupted checks</span></div>
      {cool&&<div className="wait23">Preview paused · <Countdown until={until}/></div>}
      {(health.blocked||health.damaged)&&<p role="alert">Storage needs attention. Testing paused to protect saved data.</p>}
      {health.recovered&&<p role="alert">Catalogue backup in use or unavailable. Check storage.</p>}
-     {health.count>=4500&&<p role="alert">Catalogue nearing capacity. Export your discoveries.</p>}
      {health.pending>0&&<p>Rechecking {number16(health.pending)} earlier finds while the scanner is idle. Older outfits stay hidden until verified. Reload to refresh the catalogue.</p>}
      <Breakdown row={shown} names={names}/>
      <details><summary>Result guide & catalogue export</summary>
@@ -298,7 +297,7 @@ export default function Tester({keys,names,found,inspect}){
    <ScanHistory rows={history} names={names}/>
    {results.length>0&&<section className="catalogue25" aria-label="Discoveries by category">
      <h3>Discoveries by category</h3>
-     <p>All saved finds for the selected categories, across sessions.</p>
+     <p>Loaded finds for the selected categories. Export includes every saved page.</p>
      <div>{results.map(key=><CategoryFinds key={key} category={key} ids={live.itemFinds![key]} names={names} inspect={inspect}/>)}</div>
    </section>}
  </section>

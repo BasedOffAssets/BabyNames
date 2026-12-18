@@ -7,6 +7,7 @@ type Account = {
   isAdmin: boolean;
   appearance: Appearance;
   scanKeys?: string[];
+  findCursors?:Record<string,number>;
   foundAt?: Record<string,number>;
   itemFinds?: Record<string,number[]>;
   controls?: {linked?: boolean; chat?: boolean; editing?: boolean};

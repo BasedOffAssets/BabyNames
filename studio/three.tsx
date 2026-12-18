@@ -578,6 +578,40 @@ export default function Locker() {
     );
   }
   const [discoveries,updateFinds]=useState(live.itemFinds||{});
+  const [cursors,setCursors]=useState(live.findCursors||{});
+  const [loadingPage,setLoadingPage]=useState(false);
+  async function browse(fields:Record<string,string>){
+    if(loadingPage)return;
+    setLoadingPage(true);
+    try{
+      const response=await fetch("/studio/discoveries",{method:"POST",redirect:"error",
+        body:new URLSearchParams({_csrf:csrf,style:live.style,...fields})});
+      if(!response.ok)throw Error();
+      const result=await response.json();
+      const next={...live.itemFinds};
+      const dates=live.foundAt||={};
+      if(fields.category){
+        const key=fields.category;
+        next[key]=[...new Set([...(next[key]||[]),...result.ids])];
+        Object.assign(dates,result.dates);
+        const remaining={...cursors};
+        if(result.cursor)remaining[key]=result.cursor;
+        else delete remaining[key];
+        live.findCursors=remaining;
+        setCursors(remaining);
+        toast("Loaded "+result.ids.length+" older "+title(key).toLowerCase()+" IDs.");
+      }else{
+        for(const {key,id,at} of result.matches){
+          if(!next[key]?.includes(id))next[key]=[...(next[key]||[]),id];
+          if(at)dates[tag(key,id)]=at;
+        }
+        toast(result.matches.length?"Found in "+result.matches.map(r=>title(r.key)).join(", "):"No saved discovery for this ID.");
+      }
+      live.itemFinds=next;
+      updateFinds(next);
+    }catch{toast("Could not load discoveries. Reload Locker and try again.")}
+    finally{setLoadingPage(false)}
+  }
   function addFind(key:string,id:number){
     const next={...live.itemFinds,[key]:[id,...(live.itemFinds?.[key]||[])]};
     live.itemFinds=next;
@@ -974,6 +1008,17 @@ export default function Locker() {
       />
     </label>
   );
+  function older(category:string){
+    const pending=Object.keys(cursors).filter(key=>category==="All"||key===category);
+    if(!pending.length)return null;
+    const exact=q.trim().replace(/^#/,"");
+    return <div className="row wrap">
+      {/^\d{1,10}$/.test(exact)&&<button disabled={loadingPage} onClick={()=>browse({id:exact})}>Find #{exact} across saved pages</button>}
+      {pending.map(key=><button key={key} disabled={loadingPage} onClick={()=>browse({category:key,before:String(cursors[key])})}>
+        Load older · {title(key)}
+      </button>)}
+    </div>
+  }
   const more = (count: number) => (
     <>
       {!count ? (
@@ -1283,6 +1328,7 @@ export default function Locker() {
             )}
           </div>
           {tab==="ring"&&!ids.length?<p className="empty">Try a ring ID above or import a look with rings.</p>:more(ids.length)}
+          {older(tab)}
         </section>
       </div>
     );
@@ -1307,7 +1353,7 @@ export default function Locker() {
       Number(id) <=
         (idKey === "bag"
           ? 2147483647
-          : Math.max(16777215, ...(all[idKey] || [])));
+          : (all[idKey]||[]).reduce((max,n)=>Math.max(max,n),16777215));
     return (
       <section className="vault workspace">
         <div className="line hero34">
@@ -1315,7 +1361,7 @@ export default function Locker() {
             <span className="kicker">Item library</span>
             <h1>Code index</h1>
           </div>
-          <button className="jump34" onClick={()=>document.getElementById("indexFilters")?.scrollIntoView({block:"center"})}><Hash/>{index.length.toLocaleString()} items <ChevronDown/></button>
+          <button className="jump34" onClick={()=>document.getElementById("indexFilters")?.scrollIntoView({block:"center"})}><Hash/>{index.length.toLocaleString()} {Object.keys(cursors).length?"loaded":"items"} <ChevronDown/></button>
         </div>
         {!!live.scanKeys?.length && <Tester keys={live.scanKeys} names={title} found={addFind}
 
@@ -1404,6 +1450,7 @@ export default function Locker() {
             }}
           />
         </div>
+        {older(filter)}
         <Explorer rows={codeRows} {...{q,Q,F,filter,limit,L,tile,more,s,next,toast,itemName,discoveries,inspect}}/>
       </section>
     );

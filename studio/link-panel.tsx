@@ -1,3 +1,4 @@
+import {live,csrf} from "./account";
 import { useState } from "react";
 import { Link2, Plus, Undo2, Check, ArrowDown } from "lucide-react";
 import { checkAvatarLink, linkFolder, type ItemID } from "./avatar-link";
@@ -19,12 +20,24 @@ export function LinkPanel({ store, status, known, save, view }: Props) {
   const [error, setError] = useState("");
   const current = store.folders[linkFolder] || [];
   const itemTag = ({ k, id }: ItemID) => tag(k, id);
-  function importLink(input: HTMLInputElement) {
+  const [checking,wait]=useState(false);
+  async function importLink(input: HTMLInputElement) {
+    if(checking)return;
     setError("");
     report("");
     setResult(null);
     try {
       const found = checkAvatarLink(input.value, known);
+      if(found.added.length&&Object.keys(live.findCursors||{}).length){
+        wait(true);
+        // Check off-page discoveries as one batch. The pasted URL stays on the device.
+        const res=await fetch("/studio/discoveries",{method:"POST",redirect:"error",
+          body:new URLSearchParams({_csrf:csrf,style:live.style,items:found.added.map(itemTag).join(",")})});
+        if(!res.ok)throw Error("Could not check older discoveries. Retry the import.");
+        const matches=new Set((await res.json()).existing);
+        found.existing.push(...found.added.filter(x=>matches.has(itemTag(x))));
+        found.added=found.added.filter(x=>!matches.has(itemTag(x)));
+      }
       if (found.added.length) {
         const ids = [...new Set([...found.added.map(itemTag), ...current])];
         const { stars, cards } = store;
@@ -45,6 +58,7 @@ export function LinkPanel({ store, status, known, save, view }: Props) {
         e instanceof Error ? e.message : "Check the link and try again.",
       );
     } finally {
+      wait(false);
       input.value = "";
     }
   }
@@ -80,6 +94,7 @@ export function LinkPanel({ store, status, known, save, view }: Props) {
         }}
       >
         <input
+          disabled={checking}
           aria-label="Bitmoji avatar URL"
           aria-describedby="linkHelp"
           type="text"
@@ -95,7 +110,7 @@ export function LinkPanel({ store, status, known, save, view }: Props) {
             report("");
           }}
         />
-        <button className="hot">
+        <button className="hot" disabled={checking}>
           <Plus size={18} />
           Add missing IDs
         </button>

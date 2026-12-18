@@ -97,14 +97,10 @@ async function render(address){
   return decoded;
 }
 function create(root=process.env.DATA_DIR||"/data",preview=render,interval=800){
-  const file=path.join(root,"item-finds.json");
-  const timeFile=path.join(root,"discovery-times.json");
-  let times={};
-  try{times=JSON.parse(fs.readFileSync(timeFile,"utf8"))||{}}catch(e){if(e.code!=="ENOENT")console.warn("Discovery dates unavailable")}
-  const dates=style=>times[style]||{};
-  let data,busy=0,after=0,cooldown=0,reviewing=false;
+  let index,busy=0,after=0,cooldown=0,reviewing=false;
+  const store=()=>index??=require("./discoveries").open(root);
   const cooldownFile=path.join(root,"preview-cooldown.json");
-  let blocked=false,recovered=false;
+  let blocked=false;
   try{
     cooldown=JSON.parse(fs.readFileSync(cooldownFile,"utf8")).until;
     if(!Number.isSafeInteger(cooldown)||cooldown<0)throw Error();
@@ -115,54 +111,39 @@ function create(root=process.env.DATA_DIR||"/data",preview=render,interval=800){
     cooldown=until;
     try{atomic(cooldownFile,{until})}catch{blocked=true}
   }
-  function catalogue(name){
-    const state=JSON.parse(fs.readFileSync(name,"utf8"));
-    if(!state||typeof state!=="object"||Array.isArray(state))throw Error("Invalid catalogue");
-    for(const [style,rows] of Object.entries(state)){
-      if(!/^\d+-\d+$/.test(style)||!rows||typeof rows!=="object"||Array.isArray(rows))throw Error("Invalid catalogue");
-      for(const [key,ids] of Object.entries(rows)){
-        if(!/^[a-z][a-z0-9_]*$/.test(key)||!Array.isArray(ids)||ids.some(n=>!Number.isSafeInteger(n)||n<0))throw Error("Invalid catalogue");
-        rows[key]=[...new Set(ids)];
-      }
-    }
-    return state;
+  function ready(){
+    try{store().health("");return true}
+    catch{return false}
   }
   function health(style){
-    try{return {count:Object.values(items(style)).flat().length,limit:5000,pending:pending(style).length,recovered,blocked,cooldown}}
+    try{return {...store().health(style),blocked,cooldown}}
     catch{return {blocked:true,cooldown}}
   }
-  // Only generated discoveries are subject to review. Keep original IDs on disk
-  // so a renderer change or an interrupted check cannot destroy the old index.
-  const reviewFile=path.join(root,"finds-review-v2.json");
-  let verdicts={};
-  try{verdicts=JSON.parse(fs.readFileSync(reviewFile,"utf8"))||{}}
-  catch(e){if(e.code!=="ENOENT")blocked=true}
-  function record(tag,value){
-    const next={...verdicts,[tag]:value};
-    atomic(reviewFile,next);
-    verdicts=next;
-  }
   function pending(style){
-    if(!data)items(style);
-    return Object.entries(data[style]||{}).filter(([k])=>keys(style).includes(k)).flatMap(([key,ids])=>
-      ids.filter(id=>!verdicts[style+":"+key+":"+id]).map(id=>({key,id}))).sort((a,b)=>Number(b.key==="outfit")-Number(a.key==="outfit"));
+    return store().pending(style).filter(r=>keys(style).includes(r.key))
+      .sort((a,b)=>Number(b.key==="outfit")-Number(a.key==="outfit"));
   }
   const controls=new Map();
-  function items(style){
-    if(!data){
-      try{data=catalogue(file)}
-      catch(e){
-        try{data=catalogue(file+".bak");recovered=true}
-        catch(other){if(e.code==="ENOENT"&&other.code==="ENOENT")data={};else throw e}
-      }
+  const items=style=>store().all(style).items;
+  const dates=style=>store().all(style).dates;
+  const active=(style,key,id)=>!!store().get(style,key,id)?.visible;
+  function lookup(style,id){
+    const matches=[];
+    for(const key of keys(style)){
+      const row=store().get(style,key,id);
+      if(row?.visible)matches.push({key,id,at:row.found});
     }
-    // Retire a confirmed empty preview from earlier tester results only.
-    const row=data[style]||{};
-    return Object.fromEntries(Object.entries(row).map(([k,ids])=>[k,ids.filter(id=>{
-      if(k==="hat"&&id===2009&&style.endsWith("-5"))return false;
-      const decision=verdicts[style+":"+k+":"+id];
-      return decision!=="invalid" && (k!=="outfit"||decision==="verified");
-    })]));
+    return matches;
+  }
+  function firstPage(style){
+    const itemFinds={},foundAt={},findCursors={};
+    for(const key of keys(style)){
+      const {ids,dates,cursor}=store().page(style,key);
+      if(ids.length)itemFinds[key]=ids;
+      if(cursor)findCursors[key]=cursor;
+      Object.assign(foundAt,dates);
+    }
+    return {itemFinds,foundAt,findCursors};
   }
   // Only background jobs reuse a recent visual comparison. Manual tests stay fresh.
   const misses=new Map();
@@ -184,7 +165,7 @@ function create(root=process.env.DATA_DIR||"/data",preview=render,interval=800){
     function miss(candidate,reason){
       if(!candidate||reason==="no-control"||reason==="partial"||reason==="dimensions")return {status:"miss",classification:"inconclusive",reason};
       if(candidate&&allowed()){
-        if(data[style]?.[k]?.includes(id))record(tag,"invalid");
+        if(store().get(style,k,id))store().set(style,k,id,"invalid");
         if(misses.size>=4096)misses.delete(misses.keys().next().value);
         misses.set(tag,Date.now()+300000);
       }
@@ -220,10 +201,9 @@ function create(root=process.env.DATA_DIR||"/data",preview=render,interval=800){
       }catch(e){controls.delete(address);throw e}
     }
     try{
-      let rows=items(style);
-      const stored=data[style]?.[k]?.includes(id);
+      const stored=store().get(style,k,id);
       if(review&&!stored)return {error:"Only saved discoveries can be reviewed."};
-      if(!review&&(rows[k]?.includes(id)||catalog[style][k]?.includes(id)||k==="dress"&&id===dress))return {status:"known"};
+      if(!review&&(stored?.visible||catalog[style][k]?.includes(id)||k==="dress"&&id===dress))return {status:"known"};
       for(const angle of [0,1]){
         const plain=await image(k,null,angle,true);
         if(!plain)throw Error("Could not load the reference avatar.");
@@ -274,25 +254,8 @@ function create(root=process.env.DATA_DIR||"/data",preview=render,interval=800){
         }
       }
       if(!allowed())return {error:"Session ended."};
-      rows=items(style);
-      if(stored){
-        record(tag,"verified");
-        return {status:"found",classification:"verified",at:dates(style)[k+":"+id]};
-      }
-      if(rows[k]?.includes(id))return {status:"known"};
-      if(Object.values(rows).flat().length>=5000)return {error:"Review the catalogue before adding more items."};
-      const original=data[style]||{};
-      const next={...data,[style]:{...original,[k]:[id,...(original[k]||[])]}};
-      if(!recovered&&!fs.existsSync(file+".bak")&&fs.existsSync(file))atomic(file+".bak",data);
-      record(tag,"verified");
-      atomic(file,next);
-      data=next;
-      try{atomic(file+".bak",next);recovered=false}catch{recovered=true}
-      const at=Date.now();
-      try{
-        times[style]={...dates(style),[k+":"+id]:at};
-        atomic(timeFile,times);
-      }catch{console.warn("Discovery date could not be saved")}
+      if(!stored&&active(style,k,id))return {status:"known"};
+      const at=store().set(style,k,id,"verified",Date.now());
       return {status:"found",classification:"verified",at};
     }catch(e){
       if(e.retry)hold(e.retry);
@@ -307,17 +270,30 @@ function create(root=process.env.DATA_DIR||"/data",preview=render,interval=800){
   // A single pass per process, sharing the scanner's pacing and backoff.
   // No user avatar or connection is sent. Leave uncertain entries for later.
   function maintain(idle,initialDelay=20000){
-    let stopped=false,timer,queue;
+    // Walk the pending index in small batches. An inconclusive result is
+    // revisited only on a later pass, never in a tight retry loop.
+    let stopped=false,timer,afterSeq=0;
+    const queue=[];
+    const groups=Object.keys(catalog).flatMap(style=>keys(style).map(key=>({style,key})))
+      .sort((a,b)=>Number(a.key==="outfit")-Number(b.key==="outfit"));
+    function refill(){
+      while(!queue.length&&groups.length){
+        const {style,key}=groups.at(-1);
+        const rows=store().reviewBatch(style,key,afterSeq);
+        if(!rows.length){groups.pop();afterSeq=0;continue}
+        afterSeq=rows.at(-1).seq;
+        for(const {id} of rows.reverse())queue.push({style,key,id});
+      }
+      return queue.length;
+    }
     function later(delay){if(!stopped){timer=setTimeout(step,delay);timer.unref()}}
     async function step(){
       if(stopped||blocked)return;
       try{
         if(!idle()||busy||cooldown>Date.now())return later(30000);
-        queue??=Object.keys(catalog).flatMap(style=>pending(style).map(x=>({...x,style})))
-          .sort((a,b)=>Number(a.key==="outfit")-Number(b.key==="outfit"));
-        while(queue.length){
+        while(refill()){
           const row=queue.at(-1);
-          if(verdicts[row.style+":"+row.key+":"+row.id]){queue.pop();continue}
+          if(store().get(row.style,row.key,row.id)?.decision){queue.pop();continue}
           reviewing=true;
           const result=await check(new URLSearchParams({...row,review:"yes"}),()=>!stopped&&idle());
           if(!result.error&&idle())queue.pop();
@@ -328,8 +304,10 @@ function create(root=process.env.DATA_DIR||"/data",preview=render,interval=800){
       finally{reviewing=false}
     }
     later(initialDelay);
-    return ()=>{stopped=true;clearTimeout(timer)};
+    const copies=setInterval(()=>{if(index&&!busy&&idle())void index.snapshot()},60000);
+    copies.unref();
+    return ()=>{stopped=true;clearTimeout(timer);clearInterval(copies)};
   }
-  return {maintain,pending,dates,items,keys,check,recent,recentMisses,health,deadline:()=>cooldown};
+  return {ready,maintain,pending,dates,items,active,lookup,firstPage,page:(...args)=>store().page(...args),close:()=>index?.close(),keys,check,recent,recentMisses,health,deadline:()=>cooldown};
 }
 module.exports={create,sample,distinct,visible,url};

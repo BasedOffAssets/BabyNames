@@ -9,6 +9,12 @@ global.fetch=(url,...args)=>{
 }
 if(prefix==="pilots"){process.env.NODE_ENV="development";process.env.LOCKER_LOCAL_TRIAL="1"}
 let fixture={}
+if(prefix==="catalogue"){
+ const ids=Array.from({length:100000},(_,i)=>9000000+i);
+ fs.writeFileSync(path.join(process.env.DATA_DIR,"item-finds.json"),JSON.stringify({"1-5":{hat:ids}}));
+ fs.writeFileSync(path.join(process.env.DATA_DIR,"finds-review-v2.json"),
+   JSON.stringify(Object.fromEntries(ids.map(id=>["1-5:hat:"+id,"verified"]))));
+}
 const server=load('web').startWeb({port:0,state:{token:'fixture'},password:'test-only',store:load('store')})
 ;(async()=>{
 const b=await pw.chromium.launch({executablePath:process.env.CHROME,args:['--no-sandbox']})
@@ -36,7 +42,28 @@ let h=Object.fromEntries(res.headers);delete h['content-encoding'];delete h['con
 const assert=require("node:assert/strict")
 const navigate=async(p,name)=>p.goto(origin+'/studio?test='+Math.random()+'#'+name,{waitUntil:'domcontentloaded'})
 const button=(p,name)=>p.getByRole('button',{name,exact:true})
-if(prefix==="controls"){
+if(prefix==="catalogue"){
+ for(const width of [320,1440]){
+   const p=await page(width)
+   await navigate(p,"wardrobe")
+   await p.waitForSelector(".rail")
+   assert.equal(await p.evaluate(()=>JSON.parse(document.querySelector("#account-view").textContent).itemFinds.hat.length),256)
+   const search=p.getByPlaceholder("Search name or ID")
+   await search.fill("9099999")
+   await p.getByText("Find #9099999 across saved pages").click()
+   await p.locator('.product[title*="9099999"]').waitFor()
+   await search.fill("9000256")
+   await p.getByText(/Load older · Hat/i).first().click()
+   await p.locator('.product[title*="9000256"]').waitFor()
+   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),width)
+   await navigate(p,"vault")
+   await p.getByLabel("Bitmoji avatar URL").fill("https://preview.bitmoji.com/avatar-builder-v3/preview/body?hat=9099998")
+   await button(p,"Add missing IDs").click()
+   await p.getByText(/Nothing new.*1 already in Locker/).waitFor()
+   console.log(width,"100,000-item catalogue paging, lookup and off-page duplicate checks passed")
+   await p.close()
+ }
+}else if(prefix==="controls"){
  for(const width of [320,390,1440]){
    const p=await page(width,true)
    await p.goto(origin+"/signin?switch=1")

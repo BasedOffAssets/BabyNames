@@ -42,7 +42,27 @@ let h=Object.fromEntries(res.headers);delete h['content-encoding'];delete h['con
 const assert=require("node:assert/strict")
 const navigate=async(p,name)=>p.goto(origin+'/studio?test='+Math.random()+'#'+name,{waitUntil:'domcontentloaded'})
 const button=(p,name)=>p.getByRole('button',{name,exact:true})
-if(prefix==="cooldown"){
+if(prefix==="outage"){
+ for(const w of [320,1440]){
+  const p=await page(w)
+  let until=0
+  await p.route("**/studio/scan-job",async route=>{
+    const now=Date.now()
+    until||=now+1800
+    const job={style:"1-5",scope:"all",first:10000000,keys:["hat","hair"],pos:0,continuous:true,total:100000,done:false,retryStopped:true,retry:until,message:"Preview error HTTP 503. Testing stopped. Progress saved."}
+    await route.fulfill({json:{storage:{serverNow:now,cooldown:until,reason:"service"},running:false,history:[],checkpoints:{all:job},job}})
+  })
+  await navigate(p,"vault")
+  await p.getByText(/HTTP 503.*Resume available/).waitFor()
+  assert.equal(await p.getByText(/retry automatically/).count(),0)
+  assert.ok(await button(p,"Resume").isDisabled())
+  await p.getByText(/HTTP 503.*Press Resume/).waitFor({timeout:5500})
+  assert.ok(await button(p,"Resume").isEnabled())
+  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),w)
+  console.log(w,"stopped, saved, no automatic retry, manual resume enabled after deadline")
+  await p.close()
+ }
+}else if(prefix==="cooldown"){
  for(const w of [320,1440]){
   const p=await page(w)
   let deadline=0
@@ -78,7 +98,7 @@ if(prefix==="cooldown"){
   await grid.locator(".shot img[data-ready=yes]").first().waitFor({state:"attached"})
   await navigate(p,"vault")
   const finder=p.locator(".finder44")
-  for(const name of ["Coverage","Resume","Health","Live"]){
+  for(const name of ["Coverage","Checkpoints","Health","Live"]){
    await button(finder,name).click()
    assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),w)
    if(name==="Coverage")assert.ok(await finder.locator(".track44").count())

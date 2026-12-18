@@ -12,7 +12,7 @@ export function Finder({history,health,names,inspect,list,first,last,saved,selec
  const time=t=>t?new Date(t).toLocaleString(undefined,{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}):"Earlier";
  const paused=Object.values<any>(saved).filter(r=>!r.done).sort((a,b)=>b.updatedAt-a.updatedAt);
  return <section className="finder44" aria-label="ID Finder">
-  <div role="group" aria-label="Discovery views">{["Live","Coverage","Resume","Health"].map(m=>
+  <div role="group" aria-label="Discovery views">{["Live","Coverage","Checkpoints","Health"].map(m=>
    <button key={m} aria-pressed={m===mode} onClick={()=>pick(m)}>{m}</button>)}</div>
   {mode==="Live"&&<>
     <h3><Radio/> Recent discoveries</h3>
@@ -35,7 +35,7 @@ export function Finder({history,health,names,inspect,list,first,last,saved,selec
      })}
     </>}
   </>}
-  {mode==="Resume"&&<>
+  {mode==="Checkpoints"&&<>
     <h3>Saved checkpoints</h3>
     <p>Choose a checkpoint to restore its controls. Testing starts only when you press Resume.</p>
     {!paused.length&&<p>No unfinished sessions.</p>}

@@ -85,7 +85,22 @@ function create(tester,root=process.env.DATA_DIR||"/data",authority=null){
    else end("Progress saved.");
  }
  function close(){closed=true;clearTimeout(timer);running=false}
- if(authority&&job&&!job.done&&validLease()){
+ function outage(){
+   const issue=job.stats?.issues?.find(x=>/^Preview service paused \(5\d\d\)/.test(x.reason));
+   const reason=tester.health?.(job.style)?.reason;
+   if(reason==="rate")return "";
+   if(reason==="network")return "Preview connection failed.";
+   if(reason==="service"||issue)return issue?"Preview error HTTP "+issue.reason.match(/5\d\d/)[0]+".":"Preview service unavailable.";
+   return "";
+ }
+ function stopForOutage(message){
+   job.retryStopped=true;
+   end(message+" Testing stopped. Progress saved.");
+ }
+ if(authority&&job&&!job.done&&validLease()&&job.retry&&outage()){
+   // Older deployments may have left a retry queued with a valid lease.
+   stopForOutage(outage());
+ }else if(authority&&job&&!job.done&&validLease()){
    guard=validLease;running=true;job.message="Resuming checkpoint";schedule(5000);
  }
  function end(message){
@@ -98,7 +113,7 @@ function create(tester,root=process.env.DATA_DIR||"/data",authority=null){
      if(!guard?.())return end("Authorisation ended. Resume when ready.");
      const deadline=Math.max(job.retry||0,tester.deadline?.()||0);
      if(deadline>Date.now())return schedule(Math.min(60000,deadline-Date.now()));
-     // One automatic retry per stalled checkpoint, including after a restart.
+     // Rate limits retain their normal cooldown. Service failures require manual resume.
      const retrying=job.retry>0,previousPos=job.pos;
      job.retry=0;job.message="";
      const keys=job.keys;
@@ -166,6 +181,10 @@ function create(tester,root=process.env.DATA_DIR||"/data",authority=null){
      }
      commit();
      if(failure)return end(stopping?"Progress saved.":failure);
+     if(job.retry&&!stopping){
+       const message=outage();
+       if(message)return stopForOutage(message);
+     }
      if(job.retry&&retrying&&job.pos===previousPos&&!stopping){
        job.retryStopped=true;
        return end("Previews failed twice at the same checkpoint. Automatic retries stopped. Progress saved.");
@@ -220,6 +239,8 @@ function create(tester,root=process.env.DATA_DIR||"/data",authority=null){
      next=checkpoints.get(slot(style,scope));
      if(action!=="resume"||!next||next.done)return {error:"Select a new range."};
    }
+   if(Math.max(tester.deadline?.()||0,next.retry||0)>Date.now())
+     return {error:"Preview cooldown still active. Progress saved."};
    if(authority){
      const binding=authority();
      if(!binding)return {error:"Testing is paused. Check the connection or lockdown."};

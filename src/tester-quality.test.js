@@ -204,12 +204,12 @@ test("A background 429 defers reviews across restarts while keeping the shared d
  assert.equal((await resumed.check(form(),yes)).status,"known");
 });
 
-test("Repeated preview failures stop at the same checkpoint and survive restart",async t=>{
+test("Rate limit retries stop at the same checkpoint and survive restart",async t=>{
  const dir=root(t);
  let count=0;
  const mock={keys:()=>["hat"],deadline:()=>Date.now()-1000,check:async()=>{
    count++;
-   return {error:"Preview service paused (503). Try later.",retry:Date.now()+80};
+   return {error:"Preview service paused (429). Try later.",retry:Date.now()+80};
  }};
  let runner=jobs.create(mock,dir);
  t.after(()=>runner.close());
@@ -243,4 +243,50 @@ test("Snapshot maintenance never initiates background previews",async t=>{
  assert.equal(calls,0);
  assert.equal(tester.health("1-5").pending,1);
  tester.close();
+});
+
+test("First HTTP 503 stops a continuous group without retrying or losing settled slots",async t=>{
+ const dir=root(t),calls=[];
+ const mock={keys:()=>["hat","hair"],health:()=>({reason:"service"}),check:async f=>{
+   calls.push(f.get("key")+":"+f.get("id"));
+   return calls.length===1?{error:"Preview service paused (503). Try later.",retry:Date.now()+250}:{status:"miss"};
+ }};
+ const start=form();start.set("scope","all");start.set("continuous","yes");
+ let runner=jobs.create(mock,dir);
+ t.after(()=>runner.close());
+ runner.command(start,yes);
+ for(let i=0;i<50&&runner.status().running;i++)await new Promise(r=>setTimeout(r,5));
+ assert.equal(runner.status().running,false);
+ assert.equal(runner.status().job.pos,0);
+ assert.equal(runner.status().job.retryStopped,true);
+ assert.match(runner.status().job.message,/HTTP 503/);
+ start.set("action","resume");
+ assert.match(runner.command(start,yes).error,/cooldown/);
+ runner.close();
+ runner=jobs.create(mock,dir);
+ await new Promise(r=>setTimeout(r,300));
+ assert.equal(calls.length,3);
+ assert.equal(runner.status().running,false);
+ assert.deepEqual(Object.keys(runner.status().job.settled),["1","2"]);
+ assert.match(runner.status().job.message,/HTTP 503/);
+});
+
+test("Deployment retires a previous version's queued service retry with a valid lease",t=>{
+ const dir=root(t);
+ const old=process.env.LOCKER_STORAGE_KEY;
+ process.env.LOCKER_STORAGE_KEY=require("node:crypto").randomBytes(32).toString("hex");
+ t.after(()=>{if(old===undefined)delete process.env.LOCKER_STORAGE_KEY;else process.env.LOCKER_STORAGE_KEY=old});
+ const mock={keys:()=>["hat"],health:()=>({reason:"service"})};
+ const runner=jobs.create(mock,dir,()=>"owner");
+ runner.command(form(),yes);
+ runner.close();
+ const file=path.join(dir,"scan-progress.json"),sec=require("./security");
+ const state=sec.unseal(JSON.parse(fs.readFileSync(file)),"background-job");
+ state.job.retry=Date.now()+60000;
+ fs.writeFileSync(file,JSON.stringify(sec.seal(state,"background-job")));
+ const restored=jobs.create(mock,dir,()=>"owner");
+ assert.equal(restored.status().running,false);
+ assert.equal(restored.status().job.retryStopped,true);
+ assert.equal(sec.unseal(JSON.parse(fs.readFileSync(file)),"background-job").lease,null);
+ restored.close();
 });

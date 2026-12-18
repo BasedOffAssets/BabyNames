@@ -139,6 +139,7 @@ export default function Tester({keys,names,found,inspect}){
 
  const reason=({rate:"Preview rate limit",service:"Preview service unavailable",network:"Preview connection failed"})[health.reason]||"Preview cooldown";
  const cool=until>Date.now();
+ const stopped=shown?.retryStopped&&!active;
  async function getCatalogue(){
      const r=await fetch("/studio/scan-job",{method:"POST",redirect:"error",body:new URLSearchParams({_csrf:csrf,action:"export",style:live.style})});
      if(!r.ok)throw Error();
@@ -221,7 +222,7 @@ export default function Tester({keys,names,found,inspect}){
  }):[];
  const results=list.filter(key=>live.itemFinds?.[key]?.length);
  return <section className="idRunner" aria-label="ID tester">
-   <div className="runHeading"><ScanLine size={26}/><h2>ID Finder</h2><small>{cool?"Cooling down":active?"Testing":complete?"Finished":match?"Paused":"Ready"}</small></div>
+   <div className="runHeading"><ScanLine size={26}/><h2>ID Finder</h2><small>{stopped?"Stopped":cool?"Cooling down":active?"Testing":complete?"Finished":match?"Paused":"Ready"}</small></div>
    <button className="jump44" onClick={()=>document.querySelector(".finder44")?.scrollIntoView({block:"center"})}>Discovery feed & coverage <ChevronDown size={16}/></button>
    <div className="dash23">
      <div className="top23"><b>{active&&!cool?number16(speed)+" checks/min":complete?"Session complete":"Session overview"}</b>
@@ -230,13 +231,13 @@ export default function Tester({keys,names,found,inspect}){
        <div key={label}><strong>{shown&&value==null?"—":number16(value||0)}</strong><small>{label}</small></div>)}</div>
      <div className="top23"><span>{health.count!=null?"Catalogue · "+number16(health.count)+" saved":"Checking catalogue"}</span>
      <span>{shown?.stats?.interruptions||0} interrupted checks</span></div>
-     {cool&&<div className="wait23">
+     {cool&&!stopped&&<div className="wait23">
        <strong>{reason}</strong>{health.source==="review"?" · Background review":""} · <Countdown until={until}/>
-       <p>{stopping?"Saving your checkpoint.":active?"Testing will retry automatically after the cooldown.":shown?.retryStopped?"":match&&!complete?"Testing is paused. Press Resume after the countdown.":"No test is running. You can start after the countdown."}</p>
+       <p>{stopping?"Saving your checkpoint.":active?"Waiting for the preview service.":match&&!complete?"Testing is paused. Press Resume after the countdown.":"No test is running. You can start after the countdown."}</p>
      </div>}
      {(health.blocked||health.damaged)&&<p role="alert">Storage needs attention. Testing paused to protect saved data.</p>}
      {health.recovered&&<p role="alert">Catalogue backup in use or unavailable. Check storage.</p>}
-     {shown?.retryStopped&&!active&&<p role="status">{shown.message} {cool?"Wait for the cooldown before resuming.":"Press Resume to try again when the service is available."}</p>}
+     {stopped&&<p role="status">{shown.message} {cool?"Resume available after "+new Date(until).toLocaleTimeString()+".":"Press Resume to try again."}</p>}
      <Breakdown row={shown} names={names}/>
      <details><summary>Result guide & catalogue export</summary>
        <p>Verified means visible in both previews. No match means unchanged, fallback or single-piece output. Missing or conflicting previews are uncertain. Known and cached checks use earlier results. Verification does not guarantee an item can be worn.</p>

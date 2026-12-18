@@ -288,7 +288,10 @@ function create(root=process.env.DATA_DIR||"/data",preview=render,interval=800){
     }catch(e){
       if(e.retry)hold(e.retry,e.status===429?"rate":"service",review,e);
       else if(e.name==="TimeoutError"||e.name==="AbortError"||e.message==="fetch failed")hold(60,"network",review,e);
-      return {retry:cooldown>Date.now()?cooldown:0,error:/^(Preview |Unsupported preview|Session ended|Could not load)/.test(e.message)?e.message:"Preview or storage unavailable. Retry this ID."};
+      // Attribute only the failed request itself. Other slots can be waiting
+      // on the same cooldown and must remain pending.
+      const itemFailure=!review&&e.previewStage==="item"&&e.status===500;
+      return {itemFailure,retry:cooldown>Date.now()?cooldown:0,error:/^(Preview |Unsupported preview|Session ended|Could not load)/.test(e.message)?e.message:"Preview or storage unavailable. Retry this ID."};
     }finally{busy--}
   }
   function recentMisses(style){

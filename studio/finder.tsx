@@ -10,9 +10,11 @@ export function Finder({history,health,names,inspect,list,first,last,saved,selec
    seen.add(id);return true;
  }).slice(0,24);
  const time=t=>t?new Date(t).toLocaleString(undefined,{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}):"Earlier";
+ const failures=history.flatMap(r=>r.stats?.deferred||[]).sort((a,b)=>b.at-a.at);
+ const [limit,more]=useState(12);
  const paused=Object.values<any>(saved).filter(r=>!r.done).sort((a,b)=>b.updatedAt-a.updatedAt);
  return <section className="finder44" aria-label="ID Finder">
-  <div role="group" aria-label="Discovery views">{["Live","Coverage","Checkpoints","Health"].map(m=>
+  <div role="group" aria-label="Discovery views">{["Live","Coverage","Checkpoints","Health","Failed previews"].map(m=>
    <button key={m} aria-pressed={m===mode} onClick={()=>pick(m)}>{m}</button>)}</div>
   {mode==="Live"&&<>
     <h3><Radio/> Recent discoveries</h3>
@@ -21,10 +23,20 @@ export function Finder({history,health,names,inspect,list,first,last,saved,selec
      <small>{names(row.key)}</small><b>#{row.id}</b><time>{time(row.at)}</time>
     </button>):<p>New finds will appear here as testing progresses.</p>}</div>
   </>}
+  {mode==="Failed previews"&&<>
+    <h3>Failed previews</h3>
+    <p>Unverified at the time of testing. These errors do not remove items or mark them invalid. Up to 100 recent skips per session across the latest 50 sessions.</p>
+    {!failures.length&&<p>No skipped previews recorded.</p>}
+    {failures.slice(0,limit).map((r,i)=><div className="map44" key={i}>
+      <div><b>{names(r.key)} #{r.id}</b><span>HTTP 500</span></div>
+      <small>Unverified · {time(r.at)}</small>
+    </div>)}
+    {limit<failures.length&&<button onClick={()=>more(n=>n+12)}>Show more</button>}
+  </>}
   {mode==="Coverage"&&<>
     <h3><Layers/> Range coverage</h3>
     {first==null?<p>Enter a valid range to see coverage.</p>:<>
-     <p>#{first} – #{last} · Last 50 sessions, including known and cached positions. Gaps are unrecorded here.</p>
+     <p>#{first} – #{last} · Last 50 sessions, including known, cached and unverified positions. Gaps are unrecorded here.</p>
      {list.map(k=>{
        const {count,merged,gap}=coverage(history,k,first,last),span=last-first+1;
        return <div key={k} className="map44">

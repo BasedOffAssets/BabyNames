@@ -276,6 +276,7 @@ test("HTTP errors identify the failed preview without extra requests or saving U
    assert.ok(result.retry>Date.now());
    assert.equal(calls,i+1);
    assert.equal(tester.health("1-5").stage,stage);
+   assert.equal(result.itemFailure,stage==="item");
    assert.equal(tester.health("1-5").count,0);
    tester.close();
    const saved=JSON.parse(fs.readFileSync(path.join(dir,"preview-cooldown.json")));
@@ -285,4 +286,55 @@ test("HTTP errors identify the failed preview without extra requests or saving U
    assert.equal((await restarted.check(form(),yes)).retry,result.retry);
    restarted.close();
  }
+});
+
+test("An isolated item 500 advances once, preserves the wait and survives restart",async t=>{
+ const dir=root(t),seen=[];
+ let until;
+ const mock={keys:()=>["hat"],check:async f=>{
+   const id=Number(f.get("id"));
+   seen.push([id,Date.now()]);
+   if(seen.length===1){
+     until=Date.now()+120;
+     return {error:"HTTP 500",itemFailure:true,retry:until};
+   }
+   if(seen.length<=3)return {error:"Waiting",retry:until};
+   return {status:"miss",classification:"invalid"};
+ }};
+ let runner=jobs.create(mock,dir);
+ t.after(()=>runner.close());
+ runner.command(form(),yes);
+ for(let i=0;i<100&&!runner.status().job.retry;i++)await new Promise(r=>setTimeout(r,5));
+ assert.equal(runner.status().job.pos,1);
+ assert.equal(runner.status().job.stats.invalid,0);
+ runner.close();
+ runner=jobs.create(mock,dir);
+ runner.command(form("resume"),yes);
+ for(let i=0;i<100&&runner.status().running;i++)await new Promise(r=>setTimeout(r,10));
+ const j=runner.status().job;
+ assert.equal(j.done,true);
+ assert.equal(j.stats.inconclusive,1);
+ assert.equal(j.stats.invalid,2);
+ assert.equal(j.stats.categories.hat.uncertain,1);
+ assert.equal(j.added,0);
+ assert.equal(runner.status().history[0].stats.deferred[0].id,12000001);
+ assert.equal(seen.filter(([id])=>id===12000001).length,1);
+ assert.ok(seen[3][1]>=until);
+});
+
+test("Repeated failing batches pause without discarding the next failed item",async t=>{
+ const dir=root(t);
+ let until=0;
+ const mock={keys:()=>["hat"],check:async()=>{
+   if(until>Date.now())return {error:"Waiting",retry:until};
+   until=Date.now()+70;
+   return {error:"HTTP 500",itemFailure:true,retry:until};
+ }};
+ const runner=jobs.create(mock,dir);t.after(()=>runner.close());
+ runner.command(form(),yes);
+ for(let i=0;i<100&&runner.status().running;i++)await new Promise(r=>setTimeout(r,10));
+ assert.equal(runner.status().running,false);
+ assert.equal(runner.status().job.pos,1);
+ assert.equal(runner.status().job.stats.deferredCount,1);
+ assert.match(runner.status().job.message,/Multiple item previews/);
 });

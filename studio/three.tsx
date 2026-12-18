@@ -2373,14 +2373,6 @@ function ClubHome({ broadcast,s, go, apply, p, show,inspect,setTarget }: any) {
       </section>
       <aside className="clubSide">
         <div className="rail35">
-          <h3>Quick look</h3>
-          <button className="mirror35" aria-label="Open Face studio" onClick={()=>go("Face studio")}>
-            <span className="shot"><Art v={v} r={0}/></span>
-            Face studio <ArrowUpRight/>
-          </button>
-          <div className="swatch32" aria-label="Current look colours">{deck.map(c=><i key={c} style={{background:c}}/>)}</div>
-        </div>
-        <div className="rail35">
           <h3>Collection</h3>
           <button onClick={()=>go("Looks")}><Heart/>Favourites <b>{s.stars.length}</b></button>
           <button onClick={()=>go("Code index")}><Hash/>Code index</button>

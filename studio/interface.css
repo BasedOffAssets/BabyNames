@@ -325,10 +325,6 @@ body :is(button,a,input,textarea,select,summary):focus-visible{outline-color:#ff
 .club .rail35 h3{font:750 17px var(--font35);letter-spacing:-.03em;padding:6px 10px}
 .club .rail35 button:hover{background:#303033}
 .club .rail35 button b{margin-left:auto;color:#aaaab0}
-.club .rail35 .mirror35{display:grid;grid-template-columns:1fr auto;text-align:left;background:#2c2c2e;padding:10px}
-.club .rail35 .mirror35 .shot{grid-column:1/-1;aspect-ratio:.86;border-radius:13px;background:radial-gradient(ellipse at top,#fff,#dddde1)}
-.club .rail35 .mirror35 img{height:95%;width:auto!important;filter:drop-shadow(0 4px 6px #0002)}
-.club .rail35 .swatch32{margin:8px 0;flex-wrap:wrap}
 @media(min-width:1100px){
  html:not([data-lite=true]) .shell .club.season26{grid-template-columns:clamp(198px,16vw,250px) minmax(0,1fr) clamp(198px,16vw,250px);gap:22px;max-width:1590px;padding-inline:2.4vw}
  html:not([data-lite=true]) .shell .club .clubSide{padding:0;margin:0;gap:16px;position:static}

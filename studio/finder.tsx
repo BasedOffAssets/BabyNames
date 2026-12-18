@@ -46,7 +46,7 @@ export function Finder({history,health,names,inspect,list,first,last,saved,selec
   {mode==="Health"&&<>
     <h3><ShieldCheck/> Catalogue health</h3>
     <p>{health.corrupt?"Integrity check failed. Previous snapshot retained.":health.recovered?"Review storage warnings before continuing.":health.checkedAt?"Snapshot verified · "+time(health.checkedAt):"Waiting for the first idle snapshot."}</p>
-    <p>{health.pending??"—"} pending reviews · {health.matches?.total??0} possible duplicate groups</p>
+    <p>{health.pending??"—"} older items unreviewed · Automatic preview reviews off · {health.matches?.total??0} possible duplicate groups</p>
     <p>Matching front previews from newly verified items only. Up to eight examples. Both IDs stay available.</p>
     {health.matches?.pairs.map(g=><div className="pair44" key={g.key+g.a}>{names(g.key)} · {g.n} matches
      {[g.a,g.b].map(id=><button key={id} onClick={()=>inspect(g.key,id)}>#{id}</button>)}</div>)}

@@ -722,6 +722,3 @@ body :focus-visible{outline:3px solid var(--locker-action);outline-offset:2px}
  html:not([data-motion=true],[data-lite=true]) .cap20 .sweep44{animation:sweep44 2s ease-in-out infinite}
  html:not([data-motion=true],[data-lite=true]) .shell .panel .rail .strip button[aria-pressed=true]:after{animation:select44 .25s ease-out}
 }
-.shell .vault .queue45{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0;font-size:13px;color:#c4c4c9}
-.queue45 span{flex:1 1 220px}
-.shell .vault .queue45 button{min-height:44px;background:#29292b;border-radius:14px;padding:8px 12px;color:white;font-size:13px}

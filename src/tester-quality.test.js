@@ -203,3 +203,44 @@ test("A background 429 defers reviews across restarts while keeping the shared d
  assert.equal(resumed.pending("1-5").length,1);
  assert.equal((await resumed.check(form(),yes)).status,"known");
 });
+
+test("Repeated preview failures stop at the same checkpoint and survive restart",async t=>{
+ const dir=root(t);
+ let count=0;
+ const mock={keys:()=>["hat"],deadline:()=>Date.now()-1000,check:async()=>{
+   count++;
+   return {error:"Preview service paused (503). Try later.",retry:Date.now()+80};
+ }};
+ let runner=jobs.create(mock,dir);
+ t.after(()=>runner.close());
+ const start=form();start.set("length","1");
+ runner.command(start,yes);
+ for(let i=0;i<100&&runner.status().running;i++)await new Promise(r=>setTimeout(r,10));
+ assert.equal(count,2);
+ assert.equal(runner.status().running,false);
+ assert.equal(runner.status().job.pos,0);
+ assert.equal(runner.status().job.retryStopped,true);
+ runner.close();
+ runner=jobs.create(mock,dir);
+ await new Promise(r=>setTimeout(r,120));
+ assert.equal(count,2);
+ assert.match(runner.status().job.message,/Automatic retries stopped/);
+ mock.check=async()=>({status:"miss"});
+ runner.command(form("resume"),yes);
+ for(let i=0;i<100&&runner.status().running;i++)await new Promise(r=>setTimeout(r,10));
+ assert.equal(runner.status().job.done,true);
+ assert.equal(runner.status().job.pos,1);
+});
+test("Snapshot maintenance never initiates background previews",async t=>{
+ const dir=root(t);
+ fs.writeFileSync(path.join(dir,"item-finds.json"),JSON.stringify({"1-5":{hat:[12000001]}}));
+ let calls=0;
+ const tester=create(dir,async()=>{calls++;return plain},0);
+ t.mock.timers.enable({apis:["setInterval"]});
+ const stop=tester.snapshots(yes);
+ t.mock.timers.tick(120000);
+ stop();
+ assert.equal(calls,0);
+ assert.equal(tester.health("1-5").pending,1);
+ tester.close();
+});

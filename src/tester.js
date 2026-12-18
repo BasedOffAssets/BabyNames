@@ -284,6 +284,11 @@ function create(root=process.env.DATA_DIR||"/data",preview=render,interval=800){
   }
   // A single pass per process, sharing the scanner's pacing and backoff.
   // No user avatar or connection is sent. Leave uncertain entries for later.
+  function snapshots(idle){
+    const copies=setInterval(()=>{if(index&&!busy&&idle())void index.snapshot(idle)},60000);
+    copies.unref();
+    return ()=>clearInterval(copies);
+  }
   function maintain(idle,initialDelay=20000){
     // Walk the pending index in small batches. An inconclusive result is
     // revisited only on a later pass, never in a tight retry loop.
@@ -319,10 +324,8 @@ function create(root=process.env.DATA_DIR||"/data",preview=render,interval=800){
       finally{reviewing=false}
     }
     later(initialDelay);
-    const copies=setInterval(()=>{if(index&&!busy&&idle())void index.snapshot(idle)},60000);
-    copies.unref();
-    return ()=>{stopped=true;clearTimeout(timer);clearInterval(copies)};
+    return ()=>{stopped=true;clearTimeout(timer)};
   }
-  return {ready,maintain,pending,dates,items,active,lookup,firstPage,page:(...args)=>store().page(...args),close:()=>index?.close(),keys,check,recent,recentMisses,health,deadline:()=>cooldown};
+  return {ready,snapshots,maintain,pending,dates,items,active,lookup,firstPage,page:(...args)=>store().page(...args),close:()=>index?.close(),keys,check,recent,recentMisses,health,deadline:()=>cooldown};
 }
 module.exports={create,sample,distinct,visible,url};

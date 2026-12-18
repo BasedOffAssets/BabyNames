@@ -55,11 +55,11 @@ if(prefix==="cooldown"){
   await p.getByText("Preview rate limit").waitFor()
   assert.ok(await button(p,"Start testing").isDisabled())
   await p.getByText(/No test is running/).waitFor()
-  await p.getByText(/Reviews deferred/).waitFor()
+  assert.equal(await p.getByText(/Reviews deferred/).count(),0)
   await p.getByText("Preview rate limit").waitFor({state:"hidden",timeout:5500})
   assert.ok(await button(p,"Start testing").isEnabled())
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),w)
-  console.log(w,"cooldown released with 1 hour clock difference, review grace period preserved")
+  console.log(w,"cooldown released with 1 hour clock difference, no background review queue")
   await p.close()
  }
 }else if(prefix==="precision"){

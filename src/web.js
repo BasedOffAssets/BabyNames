@@ -1546,8 +1546,8 @@ function startWeb({ password, port, state, persist, store }) {
   server.requestTimeout = 30000;
   server.keepAliveTimeout = 5000;
   server.maxRequestsPerSocket = 100;
-  const stopReview=tester.maintain(()=>!locked()&&!scans.activity()?.running);
-  server.once("close",stopReview);
+  const stopSnapshots=tester.snapshots(()=>!locked()&&!scans.activity()?.running);
+  server.once("close",stopSnapshots);
   const cleanCases=()=>{try{notices.prune();friends.sweep();ops.prune()}catch{console.error("Privacy retention check unavailable")}};
   cleanCases();
   const refreshArt=()=>{try{friends.tick()}catch{console.error("Atelier update unavailable. Will retry.")}};

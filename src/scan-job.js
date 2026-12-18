@@ -50,7 +50,7 @@ function create(tester,root=process.env.DATA_DIR||"/data",authority=null){
        job.done=job.pos>=job.total;
        if(job.done)job.message="Range complete.";
      }
-     if(!job.done)job.message="Saved checkpoint. Resume when ready.";
+     if(!job.done&&!job.retryStopped)job.message="Saved checkpoint. Resume when ready.";
    }
    return job;
  }
@@ -96,8 +96,10 @@ function create(tester,root=process.env.DATA_DIR||"/data",authority=null){
    working=true;
    try{
      if(!guard?.())return end("Authorisation ended. Resume when ready.");
-     job.retry=Math.max(job.retry||0,tester.deadline?.()||0);
-     if(job.retry>Date.now())return schedule(Math.min(60000,job.retry-Date.now()));
+     const deadline=Math.max(job.retry||0,tester.deadline?.()||0);
+     if(deadline>Date.now())return schedule(Math.min(60000,deadline-Date.now()));
+     // One automatic retry per stalled checkpoint, including after a restart.
+     const retrying=job.retry>0,previousPos=job.pos;
      job.retry=0;job.message="";
      const keys=job.keys;
      const skip=(key,id)=>known(job.style,key,id)?"known":tester.recent?.(job.style,key,id)?"cached":null;
@@ -164,6 +166,10 @@ function create(tester,root=process.env.DATA_DIR||"/data",authority=null){
      }
      commit();
      if(failure)return end(stopping?"Progress saved.":failure);
+     if(job.retry&&retrying&&job.pos===previousPos&&!stopping){
+       job.retryStopped=true;
+       return end("Previews failed twice at the same checkpoint. Automatic retries stopped. Progress saved.");
+     }
      if(job.retry)job.message="Preview cooling down. Progress saved.";
      if(job.pos===job.total){job.done=true;return end("Range complete.")}
      if(stopping)return end("Progress saved.");
@@ -227,6 +233,8 @@ function create(tester,root=process.env.DATA_DIR||"/data",authority=null){
        .concat(archive.filter(r=>r.style!==style));
    }
    job=next;remember(job);
+   // A deliberate resume starts a fresh attempt but cannot clear a live cooldown.
+   if(action==="resume"&&next.retry<=Date.now()){next.retry=0;delete next.retryStopped}
    try{job.message="";save()}catch{
      archive=priorArchive;job=last;lease=null;
      checkpoints.delete(slot(style,scope));remember(previous);

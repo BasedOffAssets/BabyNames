@@ -42,7 +42,30 @@ let h=Object.fromEntries(res.headers);delete h['content-encoding'];delete h['con
 const assert=require("node:assert/strict")
 const navigate=async(p,name)=>p.goto(origin+'/studio?test='+Math.random()+'#'+name,{waitUntil:'domcontentloaded'})
 const button=(p,name)=>p.getByRole('button',{name,exact:true})
-if(prefix==="fitcheck"){
+if(prefix==="portrait"){
+ for(const width of [320,390,1440]){
+  const p=await page(width)
+  await navigate(p,"friends")
+  await button(p,"My profile").first().click()
+  const picker=p.locator(".picker27")
+  await picker.waitFor()
+  assert.equal(await picker.locator(".frames27 .face11").count(),6)
+  for(const choice of await picker.locator("button").all()){
+    await choice.click()
+    assert.equal(await choice.getAttribute("aria-pressed"),"true")
+    assert.ok(await choice.evaluate(b=>b.getBoundingClientRect().right<=innerWidth&&b.getBoundingClientRect().left>=0))
+  }
+  const owner=picker.locator(".owner29")
+  assert.equal(await owner.count(),1)
+  await owner.click()
+  assert.equal(await p.locator(".portrait27 .prism29").count(),2)
+  assert.equal(await p.locator(".portrait27 .prism29").first().evaluate(el=>getComputedStyle(el).animationName),"prism29")
+  await p.emulateMedia({reducedMotion:"reduce"})
+  assert.equal(await p.locator(".portrait27").first().evaluate(el=>el.getAnimations({subtree:true}).filter(a=>a.effect.target.closest(".scene27,.orn27")).length),0)
+  console.log(width,"profile choices, RGB and reduced motion passed")
+  await p.close()
+ }
+}else if(prefix==="fitcheck"){
  for(const w of [414,320,390,600,768,1440]){
   const p=await page(w)
   await navigate(p,"home")

@@ -246,8 +246,8 @@ export function LookSheet({ offline,api,preferences,error,mode, box, looks, curr
             {["Style","Atelier","About","Outfits"].map(tab=><button key={tab} aria-pressed={panel===tab} onClick={()=>changePanel(tab)}>{tab}</button>)}
             <button onClick={preferences}><Settings2 size={15}/> Preferences</button>
           </div>
-          {panel==="Atelier"&&<Atelier {...{api,scene,frame,setScene,setFrame}} owner={live.isAdmin}/>}
-          {panel==="Style"&&<Picker owner={live.isAdmin} {...{scene,frame,setScene,setFrame}}/>}
+          {panel==="Atelier"&&<Atelier {...{api,scene,frame,setScene,setFrame}} owner={live.isAdmin}><Face11 name={box.name} url={src(live.current)}/></Atelier>}
+          {panel==="Style"&&<Picker owner={live.isAdmin} {...{scene,frame,setScene,setFrame}}><Face11 name={box.name} url={src(live.current)}/></Picker>}
           {panel==="About"&&<>
           <label className="bio11">
             Bio <small>{bio.length}/100</small>

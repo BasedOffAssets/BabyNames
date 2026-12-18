@@ -96,7 +96,7 @@
 @keyframes veil32{to{transform:translate(-26px,-10px);opacity:.5}}
 
 @media(prefers-reduced-motion:reduce){
- html:not([data-effects=true]) :is(.scene27,.scene27 *,.orn27,.orn27 *,.prism29,.spin29){animation:none!important}
+ html :is(.scene27,.scene27 *,.orn27,.orn27 *,.prism29,.spin29){animation:none!important}
 }
 
 /* Only rendered for the server-identified primary account. */
@@ -108,3 +108,10 @@
 @keyframes spectrum36{to{background-position:200% center}}
 @media(prefers-reduced-motion:reduce){html:not([data-effects=true]) .owner36{animation:none!important}}
 @media(forced-colors:active){html .owner36{-webkit-text-fill-color:currentColor}}
+
+@media screen{
+ html:not([data-motion=true]):not([data-lite=true]) .scene27 .driftArt{animation:driftArt 7s linear infinite}
+ html:not([data-motion=true]):not([data-lite=true]) .scene27 .flame27{animation:fire27 1s ease-in-out infinite alternate}
+}
+@keyframes driftArt{from{transform:translate(-20px,-12px)}to{transform:translate(40px,174px)}}
+html:not([data-motion=true]):not([data-lite=true]) .scene27 .driftArt.emberArt{animation-direction:reverse}

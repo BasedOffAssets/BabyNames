@@ -675,7 +675,29 @@ main .policyLinks a{color:#b4b4ba;text-decoration:none;font-family:var(--font35)
  .slides45{inset:auto auto 10% 6%;padding:4px;gap:3px}
  .slides45 i{height:3px;width:11px}
 }
-@media(min-width:1310px){
- body:has(.welcome35):before,body:has(.welcome35):after{content:"✦\A ♡\A ✧";position:fixed;white-space:pre;text-align:center;top:16%;left:calc(25vw - 302px);font:650 clamp(36px,4vw,64px)/21vh var(--font35);color:#fffc00;transform:rotate(-9deg);pointer-events:none;opacity:.62}
- body:has(.welcome35):after{content:"✧\A ✦\A ♡";left:auto;right:calc(25vw - 302px);color:#fff;transform:rotate(9deg)}
+
+/* Locker wallpaper and reflected poster colours */
+body:has(.welcome35){isolation:isolate;background:#09090c}
+body:has(.welcome35):before,body:has(.welcome35):after{
+ content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;
+}
+body:has(.welcome35):before{
+ background-color:#fffc00;
+ mask-image:radial-gradient(ellipse 57% 82% at 19% 52%,#0004,transparent 86%),radial-gradient(ellipse 39% 60% at 102% 49%,#0002,transparent);
+ animation:spill47 18s ease-in-out infinite;
+}
+@keyframes spill47{
+ 0%,28%,100%{background-color:#fffc00}
+ 33.333%,61.333%{background-color:#bba3ff}
+ 66.666%,94.666%{background-color:#61e8de}
+}
+body:has(.welcome35):after{
+ background-image:url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%22360%22%20height=%22360%22%20viewBox=%220%200%20360%20360%22%20stroke=%22white%22%20stroke-width=%223.6%22%20fill=%22none%22%20stroke-linejoin=%22round%22%20stroke-linecap=%22round%22%3E%3Cg%20transform=%22translate%2826%2029%29%20rotate%28-18%2027%2024%29%22%3E%3Cpath%20d=%22M3%2032V24a24%2024%200%200%201%2048%200v9%22/%3E%3Crect%20x=%220%22%20y=%2225%22%20width=%2213%22%20height=%2223%22%20rx=%226%22/%3E%3Crect%20x=%2241%22%20y=%2225%22%20width=%2213%22%20height=%2223%22%20rx=%226%22/%3E%3C/g%3E%3Cpath%20d=%22M166%2029l23-9q7%2015%2017%200l22%2010-8%2017-10-5v29h-32V42l-8%205Z%22%20transform=%22rotate%2819%20195%2045%29%22/%3E%3Cg%20transform=%22translate%28258%20135%29%20rotate%2812%29%22%3E%3Cpath%20d=%22M0%200h65m-65%200%205%2016q13%2013%2022-2l2-6q4-6%208%200l2%206q10%2016%2022%201l4-15M11%208l4-3m31%205%205-4%22/%3E%3C/g%3E%3Cpath%20d=%22M134%2097l-32%2034h19l-12%2028%2037-39h-21Z%22/%3E%3Cpath%20d=%22M32%20228q-23-12-10-34t43-7q19%2019-4%2037l-23%2013%202-11Zm4-19%2013-10%208%205%22%20transform=%22rotate%28-14%2043%20204%29%22/%3E%3Cg%20transform=%22translate%28145%20223%29%20rotate%28-13%29%22%3E%3Crect%20width=%2258%22%20height=%2248%22%20rx=%2213%22/%3E%3Ccircle%20cx=%2229%22%20cy=%2224%22%20r=%2212%22/%3E%3Ccircle%20cx=%2246%22%20cy=%2211%22%20r=%221%22/%3E%3C/g%3E%3Cpath%20d=%22M276%20291q-34-42%201-49%209-1%2015%2010%2029-15%2031%207%201%2017-47%2032Z%22/%3E%3Cpath%20d=%22M95%20326q7-40%2038-29%2016%205%2016%2025l-21%208-37%201Zm53-5%2014%208q-25%2011-43%201m9-33q9%204%206%2029%22%20transform=%22rotate%2815%20130%20315%29%22/%3E%3Cpath%20d=%22M294%2038l5%2017%2015%205-15%205-5%2017-5-17-16-5%2016-5ZM57%20128v21m-10-11h20m134%2011v23m-12-12h24m5%20138v20m-10-10h20M104%2049l9-9m1%2017%2013-13m-28%20158%2010-10m-1%2017%2011-11M30%20280l3%2012%2011%204-11%204-3%2013-4-13-11-4%2011-4ZM325%20321v13m-6-6h13%22/%3E%3C/svg%3E");
+ background-size:clamp(252px,20vw,380px);background-position:0 40%;
+ opacity:.095;mask-image:linear-gradient(transparent,#000 19% 81%,transparent);
+}
+body main .access{box-shadow:0 34px 88px #0008,0 0 0 1px #fff2}
+@media(max-width:820px){
+ body:has(.welcome35):after{background-size:152px;opacity:.13;mask-image:linear-gradient(#0009,#000 18% 82%,#0009)}
+ body:has(.welcome35):before{mask-image:radial-gradient(ellipse 90% 56% at 10% 24%,#0004,transparent)}
 }

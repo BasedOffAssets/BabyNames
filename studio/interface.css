@@ -626,3 +626,12 @@ html:not([data-lite=true]) .stage .floor42{animation:lightCycle33 24s linear inf
  .club .list43 small{font-size:11px}
  .club .list43 .try43{margin-top:8px;font-size:clamp(12px,3.7cqw,14px);gap:3px}
 }
+.club .switch47{display:flex;background:#101012;border-radius:99px;padding:3px;margin-bottom:10px}
+.club .switch47 button{flex:1;justify-content:center;min-width:0;min-height:34px;padding:0;font-size:13px;color:#c7c7cd;border-radius:99px}
+.club .switch47 button[aria-current=true]{background:#39393e;color:white;box-shadow:0 1px 4px #0004}
+.club .poster43 .shot img{width:72%!important}
+@media(max-width:1099px){
+ .club .poster43 .shot img{width:100%!important}
+ .club .switch47 button{font-size:12px}
+ .club .list43 .shot{width:10cqw}
+}

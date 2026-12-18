@@ -2136,7 +2136,7 @@ export default function Locker() {
           <p key={n}>{n}</p>
         ))}
         {pg===6?<Settings key={settingsTab} initial={settingsTab} {...{s,show,go,sync,next,toast,setTarget}}/>:pg === 5 ? (
-          <ClubHome {...{ broadcast,s, go, apply, p, show,inspect,setTarget }} />
+          <ClubHome {...{ broadcast,all,s, go, apply, p, show,inspect,setTarget }} />
         ) : pg < 2 ? (
           studio()
         ) : pg === 2 ? (
@@ -2179,7 +2179,7 @@ function CoverSlide({issue,v,leaving}:any){
       <div className="shot"><Art v={v} r={issue.view} priority/></div>
   </article>
 }
-function ClubHome({ broadcast,s, go, apply, p, show,inspect,setTarget }: any) {
+function ClubHome({ broadcast,all,s, go, apply, p, show,inspect,setTarget }: any) {
   const appearance=useAppearance();
   const [day, setDay] = useState(londonDate);
   const [offset, turn] = useState(0);
@@ -2369,7 +2369,7 @@ function ClubHome({ broadcast,s, go, apply, p, show,inspect,setTarget }: any) {
           })}
         </div>
       </section>
-      <FitMixer {...{v,go,apply}}/>
+      <FitMixer {...{v,go,apply,all}}/>
     </div>
   );
 }
@@ -2405,44 +2405,60 @@ function RecentPieces({recent,v,inspect}:{recent:string[],v:Fit,inspect:(key:str
   </section>
 }
 
-const mixerSlots=["top","bottom","footwear"];
-const mixerPools=mixerSlots.map(key=>Array.from(new Set(catalog[key]||[]))
-  .filter(id=>id>0&&(key==="footwear"||!isDress(id))));
-function FitMixer({v,apply,go}){
+const mixerGroups=[["top","bottom","footwear","sock"],["hat","glasses","bag","outerwear"]];
+function FitMixer({v,apply,go,all}){
   const [held,hold]=useState<string[]>([]);
-  const [pieces,setPieces]=useState(()=>mixerPools.map(pool=>pool[Math.floor(Math.random()*pool.length)]));
-  const fit=useMemo(()=>mixerSlots.reduce((out,key,i)=>pieces[i]?change(out,key,pieces[i]):out,v),[v,pieces]);
-  const canRoll=(i:number)=>!held.includes(mixerSlots[i])&&mixerPools[i].length>1;
+  const [group,selectGroup]=useState(0);
+  const pools=useMemo(()=>Object.fromEntries(mixerGroups.flat().map(key=>{
+    const ids=(all[key]||[]).filter((id:number)=>id>0&&
+      (!(key==="top"||key==="bottom")||!isDress(id)));
+    return [key,ids];
+  })),[all]);
+  const keys=mixerGroups.flat().filter(key=>pools[key].length);
+  const [pieces,setPieces]=useState<Fit>(()=>Object.fromEntries(keys.map(key=>{
+    const pool=pools[key];
+    return [key,pool[Math.floor(Math.random()*pool.length)]];
+  })));
+  const fit=useMemo(()=>Object.entries(pieces).reduce((out,[key,id])=>
+    change(out,key,id),v),[v,pieces]);
+  const canRoll=(key:string)=>!held.includes(key)&&pools[key].length>1;
   function shuffle(){
-    setPieces(pieces.map((id,i)=>{
-      if(!canRoll(i))return id;
-      const options=mixerPools[i].filter(n=>n!==id);
-      return options[Math.floor(Math.random()*options.length)];
-    }));
+    const next={...pieces};
+    for(const key of keys){
+      if(!canRoll(key))continue;
+      const options=pools[key].filter(id=>id!==pieces[key]);
+      next[key]=options[Math.floor(Math.random()*options.length)];
+    }
+    setPieces(next);
   }
-  if(pieces.some(id=>!id))return <aside className="clubSide mixer43">
+  if(!keys.length)return <aside className="clubSide mixer43">
     <button className="try43" onClick={()=>go("Wardrobe")}>Explore Wardrobe <ArrowRight/></button>
   </aside>;
-  const ready=pieces.some((_,i)=>canRoll(i));
+  const groups=mixerGroups.map(list=>list.filter(key=>pieces[key]));
+  const active=groups[group].length?group:1-group;
+  const ready=keys.some(canRoll);
   return <aside className="clubSide mixer43" aria-label="Fit mixer">
     <section>
       <div className="poster43">
         <h3>Fit mixer</h3>
-        <button aria-label="Shuffle unlocked pieces" disabled={!ready} onClick={shuffle}><Shuffle/></button>
+        <button aria-label="Shuffle unlocked clothes and accessories" disabled={!ready} onClick={shuffle}><Shuffle/></button>
         <div className="shot"><Art v={fit}/></div>
       </div>
       <div className="list43">
-        <p aria-live="polite">{ready?"Lock a piece to keep it":"Unlock a piece to shuffle"}</p>
-        {mixerSlots.map((key,i)=>{
+        {groups.every(g=>g.length>0)&&<div className="switch47" role="group" aria-label="Show pieces">
+          {["Clothes","Extras"].map((name,i)=><button key={name} aria-current={active===i} onClick={()=>selectGroup(i)}>{name}</button>)}
+        </div>}
+        <p aria-live="polite">{ready?"Lock a piece to keep it":"No pieces to shuffle"}</p>
+        {groups[active].map(key=>{
           const locked=held.includes(key);
           const Icon=locked?Lock:LockOpen;
           return <button key={key} aria-pressed={locked} onClick={()=>hold(locked?held.filter(x=>x!==key):[...held,key])}>
             <span className="shot"><Art v={fit} k={key}/></span>
-            <span>{title(key)}<small>#{pieces[i]}</small></span>
+            <span>{title(key)}<small>#{pieces[key]}</small></span>
             <Icon size={16} aria-label="Keep"/>
           </button>
         })}
-        <button className="try43" onClick={()=>{if(apply(fit)!==false)go("Wardrobe","top")}}>Try in Wardrobe <ArrowRight size={16}/></button>
+        <button className="try43" onClick={()=>{if(apply(fit)!==false)go("Wardrobe",groups[active][0])}}>Try in Wardrobe <ArrowRight size={16}/></button>
       </div>
     </section>
   </aside>

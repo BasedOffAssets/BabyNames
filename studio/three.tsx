@@ -2,7 +2,7 @@ import {Selfies,SelfieButton} from "./selfies";
 import {WindowGrid,CachedShot} from "./precision";
 import {ProfileName} from "./portrait";
 import {clothes} from "./social";
-import {evidence,Review,useQueue,useConfirmedBags,confirmBag,wornBag} from "./evidence";
+import {evidence,Review,useQueue} from "./evidence";
 import {Runway,PortraitRoom} from "./stages";
 import defaults34 from "./base.json";
 import {Frame,Scene} from "./portrait";
@@ -100,7 +100,6 @@ import {
   tag,
   parts, fillFabric, recoverClothing,
   slots,
-  bagIds,
   resolveLook,
   dna,
 } from "./model";
@@ -309,7 +308,7 @@ function Art({
         ? [204, 20]
         : k === "glasses" || Object.hasOwn(jewels,k) || (faces.includes(k) && k !== "body" && k!=="ring")
           ? [245, 22]
-          : k === "top" || k === "outerwear" || k === "bag"
+          : k === "bag" ? [120, 52] : k === "top" || k === "outerwear"
             ? [166, 47]
             : k === "footwear" || k === "sock"
               ? [206, 84]
@@ -702,6 +701,14 @@ export default function Locker() {
     for (const x of [
       ...new Set([...wardrobes, ...extraWearables, ...faces, ...Object.keys(s.extra)]),
     ]) {
+      // Older bag tests matched shirts. A favourite, a recent try-on or
+      // a saved draft can carry those IDs even after a fresh server load.
+      if(x==="bag"){
+        output.bag=[...new Set([live.current.bag,...(live.extra.bag||[]),
+          ...(live.history||[]).map(row=>row.v.bag),...(linked.byCategory.bag||[]),
+          ...(catalog.bag||[])])].filter(id=>Number.isSafeInteger(id)&&id>0);
+        continue;
+      }
       output[x] = [
         ...new Set([
           ...(discoveries[x]||[]),
@@ -713,7 +720,6 @@ export default function Locker() {
           ...(s.extra[x] || []),
           ...(catalog[x] || []),
           ...(saved.get(x) || []),
-          ...(x === "bag" ? bagIds(s) : []),
           ...(live.current[x] != null ? [live.current[x]] : []),
           ...s.recent
             .filter((t) => t.startsWith(x + ":"))
@@ -723,14 +729,7 @@ export default function Locker() {
     }
     return output;
   }, [s.recent, s.extra, s.stars, s.saved, s.cards, s.folders, s.v.bag, linked, discoveries]);
-  const confirmedBags=useConfirmedBags(),reports=useQueue();
-  const pendingBags=useMemo(()=>new Set((discoveries.bag||[]).filter(id=>
-    id>0&&!wornBag(id)&&!catalog.bag.includes(id)&&!linked.tags.has(tag("bag",id))&&
-    (!confirmedBags.has(id)||reports[tag("bag",id)]?.reason==="Wrong category")
-  )),[discoveries,confirmedBags,reports,linked]);
-  const all=useMemo(()=>({...collection,bag:[...new Set([...(collection.bag||[]),...confirmedBags])].filter(id=>
-    !pendingBags.has(id)&&reports[tag("bag",id)]?.reason!=="Wrong category")
-  }),[collection,pendingBags,reports,confirmedBags]);
+  const all = collection;
   const worn = new Set([
     ...Object.entries(live.extra).flatMap(([key, ids]) =>
       ids.map((n) => tag(key, n)),
@@ -937,16 +936,16 @@ export default function Locker() {
           .replace(/^#(?=\d+$)/, ""),
       );
   const listFor = (k:string) => (
-    k==="bag"&&filter==="Bag previews"?[...pendingBags]:filter === "Recent"
+    filter === "Recent"
       ? s.recent
           .filter((t) => t.startsWith(k + ":"))
           .map((t) => Number(t.split(":")[1]))
       : all[k] || []
   ).filter(
     (n) =>
-      (k!=="bag"||filter==="Bag previews"||(!pendingBags.has(n)&&reports[tag(k,n)]?.reason!=="Wrong category")) &&
+      (k!=="bag"||all.bag.includes(n)) &&
       (tab==="dress"?isDress(n):group(k,n)!=="dress") && found(k, n) &&
-      (filter === "All" || (filter==="Bag previews"&&k==="bag") ||
+      (filter === "All" ||
         (filter === "Favourites" && s.stars.includes(tag(k, n))) ||
         (filter === "With swatches" && choicesFor(live.gender,live.version,k,n).length>0) ||
         (filter === "Worn" && worn.has(tag(k, n))) ||
@@ -966,7 +965,6 @@ export default function Locker() {
     </Icon>
   );
   function tile(x: string, n: number) {
-    const reviewing=x==="bag"&&pendingBags.has(n);
     const active = v[x] === n,
       name = itemName(x, n);
     return (
@@ -975,7 +973,7 @@ export default function Locker() {
           className="product"
           title={name + " · #" + n}
           aria-pressed={active}
-          aria-label={(reviewing?"Review bag preview #":"Try " + name + " ") + n}
+          aria-label={"Try " + name + " " + n}
           onContextMenu={e=>{e.preventDefault();clearTimeout(hold.current);context({x,n,name})}}
           onPointerDown={e=>{
             if(e.pointerType==="mouse")return;
@@ -985,12 +983,12 @@ export default function Locker() {
           onPointerMove={e=>{if(Math.abs(e.movementX)+Math.abs(e.movementY)>5)clearTimeout(hold.current)}}
           onPointerCancel={()=>clearTimeout(hold.current)}
           onPointerUp={()=>clearTimeout(hold.current)}
-          onClick={()=>{if(Date.now()>=suppress.current)reviewing?inspect(x,n):equip(x,n)}}
+          onClick={()=>{if(Date.now()>=suppress.current)equip(x,n)}}
         >
           {n<0?<span className="shot"><X/></span>:
             <TileImage v={change(v,x,n)} k={group(x,n)==="dress"?"":x}/>}
           <span className="description">
-            <strong>{reviewing?"Check preview":name}</strong>
+            <strong>{name}</strong>
             <small>
               {active ? "Equipped · " : ""}#{n}
             </small>
@@ -1218,7 +1216,7 @@ export default function Locker() {
               {lockButton(k)}
               <Icon
                 name={"Shuffle " + title(k)}
-                disabled={filter==="Bag previews" || locked(k) || !ids.some((n) => n !== v[k])}
+                disabled={locked(k) || !ids.some((n) => n !== v[k])}
                 onClick={() => {
                   const pool = ids.filter((n) => n !== v[k]);
                   equip(k, pool[Math.floor(Math.random() * pool.length)]);
@@ -1293,7 +1291,6 @@ export default function Locker() {
             >
               {[
                 "All",
-                ...(k==="bag"?["Bag previews"]:[]),
                 "Favourites",
                 "Worn",
                 ...(!face ? ["With swatches"] : []),
@@ -1326,12 +1323,6 @@ export default function Locker() {
               </button>
             )}
           </div>
-          {k==="bag"&&(pendingBags.size>0||filter==="Bag previews")&&<div className="bagReview">
-            <span>{filter==="Bag previews"?"Tap a preview to check whether it shows a bag.":"ID tests can also show clothing."}</span>
-            <button onClick={()=>{F(filter==="Bag previews"?"All":"Bag previews");L(20);Q("")}}>
-              {filter==="Bag previews"?"Back to bags":"Review previews · "+pendingBags.size}
-            </button>
-          </div>}
           {tone(k)?<div className="colours" key={k}>
             {ids.slice(0, limit).map((n) =>
               (
@@ -1348,8 +1339,7 @@ export default function Locker() {
               )
             )}
           </div>:<WindowGrid key={k} ids={ids.slice(0,limit)} render={n=>tile(k,n)}/>}
-          {k==="bag"&&!ids.length&&filter==="Bag previews"&&!q?<p className="empty">No more previews on this page.</p>:
-          k==="bag"&&!ids.length&&filter==="All"&&!q?<p className="empty">No confirmed bags yet.</p>:
+          {k==="bag"&&!all.bag.length?<p className="empty">No bags found in your avatar history or imported links. ID tests can mistake shirts for bags, so those results are excluded.</p>:
           tab==="ring"&&!ids.length?<p className="empty">Try a ring ID above or import a look with rings.</p>:more(ids.length)}
           {older(tab)}
         </section>
@@ -2028,13 +2018,6 @@ export default function Locker() {
                 priority
               />
             </div>
-            {lens&&dk==="bag"&&dn>0&&(pendingBags.has(dn)||confirmedBags.has(dn))&&
-              <div className="bagReview">
-                {reports[tag(dk,dn)]?.reason==="Wrong category"?<span>Clear the wrong category report to confirm this bag.</span>:<>
-                  <span>{confirmedBags.has(dn)?"Confirmed on this device.":"Only confirm if you can see a bag."}</span>
-                  <button onClick={()=>confirmBag(dn)}>{confirmedBags.has(dn)?"Undo confirmation":"Confirm bag"}</button>
-                </>}
-              </div>}
             {lens && (
               <button
                 className="wide hot"

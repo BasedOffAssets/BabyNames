@@ -6,8 +6,9 @@ const {atomic}=require("./security");
 const {mergeFit,dress}=require("./wearables");
 const catalog=require("./catalog.json");
 const base=require("../studio/base.json");
-// Match the wardrobe tabs. Renderer fields are not necessarily testable clothing.
-const parts=["hat","glasses","top","bottom","footwear","outerwear","sock","bag","hair","outfit"];
+// A bag render can change the shirt instead. Without a reliable bag
+// reference, keep this field out of scans, maintenance and discovery pages.
+const parts=["hat","glasses","top","bottom","footwear","outerwear","sock","hair","outfit"];
 function keys(style){
   if(!Object.hasOwn(catalog,style))return [];
   return style.endsWith("-5")?[...parts,"dress"]:[...parts];
@@ -46,7 +47,7 @@ function visible(a,b,key){
   const [top,bottom]=({
     hat:[0,.28],glasses:[.09,.34],hair:[0,.39],footwear:[.72,1],sock:[.61,1],
     top:[.25,.67],bottom:[.43,.93],outerwear:[.24,.72],
-    bag:[.21,.85],outfit:[.23,.95],dress:[.26,.92]
+    outfit:[.23,.95],dress:[.26,.92]
   })[key]||[0,1];
   // Large garments need more than a small patch at a cuff or a shoe.
   const threshold=key==="hat"?90:["outfit","dress"].includes(key)?Math.max(90,Math.ceil(w*h*.004)):38;
@@ -144,7 +145,7 @@ function create(root=process.env.DATA_DIR||"/data",preview=render,interval=800){
   const controls=new Map();
   const items=style=>store().all(style).items;
   const dates=style=>store().all(style).dates;
-  const active=(style,key,id)=>!!store().get(style,key,id)?.visible;
+  const active=(style,key,id)=>key!=="bag"&&!!store().get(style,key,id)?.visible;
   function lookup(style,id){
     const matches=[];
     for(const key of keys(style)){
@@ -173,7 +174,7 @@ function create(root=process.env.DATA_DIR||"/data",preview=render,interval=800){
   }
   async function check(form,allowed){
     const style=form.get("style"),k=form.get("key"),raw=form.get("id"),id=Number(raw);
-    if(!allowed()||!keys(style).includes(k)||!/^\d{1,10}$/.test(raw)||id>(k==="bag"?2147483647:16777215))
+    if(!allowed()||!keys(style).includes(k)||!/^\d{1,10}$/.test(raw)||id>16777215)
       return {error:"Choose a supported category and ID."};
     if(index?.corrupt)return {error:"Catalogue integrity check failed."};
     if(blocked)return {error:"Check cooldown storage before continuing."};
@@ -339,6 +340,6 @@ function create(root=process.env.DATA_DIR||"/data",preview=render,interval=800){
     later(initialDelay);
     return ()=>{stopped=true;clearTimeout(timer)};
   }
-  return {ready,snapshots,maintain,pending,dates,items,active,lookup,firstPage,page:(...args)=>store().page(...args),close:()=>index?.close(),keys,check,recent,recentMisses,health,deadline:()=>cooldown};
+  return {ready,snapshots,maintain,pending,dates,items,active,lookup,firstPage,page:(style,key,before)=>key==="bag"?{ids:[],dates:{},cursor:null}:store().page(style,key,before),close:()=>index?.close(),keys,check,recent,recentMisses,health,deadline:()=>cooldown};
 }
 module.exports={create,sample,distinct,visible,url};

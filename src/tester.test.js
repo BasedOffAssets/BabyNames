@@ -130,10 +130,10 @@ test("repeat jobs reuse only matching visual misses and manual checks stay fresh
 
 test("only wardrobe categories can request a preview",async t=>{
   const tester=create(tmp(t),async()=>{assert.fail("unexpected preview")},0);
-  const wardrobe=["hat","glasses","top","bottom","footwear","outerwear","sock","bag","hair","outfit"];
+  const wardrobe=["hat","glasses","top","bottom","footwear","outerwear","sock","hair","outfit"];
   for(const style of Object.keys(require("./catalog.json")))
     assert.deepEqual(tester.keys(style),style.endsWith("-5")?[...wardrobe,"dress"]:wardrobe);
-  for(const key of ["necklace","watch","ring","bracelet","belt","accessory","beard","eye","body"])
+  for(const key of ["bag","necklace","watch","ring","bracelet","belt","accessory","beard","eye","body"])
     assert.match((await tester.check(request(123,key),allow)).error,/supported category/);
 });
 
@@ -150,6 +150,11 @@ test("legacy checkpoints retain their next wardrobe item or retire an excluded r
   assert.equal(job.pos,3);
   assert.equal(job.total,40);
   assert.equal(restore("beard",["beard"],2),null);
+  assert.equal(restore("bag",["bag"],2),null);
+  const mixed=restore("top,bag,hair",["top","bag","hair"],4);
+  assert.equal(mixed.scope,"top,hair");
+  assert.equal(mixed.pos,3);
+  assert.equal(mixed.total,40);
 });
 
 test("saved wardrobe and category runs resume independently after a restart",async t=>{
@@ -278,4 +283,22 @@ test("history is bounded and a resume does not duplicate a range",t=>{
  assert.equal(rows[49].first,3);
  assert.equal(rows.filter(r=>r.first===52).length,1);
  assert.equal(rows[0].last,null);
+});
+
+test("legacy bag results stay in storage without entering active clothing lists",async t=>{
+  const dir=tmp(t),style="1-5",id=12000003;
+  const index=require("./discoveries").open(dir);
+  index.set(style,"bag",id,"verified",321);
+  index.set(style,"top",id,"verified",456);
+  index.close();
+  let calls=0;
+  const tester=create(dir,async()=>{calls++;return item},0);
+  t.after(()=>tester.close());
+  assert.match((await tester.check(request(id,"bag"),allow)).error,/supported category/);
+  assert.equal(calls,0);
+  assert.deepEqual(tester.firstPage(style).itemFinds,{top:[id]});
+  assert.deepEqual(tester.lookup(style,id),[{key:"top",id,at:456}]);
+  assert.deepEqual(tester.page(style,"bag").ids,[]);
+  assert.equal(tester.active(style,"bag",id),false);
+  assert.deepEqual(tester.items(style).bag,[id]);
 });

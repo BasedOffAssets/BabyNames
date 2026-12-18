@@ -30,7 +30,7 @@ function Breakdown({row,names}){
      const c=stats.categories[key];
      return <div key={key}><b>{names(key)}</b>
        <span>{number16(c?.tested||0)} tested</span>
-       <span>{number16(c?.verified||0)} {key==="bag"?"preview matches":"verified"}</span>
+       <span>{number16(c?.verified||0)} verified</span>
        <span>{number16(c?.uncertain||0)} uncertain</span>
        <span>{number16((c?.known||0)+(c?.cached||0))} known or cached</span>
      </div>
@@ -41,7 +41,7 @@ function Breakdown({row,names}){
 function CategoryFinds({category,ids,names,inspect}){
  const [limit,more]=useState(4);
  return <section className="find25">
-   <h4>{category==="bag"?"Bag previews":names(category)} <span>{number16(ids.length)}{live.findCursors?.[category]?"+":""}</span></h4>
+   <h4>{names(category)} <span>{number16(ids.length)}{live.findCursors?.[category]?"+":""}</span></h4>
    <div className="runResults">{ids.slice(0,limit).map(id=>
      <button key={id} aria-label={names(category)+" #"+id} onClick={()=>inspect(category,id)}>#{id}<ArrowUpRight size={15}/></button>)}
    </div>
@@ -129,7 +129,7 @@ export default function Tester({keys,names,found,inspect}){
  const picked=keys.filter(k=>draft.includes(k));
  const group=picked.length===keys.length?"all":picked.join(",");
  const groups=Object.keys(saved).filter(k=>k.includes(","));
- const list=scope==="all"?keys:scope.split(","),max=scope==="bag"?2147483647:16777215;
+ const list=scope==="all"?keys:scope.split(","),max=16777215;
  const valid=/^\d+$/.test(first)&&+first<=max&&(continuous||(/^\d+$/.test(length)&&+length>0&&+length<=1000&&+first+(+length)-1<=max));
  const match=job&&job.style===live.style&&job.first===+first&&job.scope===scope&&continuous===job.continuous&&(continuous||job.length===+length);
  const shown=match||active?job:null,pos=shown?.pos||0,complete=shown?.done;
@@ -239,7 +239,7 @@ export default function Tester({keys,names,found,inspect}){
      {health.recovered&&<p role="alert">Catalogue backup in use or unavailable. Check storage.</p>}
      <Breakdown row={shown} names={names}/>
      <details><summary>Result guide & catalogue export</summary>
-       <p>Verified means visible in both previews. No match means unchanged, fallback or single-piece output. Missing or conflicting previews are uncertain. Known and cached checks use earlier results. A bag preview may show another piece of clothing. Check it in Wardrobe → Bags before confirming. Verification does not guarantee an item can be worn.</p>
+       <p>Verified means visible in both previews. No match means unchanged, fallback or single-piece output. Missing or conflicting previews are uncertain. Known and cached checks use earlier results. Verification does not guarantee an item can be worn. Bag testing is disabled because clothing can trigger a match. Historical bag results remain in the export only as unverified IDs.</p>
        <button disabled={active} onClick={downloadCatalogue}>Export catalogue JSON</button>
      </details>
    </div>

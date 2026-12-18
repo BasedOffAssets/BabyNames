@@ -9,6 +9,9 @@ global.fetch=(url,...args)=>{
 }
 if(prefix==="pilots"){process.env.NODE_ENV="development";process.env.LOCKER_LOCAL_TRIAL="1"}
 let fixture={}
+if(prefix==="bags"){
+ fs.writeFileSync(path.join(process.env.DATA_DIR,"item-finds.json"),JSON.stringify({"1-5":{bag:[12000001,12000002],top:[12000001]}}))
+}
 if(prefix==="catalogue"||prefix==="precision"){
  const ids=Array.from({length:100000},(_,i)=>9000000+i);
  fs.writeFileSync(path.join(process.env.DATA_DIR,"item-finds.json"),JSON.stringify({"1-5":{hat:ids}}));
@@ -45,32 +48,24 @@ const button=(p,name)=>p.getByRole('button',{name,exact:true})
 if(prefix==="bags"){
  for(const width of [320,390,1440]){
   const p=await page(width)
-  fixture={itemFinds:{bag:[12000001,12000002,12000003],top:[12000001]},extra:{bag:[12000003]}}
-  const bags=async()=>{
-   await navigate(p,"wardrobe")
-   await button(p,"Bags").click()
-   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),width)
-  }
-  await bags()
+  fixture={extra:{bag:[12000003]}}
+  await navigate(p,"wardrobe")
+  await button(p,"Bags").click()
   const tiles=p.locator(".tile .product")
   assert.equal(await tiles.count(),1)
   assert.match(await tiles.first().innerText(),/12000003/)
-  await button(p,"Review previews · 2").click()
-  assert.equal(await tiles.count(),2)
-  await button(p,"Review bag preview #12000002").click()
-  await button(p,"Confirm bag").click()
-  await button(p,"Undo confirmation").waitFor()
-  await bags()
-  assert.equal(await tiles.count(),2)
-  assert.ok(!(await tiles.allInnerTexts()).join().includes("12000001"))
+  const view=await p.evaluate(()=>JSON.parse(document.querySelector("#account-view").textContent))
+  assert.ok(!view.scanKeys.includes("bag"))
+  assert.equal(view.itemFinds.bag,undefined)
   await button(p,"Shirts").click()
   assert.ok((await tiles.allInnerTexts()).join().includes("12000001"))
+  fixture={extra:{}}
+  await navigate(p,"wardrobe")
   await button(p,"Bags").click()
-  await p.locator('.magnify[aria-label*="12000002"]').click()
-  await button(p,"Undo confirmation").click()
-  await bags()
-  assert.equal(await tiles.count(),1)
-  console.log(width,"bag review, persistence, undo and shirt isolation passed")
+  await p.getByText(/No bags found in your avatar history/).waitFor()
+  assert.equal(await tiles.count(),0)
+  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),width)
+  console.log(width,"legacy bag exclusion, worn bags, empty state and shirt isolation passed")
   await p.close()
  }
 }else if(prefix==="portrait"){

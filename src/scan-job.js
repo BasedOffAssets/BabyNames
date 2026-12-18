@@ -41,12 +41,17 @@ function create(tester,root=process.env.DATA_DIR||"/data",authority=null){
      const old=job.keys, keep=old.filter(key=>allowed.has(key));
      if(!keep.length)return null;
      if(keep.length!==old.length){
-       delete job.settled;
-       const completed=Math.floor(job.pos/old.length);
-       job.pos=completed*keep.length+old.slice(0,job.pos%old.length).filter(k=>allowed.has(k)).length;
+       // Keep completed results ahead of a failed slot in a mixed checkpoint.
+       const remap=pos=>Math.floor(pos/old.length)*keep.length+
+         old.slice(0,pos%old.length).filter(k=>allowed.has(k)).length;
+       if(job.settled)job.settled=Object.fromEntries(Object.entries(job.settled)
+         .filter(([at])=>allowed.has(old[Number(at)%old.length]))
+         .map(([at,value])=>[remap(Number(at)),value]));
+       if(job.scope!=="all")job.scope=keep.length===allowed.size?"all":keep.join(",");
+       job.pos=remap(job.pos);
        job.total=job.total/old.length*keep.length;
        job.keys=keep;
-       job.recent=job.recent.filter(x=>allowed.has(x.key));
+       job.recent=(job.recent||[]).filter(x=>allowed.has(x.key));
        job.done=job.pos>=job.total;
        if(job.done)job.message="Range complete.";
      }

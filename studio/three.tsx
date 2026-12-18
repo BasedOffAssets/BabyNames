@@ -2185,10 +2185,9 @@ function ClubHome({ broadcast,s, go, apply, p, show,inspect,setTarget }: any) {
   const [offset, turn] = useState(0);
   const [pose, setPose] = useState(()=>randomView());
   const [upcoming,queuePose]=useState(()=>randomView(pose));
-  const reduced=document.documentElement.dataset.motion==="true"||document.documentElement.dataset.lite==="true";
+  const lite=document.documentElement.dataset.lite==="true";
   const [previous,leave]=useState<any>(null);
   const [direction,move]=useState(1);
-  const [paused,pause]=useState(()=>matchMedia("(prefers-reduced-motion: reduce)").matches);
   const [visible,watch]=useState(false);
   const stage=useRef<HTMLDivElement>(null);
 
@@ -2196,10 +2195,7 @@ function ClubHome({ broadcast,s, go, apply, p, show,inspect,setTarget }: any) {
     const el=stage.current!;
     const observer=new IntersectionObserver(([entry])=>watch(entry.intersectionRatio>=.4),{threshold:[0,.4]});
     observer.observe(el);
-    const motion=matchMedia("(prefers-reduced-motion: reduce)");
-    const changed=()=>pause(motion.matches);
-    motion.addEventListener("change",changed);
-    return ()=>{observer.disconnect();motion.removeEventListener("change",changed)};
+    return ()=>observer.disconnect();
   },[]);
   useEffect(()=>{
     const check=()=>{if(londonDate()!==day){setDay(londonDate());turn(0);setPose(upcoming);queuePose(randomView(upcoming))}};
@@ -2252,24 +2248,24 @@ function ClubHome({ broadcast,s, go, apply, p, show,inspect,setTarget }: any) {
     return ()=>clearTimeout(id);
   },[previous]);
   useEffect(()=>{
-    if(reduced||paused||!visible)return;
+    if(lite||!visible)return;
     const id=setInterval(()=>{
       if(!document.hidden&&!document.querySelector("dialog[open]")
         &&!stage.current?.matches(":focus-visible, :has(:focus-visible)"))jump(1);
     },6500);
     return ()=>clearInterval(id);
-  },[reduced,paused,visible,offset,pose,day,upcoming]);
+  },[lite,visible,offset,pose,day,upcoming]);
   // Warm only the upcoming frame so the avatar arrives with the cover.
   const nextImage=src(v,upcoming);
   useEffect(()=>{
-    if(reduced||paused||!visible||document.hidden||(navigator as any).connection?.saveData)return;
+    if(lite||!visible||document.hidden||(navigator as any).connection?.saveData)return;
     const id=setTimeout(()=>{
       const image=new Image();
       image.referrerPolicy="no-referrer";
       image.src=nextImage;
     },900);
     return ()=>clearTimeout(id);
-  },[nextImage,reduced,paused,visible]);
+  },[nextImage,lite,visible]);
   return (
     <div className="club season26">
       <aside className="clubSide">

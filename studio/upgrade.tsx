@@ -516,37 +516,31 @@ export function Library({ s, bin, update, apply, compare, Art, pin, pins, dna, i
     </div>
   );
 }
-const displayKeys = ["motion","contrast","large","lite","effects"];
+const displayKeys = ["contrast","large","lite"];
 const storedDisplay = read("display", {});
 const prefs = Object.fromEntries(displayKeys.map(k=>[k,storedDisplay[k]===true]));
 function display(d) {
   const el = document.documentElement;
   for (const key of displayKeys)
     el.dataset[key] = String(d[key] || "");
+  el.dataset.effects=String(!d.lite);
   // Server-rendered account pages share this tab but do not load the studio.
   try{
     sessionStorage.setItem("locker.motion34."+(live.profile||"main"),
-      d.motion||d.lite?"off":d.effects?"on":"system");
+      d.lite?"lite":"on");
   }catch{}
 }
 display(prefs);
 try {
   const t = Number(sessionStorage.getItem("locker.entry19"));
   sessionStorage.removeItem("locker.entry19");
-  if (Date.now() - t < 90000 && !prefs.motion) document.documentElement.classList.add("unlock19");
+  if (Date.now() - t < 90000 && !prefs.lite) document.documentElement.classList.add("unlock19");
 } catch {}
 export function Settings({ s, show, go, sync, next, toast, setTarget, initial }) {
   const style=useAppearance();
   const [options, set] = useState(prefs),
     [tab, pick] = useState(initial||"Account"),
     [space, refresh] = useState(0);
-  const [systemReduced,system]=useState(()=>matchMedia("(prefers-reduced-motion: reduce)").matches);
-  useEffect(()=>{
-    const mq=matchMedia("(prefers-reduced-motion: reduce)");
-    const onChange=()=>system(mq.matches);
-    mq.addEventListener("change",onChange);
-    return ()=>mq.removeEventListener("change",onChange);
-  },[]);
   const [query,search]=useState("");
   const sections = [
     "Account",
@@ -559,25 +553,16 @@ export function Settings({ s, show, go, sync, next, toast, setTarget, initial })
     "Data",
   ];
   const symbols=[UserRound,Shield,LockKeyhole,Bell,Database,Gauge,Contrast,Archive];
-  const summaries=["Your identity and linked profiles","Sign-in methods and active devices","Who can find you and see your looks","How Connect gets your attention","Local files and recent activity","Rendering effects and layer locks","Reading and motion preferences","Backups and transfers"];
+  const summaries=["Your identity and linked profiles","Sign-in methods and active devices","Who can find you and see your looks","How Connect gets your attention","Local files and recent activity","Rendering effects and layer locks","Text size and contrast","Backups and transfers"];
   const CurrentIcon=symbols[sections.indexOf(tab)]||Settings2;
-  const results=sections.filter((name,i)=>[name,["username linked profile admin","password devices passkey recovery MFA authenticator","visibility friends","messages alerts sound","cache","memory motion","contrast text RGB animation effects motion","backup restore export"][i]].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
+  const results=sections.filter((name,i)=>[name,["username linked profile admin","password devices passkey recovery MFA authenticator","visibility friends","messages alerts sound","cache","memory motion","contrast text","backup restore export"][i]].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
   function update(k, v) {
     const d = { ...options, [k]: v };
-    if(k==="effects"&&v){d.motion=false;d.lite=false}
-    if((k==="motion"||k==="lite")&&v)d.effects=false;
     display(d);
     Object.assign(prefs, d);
     set(d);
     if (!store("display", d)) toast("Only applied for this visit");
   }
-  const paused=options.motion||options.lite||(systemReduced&&!options.effects);
-  const motionPanel=<div className="motion34">
-    <i aria-hidden="true"/><div><b>RGB & animation · {paused?"Paused":"On"}</b>
-    <small>{options.motion?"Reduce motion is on.":options.lite?"Lightweight mode is on.":systemReduced&&!options.effects?"Your device requests reduced motion.":options.effects?"You enabled animated lighting and profile art on this browser.":"Following your device’s motion preference."}</small>
-    {paused&&<small>Enabling effects turns off Locker’s motion and performance limits for this profile.</small>}</div>
-    {(paused||options.effects)&&<button onClick={()=>update("effects",!options.effects)}>{options.effects?"Follow device":"Enable effects"}</button>}
-  </div>;
   const check = (k, label, hint) => (
     <label className="setting19">
       <span>
@@ -717,7 +702,6 @@ export function Settings({ s, show, go, sync, next, toast, setTarget, initial })
           )}
           {tab === "Performance" && (
             <>
-              {motionPanel}
               {check("lite", "Lightweight mode", "Hide decorative side artwork and reduce rendering effects")}
               <button disabled={!s.locks.length} onClick={() => next({ locks: [] })}>
                 Unlock all layers · {s.locks.length}
@@ -726,8 +710,6 @@ export function Settings({ s, show, go, sync, next, toast, setTarget, initial })
           )}
           {tab === "Accessibility" && (
             <>
-              {motionPanel}
-              {check("motion", "Reduce motion", "Disable decorative animations and transitions")}
               {check("contrast", "High contrast", "Brighten secondary labels and outlines")}
               {check("large", "Larger text", "Enlarge descriptions and controls")}
             </>

@@ -1779,17 +1779,6 @@ body:has(dialog[open]) {
     font-size: 19px;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  html:not([data-effects=true]) *,
-  html[data-effects=true] *:not(.wardrobeSet .set15,.scene27,.scene27 *,.orn27,.orn27 *,.prism29,.spin29),
-  *:before,
-  *:after {
-    animation: none !important;
-    transition: none !important;
-    scroll-behavior: auto !important;
-  }
-}
-
 /* Locker Motor Club */
 :root{--ice:#ffeb1a;--blue:#ffeb1a;--paper:#fafaf7;--dim:#b4b4b6;--pane:#141415;--soft:#232325;--frame:#ffffff21;--rail:0px;background:#101011}
 body{background:radial-gradient(#ffffff08 .9px,transparent 1px) 0 0/18px 18px}
@@ -1887,7 +1876,6 @@ button.hot,.strip button,.switcher button{border-radius:40px}
  .clubLine h2{font-size:clamp(23px,6vw,37px)}.clubLine button{font-size:12px;padding:8px 12px}
  .panel h1,.workspace h1{font-size:clamp(27px,7vw,45px)}
 }
-@media(prefers-reduced-motion:reduce){.club *{animation:none!important;transition:none!important}}
 .top .dock>.row{flex-direction:row}
 @media(max-width:820px){
  .top{backdrop-filter:none;background:#101011}
@@ -2565,12 +2553,9 @@ body label:has(>input[type=checkbox]){display:flex;align-items:center;gap:12px;m
 @keyframes rollIn12{from{translate:calc(100% * var(--way)) 0}to{translate:0 0}}
 @keyframes rollOut12{to{translate:calc(-100% * var(--way)) 0}}
 @keyframes pose12{from{opacity:.35;scale:.96}to{opacity:1;scale:1}}
-@media(prefers-reduced-motion:no-preference){
  .moving12 .raceCover{animation:rollIn12 .54s cubic-bezier(.22,.76,.2,1) both}
  .moving12 .leaving12{animation-name:rollOut12}
  .reel12:not(.moving12) .shot img[data-ready=yes]{animation:pose12 .32s ease-out}
-}
-@media(prefers-reduced-motion:reduce){.reel12 .leaving12{display:none}}
 @media(max-width:820px){
  .reel12{border-radius:20px}
  .reel12 .raceCover{aspect-ratio:1.24}

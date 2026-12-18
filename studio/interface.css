@@ -563,9 +563,7 @@ html .shell .edit .stage .set15[aria-hidden]{background:#141416;animation:none}
 .stage .floor42:after{
  mask:radial-gradient(closest-side,transparent 96%,black 97% 98%,transparent 100%);
 }
-@media(prefers-reduced-motion:no-preference){
- html:not([data-motion=true]):not([data-lite=true]) .stage .floor42{animation:lightCycle33 24s linear infinite}
-}
+html:not([data-lite=true]) .stage .floor42{animation:lightCycle33 24s linear infinite}
 .stage .contact41{position:absolute;left:32%;width:36%;top:75%;height:6%;background:radial-gradient(closest-side,#000b,transparent)}
 .stage:has(.closeup) :is(.contact41,.floor42){display:none}
 .shell .edit .stage .model.closeup img{filter:drop-shadow(1px 9px 14px #0004)}

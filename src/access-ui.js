@@ -3,8 +3,8 @@
   if(profileKey){
     try{
       const mode=sessionStorage.getItem("locker.motion34."+profileKey);
-      if(mode==="on")document.documentElement.dataset.effects="true";
-      if(mode==="off")document.documentElement.dataset.motion="true";
+      if(mode==="lite")document.documentElement.dataset.lite="true";
+      else document.documentElement.dataset.effects="true";
     }catch{}
   }
   const all = selector => Array.from(document.querySelectorAll(selector));

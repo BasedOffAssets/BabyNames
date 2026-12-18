@@ -79,7 +79,7 @@ const entryCSS=gateFonts+artCSS+fs.readFileSync(path.join(__dirname, "entry.css"
 const club = fs.readFileSync(path.join(__dirname,"../studio/club.svg"));
 
 const loginForm = (message, custom=null) => {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101011"><link rel="icon" href="/sign.svg"><title>Locker · Studio access</title><style>${entryCSS}</style></head>
+  return `<!doctype html><html lang="en" data-effects="true"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101011"><link rel="icon" href="/sign.svg"><title>Locker · Studio access</title><style>${entryCSS}</style></head>
 <body>
 
 <main>
@@ -87,11 +87,18 @@ const loginForm = (message, custom=null) => {
 </div>
 <div class="access">
 <div class="posterDeck" aria-hidden="true">
-  <div class="welcome35"><strong>Your avatar.<br>Your style.</strong>
-    <div class="orbit35"><span>✦</span><span>♡</span><span>✦</span></div>
-    <div class="frame36"><img src="/club.svg" alt=""></div>
-    <div class="frame36">${banner({scene:"Metro"})}</div>
-    <div class="frame36">${banner({scene:"Alpine"})}</div>
+  <div class="welcome35">
+    <div class="frame36">
+      <div class="orbit35"><span>✦</span><span>♡</span><span>✦</span></div>
+      <strong>Your avatar.<br>Your style.</strong><img src="/club.svg" alt="">
+    </div>
+    <div class="frame36 metro45">
+      <strong>Share your<br>looks.</strong>${banner({scene:"Metro"})}
+    </div>
+    <div class="frame36 alpine45">
+      <strong>Layer up.<br>Stand out.</strong>${banner({scene:"Alpine"})}
+    </div>
+    <div class="slides45"><i></i><i></i><i></i></div>
   </div>
 </div>
 <form method="post" action="${custom.action}" class="joinForm">

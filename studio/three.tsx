@@ -1,6 +1,6 @@
 import {Runway,PortraitRoom} from "./stages";
 import defaults34 from "./base.json";
-import {Frame,Scene,frames as frameNames} from "./portrait";
+import {Frame,Scene} from "./portrait";
 import {useAppearance} from "./account";
 function ToneIcon({children}){return <Frame compact frame={useAppearance().frame}>{children}</Frame>}
 import {Spotlight,Editorial} from "./spotlight";
@@ -2285,6 +2285,7 @@ function ClubHome({ broadcast,s, go, apply, p, show,inspect,setTarget }: any) {
           <button onClick={()=>go("Friends")}><MessageCircle/>Connect</button>
           <button onClick={()=>go("Settings")}><Settings2/>Settings</button>
         </div>
+        <RecentPieces recent={s.recent} v={v} inspect={inspect}/>
       </aside>
       <section className="pit">
         <div className="clubLine">
@@ -2372,7 +2373,7 @@ function ClubHome({ broadcast,s, go, apply, p, show,inspect,setTarget }: any) {
           })}
         </div>
       </section>
-      <HomeSide key={day} {...{day,v,go,setTarget}}/>
+      <FitMixer {...{v,go,apply}}/>
     </div>
   );
 }
@@ -2390,39 +2391,63 @@ function londonDate() {
 }
 
 
-const briefs40=[
-  ["Alpine","First snow","Layer up for a day on the slopes.",["outerwear","hat","footwear"]],
-  ["Metro","Last train","Build a late-night city look.",["outerwear","bag","glasses"]],
-  ["Vice","Beach club","Pack light for the coast.",["hat","glasses","bag"]],
-  ["Bloom","Sunday stroll","Dress for a walk by the lake.",["bag","hat","footwear"]],
-] as const;
-function HomeSide({day,v,go,setTarget}:{day:string,v:Fit,go:(page:string,key?:string)=>void,setTarget:(t:any)=>void}){
-  const index=Math.floor(Date.parse(day)/86400000);
-  const [scene,name,hint,items]=briefs40[index%briefs40.length];
-  const worn=(key:string)=>v[key]>0&&!(v.outfit>=0&&parts.includes(key));
-  const done=items.filter(worn).length;
-  const frames=["Frost","Wings","Crown","Lotus","Inferno"];
-  const [position,choose]=useState(index%frames.length);
-  return <aside className="clubSide side40" aria-label="Style inspiration">
-    <section className="brief40">
-      <div className="land40"><Scene scene={scene}/><span>Daily challenge</span></div>
-      <div className="briefBody40">
-        <h3>{name}</h3>
-        <p>{hint}</p>
-        <div className="goal40"><span>{done===3?"Look complete":"Items worn"}</span><b>{done} / 3</b></div>
-        <div className="meter40" aria-hidden="true">{items.map((x,i)=><i key={x} data-filled={i<done}/>)}</div>
-        <div className="parts40">{items.map(x=><button key={x} aria-label={title(x)+(worn(x)?", worn":"") } onClick={()=>go("Wardrobe",x)}>
-          <CategoryIcon kind={x}/>{worn(x)&&<Check/>}<span>{title(x)}</span>
-        </button>)}</div>
+function RecentPieces({recent,v,inspect}:{recent:string[],v:Fit,inspect:(key:string,id:number)=>void}){
+  const items=Array.from(new Set(recent)).filter(t=>{
+    const [key,id]=t.split(":");
+    return wardrobes.includes(key)&&Number.isSafeInteger(+id)&&+id>0;
+  }).slice(0,3);
+  if(!items.length)return null;
+  return <section className="rail35 history43">
+    <h3>Recently tried</h3>
+    <div>{items.map(t=>{
+      const [key,id]=t.split(":");
+      const name=itemName(key,+id);
+      return <button key={t} aria-label={name} title={name} onClick={()=>inspect(key,+id)}>
+        <span className="shot"><Art v={change(v,key,+id)} k={group(key,+id)==="dress"?"":key}/></span>
+      </button>
+    })}</div>
+  </section>
+}
+
+const mixerSlots=["top","bottom","footwear"];
+const mixerPools=mixerSlots.map(key=>Array.from(new Set(catalog[key]||[]))
+  .filter(id=>id>0&&(key==="footwear"||!isDress(id))));
+function FitMixer({v,apply,go}){
+  const [held,hold]=useState<string[]>([]);
+  const [pieces,setPieces]=useState(()=>mixerPools.map(pool=>pool[Math.floor(Math.random()*pool.length)]));
+  const fit=useMemo(()=>mixerSlots.reduce((out,key,i)=>pieces[i]?change(out,key,pieces[i]):out,v),[v,pieces]);
+  const canRoll=(i:number)=>!held.includes(mixerSlots[i])&&mixerPools[i].length>1;
+  function shuffle(){
+    setPieces(pieces.map((id,i)=>{
+      if(!canRoll(i))return id;
+      const options=mixerPools[i].filter(n=>n!==id);
+      return options[Math.floor(Math.random()*options.length)];
+    }));
+  }
+  if(pieces.some(id=>!id))return <aside className="clubSide mixer43">
+    <button className="try43" onClick={()=>go("Wardrobe")}>Explore Wardrobe <ArrowRight/></button>
+  </aside>;
+  const ready=pieces.some((_,i)=>canRoll(i));
+  return <aside className="clubSide mixer43" aria-label="Fit mixer">
+    <section>
+      <div className="poster43">
+        <h3>Fit mixer</h3>
+        <button aria-label="Shuffle unlocked pieces" disabled={!ready} onClick={shuffle}><Shuffle/></button>
+        <div className="shot"><Art v={fit}/></div>
+      </div>
+      <div className="list43">
+        <p aria-live="polite">{ready?"Lock a piece to keep it":"Unlock a piece to shuffle"}</p>
+        {mixerSlots.map((key,i)=>{
+          const locked=held.includes(key);
+          const Icon=locked?Lock:LockOpen;
+          return <button key={key} aria-pressed={locked} onClick={()=>hold(locked?held.filter(x=>x!==key):[...held,key])}>
+            <span className="shot"><Art v={fit} k={key}/></span>
+            <span>{title(key)}<small>#{pieces[i]}</small></span>
+            <Icon size={16} aria-label="Keep"/>
+          </button>
+        })}
+        <button className="try43" onClick={()=>{if(apply(fit)!==false)go("Wardrobe","top")}}>Try in Wardrobe <ArrowRight size={16}/></button>
       </div>
     </section>
-    {!live.controls?.linked&&!live.controls?.chat&&<section className="effects40">
-      <div className="goal40"><h3>Profile effects</h3>
-        <button aria-label="Next decoration" onClick={()=>choose(i=>(i+1)%frames.length)}><Shuffle size={16}/></button>
-      </div>
-      <div className="jewel40" aria-hidden="true" key={position}><Frame frame={frames[position]}><i>✦</i></Frame></div>
-      <strong aria-live="polite">{frameNames[frames[position]]}</strong>
-      <button className="custom40" onClick={()=>{setTarget({panel:"My profile",previewFrame:frames[position]});go("Friends")}}>Customise <ArrowUpRight size={16}/></button>
-    </section>}
   </aside>
 }

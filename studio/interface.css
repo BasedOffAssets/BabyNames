@@ -538,32 +538,6 @@ body dialog .details33 .follow33{background:#fffc00}
 .sheet .recover38 .shot{flex:none;width:60px;height:76px;border-radius:13px}
 .sheet .result38{padding:14px;border-radius:18px;background:#111113;overflow-wrap:anywhere}
 
-/* Home inspiration */
-.club .side40>section{width:100%;background:#1c1c1e;border-radius:25px;overflow:hidden;box-shadow:inset 0 1px #ffffff0d;container-type:inline-size}
-.side40 .land40{position:relative;height:51cqw;overflow:hidden}
-.side40 .land40>.scene27{position:absolute;inset:0;width:100%;height:100%}
-.land40 span{position:absolute;left:13px;top:13px;background:#08080ac4;color:white;padding:6px 10px;border-radius:30px;font:750 11px var(--font35);backdrop-filter:blur(12px)}
-.briefBody40{padding:16px}
-.club .side40 h3{font:820 10.5cqw/1.12 var(--font35);letter-spacing:-.055em;text-transform:none;color:#fff;margin:0}
-.briefBody40 p{font:550 13px/1.45 var(--font35);color:#bdbdc3;margin:6px 0 17px}
-.goal40{display:flex;align-items:center;justify-content:space-between;font:670 12px var(--font35)}
-.goal40 b{color:#fffc00;font-variant-numeric:tabular-nums}
-.meter40,.parts40{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
-.meter40{margin:8px 0 15px}
-.meter40 i{height:5px;border-radius:10px;background:#414145}
-.meter40 i[data-filled=true]{background:#fffc00}
-.club .parts40 button{display:grid;justify-items:center;position:relative;min-width:0;gap:5px;padding:10px 0 8px;border-radius:15px;background:#2c2c2f;color:#eee;border:0;font:650 clamp(10px,5cqw,12px) var(--font35)}
-.parts40 button>svg:first-child{height:24px;width:24px;stroke-width:1.6}
-.parts40 button>svg:nth-child(2){position:absolute;top:3px;right:3px;background:#fffc00;color:#101010;border-radius:50%;width:14px;height:14px;padding:2px;stroke-width:3}
-.club .side40 .effects40{background:radial-gradient(ellipse at 50% 44%,#36364b,#1c1c20 68%);text-align:center;padding:12px 15px 16px}
-.club .effects40 h3{font-size:clamp(15px,8cqw,19px);letter-spacing:-.04em}
-.club .effects40 .goal40 button{background:#ffffff12;min-height:34px;width:34px;padding:0;display:grid;place-items:center;border:none}
-.side40 .jewel40{display:grid;place-items:center;min-height:145px;position:relative;background:radial-gradient(ellipse closest-side,#ffffff13,transparent)}
-.jewel40 .frame27{width:85px}
-.jewel40 i{display:grid;place-items:center;width:100%;aspect-ratio:1;border-radius:50%;color:#fffc00;font:42px system-ui;background:linear-gradient(145deg,#39393f,#070708);box-shadow:inset 0 1px #fff4,0 10px 20px #0004}
-.effects40 strong{display:block;font:750 15px var(--font35);margin:0 0 13px}
-.club .effects40 .custom40{width:100%;display:flex;align-items:center;gap:5px;justify-content:center;background:#fffc00;color:#090909;border:0;font:800 14px var(--font35)}
-.club .side40 button:hover{filter:brightness(1.22);transform:translateY(-1px)}
 .shell[data-view="home"] .accountBar16>small:empty{display:none}
 
 /* Studio backgrounds. Keep the brand yellow fixed and cycle only the rim. */
@@ -612,4 +586,45 @@ html .shell .edit .stage .set15[aria-hidden]{background:#141416;animation:none}
 @container (min-aspect-ratio: 9/10){
  .stage:has(.closeup) .disc42{top:46%;width:55cqh}
  .stage .monogram42 svg{top:44%;width:72cqh}
+}
+
+/* Home fit mixer */
+.club .history43>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.club .history43 button{padding:0;overflow:hidden}
+.history43 .shot{width:100%}
+.club .mixer43 section{width:100%;border-radius:25px;overflow:hidden;background:#1c1c1e;container-type:inline-size}
+.mixer43 .poster43{position:relative;isolation:isolate;height:119cqw;display:flex;align-items:flex-start;justify-content:space-between;padding:6cqw;background:linear-gradient(150deg,#e6dfff,#a691ff);overflow:hidden}
+.mixer43 .poster43:before{content:"";position:absolute;inset:31% 8% -34%;border-radius:50%;background:#ffffff38;box-shadow:0 0 0 8cqw #ffffff24,0 0 0 16cqw #ffffff16;z-index:-1}
+.club .mixer43 h3{color:#14131b;font:850 10.5cqw/16cqw var(--font35);letter-spacing:-.055em;text-transform:none;margin:0}
+.club .poster43 button{display:grid;place-items:center;border:none;width:17cqw;height:17cqw;min-height:0;background:#16151c;color:white;padding:0;z-index:1}
+.poster43 button svg{width:8cqw}
+.poster43 button:disabled{opacity:.5}
+.club .poster43 .shot{position:absolute;inset:19% 0 0;aspect-ratio:auto;background:none;overflow:visible;pointer-events:none}
+.club .poster43 .shot img{width:78%!important;filter:drop-shadow(0 2cqw 2cqw #301f6355)}
+.club .list43{padding:6cqw}
+.club .list43 p{margin:0 0 3cqw;color:#c6c6ca;font:550 clamp(12px,5.6cqw,14px)/1.4 var(--font35)}
+.club .list43 button,.club .mixer43 .try43{display:flex;align-items:center;gap:4cqw;width:100%;background:none;border:0;border-radius:14px;padding:3cqw 2cqw 3cqw 0;color:white;text-align:left;font:700 clamp(13px,6.1cqw,16px)/1.2 var(--font35)}
+.club .list43 .shot{width:20cqw;flex:none;border-radius:12px}
+.list43 small{display:block;color:#b9b9c0;font:500 5.1cqw/1.4 var(--font35);margin-top:2px}
+.list43 button[aria-pressed]>svg{margin-left:auto;color:#adadb3}
+.list43 [aria-pressed=true]>svg{color:#fffc00}
+.list43 [aria-pressed=true] .shot{box-shadow:0 0 0 2px #fffc00}
+.club .mixer43 .try43{justify-content:center;background:#fffc00;color:#101012;padding:12px 3px;border-radius:99px;margin-top:4cqw;gap:6px}
+.club .list43 button[aria-pressed]:hover{background:#29292c}
+.club .mixer43 button:enabled:hover,.club .history43 button:hover{filter:brightness(1.14)}
+@media(max-width:1099px){
+ .club .clubSide.mixer43{display:flex;width:100%;max-width:540px;margin:16px auto 0}
+ .club .mixer43 section{display:grid;grid-template-columns:44% minmax(0,1fr)}
+ .club .mixer43 .poster43{height:auto;padding:14px 9px;align-items:center;flex-direction:column}
+ .club .poster43 h3{font-size:clamp(19px,6cqw,25px);line-height:1.15}
+ .club .poster43 .shot{inset:15% 0 20%}
+ .club .poster43 .shot img{width:100%!important;height:94%;object-fit:contain}
+ .club .poster43 button{width:74px;height:39px;border-radius:30px}
+ .club .poster43 button svg{width:18px}
+ .club .list43{padding:12px 3cqw}
+ .club .list43 p{font-size:12px;margin:0 0 4px}
+ .club .list43 button{font-size:13px;padding:5px 0;gap:2cqw}
+ .club .list43 .shot{width:11cqw;max-width:46px}
+ .club .list43 small{font-size:11px}
+ .club .list43 .try43{margin-top:8px;font-size:clamp(12px,3.7cqw,14px);gap:3px}
 }

@@ -704,3 +704,5 @@ body main .access{box-shadow:0 34px 88px #0008,0 0 0 1px #fff2}
 body.paused:before,.paused .posterDeck *,.paused .slides45 i:before{animation-play-state:paused!important}
 body :focus-visible{outline:3px solid #fffc00;outline-offset:3px}
 .joinForm .signal a.cancelEntry{display:inline;margin-left:12px;font:inherit;color:#fffc00;text-decoration:underline}
+/* The field wrapper paints the focus ring around the input and its controls. */
+.joinForm .field input:focus-visible{outline:none}

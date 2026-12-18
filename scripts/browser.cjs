@@ -36,7 +36,35 @@ let h=Object.fromEntries(res.headers);delete h['content-encoding'];delete h['con
 const assert=require("node:assert/strict")
 const navigate=async(p,name)=>p.goto(origin+'/studio?test='+Math.random()+'#'+name,{waitUntil:'domcontentloaded'})
 const button=(p,name)=>p.getByRole('button',{name,exact:true})
-if(prefix==="rails"){
+if(prefix==="controls"){
+ for(const width of [320,390,1440]){
+   const p=await page(width,true)
+   await p.goto(origin+"/signin?switch=1")
+   for(const selector of ["[name=username]","#join-password"]){
+     const field=p.locator(selector)
+     await field.focus()
+     await p.waitForTimeout(300)
+     assert.deepEqual(await field.evaluate(input=>[getComputedStyle(input).outlineStyle,
+       getComputedStyle(input.closest(".field")).borderTopColor]),["none","rgb(255, 252, 0)"])
+   }
+   await p.close()
+   const editor=await page(width)
+   await navigate(editor,"wardrobe")
+   const toolbar=editor.locator(".edit .panel>.line:first-child")
+   const recovery=button(toolbar,"Main account recovery")
+   await recovery.waitFor()
+   const bounds=await recovery.boundingBox()
+   assert.ok(bounds.x>=0&&bounds.x+bounds.width<=width)
+   assert.equal(await editor.evaluate(()=>document.documentElement.scrollWidth),width)
+   await recovery.click()
+   await editor.locator("dialog[open]").getByText("Main account recovery",{exact:true}).first().waitFor()
+   await navigate(editor,"studio")
+   await editor.waitForSelector(".faceSet")
+   assert.equal(await recovery.count(),0)
+   await editor.close()
+   console.log(width,"single field focus and recovery toolbar passed")
+ }
+}else if(prefix==="rails"){
  for(const width of [320,390,1440]){
    const p=await page(width)
    await p.emulateMedia({reducedMotion:"reduce"})

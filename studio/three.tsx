@@ -1150,6 +1150,11 @@ export default function Locker() {
               <h1>{pages[pg]}</h1>
             </div>
             <div className="row">
+              {live.isAdmin&&!face&&(
+                <Icon name="Main account recovery" onClick={()=>{readMain(null);show("Main account recovery")}}>
+                  <RefreshCw />
+                </Icon>
+              )}
               {lockButton(k)}
               <Icon
                 name={"Shuffle " + title(k)}
@@ -1174,7 +1179,6 @@ export default function Locker() {
               ) : null}
             </div>
           </div>
-          {live.isAdmin&&!face&&<button className="main38" onClick={()=>{readMain(null);show("Main account recovery")}}><RefreshCw size={16}/> Main account recovery <ArrowRight size={16}/></button>}
           <div className="rail">
             <Switcher withIcons items={tabs} value={tab} on={select} />
           </div>

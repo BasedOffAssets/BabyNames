@@ -779,3 +779,5 @@ body dialog[open] .sheet .selfieBrowser .selfieGrid button[aria-pressed=true]{ba
 .selfieFocus .selfieNav{flex:none}
 .selfieFocus>.selfieThumb,.selfieFocus>img{flex:none}
 .selfieFocus strong{white-space:nowrap}
+.bagReview{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-block:10px;font-size:13px;color:#ccc}
+.bagReview button{min-height:44px;padding:8px 14px;border-radius:22px;background:#29292b;color:#ffef32;font-weight:700}

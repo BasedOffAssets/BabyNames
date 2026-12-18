@@ -345,7 +345,7 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
     setFeed(target?.panel==="Feed");
     if(target?.panel==="Feed")open("");
     else if (value){open(value);if(target?.query)filterText(target.query)}
-    if(target?.panel==="My profile")present({edit:true});
+    if(target?.panel==="My profile")present({edit:true,previewFrame:target.previewFrame});
     else if(["Preferences","Add a friend"].includes(target?.panel))modal({title:target.panel});
   }, [target]);
   useEffect(() => {

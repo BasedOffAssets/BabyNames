@@ -552,3 +552,31 @@ body dialog .details33 .follow33{background:#fffc00}
 .main38 svg:last-child,.recover38 svg:last-child{margin-left:auto;color:#fffc00}
 .sheet .recover38 .shot{flex:none;width:60px;height:76px;border-radius:13px}
 .sheet .result38{padding:14px;border-radius:18px;background:#111113;overflow-wrap:anywhere}
+
+/* Home inspiration */
+.club .side40>section{width:100%;background:#1c1c1e;border-radius:25px;overflow:hidden;box-shadow:inset 0 1px #ffffff0d;container-type:inline-size}
+.side40 .land40{position:relative;height:51cqw;overflow:hidden}
+.side40 .land40>.scene27{position:absolute;inset:0;width:100%;height:100%}
+.land40 span{position:absolute;left:13px;top:13px;background:#08080ac4;color:white;padding:6px 10px;border-radius:30px;font:750 11px var(--font35);backdrop-filter:blur(12px)}
+.briefBody40{padding:16px}
+.club .side40 h3{font:820 10.5cqw/1.12 var(--font35);letter-spacing:-.055em;text-transform:none;color:#fff;margin:0}
+.briefBody40 p{font:550 13px/1.45 var(--font35);color:#bdbdc3;margin:6px 0 17px}
+.goal40{display:flex;align-items:center;justify-content:space-between;font:670 12px var(--font35)}
+.goal40 b{color:#fffc00;font-variant-numeric:tabular-nums}
+.meter40,.parts40{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.meter40{margin:8px 0 15px}
+.meter40 i{height:5px;border-radius:10px;background:#414145}
+.meter40 i[data-filled=true]{background:#fffc00}
+.club .parts40 button{display:grid;justify-items:center;position:relative;min-width:0;gap:5px;padding:10px 0 8px;border-radius:15px;background:#2c2c2f;color:#eee;border:0;font:650 clamp(10px,5cqw,12px) var(--font35)}
+.parts40 button>svg:first-child{height:24px;width:24px;stroke-width:1.6}
+.parts40 button>svg:nth-child(2){position:absolute;top:3px;right:3px;background:#fffc00;color:#101010;border-radius:50%;width:14px;height:14px;padding:2px;stroke-width:3}
+.club .side40 .effects40{background:radial-gradient(ellipse at 50% 44%,#36364b,#1c1c20 68%);text-align:center;padding:12px 15px 16px}
+.club .effects40 h3{font-size:clamp(15px,8cqw,19px);letter-spacing:-.04em}
+.club .effects40 .goal40 button{background:#ffffff12;min-height:34px;width:34px;padding:0;display:grid;place-items:center;border:none}
+.side40 .jewel40{display:grid;place-items:center;min-height:145px;position:relative;background:radial-gradient(ellipse closest-side,#ffffff13,transparent)}
+.jewel40 .frame27{width:85px}
+.jewel40 i{display:grid;place-items:center;width:100%;aspect-ratio:1;border-radius:50%;color:#fffc00;font:42px system-ui;background:linear-gradient(145deg,#39393f,#070708);box-shadow:inset 0 1px #fff4,0 10px 20px #0004}
+.effects40 strong{display:block;font:750 15px var(--font35);margin:0 0 13px}
+.club .effects40 .custom40{width:100%;display:flex;align-items:center;gap:5px;justify-content:center;background:#fffc00;color:#090909;border:0;font:800 14px var(--font35)}
+.club .side40 button:hover{filter:brightness(1.22);transform:translateY(-1px)}
+.shell[data-view="home"] .accountBar16>small:empty{display:none}

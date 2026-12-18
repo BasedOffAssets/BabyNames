@@ -1,5 +1,5 @@
 import defaults34 from "./base.json";
-import {Frame,Scene} from "./portrait";
+import {Frame,Scene,frames as frameNames} from "./portrait";
 import {useAppearance} from "./account";
 function ToneIcon({children}){return <Frame compact frame={useAppearance().frame}>{children}</Frame>}
 import {Spotlight,Editorial} from "./spotlight";
@@ -2129,7 +2129,7 @@ export default function Locker() {
         };
         node.ontouchcancel=()=>{node.ontouchend=null};
       }}>
-        <AccountBar sync={sync.status}/>
+        <AccountBar sync={pg===5&&/^(Synced ·|Ready to sync)/.test(sync.status)?"":sync.status}/>
         {live.controls?.editing&&<p role="status">Avatar saves are paused. You can still preview outfits.</p>}
         {live.notices?.map((n) => (
           <p key={n}>{n}</p>
@@ -2371,14 +2371,7 @@ function ClubHome({ broadcast,s, go, apply, p, show,inspect,setTarget }: any) {
           })}
         </div>
       </section>
-      <aside className="clubSide">
-        <div className="rail35">
-          <h3>Collection</h3>
-          <button onClick={()=>go("Looks")}><Heart/>Favourites <b>{s.stars.length}</b></button>
-          <button onClick={()=>go("Code index")}><Hash/>Code index</button>
-          <button onClick={()=>show("Backup centre")}><Rows3/>Backups</button>
-        </div>
-      </aside>
+      <HomeSide key={day} {...{day,v,go,setTarget}}/>
     </div>
   );
 }
@@ -2393,4 +2386,42 @@ function londonDate() {
     .split("/")
     .reverse()
     .join("-");
+}
+
+
+const briefs40=[
+  ["Alpine","First snow","Layer up for a day on the slopes.",["outerwear","hat","footwear"]],
+  ["Metro","Last train","Build a late-night city look.",["outerwear","bag","glasses"]],
+  ["Vice","Beach club","Pack light for the coast.",["hat","glasses","bag"]],
+  ["Bloom","Sunday stroll","Dress for a walk by the lake.",["bag","hat","footwear"]],
+] as const;
+function HomeSide({day,v,go,setTarget}:{day:string,v:Fit,go:(page:string,key?:string)=>void,setTarget:(t:any)=>void}){
+  const index=Math.floor(Date.parse(day)/86400000);
+  const [scene,name,hint,items]=briefs40[index%briefs40.length];
+  const worn=(key:string)=>v[key]>0&&!(v.outfit>=0&&parts.includes(key));
+  const done=items.filter(worn).length;
+  const frames=["Frost","Wings","Crown","Lotus","Inferno"];
+  const [position,choose]=useState(index%frames.length);
+  return <aside className="clubSide side40" aria-label="Style inspiration">
+    <section className="brief40">
+      <div className="land40"><Scene scene={scene}/><span>Daily challenge</span></div>
+      <div className="briefBody40">
+        <h3>{name}</h3>
+        <p>{hint}</p>
+        <div className="goal40"><span>{done===3?"Look complete":"Items worn"}</span><b>{done} / 3</b></div>
+        <div className="meter40" aria-hidden="true">{items.map((x,i)=><i key={x} data-filled={i<done}/>)}</div>
+        <div className="parts40">{items.map(x=><button key={x} aria-label={title(x)+(worn(x)?", worn":"") } onClick={()=>go("Wardrobe",x)}>
+          <CategoryIcon kind={x}/>{worn(x)&&<Check/>}<span>{title(x)}</span>
+        </button>)}</div>
+      </div>
+    </section>
+    {!live.controls?.linked&&!live.controls?.chat&&<section className="effects40">
+      <div className="goal40"><h3>Profile effects</h3>
+        <button aria-label="Next decoration" onClick={()=>choose(i=>(i+1)%frames.length)}><Shuffle size={16}/></button>
+      </div>
+      <div className="jewel40" aria-hidden="true" key={position}><Frame frame={frames[position]}><i>✦</i></Frame></div>
+      <strong aria-live="polite">{frameNames[frames[position]]}</strong>
+      <button className="custom40" onClick={()=>{setTarget({panel:"My profile",previewFrame:frames[position]});go("Friends")}}>Customise <ArrowUpRight size={16}/></button>
+    </section>}
+  </aside>
 }

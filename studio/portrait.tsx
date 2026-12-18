@@ -10,7 +10,7 @@ const scenes={
  Bloom:["Petal lake","#993677","#fc95ac","#ffe0b4","#512344"],
  Metro:["Night rail","#160e46","#492d9e","#f16bcc","#130f34"]
 };
-const frames={Wings:"Seraph",Crown:"Royal",Lotus:"Blossom",Inferno:"Wildfire",Frost:"Glacier",Bare:"None"};
+export const frames={Wings:"Seraph",Crown:"Royal",Lotus:"Blossom",Inferno:"Wildfire",Frost:"Glacier",Bare:"None"};
 const repeat=(n,draw)=>Array.from({length:n},(_,i)=>draw(i));
 const star="M0 -9 Q1 -1 7 0 Q1 1 0 9 Q-1 1 -7 0 Q-1 -1 0 -9";
 function Flower({x,y,r=1}){

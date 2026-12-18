@@ -52,6 +52,7 @@ import {
   BookOpen,
   ScanFace,
   Hash,
+  ChevronLeft, ChevronRight,
   ArrowRight,
   ArrowUpRight,
   Lock,
@@ -98,7 +99,6 @@ import {
   parts, fillFabric, recoverClothing,
   slots,
   bagIds,
-  presets,
   resolveLook,
   dna,
 } from "./model";
@@ -503,17 +503,40 @@ function Switcher({
   on: (i: string) => void;
 }) {
   const el = useRef<HTMLDivElement>(null);
+  const [edges,setEdges]=useState(0);
+  useEffect(()=>{
+    const row=el.current;
+    if(!withIcons||!row)return;
+    const measure=()=>{
+      const max=row.scrollWidth-row.clientWidth;
+      setEdges((row.scrollLeft>1?1:0)|(row.scrollLeft<max-1?2:0));
+    };
+    const observer=new ResizeObserver(measure);
+    observer.observe(row);
+    for(const child of row.children)observer.observe(child);
+    row.addEventListener("scroll",measure,{passive:true});
+    measure();
+    return ()=>{observer.disconnect();row.removeEventListener("scroll",measure)};
+  },[withIcons,items.length]);
+  function page(direction:number){
+    const row=el.current!;
+    row.scrollBy({left:direction*Math.max(64,row.clientWidth-110),
+      behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
+  }
   useEffect(() => {
     const row = el.current,
       active = row?.querySelector<HTMLElement>("[aria-pressed=true]");
     if (row && active) {
       const left =
         active.getBoundingClientRect().left - row.getBoundingClientRect().left;
-      if (left < 0 || left + active.offsetWidth > row.clientWidth - 6)
+      const inset=withIcons?46:0;
+      if (left < inset || left + active.offsetWidth > row.clientWidth - (inset||6))
         row.scrollLeft += left - (row.clientWidth - active.offsetWidth) / 2;
     }
   }, [value]);
   return (
+    <>
+    {!!(edges&1)&&<button className="railStep prev" aria-label="Previous categories" onClick={()=>page(-1)}><ChevronLeft/></button>}
     <div className="strip" ref={el}>
       {items.map((i) => (
         <button
@@ -528,6 +551,8 @@ function Switcher({
         </button>
       ))}
     </div>
+    {!!(edges&2)&&<button className="railStep next" aria-label="Next categories" onClick={()=>page(1)}><ChevronRight/></button>}
+    </>
   );
 }
 export default function Locker() {
@@ -565,7 +590,6 @@ export default function Locker() {
     [filter, F] = useState("All"),
     [limit, L] = useState(20),
     [rotation, R] = useState(0),
-    [neutral,setNeutral]=useState(false),
     [zoom, Z] = useState(false);
   const [target,setTarget]=useState<any>(null);
   const [mainRead,readMain]=useState<{same:boolean,items:Fit}|null>(null);
@@ -682,9 +706,7 @@ export default function Locker() {
       loadItems([]);
     }
   }
-  const [expanded,expand]=useState(false);
   function select(x: string) {
-    expand(false);
     C(x);
     F("All");
     Q("");
@@ -970,7 +992,7 @@ export default function Locker() {
     return (
       <section className={face ? "stage faceSet" : "stage wardrobeSet"} aria-label="Your avatar">
         <div className="set15" aria-hidden="true">
-          {face?neutral?<div style={{position:"absolute",inset:0,background:"#66696c"}}/>:<PortraitRoom/>:<Runway/>}
+          {face?<PortraitRoom/>:<Runway/>}
         </div>
         <div className="line stageTitle">
           <b>
@@ -1152,17 +1174,9 @@ export default function Locker() {
               ) : null}
             </div>
           </div>
-          <div className="studioCheck">
-            <button onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);T(live.current)}}
-              onLostPointerCapture={()=>T(null)} onPointerUp={()=>T(null)} onPointerCancel={()=>T(null)}
-              onKeyDown={e=>{if([" ","Enter"].includes(e.key)){e.preventDefault();T(live.current)}}}
-              onKeyUp={()=>T(null)} onBlur={()=>T(null)}>Hold for original</button>
-            {face&&<button aria-pressed={neutral} onClick={()=>setNeutral(!neutral)}>Neutral check</button>}
-          </div>
           {live.isAdmin&&!face&&<button className="main38" onClick={()=>{readMain(null);show("Main account recovery")}}><RefreshCw size={16}/> Main account recovery <ArrowRight size={16}/></button>}
-          <div className={"rail"+(expanded?" open36":"")}>
-            <Switcher key={String(expanded)} withIcons items={tabs} value={tab} on={select} />
-            <button className="expand36" aria-expanded={expanded} aria-label={expanded?"Collapse categories":"Show all categories"} onClick={()=>expand(!expanded)}><ChevronDown/></button>
+          <div className="rail">
+            <Switcher withIcons items={tabs} value={tab} on={select} />
           </div>
           {tone(k) ? (
             <div className="tintBox">
@@ -1398,7 +1412,6 @@ export default function Locker() {
         ...s.history,
         ...live.history,
       ],
-      Presets: presets,
     };
     const list = groups[focus];
     return (
@@ -1523,9 +1536,7 @@ export default function Locker() {
                 ? "edits yet"
                   : "saved looks yet"}
             </h3>
-            <button onClick={() => J("Presets")}>
-              Explore studio presets <ArrowRight />
-            </button>
+            <button onClick={() => go("Wardrobe")}>Open Wardrobe <ArrowRight /></button>
           </div>
         )}
       </section>
@@ -1762,10 +1773,24 @@ export default function Locker() {
             </button>
           </>
         );
-      case "Equipped IDs":
+      case "Equipped IDs": {
+        const entries=Object.entries(v);
+        const palette=new Map<number,string[]>();
+        for(const [field,id] of entries){
+          if(!tone(field)||id<0)continue;
+          if(!palette.has(id))palette.set(id,[]);
+          palette.get(id)!.push(field);
+        }
         return (
           <>
-            {list(Object.entries(v))}
+            {list(entries.filter(([field,id])=>!tone(field)&&id>=0))}
+            {!!palette.size&&<details className="equippedPalette">
+              <summary>Colours · {palette.size} unique</summary>
+              {[...palette].map(([id,fields])=><div key={id}>
+                <strong><i className="dot" style={{background:hex(id)}}/>{colours(id)} · {id}</strong>
+                <small>{fields.sort((a,b)=>a.localeCompare(b,"en",{numeric:true})).map(title).join(", ")}</small>
+              </div>)}
+            </details>}
             <button
               className="wide"
               onClick={() => {
@@ -1777,6 +1802,7 @@ export default function Locker() {
             </button>
           </>
         );
+      }
       case "Compare looks":
         return (
           peek && (
@@ -2081,7 +2107,7 @@ export default function Locker() {
       ["Quick picks",["hat","outfit","footwear"],select],
       ["Details",["hair","piercings","ring"],select],
       ["Look up",["hat","outfit","bag"],x=>{K(x);N("");document.querySelector(".codeForm")?.scrollIntoView({block:"center"})}],
-      ["Library",["Saved","History","Presets"],x=>{J(x);window.scrollTo(0,0)}],
+      ["Library",["Saved","History","Favourites"],x=>{J(x);window.scrollTo(0,0)}],
       ["Connect",["My profile","Feed","Add a friend"],panel=>setTarget({panel})],
       ["",[],()=>{}],
       ["Controls",["Privacy","Performance","Accessibility"],x=>{setSettings(x);window.scrollTo(0,0)}]

@@ -21,16 +21,7 @@
 
  }
 
- const pause=document.createElement("button");
- pause.type="button";
- pause.className="posterPause";
- q(".mast").append(pause);
- function playback(paused){
-   document.body.classList.toggle("paused",paused);
-   pause.textContent=paused?"Play posters":"Pause posters";
- }
- playback(!!q(".notice"));
- pause.onclick=()=>playback(!document.body.classList.contains("paused"));
+ if(q(".notice"))document.body.classList.add("paused");
  const original=label.cloneNode(true);
  label.setAttribute("role","status");
  const cancel=document.createElement("a");

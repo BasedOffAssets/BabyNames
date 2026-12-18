@@ -507,11 +507,6 @@ body dialog .details33 .follow33{background:#fffc00}
  .photo36{height:clamp(290px,98vw,410px)}
  .tabs36 button{padding:8px 5px}
 }
-.shell .panel .rail{padding-right:49px}
-.shell .panel .rail.open36 .strip{flex-wrap:wrap;overflow:visible;white-space:normal;height:auto;max-height:none}
-.shell .panel .rail .expand36{position:absolute;right:0;top:12px;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:#2c2c2e;padding:0}
-.expand36 svg{transition:transform .24s}
-.expand36[aria-expanded=true] svg{transform:rotate(180deg)}
 .shell .stageActions .hot{flex:1.55}
 @keyframes dissolve36{from{opacity:0}to{opacity:1}}
 .club .moving12 .raceCover{animation:dissolve36 .9s ease both}
@@ -646,9 +641,6 @@ body :focus-visible{outline:3px solid var(--locker-action);outline-offset:2px}
 .mixer43 label,.mixer43 summary{display:block;padding:7px 0;cursor:pointer}
 .mixer43 summary{text-decoration:underline}
 .mixer43 input{width:auto;accent-color:var(--locker-action)}
-.studioCheck{display:flex;gap:6px;flex-wrap:wrap;margin-block:8px}
-.studioCheck button{font-size:13px;touch-action:none;user-select:none}
-.studioCheck [aria-pressed=true]{color:var(--locker-action)}
 .proofAvatar{display:flex;gap:12px;align-items:center;padding:14px;overflow-wrap:anywhere}
 .proofAvatar>:first-child{width:32px;height:32px;flex:0 0 32px}
 .proofAvatar b{min-width:0}
@@ -657,3 +649,12 @@ body :focus-visible{outline:3px solid var(--locker-action);outline-offset:2px}
   .club .pitLinks{grid-template-columns:repeat(auto-fit,minmax(min(100%,8.5rem),1fr))}
   .club .pitLinks button{overflow-wrap:anywhere;min-width:0}
 }
+.shell .panel .rail{padding:0}
+.shell .panel .rail .strip{width:100%;mask:none;scroll-padding-inline:46px;flex-wrap:nowrap}
+.shell .panel .rail .railStep{position:absolute;z-index:2;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:#2c2c2e;color:white;border:1px solid #ffffff24;padding:0;box-shadow:0 2px 12px #0009}
+.railStep.prev{left:0}
+.railStep.next{right:0}
+.equippedPalette{margin:16px 0}
+.equippedPalette summary{cursor:pointer;padding:10px 0}
+.equippedPalette strong{display:flex;align-items:center;gap:8px}
+.equippedPalette small{display:block;color:#bdbdc4;margin:5px 0 14px;overflow-wrap:anywhere}

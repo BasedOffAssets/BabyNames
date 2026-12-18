@@ -702,7 +702,5 @@ body main .access{box-shadow:0 34px 88px #0008,0 0 0 1px #fff2}
  body:has(.welcome35):before{mask-image:radial-gradient(ellipse 90% 56% at 10% 24%,#0004,transparent)}
 }
 body.paused:before,.paused .posterDeck *,.paused .slides45 i:before{animation-play-state:paused!important}
-.posterPause{border:0;border-radius:22px;padding:9px 12px;background:#28282e;color:#fff;font:inherit;cursor:pointer}
 body :focus-visible{outline:3px solid #fffc00;outline-offset:3px}
-@media(max-width:600px){.mast:has(.posterPause) .entryTag34{display:none}}
 .joinForm .signal a.cancelEntry{display:inline;margin-left:12px;font:inherit;color:#fffc00;text-decoration:underline}

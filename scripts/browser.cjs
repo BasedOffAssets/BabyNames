@@ -36,7 +36,35 @@ let h=Object.fromEntries(res.headers);delete h['content-encoding'];delete h['con
 const assert=require("node:assert/strict")
 const navigate=async(p,name)=>p.goto(origin+'/studio?test='+Math.random()+'#'+name,{waitUntil:'domcontentloaded'})
 const button=(p,name)=>p.getByRole('button',{name,exact:true})
-if(prefix==="fixtures"){
+if(prefix==="rails"){
+ for(const width of [320,390,1440]){
+   const p=await page(width)
+   await p.emulateMedia({reducedMotion:"reduce"})
+   for(const route of ["wardrobe","studio"]){
+     await navigate(p,route)
+     const prev=button(p,"Previous categories"),next=button(p,"Next categories")
+     await next.waitFor()
+     assert.equal(await prev.count(),0)
+     assert.equal(await button(p,"Neutral check").count(),0)
+     const row=p.locator(".rail .strip")
+     const height=await row.evaluate(r=>r.offsetHeight)
+     for(const step of [next,prev]){
+       for(let i=0;i<40&&await step.count();i++){
+         await step.click()
+         await p.waitForTimeout(70)
+       }
+       assert.equal(await step.count(),0)
+       assert.equal(await row.evaluate(r=>r.offsetHeight),height)
+     }
+     assert.equal(await row.evaluate(r=>r.scrollLeft),0)
+     console.log(width,route,"passed")
+   }
+   await navigate(p,"looks")
+   await p.waitForSelector(".book")
+   assert.equal(await p.getByText(/presets/i).count(),0)
+   await p.close()
+ }
+}else if(prefix==="fixtures"){
  for(const width of [320,1440]){
    const p=await page(width)
    fixture={profileName:"owner_fixture",appearance:{scene:"Eclipse",frame:"Regalia"}}
@@ -193,12 +221,18 @@ if(prefix==="fixtures"){
   await button(p,'Resume device draft').click()
   await p.locator('.coverControls button').first().click()
   assert.equal(await draft(),prev)
-  const held=button(p,"Hold for original")
-  await held.focus()
-  await p.keyboard.down("Space")
-  assert.notEqual(await draft(),prev)
-  await p.keyboard.up("Space")
-  assert.equal(await draft(),prev)
+  assert.equal(await button(p,"Hold for original").count(),0)
+  await button(p,"Inspect").click()
+  assert.equal(await p.locator("dialog .audit").getByText(/tone\d/i).count(),0)
+  await p.locator(".equippedPalette summary").click()
+  const original=await p.evaluate(()=>JSON.parse(localStorage.getItem("locker2.studio.settings.1-5.draft")).v)
+  const unique=new Set(Object.entries(original).filter(([field,n])=>/_tone\d*$/.test(field)&&n>=0).map(([,n])=>n))
+  assert.ok(unique.size)
+  assert.equal(await p.locator(".equippedPalette strong").count(),unique.size)
+  await button(p,"View appearance code").click()
+  const code=await p.getByLabel("Appearance code",{exact:true}).inputValue()
+  assert.deepEqual(JSON.parse(Buffer.from(code.slice(3),"base64").toString()),original)
+  await p.keyboard.press("Escape")
   await p.locator(".tile .magnify").nth(2).click()
   await p.getByText("Review on this device",{exact:false}).first().click()
   await button(p,"Looks blank").click()
@@ -211,8 +245,7 @@ if(prefix==="fixtures"){
  }
  const p=await page(390,true)
  await p.goto(origin+'/signin?switch=1')
- await button(p,'Pause posters').click()
- await button(p,'Play posters').click()
+ assert.equal(await p.locator(".posterPause").count(),0)
  await p.evaluate(()=>{navigator.credentials.get=async()=>{throw new DOMException("Cancelled","NotAllowedError")}})
  await p.locator("[data-key-login]").click()
  await p.getByText("Passkey unavailable.",{exact:false}).waitFor()
@@ -227,7 +260,7 @@ if(prefix==="fixtures"){
  await p.locator("#join-password").fill("wrong-fixture-password")
  await p.locator(".joinNext").click()
  await p.waitForSelector(".notice")
- assert.equal(await p.locator(".posterPause").innerText(),"Play posters")
- console.log('slow sign-in, duplicate protection, pause/resume and pageshow passed')
+ assert.equal(await p.locator(".posterPause").count(),0)
+ console.log('slow sign-in, duplicate protection, automatic posters and pageshow passed')
 }
 }finally{await b.close();server.close();fs.rmSync(process.env.DATA_DIR,{recursive:true,force:true})}})().catch(e=>{console.error(e);process.exit(1)})

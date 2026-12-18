@@ -69,9 +69,11 @@ function Finder({pages,go,close,all,name,title,looks,inspect,apply,target,settin
   </section>
  </dialog>
 }
+import {evidence,useQueue} from "./evidence";
 export function Editorial({looks,day,v,go,inspect,apply,name,setTarget}){
  const {data}=useCommunity("feed",{home:"yes"});
- const latest=Object.entries(live.foundAt||{}).sort((a,b)=>b[1]-a[1]).filter(([t])=>{const [k,n]=t.split(":");return live.itemFinds?.[k]?.includes(+n)}).slice(0,6);
+ const reports=useQueue();
+ const latest=Object.entries(live.foundAt||{}).sort((a,b)=>b[1]-a[1]).filter(([t])=>{const [k,n]=t.split(":");return !reports[(k==="dress"?"top":k)+":"+n]&&live.itemFinds?.[k]?.includes(+n)}).slice(0,6);
  const featured=data.featured||[];
  const issue=Array.from(live.profileName||"").reduce((n,c)=>n+c.charCodeAt(0),Math.floor(Date.parse(day)/86400000));
  const pick=looks[issue%looks.length];
@@ -81,7 +83,7 @@ export function Editorial({looks,day,v,go,inspect,apply,name,setTarget}){
    return <button key={tag} className="find32" onClick={()=>inspect(k,+n)}>
     <span><img loading="lazy" referrerPolicy="no-referrer" src={src(change(v,k,+n))} alt="" onError={e=>e.currentTarget.hidden=true}/></span>
     <b><span>{title}</span><ArrowUpRight/></b><strong>#{n}</strong>
-    <small>{new Date(at).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"})}</small>
+    <small>{evidence(k,+n)}</small>
    </button>
  };
  return <div className={"daily26 issue"+issue%2}>

@@ -1,3 +1,4 @@
+import {ProfileName} from "./portrait";
 import {useAppearance} from "./account";
 import {Scene,Frame} from "./portrait";
 import {Face11} from "./experience";
@@ -555,7 +556,7 @@ export function Settings({ s, show, go, sync, next, toast, setTarget, initial })
   const symbols=[UserRound,Shield,LockKeyhole,Bell,Database,Gauge,Contrast,Archive];
   const summaries=["Your identity and linked profiles","Sign-in methods and active devices","Who can find you and see your looks","How Connect gets your attention","Local files and recent activity","Rendering effects and layer locks","Text size and contrast","Backups and transfers"];
   const CurrentIcon=symbols[sections.indexOf(tab)]||Settings2;
-  const results=sections.filter((name,i)=>[name,["username linked profile admin","password devices passkey recovery MFA authenticator","visibility friends","messages alerts sound","cache","memory motion","contrast text","backup restore export"][i]].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
+  const results=sections.filter((name,i)=>[name,["username linked profile admin sign out disconnect account avatar","password devices passkey recovery MFA authenticator","visibility friends","messages alerts sound","cache","memory motion","contrast text","backup restore export"][i]].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
   function update(k, v) {
     const d = { ...options, [k]: v };
     display(d);
@@ -598,12 +599,13 @@ export function Settings({ s, show, go, sync, next, toast, setTarget, initial })
         <label><Search/><input type="search" className="search22" placeholder="Search settings" aria-label="Find settings" value={query} onChange={e=>search(e.target.value)}/></label>
       </div>
       {query.trim()&&<div className="tools22">{results.length===0&&<small>No matching settings</small>}{results.map(name=><button key={name} onClick={()=>{pick(name);search("")}}>{name} ↗</button>)}</div>}
+      {query.trim()&&<div className="tools22">{[["Recovery, username and password","/security#section01"],["Device sessions and sign out","/security#section03"],["Backup and restore","/security#section05"],["Disconnect or link an avatar","/connection"]].filter(([task])=>task.toLowerCase().includes(query.trim().toLowerCase())).map(([task,path])=><a key={path} href={path}>{task} ↗</a>)}</div>}
       <div className="columns19">
         <aside>
           <div className="pass19 art28">
             <Scene scene={style.scene}/>
             <Frame frame={style.frame}><Face11 name={live.profileName||"L"} url={src(live.current)}/></Frame>
-            <b className={live.isAdmin?"owner36":""}>@{live.profileName}</b>
+            <ProfileName as="b" owner={live.isAdmin}>@{live.profileName}</ProfileName>
             <small>{sync.status}</small>
           </div>
           {sections.map((name,i) => {
@@ -620,6 +622,8 @@ export function Settings({ s, show, go, sync, next, toast, setTarget, initial })
           </header>
           {tab === "Account" && (
             <>
+              <p>@{live.profileName} · {live.controls?.linked?"Linked":"Connected"} avatar · style {live.style}</p>
+              <p>Sign out ends this session and leaves device drafts here. Disconnect removes avatar access. Deleting a profile removes its Locker data.</p>
               {link("/security#section01", "Username & recovery", "Update your Locker handle or password")}
               {link("/connection", "Manage connections", "Manage linked avatars and login details")}
               {!live.profile &&
@@ -745,6 +749,7 @@ export function Settings({ s, show, go, sync, next, toast, setTarget, initial })
     </section>
   );
 }
+import {ReviewQueue,evidence,useQueue} from "./evidence";
 export function Explorer({
   rows,
   q,
@@ -779,6 +784,7 @@ export function Explorer({
       const [category, id] = k.split(":");
       if (k.includes(q.toLowerCase().trim().replace(/^#/, ""))) unique.set(k, { k: category, id: Number(id) });
     }
+  useQueue();
   const verifiedIds = new Set(Object.entries(discoveries).flatMap(([k,ids])=>ids.map(n=>(k==="dress"?"top":k)+":"+n)));
   const verified = r=>verifiedIds.has(key(r));
   const unavailable = (r) => (live as any).recentMisses?.[key(r)] > Date.now();
@@ -832,6 +838,7 @@ export function Explorer({
   }
   return (
     <div className="u19 explorer19">
+      <ReviewQueue inspect={inspect}/>
       <div className="catalog26">
         <label>Discovered since<input type="date" value={date} onChange={e=>{since(e.target.value);L(20)}}/></label>
         <button onClick={()=>{since("");Q("");F("All");choose("All");L(20)}}>Reset filters</button>
@@ -937,7 +944,7 @@ export function Explorer({
             {tile(r.k, r.id)}
             <section className="status26">
               <b>{labels[key(r)]||community.labels?.[key(r)]||r.k.toUpperCase()}</b>
-              <small>{unavailable(r)?"No recent preview":verified(r)?"✓ Previously verified":"Unconfirmed"}{stamp(r)?" · "+new Date(stamp(r)).toLocaleDateString():""}</small>
+              <small>{unavailable(r)?"Needs review · "+live.style:evidence(r.k,r.id)}</small>
             </section>
             <div>
               <button
@@ -981,11 +988,7 @@ export function Explorer({
             <>
               <small>
                 {item.k} #{item.id} ·{" "}
-                {unavailable(item)
-                  ? "Recent test returned no preview"
-                  : verified(item)
-                    ? "Previously found"
-                    : "No recorded positive result"}
+                {unavailable(item)?"Needs review · "+live.style+" · No recent preview":evidence(item.k,item.id)}
               </small>
               <div className="compare19">
                 <img src={src(s.v)} alt="Current" />

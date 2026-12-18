@@ -76,10 +76,10 @@ function community({op,id,d,handle,pair,get,ok,bad,deny,commit,limit,slow,name,e
    }
    const collections=pairs.filter(p=>following.has(peer(p))&&d.profiles?.[peer(p)]?.collection).slice(0,24).map(p=>({name:name(peer(p)),...d.profiles[peer(p)].collection}));
    return ok({featured,collections,posts:posts.filter(visible).map(p=>({
-     id:p.id,mine:p.by===id,author:name(p.by),owner:p.by==="main",at:p.at,text:p.text,fit:source(p).fit,
+     id:p.id,mine:p.by===id,author:name(p.by),owner:p.by==="main",at:p.at,text:p.text,fit:p.fit||source(p).fit,remixed:!!(p.fit&&p.source),
      source:p.source?name(source(p).by):"",following:following.has(p.by),
      audience:p.audience==="friends"?"Friends":p.audience==="only"?"Only me":group(p.audience)?.name||"Direct",
-     repostable:source(p).audience==="friends"&&p.audience==="friends",
+     repostable:!(p.fit&&p.source)&&source(p).audience==="friends"&&p.audience==="friends",
      reactions:p.reactions.filter(x=>!blocked(x.by)).map(x=>({icon:x.icon,mine:x.by===id})),
      comments:p.comments.filter(x=>!blocked(x.by)&&enabled(x.by)).map(x=>({id:x.id,by:name(x.by),owner:x.by==="main",mine:x.by===id,text:x.text}))
    }))});
@@ -91,7 +91,12 @@ function community({op,id,d,handle,pair,get,ok,bad,deny,commit,limit,slow,name,e
    let fit,original;
    if(get("post")){
      if(!visible(post)||post.audience!=="friends")return deny();
+     if(post.source&&post.fit)return deny();
      original=source(post).id;
+     if(get("remix")){
+       if(process.env.NODE_ENV!=="development"||process.env.LOCKER_LOCAL_TRIAL!=="1"||post.source)return deny();
+       try{fit=outfit(get("remix"));if(!fit)return bad()}catch{return bad()}
+     }
    }else{
      try{fit=outfit(get("fit"));if(!fit)return bad()}catch{return bad()}
    }

@@ -106,6 +106,9 @@ export function Frame({frame,children,compact=false}){
  {[[29,-38],[-36,-31],[18,44],[-46,12]].map(([x,y],i)=><g key={i} transform={"translate("+x+" "+y+")"}><path className="tw27" style={{animationDelay:-i*.71+"s"}} fill="white" d={star}/></g>)}
  </svg>}</span>
 }
+export function ProfileName({owner,children,as:Tag="span"}:any){
+ return <Tag className={owner?"owner36":undefined} style={{overflowWrap:"anywhere"}}>{children}</Tag>
+}
 export const presenceLabels={online:"Online",away:"Away",dnd:"Do not disturb",invisible:"Invisible",offline:"Offline"};
 export function Portrait({scene,frame,name,detail,label,badge,children,presence,status}:any){
  const art=decode(scene)||decode(frame);

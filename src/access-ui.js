@@ -205,6 +205,13 @@ for(const button of document.querySelectorAll("[data-key-login],[data-key-add]")
    });
  }
  let submitting=false;
+ window.addEventListener("pageshow",event=>{
+   if(!event.persisted)return;
+   submitting=false;
+   form.querySelector('[name="deviceKey"]')?.remove();
+   const next=form.querySelector(".joinNext");
+   if(next)next.disabled=false;
+ });
  if(trust&&window.crypto?.subtle&&window.indexedDB){
    trust.style.removeProperty("display");
    note.hidden=false;
@@ -228,6 +235,7 @@ for(const button of document.querySelectorAll("[data-key-login],[data-key-add]")
        form.elements.trust.checked=false;
        form.querySelector(".joinNext").disabled=false;
        submitting=false;
+       form.dispatchEvent(new Event('locker-cancel'));
      }
    });
  }
@@ -288,4 +296,17 @@ for(const button of document.querySelectorAll("[data-key-login],[data-key-add]")
   finally{running=false}
  };
  refresh();setInterval(refresh,15000);
+})();
+
+(()=>{
+ const count=document.querySelector("[data-review-count]");
+ if(!count)return;
+ try{
+   let n=0;
+   for(const key of Object.keys(localStorage)){
+     if(/^locker\.review\.1\.\d+-\d+$/.test(key))
+       n+=Object.keys(JSON.parse(localStorage.getItem(key)||"{}")).length;
+   }
+   count.textContent=String(n);
+ }catch{count.textContent="Storage unavailable"}
 })();

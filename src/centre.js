@@ -20,7 +20,7 @@ function create(){
      const tag=sec.digest(date+id).toString("hex").slice(0,24);
      if(row.active.includes(tag))return;
      row.active.push(tag);
-   }else row[kind]++;
+   }else row[kind]=(row[kind]||0)+1;
    dirty=true;
  }
  function flush(){
@@ -32,11 +32,14 @@ function create(){
      const date=new Date(now-(6-i)*day).toISOString().slice(0,10);
      return days.find(x=>x.date===date)||{date,blank:true,active:[],errors:0,joins:0,visits:0};
    });
+   const sum=key=>recent.reduce((n,r)=>n+(r[key]||0),0);
    const peak=Math.max(1,...recent.map(x=>x.active.length));
    const form=(op,body,title)=>'<form method="post" action="/security/'+op+'">'+body+fields(op)+'<button class="primary">'+title+'</button></form>';
    return `<section class="centre trends10"><div><small>LAST 7 DAYS · UTC</small><h3>Active members</h3>
     <div class="bars10">${recent.map(r=>`<div><b>${r.blank?"–":r.active.length}</b><i style="height:${Math.max(2,r.active.length/peak*70)}px"></i><small>${r.date.slice(5)}</small></div>`).join("")}</div></div>
     <div><p>${recent.reduce((n,x)=>n+x.joins,0)} new members · ${recent.reduce((n,x)=>n+x.visits,0)} studio opens · ${recent.reduce((n,x)=>n+x.errors,0)} server errors</p>
+    <p>First save checks · ${sum("matches")} matched / ${sum("attempts")} writes · ${sum("mismatches")} mismatched · ${sum("delayed")} delayed · ${sum("refusals")} refused · ${sum("unknown")} unknown · ${sum("providerErrors")} provider errors</p>
+    <p>Review backlog · <span data-review-count>Open Code index</span> · owner on this device only.</p>
     <small>Member activity counts distinct member accounts per day. Tracking starts with this release.</small>
     <details><summary>Daily breakdown</summary>${recent.map(x=>`<p>${x.date} · ${x.joins} joined · ${x.visits} opens · ${x.errors} errors</p>`).join("")}</details></div></section>
     <section class="centre"><details><summary>Emergency lockdown · ${state.locked?"ON":"Off"}</summary>

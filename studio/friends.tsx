@@ -1,3 +1,4 @@
+import {ProfileName} from "./portrait";
 import {updateAppearance,useAppearance} from "./account";
 import {Face11} from "./experience";
 import {Portrait,Preferences,Frame,presenceLabels} from "./portrait";
@@ -596,7 +597,7 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
   const detailIcons = {pins:Pin,saved:Bookmark,media:ImageIcon,mentions:AtSign};
   const details = active && (
     <div className="details33">
-      <Portrait scene={box.friend?(box.friend.scene||"Vice"):"Metro"} frame={box.friend?(box.friend.frame||"Bare"):"Bare"} name={<span className={active.admin?"owner36":""}>{heading(active)}</span>}
+      <Portrait scene={box.friend?(box.friend.scene||"Vice"):"Metro"} frame={box.friend?(box.friend.frame||"Bare"):"Bare"} name={<ProfileName as="span" owner={active.admin}>{heading(active)}</ProfileName>}
         presence={group?undefined:offline?"offline":active.presence||"offline"} status={active.status}
         detail={group?box.members?.length+" members":"Friends since "+new Date(box.since).toLocaleDateString()}>
         {badge(active)}
@@ -665,6 +666,7 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
         <button onClick={() => modal({ title: "Leave group", op: "leave" })}>Leave group</button>
       ) : (
         <>
+          {msgs.some(x=>!x.mine)&&<button onClick={()=>modal({title:"Report message",op:"report",m:[...msgs].reverse().find(x=>!x.mine)})}>Report latest received message</button>}
           {["remove", "block"].map((op) => (
             <button
               key={op}
@@ -806,7 +808,7 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
                 >
                   {p.appearance?<Frame compact frame={p.appearance.frame}>{badge(p)}</Frame>:badge(p)}
                   <span>
-                    <b className={p.admin?"owner36":""}>{heading(p)}</b>
+                    <ProfileName as="b" owner={p.admin}>{heading(p)}</ProfileName>
                     <small>{p.preview || p.status || "Say hello"}</small>
                   </span>
                   <span>
@@ -830,7 +832,7 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
                     {p.state === "incoming" ? "Decline" : "Cancel"}
                   </button>
                   {p.state === "incoming" && (
-                    <button onClick={() => act("block", { thread: p.thread })}>Block</button>
+                    <button onClick={() => confirm("Block @"+p.name+"? This clears both sides of the chat and you leave every shared group.")&&act("block", { thread: p.thread })}>Block</button>
                   )}
                 </div>
               ),
@@ -871,7 +873,7 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
                 <button className="cxIdentity" onClick={() => modal({ title: "Chat details" })}>
                   <Frame frame={active.appearance?.frame||"Bare"} compact>{badge(active)}</Frame>
                   <span>
-                    <b className={active.admin?"owner36":""}>{heading(active)}</b>
+                    <ProfileName as="b" owner={active.admin}>{heading(active)}</ProfileName>
                     <small>
                       {box.typing?.length
                         ? box.typing.join(", ") + " typing…"
@@ -1014,7 +1016,7 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
                       >
                         {group && (
                           <small>
-                            <b className={msg.ownerName?"owner36":""}>@{msg.author}</b> · #{msg.topic}
+                            <ProfileName as="b" owner={msg.ownerName}>@{msg.author}</ProfileName> · #{msg.topic}
                           </small>
                         )}
                         {msg.forward && <small>Forwarded</small>}
@@ -1045,6 +1047,9 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
                             </div>
                           </>
                         )}
+                        {msg.choices?.map((option,j)=><button key={j} className="cxOutfit" onClick={()=>msg.mine?preview(option):present({fit:option})}>
+                          <img loading="lazy" alt={"Look "+(j+1)} src={src(resolveLook(current,option))}/>{msg.mine?"Open as draft":"Preview"} {j+1}
+                        </button>)}
                         {msg.poll?.map((v, j) => (
                           <button
                             className="cxVote"
@@ -1318,6 +1323,7 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
                   <Mic />
                   Voice note
                 </button>
+                {live.experiments&&active?.state==="friend"&&looks.length>=2&&<button onClick={()=>modal({title:"Help me choose"})}>Help me choose</button>}
                 <button onClick={() => modal({ title: "Poll" })}>
                   <BarChart3 />
                   Poll
@@ -1359,6 +1365,16 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
               <button className="gold">Schedule message</button>
             </form>
           )}
+          {title==="Help me choose"&&active?.state==="friend"&&<form onSubmit={form(v=>{
+            if(v.first===v.second)return say("Choose two different looks.");
+            act("send",{text:"Help me choose",poll:JSON.stringify(["Look 1","Look 2"]),
+              choices:JSON.stringify([clothes(looks[v.first].v),clothes(looks[v.second].v)])})
+          })}>
+            {["first","second"].map((name,i)=><label key={name}>Look {i+1}<select name={name} defaultValue={i}>
+              {looks.map((row,j)=><option key={j} value={j}>{row.name}</option>)}
+            </select></label>)}
+            <button>Send privately to @{active.name}</button>
+          </form>}
           {title === "Poll" && (
             <form
               onSubmit={form((v) =>
@@ -1448,7 +1464,7 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
               <p>
                 {
                   {
-                    block: "Clear both sides of this chat and leave all shared groups?",
+                    block: "Block this member? This removes the friendship, clears both sides of this chat and makes you leave every shared group.",
                     remove: "Clear both sides of this chat?",
                     leave: "Leave this group? Existing messages remain.",
                     delete: "Permanently remove this message?",

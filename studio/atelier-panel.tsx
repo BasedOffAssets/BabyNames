@@ -49,6 +49,9 @@ export function Atelier({api,scene,frame,setScene,setFrame,owner}){
       {tab==="Live"&&<button aria-label="Favourite" disabled={busy} aria-pressed={featured.vote===1} onClick={()=>request("vote",art.code,featured.vote===1?"0":"1")}><Heart fill={featured.vote===1?"currentColor":"none"}/></button>}
      </div>
     </div>
+    <details><summary>Check small avatar and long name</summary>
+      <div className="proofAvatar"><Frame compact frame={art.code}><span className="dummy27"/></Frame><b>@sample_long_display_name</b></div>
+    </details>
     <div className="thumbs30">{items.map((x,i)=><button key={x.code} aria-label={decode(x.code).title} aria-pressed={x===featured} onClick={()=>choose(i)}><Scene scene={x.code}/>{x.approved&&<Check/>}</button>)}</div>
     {last>0&&<div className="row30"><button aria-label="Previous sets" disabled={!pos} onClick={()=>{turn(pos-1);choose(0)}}><ChevronLeft/></button><small>{pos+1} / {last+1}</small><button aria-label="Next sets" disabled={pos===last} onClick={()=>{turn(pos+1);choose(0)}}><ChevronRight/></button></div>}
     {tab==="Live"&&<>

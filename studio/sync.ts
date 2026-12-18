@@ -145,7 +145,7 @@ export function useSync(
     if (same(remote, mine)) {
       report(
         remote.updated
-          ? "Synced · " + new Date(remote.updated).toLocaleString()
+          ? "Collection synced · " + new Date(remote.updated).toLocaleString()
           : "Ready to sync",
       );
       return;

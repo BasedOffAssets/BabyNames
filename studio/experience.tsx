@@ -1,3 +1,4 @@
+import {ProfileName} from "./portrait";
 import {X,ArrowUpRight,UserRoundPlus,Check,ArrowRightLeft} from "lucide-react";
 import {src} from "./model";
 import {useRef,useEffect,useState} from "react";
@@ -35,7 +36,7 @@ export function AccountBar({sync}){
    return ()=>{window.removeEventListener("online",update);window.removeEventListener("offline",update);window.removeEventListener("locker-expired",end)}
  },[]);
  return <div className="accountBar16">
-   <button onClick={()=>{choose(true);sheet.current?.showModal()}} aria-label={"Switch profile · "+(live.profileName||"Profile")}><Frame frame={style.frame} compact><span className="mini18"><img alt="" referrerPolicy="no-referrer" src={src(live.current,0)}/></span></Frame><b className={live.isAdmin?"owner36":""}>@{live.profileName||"Profile"}</b> ⇄</button>
+   <button onClick={()=>{choose(true);sheet.current?.showModal()}} aria-label={"Switch profile · "+(live.profileName||"Profile")}><Frame frame={style.frame} compact><span className="mini18"><img alt="" referrerPolicy="no-referrer" src={src(live.current,0)}/></span></Frame><ProfileName as="b" owner={live.isAdmin}>@{live.profileName||"Profile"}</ProfileName> ⇄</button>
    <a href="/security">Security</a>
    {!live.profile&&<a href="/security/admin">Admin</a>}
    <a href="/privacy" target="_blank" rel="noopener">Privacy &amp; terms</a>
@@ -46,7 +47,7 @@ export function AccountBar({sync}){
      <div className="heading11"><div><small>LOCKER / ACCOUNTS</small><h2>Switch profile</h2></div><button aria-label="Close switcher" onClick={()=>sheet.current?.close()}><X/></button></div>
      <div className="cover11 art28"><Scene scene={style.scene}/>
        <div className="identity29">
-         <b className={live.isAdmin?"owner36":""}>@{live.profileName}</b>
+         <ProfileName as="b" owner={live.isAdmin}>@{live.profileName}</ProfileName>
          {live.isAdmin&&<span>Administrator</span>}
          <small><Check size={14}/> ACTIVE</small>
          {!live.isAdmin&&<span>{live.controls?.linked?"Linked profile":"Member"}</span>}
@@ -56,11 +57,13 @@ export function AccountBar({sync}){
      {live.switchable?.some(r=>r.id!==(live.profile||"main"))&&<>
        <h3>Linked profiles</h3>
        <input type="search" className="search22" placeholder="Find a profile" aria-label="Find a profile" value={query} onChange={e=>search(e.target.value)}/>
-       {live.switchable.filter(r=>r.id!==(live.profile||"main")&&r.name.toLowerCase().includes(query.trim().toLowerCase().replace(/^@/,""))).sort((a,b)=>Number(b.id===fav)-Number(a.id===fav)).map(row=><form key={row.id} method="post" action="/accounts/switch">
+       {live.switchable.filter(r=>r.id!==(live.profile||"main")&&r.name.toLowerCase().includes(query.trim().toLowerCase().replace(/^@/,""))).sort((a,b)=>Number(b.id===fav)-Number(a.id===fav)).map(row=><form key={row.id} method="post" action="/accounts/switch" onSubmit={e=>{
+         if(!confirm("Switch from @"+live.profileName+" to @"+row.name+"? The linked avatar opens first. Only @"+row.name+"’s matching device draft can be resumed. Your current draft stays on this device."))e.preventDefault()
+       }}>
         <input type="hidden" name="_csrf" value={csrf}/><input type="hidden" name="account" value={row.id}/>
         <button className="member11">
          <Frame frame={row.appearance.frame}><Face11 name={row.name} url={row.connected?"/security/linked-portrait/"+row.id:""}/></Frame>
-         <span><strong className={row.id==="main"?"owner36":""}>@{row.name}</strong><small>{row.connected?"Switch to this profile":"Reconnect needed"}</small></span><ArrowRightLeft size={18}/>
+         <span><ProfileName as="strong" owner={row.id==="main"}>@{row.name}</ProfileName><small>{row.connected?"Switch to this profile":"Reconnect needed"}</small></span><ArrowRightLeft size={18}/>
         </button>
        <button type="button" aria-pressed={fav===row.id} onClick={()=>{const next=fav===row.id?"":row.id;pin(next);try{localStorage.setItem(favKey,next)}catch{}}}>{fav===row.id?"★ Pinned · Unpin":"☆ Pin to top"}</button>
        </form>)}</>}

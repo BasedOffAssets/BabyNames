@@ -41,7 +41,7 @@ function prune(id){
  }
  if(dirty||history.length!==(policy.history||[]).length)commit({...policy,limits,history});
 }
-function moderate(form,accounts){
+function moderate(form,accounts,actor=profiles.id()){
  const id=form.get("account"),op=form.get("operation"),duration=form.get("duration");
  if(!/^[a-f0-9]{32}$/.test(id)||!accounts.get(id)?.login||!Object.hasOwn(labels,op))return false;
  const p={...policy.limits[id]},time=Date.now();
@@ -63,7 +63,7 @@ function moderate(form,accounts){
    p[op+"Reason"]=sec.seal(reason,"action:"+id+":"+op);
  }
  p.revision=(p.revision||0)+1;
- const entry={id,time,op,until,reason:sec.seal(reason,"review:"+id)};
+ const entry={actor,id,time,op,until,reason:sec.seal(reason,"review:"+id)};
  const history=[entry,...(policy.history||[])].filter(h=>h.time>time-30*day).slice(0,300);
  commit({...policy,limits:{...policy.limits,[id]:p},history});
  return true;
@@ -80,6 +80,8 @@ function change(form,accounts){
   if(!/^[a-f0-9]{32}$/.test(key)||!accounts.get(key)||accounts.get(key).login)return false;
   next.limits[key]={chat:form.has("chat"),editing:form.has("editing")};
  }
+ next.controlLog=[{time:Date.now(),actor:profiles.id(),scope:key==="site"?"Maintenance":key==="schedule"?"Schedule":"Linked profile limits"},
+   ...(policy.controlLog||[])].filter(h=>Date.now()-h.time<30*day).slice(0,100);
  commit(next);return true;
 }
 function record(result){
@@ -99,6 +101,7 @@ function prefs(value){
  sec.atomic(file,{room,finish});return true;
 }
 function dashboard(accounts,esc,credentials,sessions,mainPortrait,decorate=(_,html)=>html){
+ const latest=require("./restore").points().find(p=>!p.undo);
  const rows=accounts.all(),inv=accounts.invitations(),{status:state}=require("./invitations");
  const uses=inv.flatMap(i=>i.uses.map(u=>({...u,label:i.label}))).sort((a,b)=>b.at-a.at);
  const form=(id,body)=>`<form method="post" action="/security/controls"><input type="hidden" name="account" value="${id}">${body}${credentials(id)}<button>Save controls</button></form>`;
@@ -109,7 +112,7 @@ function dashboard(accounts,esc,credentials,sessions,mainPortrait,decorate=(_,ht
  for(const s of sessions)sessionCounts.set(s.account,(sessionCounts.get(s.account)||0)+1);
  const history=(policy.history||[]).filter(h=>h.time>Date.now()-30*day);
  const actionLog=h=>`<article class="log28"><div><strong>@${esc(names.get(h.id)||"Removed")}</strong> · ${labels[h.op]}</div>
- <time>${stamp(h.time)}${h.until?" · "+expiry(h.until):""}</time><p>${esc(sec.unseal(h.reason,"review:"+h.id))}</p></article>`;
+ <time>${stamp(h.time)}${h.until?" · "+expiry(h.until):""}</time><p>By ${esc(names.get(h.actor)||"Unrecorded administrator")}</p></article>`;
  const memberForm=row=>{
    const id=row.id,p=policy.limits[id]||{};
    const options=["warn",...(active(p.warn)?["clear"]:[]),"chat",...(active(p.chat)?["unmute"]:[]),"editing",...(active(p.editing)?["enable"]:[]),"signout","suspend",...(active(p.suspend)?["restore"]:[])];
@@ -134,7 +137,7 @@ function dashboard(accounts,esc,credentials,sessions,mainPortrait,decorate=(_,ht
  ${rows.map(row=>{const p=permissions(row.id);const flags=[row.login?"member":"",p.suspended?"suspended":"",p.editing||p.chat?"limited":"",active(policy.limits[row.id]?.warn)?"warned":""].join(" ");
  return `<details class="person28" id="profile-${row.id}" data-name="${esc(row.name)}" data-state="${flags}"><summary>${decorate(row.id,`<i class="rosterFace" aria-hidden="true">${esc(row.name.slice(0,1).toUpperCase())}${row.token?`<img loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="" src="${row.id==="main"?esc(mainPortrait):"/security/admin/portrait/"+row.id}">`:""}</i>`)}<b>@${esc(row.name)}</b><small>${row.id==="main"?"Owner":p.suspended?"Suspended":p.chat||p.editing?"Restricted":active(policy.limits[row.id]?.warn)?"Warned":row.login?"Member":"Linked"}</small></summary>
  <p>${connection(row)} · ${sessionCounts.get(row.id)||0} active sessions</p>${row.id==="main"?"":row.login?memberForm(row):form(row.id,check("editing","Pause avatar saves",p.editing)+check("chat","Pause friend requests and chat",p.chat))}</details>`}).join("")}</section>
- <div><section class="centre"><h3><em>02</em>Service health</h3><div class="pulse18"><b>Web online</b><span>${Math.floor(process.uptime()/60)} min uptime · ${Math.round(process.memoryUsage().rss/1048576)} MB</span></div>
+ <div><section class="centre"><h3><em>02</em>Service health</h3><p>Admin profile backup · ${latest?Math.floor((Date.now()-latest.stamp)/60000)+" min ago":"No restore point"}</p><div class="pulse18"><b>Web online</b><span>${Math.floor(process.uptime()/60)} min uptime · ${Math.round(process.memoryUsage().rss/1048576)} MB</span></div>
  <details><summary>Maintenance · ${policy.maintenance?"On":"Off"}</summary>${form("site",check("paused","Pause member studio access",policy.maintenance)+"<p>Main and account security remain available. Open pages may still show cached content.</p>")}</details></section>
  <section class="centre"><h3><em>03</em>Registrations</h3>
  <a class="invite18" href="/security/invitations">Manage invitations →</a>
@@ -142,6 +145,7 @@ function dashboard(accounts,esc,credentials,sessions,mainPortrait,decorate=(_,ht
  </div>
  <section class="centre review28"><h3><em>04</em>Action history</h3>
  <p>Last 30 days · up to 300 member actions · UTC</p>
+ <div>${(policy.controlLog||[]).filter(h=>Date.now()-h.time<30*day).map(h=>"<p>"+stamp(h.time)+" · "+esc(h.scope)+" · "+esc(names.get(h.actor)||"Administrator")+"</p>").join("")}</div>
  <div>${history.map(actionLog).join("")||"<p>No member actions recorded.</p>"}</div></section></div>`;
 }
 module.exports={schedule,moderate,notices,prune,permissions,change,record,connection,dashboard,prefs};

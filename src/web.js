@@ -195,7 +195,7 @@ function startWeb({ password, port, state, persist, store }) {
     // Rotate the form secret. Tabs opened before the switch cannot post on
     // behalf of the newly selected account, even for identical avatars.
     sessions.set(sessionId(req), {
-      ...auth, account, resumeKey:null, resumeUntil:0, csrf: security.random(), studioSaved: false, setup: undefined,
+      ...auth, account, firstVisit:false, resumeKey:null, resumeUntil:0, csrf: security.random(), setup: undefined,
     });
     return send(res, 303, "", { Location: "/studio" });
   }
@@ -263,7 +263,7 @@ function startWeb({ password, port, state, persist, store }) {
     }
     sessions.set(sha(id).toString("hex"), {
       newKey, resumeKey, resumeUntil:resumeKey?now+REMEMBER_MS:undefined,
-      remember, account, fresh,
+      remember, account, fresh, firstVisit:fresh,
       device:device+" · "+(/Edg/.test(agent)?"Edge":/Firefox|FxiOS/.test(agent)?"Firefox":/Chrome|CriOS/.test(agent)?"Chrome":/Safari/.test(agent)?"Safari":"Web"),
       ref: security.random(),
       created: now,
@@ -372,6 +372,8 @@ function startWeb({ password, port, state, persist, store }) {
   }
   function securityPage(message = "", req) {
     const now = Date.now();
+    const points=restores.points();
+    const latest=points.find(p=>!p.undo);
     const devices = [...sessions]
       .filter(([, v]) => sameOwner(v) && validSession(v, now))
       .map(
@@ -452,8 +454,10 @@ function startWeb({ password, port, state, persist, store }) {
         '<form method="post" action="/security/end"><button>Sign out on all devices</button></form>')+
       group("04","Recent security events",events||"<p>No recent activity.</p>")+
       group("05","Encrypted backups",
+        "<p>@"+esc(accounts.get().name)+" · Latest point · "+(latest?points.filter(p=>p.file===latest.file).map(p=>p.label).join(" / "):"None yet")+"</p>"+
+        "<p>Restore one category at a time. Device drafts, review reports, chat, login details and the connected avatar are excluded.</p>"+
         "<p>Daily on this server, up to seven days. Close other tabs before restoring. Restore affects this profile only. You can undo the last restore per category.</p>"+
-        action("backup","Back up now","<p>Updates today’s restore point for this profile.</p>")+action("restore","Restore a backup",'<label>Restore point<select required name="point"><option value="">Choose a date and category</option>'+restores.points().map(x=>'<option value="'+x.id+'">'+x.label+'</option>').join("")+'</select></label><label><input required type="checkbox" name="confirm" value="yes"> Replace this category with its saved version</label>',true))+
+        action("backup","Back up now","<p>Updates today’s restore point for this profile.</p>")+action("restore","Restore a backup",'<label>Restore point<select required name="point"><option value="">Choose a date and category</option>'+points.map(x=>'<option value="'+x.id+'">'+x.label+'</option>').join("")+'</select></label><label><input required type="checkbox" name="confirm" value="yes"> Replace this category with its saved version</label>',true))+
       group("06","Privacy & access",
         '<form method="post" action="/security/forget"><button>Revoke setup on this browser</button></form>'+
         (id==="main"?action("revoke-setup","Revoke all setup permissions","<p>Revokes all active invitations and unfinished setups. Existing accounts stay active.</p>"):"")+
@@ -619,7 +623,7 @@ function startWeb({ password, port, state, persist, store }) {
       }
       if(path==="/security/moderate"){
         const target=form.get("account"),op=form.get("operation");
-        if(!ops.moderate(form,accounts))return fail("Action not applied. Check your selection, reason and confirmation, then reload the dashboard.");
+        if(!ops.moderate(form,accounts,profiles.id()))return fail("Action not applied. Check your selection, reason and confirmation, then reload the dashboard.");
         if(op==="suspend"||op==="signout")resetSessions(target);
         archive.audit("Member action · "+op);
         return send(res,303,"",{Location:"/security/admin#profile-"+target});
@@ -770,12 +774,21 @@ function startWeb({ password, port, state, persist, store }) {
     }
   };
 
-  async function applyChanges(form, changes, req) {
+  const pendingChecks = new WeakMap();
+  // An acknowledgement is valid only for the same session and returned fields.
+  const confirmations = new WeakMap();
+  function readback(expected, actual) {
+    return Object.entries(expected).map(([field,wanted])=>({
+      field,wanted,returned:actual[field]??null,
+      matched:actual[field]===wanted||(wanted===-1&&actual[field]==null)
+    }));
+  }
+  async function applyChanges(form, changes, req, report) {
     if (!activeToken()) return "Add your token first.";
     const token = activeToken();
     let submitted = false, accepted = false;
     try {
-      const expected = { ...changes };
+      const expected = report.expected = { ...changes };
 
       if (!Object.keys(changes).length)
         throw new Error("Pick at least one thing to change.");
@@ -804,6 +817,7 @@ function startWeb({ password, port, state, persist, store }) {
               }
             }
             if(!guard(req,form)||ops.permissions(profiles.id()).editing)throw Error("Access changed.");
+            centre.count("attempts");
             submitted = true;
             const result=await saveAvatar(payload,t); accepted=true;return result;
           },
@@ -813,9 +827,11 @@ function startWeb({ password, port, state, persist, store }) {
       roster.delete(accounts.get());
       for(const auth of sessions.values())if(auth.account===profiles.id())portraits.delete(auth);
       store.logToken(token, "ok");
+      report.rows=readback(expected,after);
       const missed = Object.entries(expected)
         .filter(([k, v]) => after[k] !== v && !(v===-1 && after[k]==null))
         .map(([k, v]) => `${k} (wanted ${v}, now ${after[k]})`);
+      centre.count(missed.length?"mismatches":"matches");
       return missed.length
         ? `Bitmoji accepted the save but did NOT apply: ${missed.join(", ")}.`
         : `Bitmoji confirms: ${Object.keys(changes).join(", ")} changed.`;
@@ -823,6 +839,9 @@ function startWeb({ password, port, state, persist, store }) {
       if (e.stale) return conflict;
       if (e.backup)
         return "No changes made. Check storage before saving again.";
+      if(accepted){report.waiting=true;centre.count("delayed")}
+      else if(submitted)centre.count(e.status>=400&&e.status<500?"refusals":"unknown");
+      if(!e.backup&&!e.stale)centre.count("providerErrors");
       if(accepted)return "Bitmoji accepted the update but verification failed. Reload before trying another save.";
       if(e.status===429)return "Bitmoji is rate limiting requests. Wait before trying again.";
       if(!e.auth){
@@ -1030,8 +1049,12 @@ function startWeb({ password, port, state, persist, store }) {
       if (profiles.independent() || profiles.id()==="main") access.refresh(req,avatar);
       const viewer = session(req);
       if(viewer.alert){view.notices.push(viewer.alert);delete viewer.alert;}
-      view.saved = !!viewer.studioSaved;
-      delete viewer.studioSaved;
+      view.experiments=process.env.NODE_ENV==="development"&&process.env.LOCKER_LOCAL_TRIAL==="1";
+      view.firstVisit = !!viewer.firstVisit;
+      const verified=confirmations.get(viewer);
+      view.saved=!!verified&&verified.until>Date.now()&&verified.token===token&&
+        verified.account===profiles.id()&&readback(verified.expected,avatar.option_ids).every(row=>row.matched);
+      confirmations.delete(viewer);
       centre.count("visits");
       if(profiles.independent())centre.count("active",profiles.id());
       return send(res, 200, studio.html(view), {
@@ -1156,6 +1179,28 @@ function startWeb({ password, port, state, persist, store }) {
       );
     if(ops.permissions(profiles.id()).maintenance && path.startsWith("/studio/"))return reply(503,{error:"Studio maintenance."});
     if(path==="/studio/apply"&&ops.permissions(profiles.id()).editing)return reply(403,{error:"Avatar saves are paused."});
+    if(path==="/studio/recheck"){
+      const auth=session(req),pending=pendingChecks.get(auth);
+      const valid=()=>pending && pending.id===form.get("check") && pendingChecks.get(auth)===pending &&
+        session(req)===auth && guard(req,form) && pending.token===activeToken() &&
+        pending.account===profiles.id() && pending.until>Date.now() && !busy;
+      if(!valid())return reply(409,{error:"Check expired or profile changed. Reopen the original profile."});
+      if(pending.reading)return reply(409,{error:"A check is already running."});
+      pending.reading=true;
+      try{
+        const avatar=await fetchAvatar(pending.token);
+        if(!valid()||!avatar?.option_ids)return reply(409,{error:"Reopen the original profile to continue."});
+        const rows=readback(pending.expected,avatar.option_ids);
+        const ok=rows.every(row=>row.matched);
+        if(ok){
+          pendingChecks.delete(auth);
+          confirmations.set(auth,{expected:pending.expected,token:pending.token,account:pending.account,until:Date.now()+60000});
+        }
+        return reply(200,{ok,rows});
+      }catch{
+        return reply(502,{error:"Could not verify. Keep this draft and check again later."});
+      }finally{pending.reading=false}
+    }
     if(path==="/studio/main-check"){
       const auth=session(req),token=activeToken();
       if(!isAdmin(auth))return reply(403,{error:"Switch to the main profile first."});
@@ -1244,11 +1289,21 @@ function startWeb({ password, port, state, persist, store }) {
           return reply(409, { error: "A save is already in progress." });
         busy = true;
         try {
-          const message = await applyChanges(form, delta, req);
-          if (!message.startsWith("Bitmoji confirms"))
+          const viewer=session(req), token=activeToken(),account=profiles.id(),report={};
+          confirmations.delete(viewer);
+          pendingChecks.delete(viewer);
+          const message = await applyChanges(form, delta, req,report);
+          if(session(req)!==viewer||!guard(req,form)||activeToken()!==token||account!==profiles.id())
+            return reply(409,{error:"Profile changed. Reopen the original profile."});
+          if (!message.startsWith("Bitmoji confirms")){
+            if(report.rows||report.waiting){
+              const id=security.random();
+              pendingChecks.set(viewer,{id,token,account,expected:report.expected,until:Date.now()+900000});
+              return reply(409,{error:message,verification:{id,rows:report.rows||[],waiting:!!report.waiting}});
+            }
             return reply(409, { error: message });
-          const viewer = session(req);
-          if (viewer) viewer.studioSaved = true;
+          }
+          confirmations.set(viewer,{expected:report.expected,token,account,until:Date.now()+60000});
           return reply(200, { ok: true });
         } finally {
           busy = false;

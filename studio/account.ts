@@ -2,6 +2,8 @@ import type { Fit, Look } from "./model";
 import {useSyncExternalStore} from "react";
 type Appearance = {scene:string,frame:string};
 type Account = {
+  experiments?:boolean;
+  firstVisit?: boolean;
   isAdmin: boolean;
   appearance: Appearance;
   scanKeys?: string[];
@@ -43,7 +45,7 @@ export function delta(v: Fit) {
   return result;
 }
 export async function request(
-  route: "apply" | "fit" | "remove" | "photo",
+  route: "recheck" | "apply" | "fit" | "remove" | "photo",
   v: Fit,
   fields: Record<string, string> = {},
 ) {
@@ -61,7 +63,7 @@ export async function request(
     throw Error("Session expired. Reload and sign in again.");
   if (!res.ok) {
     const data = await res.json().catch(() => null);
-    throw Error(data?.error || "Request failed. Reload and check your avatar.");
+    throw Object.assign(Error(data?.error || "Request failed. Reload and check your avatar."),{verification:data?.verification});
   }
   return res;
 }

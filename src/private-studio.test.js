@@ -33,6 +33,7 @@ api.saveAvatar = async (payload) => {
     throw Object.assign(Error("declined"),{status:403,auth:true});
   }
   avatar.option_ids = payload.option_ids;
+  if(writes===5)unavailable=true;
   if (writes === 2) avatar.option_ids.top = 61;
   return {};
 };
@@ -176,13 +177,21 @@ test("signed-in account, private assets, named fits, stale drafts, write confirm
   const nextView = JSON.parse(
     (await (await get("/studio")).text()).match(/id="account-view">([^<]+)/)[1],
   );
+  assert.equal(nextView.saved,true);
   const partial = await post("/studio/apply", {
     _base: nextView.base,
     reviewed: "yes",
     changes: '{"top_tone1":123456}',
   });
   assert.equal(partial.status, 409);
-  assert.match((await partial.json()).error, /top .*304.*61/);
+  const partialData=await partial.json();
+  assert.match(partialData.error, /top .*304.*61/);
+  const check=partialData.verification.id;
+  const rechecked=await (await post("/studio/recheck",{check})).json();
+  assert.equal(rechecked.ok,false);
+  assert.equal(rechecked.rows.find(r=>r.field==="top").matched,false);
+  assert.equal(rechecked.rows.find(r=>r.field==="top_tone1").matched,true);
+  assert.equal(writes,2);
   const face = await (await get("/studio")).text();
   const latest = JSON.parse(face.match(/id="account-view">([^<]+)/)[1]);
   const tone = await post("/studio/apply", {
@@ -199,7 +208,17 @@ test("signed-in account, private assets, named fits, stale drafts, write confirm
   assert.equal(rejected.status,409);
   assert.match((await rejected.json()).error,/403.*draft and connection were kept/);
   assert.equal(writes,4);
-  assert.equal((await get("/studio")).status,200);
+  assert.equal((await post("/studio/recheck",{check})).status,409);
+  const slow=await (await post("/studio/apply",{_base:beforeReject.base,reviewed:"yes",changes:JSON.stringify({hat:2571})})).json();
+  assert.equal(slow.verification.waiting,true);
+  unavailable=false;
+  const retry={check:slow.verification.id};
+  assert.equal((await (await post("/studio/recheck",retry)).json()).ok,true);
+  assert.equal((await post("/studio/recheck",retry)).status,409);
+  assert.equal(writes,5);
+  avatar.option_ids.hat=999;
+  const changed=JSON.parse((await (await get("/studio")).text()).match(/id="account-view">([^<]+)/)[1]);
+  assert.equal(changed.saved,false);
   unavailable = true;
   assert.equal((await get("/studio")).status, 503);
   await post("/logout", {});

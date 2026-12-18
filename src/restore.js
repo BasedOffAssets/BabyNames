@@ -1,6 +1,6 @@
 "use strict";
 const path=require("node:path"),fs=require("node:fs"),sec=require("./security"),profiles=require("./profiles");
-const types={looks:["looks.json","saved-looks","Saved looks"],collection:["studio-collection.json","studio-collection-v1","Favourites, folders and cards"]};
+const types={display:["display-preferences.json",null,"Room and finish preferences"],looks:["looks.json","saved-looks","Saved looks"],collection:["studio-collection.json","studio-collection-v1","Favourites, folders and cards"]};
 const at=name=>path.join(profiles.directory(),name);
 const cache=new Map();
 function contains(file,stamp,name){
@@ -36,6 +36,18 @@ function restore(id){
  const read=f=>JSON.parse(fs.readFileSync(f,"utf8"));
  const snapshot=sec.unseal(read(file),undo?"undo-"+kind:"catalogue-checkpoint");
  if(!snapshot[name])return false;
+ if(kind==="display"){
+   const prefs=require("./operations").prefs;
+   const current=prefs(),next=snapshot[name];
+   if(undo&&next.reset===true){
+     if(!current)return false;
+     sec.atomic(at("undo-display.json"),sec.seal({[name]:current},"undo-display"));
+     fs.rmSync(target,{force:true});return true;
+   }
+   if(![0,1,2].includes(next.room)||![0,1,2,3].includes(next.finish))return false;
+   sec.atomic(at("undo-display.json"),sec.seal({[name]:current||{reset:true}},"undo-display"));
+   return prefs(next);
+ }
  const next=sec.unseal(snapshot[name],purpose);
  const current=fs.existsSync(target)?read(target):sec.seal(kind==="looks"?[]:{},purpose);
  const previous=sec.unseal(current,purpose);

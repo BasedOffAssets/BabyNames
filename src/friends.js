@@ -556,6 +556,7 @@ function create(accounts, paused, root = process.env.DATA_DIR || "/data", now = 
             count: m.reactions.filter((x) => x[1] === k).length,
             mine: m.reactions.some((x) => x[0] === id && x[1] === k),
           })),
+          choices: !group&&m.poll?m.choices:undefined,
           poll: m.poll?.map((label, i) => ({
             label,
             count: m.votes.filter((x) => x[1] === i).length,
@@ -759,6 +760,15 @@ function create(accounts, paused, root = process.env.DATA_DIR || "/data", now = 
           !m.poll.every((x) => typeof x === "string" && valid(x.trim()) && x.length <= 60)
         )
           return bad();
+        if(get("choices")){
+          if(process.env.NODE_ENV!=="development"||process.env.LOCKER_LOCAL_TRIAL!=="1"||
+             group||!allowed(pair,id)||m.poll.length!==2)return deny();
+          try{
+            const choices=JSON.parse(get("choices"));
+            if(!Array.isArray(choices)||choices.length!==2)return bad();
+            m.choices=choices.map(value=>outfit(JSON.stringify(value)));
+          }catch{return bad()}
+        }
         m.votes = [];
       } else if (get("sticker")) {
         if (!["🔥", "💎", "🐊", "🫶", "👀", "💯", "👟", "⭐"].includes(text)) return bad();

@@ -1,0 +1,233 @@
+const fs=require("fs"),path=require("path"),pw=require('playwright'),prefix=process.argv[2],load=n=>require(process.cwd()+'/src/'+n)
+process.env.DATA_DIR=fs.mkdtempSync(require('os').tmpdir()+'/qa-');process.env.LOCKER_STORAGE_KEY=require("crypto").randomBytes(32).toString('hex')
+load('bitmoji').fetchAvatar=async()=>({gender:1,style:5,option_ids:{...require(process.cwd()+'/studio/base.json'),hat:2869}})
+load('bitmoji').saveAvatar=async()=>{throw Error("no")}
+const realFetch=global.fetch;
+global.fetch=(url,...args)=>{
+ if(new URL(url).hostname!=="127.0.0.1")throw Error("Offline fixtures only");
+ return realFetch(url,...args)
+}
+if(prefix==="pilots"){process.env.NODE_ENV="development";process.env.LOCKER_LOCAL_TRIAL="1"}
+let fixture={}
+const server=load('web').startWeb({port:0,state:{token:'fixture'},password:'test-only',store:load('store')})
+;(async()=>{
+const b=await pw.chromium.launch({executablePath:process.env.CHROME,args:['--no-sandbox']})
+try{
+let root='http://127.0.0.1:'+server.address().port,origin=root.replace('http','https')
+if(!(await (await fetch(root+"/healthz")).json()).ready)throw Error("Not ready")
+let login=await fetch(root+'/signin',{method:'POST',redirect:'manual',headers:{origin},body:new URLSearchParams({username:'1',password:'test-only'})})
+let cookie=login.headers.get('set-cookie').split(';')[0]
+const page=async (w,anon=false)=>{
+const p=await b.newPage({viewport:{width:w,height:844},serviceWorkers:'block'});p.setDefaultTimeout(3500);p.on('pageerror',e=>{console.error(e);process.exitCode=1})
+await p.route('**/*',async r=>{
+let u=new URL(r.request().url())
+if(u.origin!==origin)return r.fulfill({path:'studio/mark.svg'})
+let res=await fetch(root+u.pathname+u.search,{headers:{origin,cookie:anon?'':cookie,'content-type':'application/x-www-form-urlencoded'},method:r.request().method(),body:r.request().postData()||undefined,redirect:'manual'})
+if(prefix==="fixtures"&&u.pathname==="/studio"){
+ const html=(await res.text()).replace(/id="account-view">([^<]+)/,(_,json)=>{
+   const view=JSON.parse(json)
+   const current={...view.current,...fixture.items}
+   return 'id="account-view">'+JSON.stringify({...view,...fixture,current})
+ })
+ return r.fulfill({status:200,contentType:"text/html",body:html})
+}
+let h=Object.fromEntries(res.headers);delete h['content-encoding'];delete h['content-length'];return r.fulfill({status:res.status,headers:h,body:Buffer.from(await res.arrayBuffer())})
+});return p}
+const assert=require("node:assert/strict")
+const navigate=async(p,name)=>p.goto(origin+'/studio?test='+Math.random()+'#'+name,{waitUntil:'domcontentloaded'})
+const button=(p,name)=>p.getByRole('button',{name,exact:true})
+if(prefix==="fixtures"){
+ for(const width of [320,1440]){
+   const p=await page(width)
+   fixture={profileName:"owner_fixture",appearance:{scene:"Eclipse",frame:"Regalia"}}
+   await navigate(p,"home")
+   await p.waitForSelector(".owner36",{state:"attached"})
+   await p.locator(".mixer43 .try43").click()
+   await p.waitForSelector(".edit .grid")
+   fixture={profile:"sample",profileName:"sample_very_long_profile_name",firstVisit:true,
+     appearance:{scene:"Metro",frame:"Bare"},isAdmin:false,switchable:[]}
+   await navigate(p,"home")
+   await button(p,"Mix my first outfit").waitFor()
+   assert.equal(await p.locator(".owner36").count(),0)
+   assert.equal(await button(p,"Resume device draft").count(),0)
+   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),width)
+   await button(p,"Mix my first outfit").click()
+   await button(p,"Undo last shuffle").waitFor()
+   fixture={}
+   await navigate(p,"home")
+   await button(p,"Start fresh").click()
+   await p.reload()
+   await p.waitForSelector("#mixTitle")
+   assert.equal(await button(p,"Resume device draft").count(),0)
+   let top
+   for(const items of [{hair_tone:0x111111},{hair_tone:0xffffee},{hat:2536},{glasses:1371},
+     {clothing_type:1,top:10000329,bottom:10000329},{clothing_type:3,outfit:1018545},{ring:1}]){
+     fixture={items}
+     await navigate(p,"studio")
+     const model=p.locator(".faceSet .model").first()
+     await model.waitFor()
+     await p.evaluate(()=>document.fonts.ready)
+     await p.waitForTimeout(550)
+     const pos=await model.boundingBox()
+     top??=pos.y
+     assert.ok(Math.abs(pos.y-top)<1,"Head stage moved by at least one pixel")
+     assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),width)
+   }
+   console.log(width,"first mix, owner isolation, fresh start and seven fixed head-position fixtures passed")
+   await p.close()
+ }
+}else if(prefix==="pilots"){
+ for(const w of [320,1440]){
+   const p=await page(w)
+   await p.route("**/studio/friends",r=>{
+     const fields=new URLSearchParams(r.request().postData())
+     if(fields.get("action")!=="feed")return r.fallback()
+     return r.fulfill({json:{posts:[{id:"example",fit:{hat:1337},author:"very_long_fixture_username",at:Date.now(),
+       audience:"Friends",repostable:true,comments:[],reactions:[],following:true}]}})
+   })
+   await navigate(p,"home")
+   await p.locator(".mixer43 .try43").click()
+   await p.waitForSelector(".stage .model img")
+   const read=()=>p.evaluate(()=>localStorage.getItem("locker2.studio.settings.1-5.draft"))
+   const draft=await read()
+   assert.ok(draft)
+   await p.evaluate(()=>{location.hash="friends"})
+   await button(p,"Feed").click()
+   await button(p,"Following").click()
+   const trial=p.locator(".story36 details summary").first()
+   await trial.click()
+   await button(p,"Take the hat").click()
+   assert.equal(new URL(await p.locator(".photo36 img").first().getAttribute("src")).searchParams.get("hat"),"1337")
+   await p.goBack()
+   await button(p,"Use draft").waitFor({state:"hidden"})
+   assert.equal(await read(),draft)
+   assert.equal(await button(p,"Following").getAttribute("aria-pressed"),"true")
+   assert.equal(await p.locator('[aria-label="Who can see this post"]').inputValue(),"only")
+   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),w)
+   console.log(w,"remix cancellation kept draft, audience and filter")
+   await p.close()
+ }
+}else if(prefix==="layout"){
+ const dir=fs.mkdtempSync(require("os").tmpdir()+"/screens-")
+ console.log("Local screenshots",dir)
+ const shot=(p,name)=>p.screenshot({path:dir+"/"+name+".png"})
+ await Promise.all([320,390,1440].map(async w=>{
+   const p=await page(w)
+   for(const name of ["home","wardrobe","studio","vault","looks","friends","settings"]){
+     await navigate(p,name)
+     await p.waitForSelector('main[data-view="'+name+'"]')
+     await p.waitForTimeout(250)
+     const width=await p.evaluate(()=>document.documentElement.scrollWidth)
+     console.log(w,name,width)
+     await shot(p,w+name)
+     assert.equal(width,w)
+     await p.evaluate(()=>{document.documentElement.style.fontSize="200%"})
+     const zoomWidth=await p.evaluate(()=>document.documentElement.scrollWidth);console.log("zoom",w,name,zoomWidth);assert.equal(zoomWidth,w)
+   }
+   await p.close()
+ }).concat([(async()=>{
+   const p=await page(390,true)
+   await p.goto(origin+"/signin?switch=1")
+   const start=Date.now()
+   let y
+   for(const t of [0,7,13,19]){
+     await p.waitForTimeout(Math.max(0,start+t*1000-Date.now()))
+     await shot(p,"login"+t)
+     const pos=await p.locator(".joinNext").boundingBox()
+     y??=pos.y
+     assert.ok(Math.abs(pos.y-y)<2)
+     console.log("poster",t,await p.evaluate(()=>Array.from(document.querySelectorAll(".frame36"),e=>getComputedStyle(e).opacity)))
+     if(!t)await p.evaluate(()=>{let form=document.querySelector(".joinForm");form.addEventListener("submit",e=>e.preventDefault());form.dispatchEvent(new Event("submit",{cancelable:true}))})
+   }
+   await p.close()
+ })()]))
+}else if(prefix==='speed'){
+ for(const w of [390,1440])for(let i=0;i<5;i++){
+  const p=await page(w)
+  for(const visit of ['cold','repeat']){
+   await navigate(p,'home')
+   await p.waitForFunction(()=>document.querySelector('.coverControls button:enabled')?.offsetWidth>0)
+   const home=await p.evaluate(()=>Math.round(performance.now()))
+   await p.waitForFunction(()=>document.querySelector('.poster43 img')?.naturalWidth>0)
+   const stats=await p.evaluate(()=>[Math.round(performance.now()),Math.round(performance.getEntriesByType('navigation')[0].responseEnd),Math.round(performance.getEntriesByType('resource').find(r=>r.name===document.querySelector('.poster43 img').src)?.duration||0)])
+   await p.locator('.coverControls button').first().evaluate(b=>b.click())
+   await p.waitForSelector('.edit .grid button')
+   const grid=await p.evaluate(()=>Math.round(performance.now()))
+   await p.evaluate(()=>{location.hash='friends'})
+   await p.waitForSelector('.cxLayout')
+   console.log(w,visit,home,...stats,grid,await p.evaluate(()=>Math.round(performance.now()))-grid)
+  }await p.close()
+ }
+}else{
+ for(const w of [320,390,1440]){
+  const p=await page(w)
+  await navigate(p,'home')
+  await p.waitForSelector('#mixTitle')
+  if(w<821){
+   await p.locator('.mixJump').click()
+   assert.equal(await p.evaluate(()=>document.activeElement.id),'mixTitle')
+  }else assert.equal(await p.locator('.mixJump').isVisible(),false)
+  const mixer=p.locator('.mixer43')
+  await button(mixer,'Extras').click()
+  const hat=mixer.locator('button[aria-pressed]').filter({hasText:/Hat/i}).first()
+  await hat.click()
+  const id=await hat.innerText()
+  await button(mixer,'Clothes').click()
+  const src=()=>mixer.locator('.poster43 img').first().getAttribute('src')
+  let prev
+  for(let i=0;i<3;i++){
+   prev=await src()
+   await mixer.locator('.poster43 button').click()
+   assert.notEqual(await src(),prev)
+  }
+  await button(mixer,'Undo last shuffle').click()
+  assert.equal(await src(),prev)
+  await button(mixer,'Extras').click()
+  assert.equal(await hat.innerText(),id)
+  await mixer.locator('.try43').click()
+  await p.waitForSelector('.edit .grid button')
+  const draft=()=>p.locator('.stage .model img').first().getAttribute('src')
+  assert.equal(await draft(),prev)
+  await p.reload()
+  await navigate(p,'home')
+  await button(p,'Resume device draft').click()
+  await p.locator('.coverControls button').first().click()
+  assert.equal(await draft(),prev)
+  const held=button(p,"Hold for original")
+  await held.focus()
+  await p.keyboard.down("Space")
+  assert.notEqual(await draft(),prev)
+  await p.keyboard.up("Space")
+  assert.equal(await draft(),prev)
+  await p.locator(".tile .magnify").nth(2).click()
+  await p.getByText("Review on this device",{exact:false}).first().click()
+  await button(p,"Looks blank").click()
+  await navigate(p,"vault")
+  await p.getByText("Review queue · 1",{exact:false}).click()
+  await button(p,"Restore suggestion").click()
+  await p.getByText("Review queue · 0",{exact:false}).waitFor()
+  console.log(w,'lock, three shuffles, undo, draft and resume passed')
+  await p.close()
+ }
+ const p=await page(390,true)
+ await p.goto(origin+'/signin?switch=1')
+ await button(p,'Pause posters').click()
+ await button(p,'Play posters').click()
+ await p.evaluate(()=>{navigator.credentials.get=async()=>{throw new DOMException("Cancelled","NotAllowedError")}})
+ await p.locator("[data-key-login]").click()
+ await p.getByText("Passkey unavailable.",{exact:false}).waitFor()
+ assert.equal(await p.locator("[data-key-login]").isEnabled(),true)
+ const state=await p.evaluate(()=>{window.n=0;const f=document.querySelector('.joinForm');f.addEventListener('submit',e=>{e.preventDefault();window.n++});const label=document.querySelector('.signal').innerText;f.requestSubmit=()=>f.dispatchEvent(new Event('submit',{cancelable:true}));f.requestSubmit();f.requestSubmit();return label})
+ await p.waitForTimeout(8100)
+ assert.deepEqual(await p.evaluate(()=>[window.n,document.querySelector('.signal').firstChild.textContent]),[1,'Still signing in…'])
+ await p.evaluate(()=>window.dispatchEvent(new Event('pageshow')))
+ assert.equal(await p.locator('.signal').innerText(),state)
+ await p.reload()
+ await p.locator("[name=username]").fill("1")
+ await p.locator("#join-password").fill("wrong-fixture-password")
+ await p.locator(".joinNext").click()
+ await p.waitForSelector(".notice")
+ assert.equal(await p.locator(".posterPause").innerText(),"Play posters")
+ console.log('slow sign-in, duplicate protection, pause/resume and pageshow passed')
+}
+}finally{await b.close();server.close();fs.rmSync(process.env.DATA_DIR,{recursive:true,force:true})}})().catch(e=>{console.error(e);process.exit(1)})

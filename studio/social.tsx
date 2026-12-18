@@ -1,3 +1,4 @@
+import {ProfileName} from "./portrait";
 import {Atelier} from "./atelier-panel";
 import {Portrait,Picker} from "./portrait";
 import {Settings2} from "lucide-react";
@@ -229,12 +230,18 @@ export function LookSheet({ offline,api,preferences,error,mode, box, looks, curr
               <X />
             </button>
           </div>
-          <Portrait {...{scene,frame}} name={<span className={live.isAdmin?"owner36":""}>@{box.name}</span>}
+          <Portrait {...{scene,frame}} name={<ProfileName as="span" owner={live.isAdmin}>@{box.name}</ProfileName>}
            presence={offline?"offline":box.settings.presence||"invisible"} status={box.settings.status}
            detail={friendCount+(friendCount===1?" friend · ":" friends · ")+fits.length+" featured"}
            label={visible?"Friends only":"Private"} badge={profile.badge}>
              <Face11 name={box.name} url={src(live.current)}/>
           </Portrait>
+          <details><summary>Preview as a friend</summary>
+            {visible?<Portrait scene={scene} frame={frame} name={<ProfileName owner={live.isAdmin}>@{box.name}</ProfileName>}
+              detail={fits.length+" featured"} presence={offline||box.settings.presence==="invisible"?"offline":box.settings.presence||"offline"} status={box.settings.status}>
+              <Face11 name={box.name} url={src(live.current)}/>
+            </Portrait>:<p>Your featured profile is private.</p>}
+          </details>
           <div className="segments27 tabs30">
             {["Style","Atelier","About","Outfits"].map(tab=><button key={tab} aria-pressed={panel===tab} onClick={()=>changePanel(tab)}>{tab}</button>)}
             <button onClick={preferences}><Settings2 size={15}/> Preferences</button>

@@ -45,7 +45,7 @@ function checkpoint(force=false){
   const target=path.join(directory(),'collection-day-'+now.getUTCDay()+'.json');
   if(force!==true&&fs.existsSync(target)&&fs.statSync(target).mtime.toISOString().slice(0,10)===now.toISOString().slice(0,10))return;
   const data={};
-  for(const name of ['studio-collection.json','looks.json','seen-ids.json','wardrobe-history.json']){
+  for(const name of ['studio-collection.json','looks.json','seen-ids.json','wardrobe-history.json','display-preferences.json']){
     const file=path.join(directory(),name);
     if(fs.existsSync(file))data[name]=JSON.parse(fs.readFileSync(file,'utf8'));
   }

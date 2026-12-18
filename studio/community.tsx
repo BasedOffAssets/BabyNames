@@ -1,3 +1,4 @@
+import {ProfileName} from "./portrait";
 import React,{useState,useEffect,useRef} from "react";
 import {live,csrf} from "./account";
 import {src,resolveLook} from "./model";
@@ -33,7 +34,26 @@ function OutfitPost({p,current,people,Badge,send,busy,share,preview}){
  const [angle,turn]=useState(0);
  const style=useAppearance();
  const friend=people.find(x=>x.state==="friend"&&x.name===p.author);
- const fit=resolveLook(current,p.fit);
+ const [remix,setRemix]=useState<any>(null);
+ const fit=resolveLook(remix?.snapshot||current,remix?.pieces||p.fit);
+ function trial(mode:string){
+   const snapshot={...current};
+   const shoes=(k:string)=>k==="footwear"||k.startsWith("footwear_tone");
+   const pieces=Object.fromEntries(Object.entries(p.fit).filter(([k])=>
+     mode==="hat"?k==="hat"||k.startsWith("hat_tone"):mode==="shoes"?!shoes(k):true));
+   if(!remix)history.pushState({lockerRemix:p.id},"",location.href);
+   setRemix({snapshot,pieces});
+ }
+ useEffect(()=>{
+   if(!remix)return;
+   const cancel=()=>setRemix(null);
+   window.addEventListener("popstate",cancel);
+   return ()=>window.removeEventListener("popstate",cancel);
+ },[remix]);
+ function cancelRemix(){
+   if(history.state?.lockerRemix===p.id)history.back();
+   setRemix(null);
+ }
  const stamp=new Date(p.at);
  const comment=useRef<HTMLInputElement>(null);
  return <article className="story36">
@@ -41,27 +61,35 @@ function OutfitPost({p,current,people,Badge,send,busy,share,preview}){
     <Frame frame={p.mine?style.frame:(friend?.appearance?.frame||"Bare")} compact>
      {p.mine?<span className="mini18"><img alt="" src={src(live.current)}/></span>:friend?<Badge {...friend}/>:<span className="initial36">{p.author.slice(0,1).toUpperCase()}</span>}
     </Frame>
-    <div><strong className={p.owner?"owner36":""}>@{p.author}</strong>
+    <div><ProfileName as="strong" owner={p.owner}>@{p.author}</ProfileName>
      <small><time dateTime={stamp.toISOString()}>{stamp.toLocaleString(undefined,{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})}</time> · {p.audience}</small>
     </div>
     {p.mine&&<button aria-label="Remove post" disabled={busy} onClick={()=>confirm("Remove this post and its reposts?")&&send("unpost",{post:p.id})}><Trash2/></button>}
    </div>
-   {p.source&&<small><Repeat2/> Reposted from @{p.source}</small>}
+   {p.source&&<small><Repeat2/> {p.remixed?"Remixed":"Reposted"} from @{p.source}</small>}
    <div className="photo36">
      <img loading="lazy" referrerPolicy="no-referrer" src={src(fit,angle)} alt={"Outfit by @"+p.author+" on your avatar"}/>
      <small>On your avatar</small>
      <button onClick={()=>turn(a=>(a+1)%8)} aria-label="Rotate outfit"><RotateCw/></button>
-     <button className="hot" onClick={()=>preview(p.fit)}>Try on <ArrowUpRight/></button>
+     <button className="hot" onClick={()=>preview(remix?.pieces||p.fit)}>{remix?"Use draft":"Try on"} <ArrowUpRight/></button>
    </div>
+   {live.experiments&&<details onToggle={e=>{if(!e.currentTarget.open&&remix)cancelRemix()}}>
+     <summary>Private remix · @{p.author}</summary>
+     {p.fit.hat>0&&<button onClick={()=>trial("hat")}>Take the hat</button>}
+     <button onClick={()=>trial("all")}>Try the whole outfit</button>
+     {!(p.fit.outfit>=0)&&<button onClick={()=>trial("shoes")}>Keep my shoes</button>}
+     {remix&&p.repostable&&!p.source&&<button onClick={()=>share(fit)}>Compose with credit</button>}
+     {remix&&<button onClick={cancelRemix}>Back to feed</button>}
+   </details>}
    <div className="react36">{["🔥","❤️","👏"].map(icon=>{
      const votes=p.reactions.filter(r=>r.icon===icon);
      return <button key={icon} disabled={busy} aria-pressed={votes.some(r=>r.mine)} onClick={()=>send("votePost",{post:p.id,text:icon})}>{icon} {votes.length||""}</button>
    })}
    <button aria-label="Comment on post" onClick={()=>comment.current?.focus()}><MessageCircle/> {p.comments.length||""}</button>
-   {p.repostable&&<button onClick={share} aria-label="Repost"><Repeat2/></button>}</div>
-   {p.text&&<p><b className={p.owner?"owner36":""}>@{p.author}</b> {p.text}</p>}
+   {p.repostable&&<button onClick={()=>share()} aria-label="Repost"><Repeat2/></button>}</div>
+   {p.text&&<p><ProfileName as="b" owner={p.owner}>@{p.author}</ProfileName> {p.text}</p>}
    {!!p.comments.length&&<details><summary>View comments ({p.comments.length})</summary>
-     {p.comments.map(c=><p key={c.id}><b className={c.owner?"owner36":""}>@{c.by}</b> {c.text} {(c.mine||p.mine)&&<button aria-label="Remove comment" disabled={busy} onClick={()=>send("removeComment",{post:p.id,comment:c.id})}><Trash2/></button>}</p>)}
+     {p.comments.map(c=><p key={c.id}><ProfileName as="b" owner={c.owner}>@{c.by}</ProfileName> {c.text} {(c.mine||p.mine)&&<button aria-label="Remove comment" disabled={busy} onClick={()=>send("removeComment",{post:p.id,comment:c.id})}><Trash2/></button>}</p>)}
    </details>}
    <form onSubmit={async e=>{e.preventDefault();const el=e.currentTarget;if(await send("comment",{post:p.id,text:new FormData(el).get("comment")}))el.reset()}}>
      <input ref={comment} name="comment" required maxLength={240} placeholder="Add a comment…" aria-label="Comment"/><button aria-label="Send comment" disabled={busy}><Send/></button>
@@ -85,25 +113,26 @@ export function Feed({box,looks,current,preview,clothes,back,Badge}){
    <aside>
     <form className="compose36" ref={form} onSubmit={async e=>{
       e.preventDefault();
-      if(await send("publish",{text:caption,audience,...(post?{post:post.id}:{fit:JSON.stringify(fit)})})){
+      if(await send("publish",{text:caption,audience,...(post?{post:post.id,...(post.remix?{remix:JSON.stringify(fit)}:{})}:{fit:JSON.stringify(fit)})})){
         type("");choose(0);repost(null);setAudience("only");pick("All");
       }
     }}>
-      <h3><ImagePlus/> {post?"Repost":"Create a post"}</h3>
+      <h3><ImagePlus/> {post?.remix?"Remix":post?"Repost":"Create a post"}</h3>
       <div><img alt="" src={src(resolveLook(current,fit))}/>
         <textarea value={caption} onChange={e=>type(e.target.value)} maxLength={240} aria-label="Caption" placeholder="What inspired this look?"/>
         <small>{caption.length}/240</small>
       </div>
       {post?<button type="button" onClick={()=>repost(null)}>From @{post.author} · Cancel</button>:<select value={index} onChange={e=>choose(Number(e.target.value))} aria-label="Outfit">{fits.map((l,i)=><option key={i} value={i}>{l.name}</option>)}</select>}
       <label>{audience==="only"?<LockKeyhole/>:<Users/>}<select value={audience} onChange={e=>setAudience(e.target.value)} aria-label="Who can see this post"><option value="only">Only me</option><option value="friends">My friends</option>{people.map(p=><option key={p.thread} value={p.thread}>{p.state==="group"?"Group · ":"Only @"}{p.name}</option>)}</select></label>
-      <button className="hot" disabled={busy}>Publish <Send/></button>
+      <button className="hot" disabled={busy}>Publish · {audience==="only"?"Only me":audience==="friends"?"My friends":people.find(p=>p.thread===audience)?.name||"Check audience"} <Send/></button>
     </form>
     {!!data.collections?.length&&<details><summary>Collections you follow · {data.collections.length}</summary>{data.collections.map(c=><div key={c.name}><b>@{c.name} · {c.title}</b><div className="strip26">{c.fits.map((f,i)=><button key={i} onClick={()=>preview(f)}><img loading="lazy" src={src(resolveLook(current,f))} alt="Try this look"/></button>)}</div></div>)}</details>}
    </aside>
    <div>
     <div className="tabs36">{["All","Following","Mine"].map(s=><button key={s} aria-pressed={scope===s} onClick={()=>pick(s)}>{s}</button>)}</div>
-    {!data.posts&&!error?<p role="status">Loading posts…</p>:!rows.length&&!error&&<div className="empty36"><img alt="" src="/club.svg"/><h3>{scope==="Following"?"Follow a collection from a friend’s chat details.":"No outfits here yet."}</h3></div>}
-    {rows.slice(0,limit).map(p=><OutfitPost key={p.id} {...{p,current,people,Badge,send,busy,preview}} share={()=>{repost(p);setAudience("only");form.current?.scrollIntoView({block:"center"})}}/>)}
+    {!data.posts&&!error?<p role="status">Loading posts…</p>:!rows.length&&!error&&<div className="empty36"><img alt="Your private preview" src={src(current)}/><p>Private example · Nothing posted</p>
+    <button onClick={()=>{form.current?.scrollIntoView({block:"center"});form.current?.querySelector("textarea")?.focus()}}>Create a post</button><h3>{scope==="Following"?"Follow a collection from a friend’s chat details.":"No outfits here yet."}</h3></div>}
+    {rows.slice(0,limit).map(p=><OutfitPost key={p.id} {...{p,current,people,Badge,send,busy,preview}} share={draft=>{repost(draft?{...p,remix:true,fit:clothes(draft)}:p);setAudience("only");form.current?.scrollIntoView({block:"center"})}}/>)}
     {rows.length>limit&&<button onClick={()=>more(n=>n+10)}>Show more</button>}
    </div>
   </div>

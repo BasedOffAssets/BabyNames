@@ -566,20 +566,50 @@ body dialog .details33 .follow33{background:#fffc00}
 .club .side40 button:hover{filter:brightness(1.22);transform:translateY(-1px)}
 .shell[data-view="home"] .accountBar16>small:empty{display:none}
 
-/* Studio backgrounds */
-.shell .edit .stage .set15{background:#12152c}
-.shell .edit .faceSet .set15{background:#f7c6a5}
-.stage .room41{display:block;position:absolute;inset:0;width:100%;height:100%;overflow:hidden}
-.stage:has(.closeup) .contact41{display:none}
-.shell .edit .stage:has(.closeup) .room41{transform:scale(1.13);transform-origin:50% 31%}
-.shell .edit .stage .model.closeup img{filter:drop-shadow(1px 9px 14px #160d233b)}
-.shell .edit .stage .reflection{opacity:.24}
-@keyframes sweep41{to{transform:skewX(-14deg);opacity:.53}}
-@keyframes shine41{50%{opacity:.12}}
-@keyframes breeze41{to{transform:translateX(46px)}}
+/* Studio backgrounds. Keep the brand yellow fixed and cycle only the rim. */
+html .shell .edit .stage .set15[aria-hidden]{background:#141416;animation:none}
+.stage .room41{position:absolute;inset:0;overflow:hidden}
+.stage .monogram42{
+ background:radial-gradient(ellipse 67% 52% at 51% 39%,#57575b,#303033 62%,transparent),
+ linear-gradient(#151517,#232325 62%,#101012 88%);
+}
+.stage .monogram42 svg{
+ position:absolute;width:min(107cqw,77cqh);height:auto;left:50%;top:41%;
+ transform:translate(-50%,-50%);color:#09090b55;
+ filter:drop-shadow(0 1px 0 #ffffff14);
+}
+.stage .floor42{position:absolute;inset:54% 0 0;
+ background:radial-gradient(ellipse 70% 41% at 50% 48%,#565659,transparent),
+ linear-gradient(transparent,#1c1c1e 53%,#101012 88%)}
+.stage .floor42:before,.stage .floor42:after{
+ content:"";position:absolute;inset:32% 8% 31%;border-radius:50%;
+ background:linear-gradient(100deg,#5baaff,#b4a3ff,#ff8db9,#ffdc84);
+}
+.stage .floor42:before{filter:blur(4cqw);opacity:.42}
+.stage .floor42:after{
+ mask:radial-gradient(closest-side,transparent 96%,black 97% 98%,transparent 100%);
+}
 @media(prefers-reduced-motion:no-preference){
- html:not([data-motion=true]):not([data-lite=true]) .stage .beam41{animation:sweep41 6.8s ease-in-out infinite alternate}
- html:not([data-motion=true]):not([data-lite=true]) .stage .inner41{animation-delay:-4s}
- html:not([data-motion=true]):not([data-lite=true]) .stage .twinkle41{animation:shine41 3.8s ease-in-out infinite}
- html:not([data-motion=true]):not([data-lite=true]) .stage .cloud41{animation:breeze41 23s ease-in-out infinite alternate}
+ html:not([data-motion=true]):not([data-lite=true]) .stage .floor42{animation:lightCycle33 24s linear infinite}
+}
+.stage .contact41{position:absolute;left:32%;width:36%;top:75%;height:6%;background:radial-gradient(closest-side,#000b,transparent)}
+.stage:has(.closeup) :is(.contact41,.floor42){display:none}
+.shell .edit .stage .model.closeup img{filter:drop-shadow(1px 9px 14px #0004)}
+.shell .edit .stage .reflection{opacity:.22}
+.stage .portrait42{background:radial-gradient(ellipse at 50% 41%,#49494d,#171719 70%)}
+.stage .portrait42:before{content:"";position:absolute;inset:0;
+ background:radial-gradient(#ffffff28 .9px,transparent 1px) center/9px 9px;
+ mask:linear-gradient(transparent,#000 36% 50%,transparent 78%)}
+.stage .disc42{
+ position:absolute;top:41%;left:50%;transform:translate(-50%,-50%);
+ width:min(76cqw,59cqh);aspect-ratio:1;border-radius:50%;
+ background:linear-gradient(140deg,#fffda1,#fffc00 47%,#ffcf00);
+ box-shadow:0 0 0 1.7cqw #252527,0 0 0 calc(1.7cqw + 1px) #ffffff50,
+ 0 0 0 6cqw #18181ab0,0 0 0 calc(6cqw + 1px) #ffffff20,0 4cqw 9cqw #0007;
+}
+.stage .portrait42:after{content:"";position:absolute;inset:56% 0 0;background:linear-gradient(transparent,#18181a 61%,#111113)}
+.stage:not(:has(.closeup)) .disc42{width:min(60cqw,45cqh);top:34%}
+@container (min-aspect-ratio: 9/10){
+ .stage:has(.closeup) .disc42{top:46%;width:55cqh}
+ .stage .monogram42 svg{top:44%;width:72cqh}
 }

@@ -143,25 +143,13 @@ function create(tester,root=process.env.DATA_DIR||"/data",authority=null){
        catch{return {error:"Check interrupted. Progress saved."}}
      }));
      if(closed)return;
-     let failure="",deferred=false;
-     // A second affected batch before a healthy one may mean an outage.
-     // Leave its failed slots pending rather than passing over a whole range.
-     const itemErrors=results.filter(r=>r.itemFailure&&r.error&&r.retry).length;
-     const outage=itemErrors>1||(itemErrors>0&&stats.awaitingHealthyBatch);
+     let failure="";
      for(const [i,result] of results.entries()){
        const {at,key,id}=group[i];
        if(result.error){
          stats.interruptions++;
          stats.issues=[{key,id,reason:result.error},...stats.issues].slice(0,8);
          job.retry=Math.max(job.retry,result.retry||0);
-         if(result.itemFailure&&result.retry&&!outage&&!stopping&&guard?.()){
-           const entry={key,id,at:Date.now()};
-           stats.deferred=[entry,...(stats.deferred||[])].slice(0,100);
-           stats.deferredCount=(stats.deferredCount||0)+1;
-           stats.inconclusive++;
-           settled[at]={status:"miss",classification:"inconclusive"};
-           deferred=true;
-         }
          if(!result.retry)failure=result.error;
          continue;
        }
@@ -175,12 +163,8 @@ function create(tester,root=process.env.DATA_DIR||"/data",authority=null){
        }else if(result.status==="miss")stats.invalid++;
      }
      commit();
-     if(deferred)stats.awaitingHealthyBatch=true;
-     else if(stats.awaitingHealthyBatch&&!job.retry&&!failure&&results.some(r=>r.status==="found"||r.status==="miss"))
-       delete stats.awaitingHealthyBatch;
-     if(outage&&!stopping)return end("Multiple item previews failed. Testing paused to protect this range. Progress saved.");
      if(failure)return end(stopping?"Progress saved.":failure);
-     if(job.retry)job.message=deferred?"Item marked unverified. Continuing after the cooldown.":"Preview cooling down. Progress saved.";
+     if(job.retry)job.message="Preview cooling down. Progress saved.";
      if(job.pos===job.total){job.done=true;return end("Range complete.")}
      if(stopping)return end("Progress saved.");
      if(!guard())return end("Authorisation ended. Resume when ready.");

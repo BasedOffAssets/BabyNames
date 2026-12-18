@@ -237,7 +237,6 @@ export default function Tester({keys,names,found,inspect}){
      </div>}
      {(health.blocked||health.damaged)&&<p role="alert">Storage needs attention. Testing paused to protect saved data.</p>}
      {health.recovered&&<p role="alert">Catalogue backup in use or unavailable. Check storage.</p>}
-     {!!shown?.stats?.deferredCount&&<p>{number16(shown.stats.deferredCount)} skipped as unverified · See Failed previews below.</p>}
      <Breakdown row={shown} names={names}/>
      <details><summary>Result guide & catalogue export</summary>
        <p>Verified means visible in both previews. No match means unchanged, fallback or single-piece output. Missing or conflicting previews are uncertain. Known and cached checks use earlier results. Verification does not guarantee an item can be worn.</p>

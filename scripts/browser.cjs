@@ -42,22 +42,7 @@ let h=Object.fromEntries(res.headers);delete h['content-encoding'];delete h['con
 const assert=require("node:assert/strict")
 const navigate=async(p,name)=>p.goto(origin+'/studio?test='+Math.random()+'#'+name,{waitUntil:'domcontentloaded'})
 const button=(p,name)=>p.getByRole('button',{name,exact:true})
-if(prefix==="failed"){
- for(const w of [320,1440]){
-  const p=await page(w)
-  await p.route("**/studio/scan-job",async route=>{
-    const now=Date.now()
-    const row={scope:"hat",keys:["hat"],first:12000001,pos:1,total:5,last:12000001,status:"paused",stats:{deferred:[{key:"hat",id:12000001,at:now}]}};
-    await route.fulfill({json:{storage:{serverNow:now},running:false,history:[row],checkpoints:{}}})
-  })
-  await navigate(p,"vault")
-  await button(p,"Failed previews").click()
-  await p.locator(".finder44 .map44").getByText(/#12000001/).waitFor()
-  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),w)
-  console.log(w,"failed previews displayed")
-  await p.close()
- }
-}else if(prefix==="outage"){
+if(prefix==="outage"){
  for(const w of [320,1440]){
   const p=await page(w)
   let until=0

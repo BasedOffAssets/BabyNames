@@ -49,17 +49,17 @@ if(prefix==="outage"){
   await p.route("**/studio/scan-job",async route=>{
     const now=Date.now()
     until||=now+1800
-    const job={style:"1-5",scope:"all",first:10000000,keys:["hat","hair"],pos:0,continuous:true,total:100000,done:false,retryStopped:true,retry:until,message:"Preview error HTTP 503. Testing stopped. Progress saved."}
+    const job={style:"1-5",scope:"all",first:10000000,keys:["hat","hair"],pos:0,continuous:true,total:100000,done:false,retryStopped:true,retry:until,message:"Saved checkpoint. Resume when ready."}
     await route.fulfill({json:{storage:{serverNow:now,cooldown:until,reason:"service"},running:false,history:[],checkpoints:{all:job},job}})
   })
   await navigate(p,"vault")
-  await p.getByText(/HTTP 503.*Resume available/).waitFor()
+  await p.getByText("Preview service unavailable").waitFor()
   assert.equal(await p.getByText(/retry automatically/).count(),0)
   assert.ok(await button(p,"Resume").isDisabled())
-  await p.getByText(/HTTP 503.*Press Resume/).waitFor({timeout:5500})
+  await p.getByText("Preview service unavailable").waitFor({state:"hidden",timeout:5500})
   assert.ok(await button(p,"Resume").isEnabled())
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),w)
-  console.log(w,"stopped, saved, no automatic retry, manual resume enabled after deadline")
+  console.log(w,"previously stopped checkpoint stays paused until manually resumed")
   await p.close()
  }
 }else if(prefix==="cooldown"){

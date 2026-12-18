@@ -50,7 +50,7 @@ function create(tester,root=process.env.DATA_DIR||"/data",authority=null){
        job.done=job.pos>=job.total;
        if(job.done)job.message="Range complete.";
      }
-     if(!job.done&&!job.retryStopped)job.message="Saved checkpoint. Resume when ready.";
+     if(!job.done)job.message="Saved checkpoint. Resume when ready.";
    }
    return job;
  }
@@ -85,22 +85,7 @@ function create(tester,root=process.env.DATA_DIR||"/data",authority=null){
    else end("Progress saved.");
  }
  function close(){closed=true;clearTimeout(timer);running=false}
- function outage(){
-   const issue=job.stats?.issues?.find(x=>/^Preview service paused \(5\d\d\)/.test(x.reason));
-   const reason=tester.health?.(job.style)?.reason;
-   if(reason==="rate")return "";
-   if(reason==="network")return "Preview connection failed.";
-   if(reason==="service"||issue)return issue?"Preview error HTTP "+issue.reason.match(/5\d\d/)[0]+".":"Preview service unavailable.";
-   return "";
- }
- function stopForOutage(message){
-   job.retryStopped=true;
-   end(message+" Testing stopped. Progress saved.");
- }
- if(authority&&job&&!job.done&&validLease()&&job.retry&&outage()){
-   // Older deployments may have left a retry queued with a valid lease.
-   stopForOutage(outage());
- }else if(authority&&job&&!job.done&&validLease()){
+ if(authority&&job&&!job.done&&validLease()){
    guard=validLease;running=true;job.message="Resuming checkpoint";schedule(5000);
  }
  function end(message){
@@ -111,10 +96,8 @@ function create(tester,root=process.env.DATA_DIR||"/data",authority=null){
    working=true;
    try{
      if(!guard?.())return end("Authorisation ended. Resume when ready.");
-     const deadline=Math.max(job.retry||0,tester.deadline?.()||0);
-     if(deadline>Date.now())return schedule(Math.min(60000,deadline-Date.now()));
-     // Rate limits retain their normal cooldown. Service failures require manual resume.
-     const retrying=job.retry>0,previousPos=job.pos;
+     job.retry=Math.max(job.retry||0,tester.deadline?.()||0);
+     if(job.retry>Date.now())return schedule(Math.min(60000,job.retry-Date.now()));
      job.retry=0;job.message="";
      const keys=job.keys;
      const skip=(key,id)=>known(job.style,key,id)?"known":tester.recent?.(job.style,key,id)?"cached":null;
@@ -181,14 +164,6 @@ function create(tester,root=process.env.DATA_DIR||"/data",authority=null){
      }
      commit();
      if(failure)return end(stopping?"Progress saved.":failure);
-     if(job.retry&&!stopping){
-       const message=outage();
-       if(message)return stopForOutage(message);
-     }
-     if(job.retry&&retrying&&job.pos===previousPos&&!stopping){
-       job.retryStopped=true;
-       return end("Previews failed twice at the same checkpoint. Automatic retries stopped. Progress saved.");
-     }
      if(job.retry)job.message="Preview cooling down. Progress saved.";
      if(job.pos===job.total){job.done=true;return end("Range complete.")}
      if(stopping)return end("Progress saved.");
@@ -239,8 +214,6 @@ function create(tester,root=process.env.DATA_DIR||"/data",authority=null){
      next=checkpoints.get(slot(style,scope));
      if(action!=="resume"||!next||next.done)return {error:"Select a new range."};
    }
-   if(Math.max(tester.deadline?.()||0,next.retry||0)>Date.now())
-     return {error:"Preview cooldown still active. Progress saved."};
    if(authority){
      const binding=authority();
      if(!binding)return {error:"Testing is paused. Check the connection or lockdown."};
@@ -254,8 +227,6 @@ function create(tester,root=process.env.DATA_DIR||"/data",authority=null){
        .concat(archive.filter(r=>r.style!==style));
    }
    job=next;remember(job);
-   // A deliberate resume starts a fresh attempt but cannot clear a live cooldown.
-   if(action==="resume"&&next.retry<=Date.now()){next.retry=0;delete next.retryStopped}
    try{job.message="";save()}catch{
      archive=priorArchive;job=last;lease=null;
      checkpoints.delete(slot(style,scope));remember(previous);

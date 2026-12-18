@@ -139,7 +139,6 @@ export default function Tester({keys,names,found,inspect}){
 
  const reason=({rate:"Preview rate limit",service:"Preview service unavailable",network:"Preview connection failed"})[health.reason]||"Preview cooldown";
  const cool=until>Date.now();
- const stopped=shown?.retryStopped&&!active;
  async function getCatalogue(){
      const r=await fetch("/studio/scan-job",{method:"POST",redirect:"error",body:new URLSearchParams({_csrf:csrf,action:"export",style:live.style})});
      if(!r.ok)throw Error();
@@ -222,7 +221,7 @@ export default function Tester({keys,names,found,inspect}){
  }):[];
  const results=list.filter(key=>live.itemFinds?.[key]?.length);
  return <section className="idRunner" aria-label="ID tester">
-   <div className="runHeading"><ScanLine size={26}/><h2>ID Finder</h2><small>{stopped?"Stopped":cool?"Cooling down":active?"Testing":complete?"Finished":match?"Paused":"Ready"}</small></div>
+   <div className="runHeading"><ScanLine size={26}/><h2>ID tester</h2><small>{cool?"Cooling down":active?"Testing":complete?"Finished":match?"Paused":"Ready"}</small></div>
    <button className="jump44" onClick={()=>document.querySelector(".finder44")?.scrollIntoView({block:"center"})}>Discovery feed & coverage <ChevronDown size={16}/></button>
    <div className="dash23">
      <div className="top23"><b>{active&&!cool?number16(speed)+" checks/min":complete?"Session complete":"Session overview"}</b>
@@ -231,13 +230,12 @@ export default function Tester({keys,names,found,inspect}){
        <div key={label}><strong>{shown&&value==null?"—":number16(value||0)}</strong><small>{label}</small></div>)}</div>
      <div className="top23"><span>{health.count!=null?"Catalogue · "+number16(health.count)+" saved":"Checking catalogue"}</span>
      <span>{shown?.stats?.interruptions||0} interrupted checks</span></div>
-     {cool&&!stopped&&<div className="wait23">
+     {cool&&<div className="wait23">
        <strong>{reason}</strong>{health.source==="review"?" · Background review":""} · <Countdown until={until}/>
        <p>{stopping?"Saving your checkpoint.":active?"Waiting for the preview service.":match&&!complete?"Testing is paused. Press Resume after the countdown.":"No test is running. You can start after the countdown."}</p>
      </div>}
      {(health.blocked||health.damaged)&&<p role="alert">Storage needs attention. Testing paused to protect saved data.</p>}
      {health.recovered&&<p role="alert">Catalogue backup in use or unavailable. Check storage.</p>}
-     {stopped&&<p role="status">{shown.message} {cool?"Resume available after "+new Date(until).toLocaleTimeString()+".":"Press Resume to try again."}</p>}
      <Breakdown row={shown} names={names}/>
      <details><summary>Result guide & catalogue export</summary>
        <p>Verified means visible in both previews. No match means unchanged, fallback or single-piece output. Missing or conflicting previews are uncertain. Known and cached checks use earlier results. Verification does not guarantee an item can be worn.</p>
@@ -306,7 +304,7 @@ export default function Tester({keys,names,found,inspect}){
      {!continuous&&<progress aria-label="Test progress" value={pos} max={shown?.total??Number(length)*list.length}/>}
      <div className="runMeter"><span>{shown?.tested||0} tested · {Math.max(0,(shown?.total||0)-pos)} pending</span><span>{shown?.total&&!continuous?Math.floor(pos*100/shown.total)+"%":""}</span></div>
    </>}
-   {shown?.message&&!shown.retryStopped&&shown.message!=="Preview cooling down. Progress saved."&&<p role="status">{shown.message} </p>}
+   {shown?.message&&shown.message!=="Preview cooling down. Progress saved."&&<p role="status">{shown.message} </p>}
    {job&&!match&&!active&&!job.done&&<p>A new range replaces only this selection’s progress. <button onClick={()=>select(scope)}>Restore #{job.first+Math.floor(job.pos/job.keys.length)}</button></p>}
    {error&&<p role="alert">{error} <button onClick={()=>command("status",true)}>Refresh status</button></p>}
    <Finder {...{history,health,names,inspect,list,saved,select}} first={valid?+first:null}

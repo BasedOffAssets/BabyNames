@@ -1,3 +1,4 @@
+import {WindowGrid,CachedShot} from "./precision";
 import {ProfileName} from "./portrait";
 import {clothes} from "./social";
 import {evidence,Review,useQueue} from "./evidence";
@@ -285,6 +286,7 @@ function Icon({ name, children, ...props }: any) {
   );
 }
 function Art({
+  cache=false,
   v,
   k = "",
   r = 0,
@@ -294,6 +296,7 @@ function Art({
   k?: string;
   r?: number;
   priority?: boolean;
+  cache?: boolean;
 }) {
   const [failed, fail] = useState(""),
     [reload, bump] = useState(0);
@@ -312,6 +315,7 @@ function Art({
               : k === "bottom"
                 ? [164, 70]
                 : [80, 50];
+  if(cache)return <CachedShot key={url} {...{url,scale,y}}/>;
   return failed === url ? (
     <span className="fail">Preview unavailable</span>
   ) : (
@@ -347,7 +351,7 @@ function TileImage({v,k}:{v:Fit;k:string}){
     tileObserver.observe(el);
     return ()=>{tiles16.delete(el);tileObserver?.unobserve(el)};
   },[]);
-  return <span ref={node} className="shot">{near&&<Art v={v} k={k} priority/>}</span>;
+  return <span ref={node} className="shot">{near&&<Art cache v={v} k={k} priority/>}</span>;
 }
 function Modal({
   name,
@@ -753,7 +757,7 @@ export default function Locker() {
   const [menu,context]=useState<any>(null);
   const hold=useRef(0);
   const suppress=useRef(0);
-  const haptic=()=>{if(document.documentElement.dataset.motion!=="true")navigator.vibrate?.(8)};
+  const haptic=()=>{if(document.documentElement.dataset.motion!=="true"&&document.documentElement.dataset.lite!=="true"&&!matchMedia("(prefers-reduced-motion:reduce)").matches)navigator.vibrate?.(8)};
   useEffect(()=>{return()=>clearTimeout(hold.current)},[]);
   function go(page: string, x?: string) {
     if(page==="Wardrobe" && (x==="hair" || x==="ring"))page="Face studio";
@@ -947,7 +951,7 @@ export default function Locker() {
       className="heart"
       name={s.stars.includes(tag(x, n)) ? "Unfavourite" : "Favourite"}
       aria-pressed={s.stars.includes(tag(x, n))}
-      onClick={() => next({ stars: toggle(s.stars, tag(x, n)) })}
+      onClick={() => {haptic();next({ stars: toggle(s.stars, tag(x, n)) })}}
     >
       <Heart size={16} />
     </Icon>
@@ -1026,7 +1030,7 @@ export default function Locker() {
           No matches. Try another filter or enter an ID in Code index.
         </p>
       ) : limit < count ? (
-        <button className="wide" onClick={() => L(limit + 24)}>
+        <button className="wide" onClick={() => L(limit + (pg<=1&&limit>=68?96:24))}>
           Show more · {count - limit} left
         </button>
       ) : null}
@@ -1072,6 +1076,7 @@ export default function Locker() {
           </div>
         </div>
         <div
+          style={{"--light44":(Math.sin(rotation*Math.PI/4)*9+2)+"px"} as React.CSSProperties}
           className={"model" + (enlarged ? " closeup" : "")}
           onPointerDown={(e) => {
             if(!e.isPrimary||(window.visualViewport?.scale??1)>1.01){drag.current=null;return}
@@ -1309,9 +1314,9 @@ export default function Locker() {
               </button>
             )}
           </div>
-          <div className={tone(k) ? "colours" : "grid"} key={k}>
+          {tone(k)?<div className="colours" key={k}>
             {ids.slice(0, limit).map((n) =>
-              tone(k) ? (
+              (
                 <button
                   key={n}
                   title={n<0?"None":colours(n)}
@@ -1322,11 +1327,9 @@ export default function Locker() {
                   <i aria-hidden="true" className={n<0?"noTone":""} style={n<0?undefined:{background:hex(n)}} />
 
                 </button>
-              ) : (
-                tile(k, n)
-              ),
+              )
             )}
-          </div>
+          </div>:<WindowGrid key={k} ids={ids.slice(0,limit)} render={n=>tile(k,n)}/>}
           {tab==="ring"&&!ids.length?<p className="empty">Try a ring ID above or import a look with rings.</p>:more(ids.length)}
           {older(tab)}
         </section>

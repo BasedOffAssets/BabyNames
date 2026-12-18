@@ -9,7 +9,7 @@ global.fetch=(url,...args)=>{
 }
 if(prefix==="pilots"){process.env.NODE_ENV="development";process.env.LOCKER_LOCAL_TRIAL="1"}
 let fixture={}
-if(prefix==="catalogue"){
+if(prefix==="catalogue"||prefix==="precision"){
  const ids=Array.from({length:100000},(_,i)=>9000000+i);
  fs.writeFileSync(path.join(process.env.DATA_DIR,"item-finds.json"),JSON.stringify({"1-5":{hat:ids}}));
  fs.writeFileSync(path.join(process.env.DATA_DIR,"finds-review-v2.json"),
@@ -42,7 +42,62 @@ let h=Object.fromEntries(res.headers);delete h['content-encoding'];delete h['con
 const assert=require("node:assert/strict")
 const navigate=async(p,name)=>p.goto(origin+'/studio?test='+Math.random()+'#'+name,{waitUntil:'domcontentloaded'})
 const button=(p,name)=>p.getByRole('button',{name,exact:true})
-if(prefix==="catalogue"){
+if(prefix==="precision"){
+ for(const w of [320,1440]){
+  const p=await page(w)
+  p.setDefaultTimeout(8000)
+  await navigate(p,"wardrobe")
+  for(let j=0;j<3;j++)await p.getByRole("button",{name:/Show more · .* left/}).first().click()
+  const grid=p.locator(".window44")
+  await grid.waitFor()
+  await grid.evaluate(g=>window.scrollTo(0,g.offsetHeight/2+g.getBoundingClientRect().top+scrollY))
+  await p.waitForTimeout(350)
+  const stats=await grid.evaluate(g=>[g.children.length,parseFloat(g.style.paddingTop),parseFloat(g.style.paddingBottom)])
+  console.log(w,"window",stats)
+  assert.ok(stats[0]<120&&stats[1]>0&&stats[2]>0)
+  await grid.locator(".shot img[data-ready=yes]").first().waitFor({state:"attached"})
+  await navigate(p,"vault")
+  const finder=p.locator(".finder44")
+  for(const name of ["Coverage","Resume","Health","Live"]){
+   await button(finder,name).click()
+   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),w)
+   if(name==="Coverage")assert.ok(await finder.locator(".track44").count())
+  }
+  await p.locator(".safe44 summary").click()
+  const pass=p.getByLabel("Backup passphrase")
+  await pass.fill("synthetic roundtrip")
+  // Verify the actual bytes handed to the browser, even on headless builds
+  // where the download event fires but filesystem downloads are disabled.
+  await p.evaluate(()=>{
+   const create=URL.createObjectURL.bind(URL)
+   URL.createObjectURL=blob=>{window.lastBackup=blob;return create(blob)}
+  })
+  const download=async(name)=>{
+   const [file]=await Promise.all([p.waitForEvent("download"),button(p,name).click()])
+   assert.ok(file.suggestedFilename().startsWith("Locker-"))
+   const data=await p.evaluate(()=>new Promise(resolve=>{
+     const reader=new FileReader()
+     reader.onload=()=>resolve(reader.result.split(",")[1])
+     reader.readAsDataURL(window.lastBackup)
+   }))
+   return Buffer.from(data,"base64")
+  }
+  const buffer=await download("Download encrypted copy")
+  assert.equal(buffer.subarray(0,8).toString(),"LOCKER01")
+  await p.getByLabel("Encrypted backup",{exact:true}).setInputFiles({name:"backup.locker",mimeType:"application/octet-stream",buffer})
+  await pass.fill("wrong synthetic pass")
+  await button(p,"Verify & download readable JSON").click()
+  await p.getByText(/Could not verify the file/).waitFor()
+  await pass.fill("synthetic roundtrip")
+  const data=JSON.parse(await download("Verify & download readable JSON"))
+  assert.equal(data.catalogue.hat.length,100000)
+  await navigate(p,"settings")
+  await p.getByRole("button",{name:/Performance/}).first().click()
+  await p.locator(".pulse44").waitFor()
+  console.log(w,"finder, encryption, wrong key rejection, 100K export, diagnostics passed")
+  await p.close()
+ }
+}else if(prefix==="catalogue"){
  for(const width of [320,1440]){
    const p=await page(width)
    await navigate(p,"wardrobe")

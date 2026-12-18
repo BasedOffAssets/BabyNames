@@ -1,3 +1,4 @@
+import {PerformancePanel} from "./precision";
 import {ProfileName} from "./portrait";
 import {useAppearance} from "./account";
 import {Scene,Frame} from "./portrait";
@@ -706,6 +707,7 @@ export function Settings({ s, show, go, sync, next, toast, setTarget, initial })
           )}
           {tab === "Performance" && (
             <>
+              <PerformancePanel/>
               {check("lite", "Lightweight mode", "Hide decorative side artwork and reduce rendering effects")}
               <button disabled={!s.locks.length} onClick={() => next({ locks: [] })}>
                 Unlock all layers · {s.locks.length}

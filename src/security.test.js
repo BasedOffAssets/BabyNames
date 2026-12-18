@@ -84,6 +84,13 @@ test("protected storage, sign-in, sessions, studio and MFA", async (t) => {
   assert.equal((await get("/security/admin")).status, 401);
   assert.equal((await get("/security")).status, 401);
   assert.equal(await login(), 303);
+  const firstDevice=cookie;
+  cookie="";
+  assert.equal(await login(),303);
+  assert.equal((await post("/security/others",{_csrf:""})).status,403);
+  assert.equal((await post("/security/others")).status,303);
+  assert.equal((await get("/security")).status,200);
+  assert.equal((await fetch(url+"/security",{headers:{cookie:firstDevice}})).status,401);
   assert.equal((await post("/security/start", { _csrf: "" })).status, 403);
   assert.match(await (await get("/security")).text(), /Two-factor sign-in/);
   assert.equal(

@@ -6,7 +6,8 @@
   "main": "src/index.js",
   "scripts": {
     "start": "node src/index.js",
-    "build": "node studio/build.cjs",
+    "build": "node studio/build.cjs && npm run regression",
+    "regression": "node --test src/precision.test.js src/discoveries.test.js src/tester.test.js src/tester-quality.test.js src/release.test.js",
     "test": "npm run build && node --test src/*.test.js"
   },
   "dependencies": {

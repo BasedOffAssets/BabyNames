@@ -1,5 +1,6 @@
 "use strict";
 const fs=require("node:fs"),path=require("node:path");
+const {hash}=require("node:crypto");
 const {PNG}=require("pngjs");
 const {atomic}=require("./security");
 const {mergeFit,dress}=require("./wearables");
@@ -116,7 +117,7 @@ function create(root=process.env.DATA_DIR||"/data",preview=render,interval=800){
     catch{return false}
   }
   function health(style){
-    try{return {...store().health(style),blocked,cooldown}}
+    try{const info=store().health(style);return {...info,blocked:blocked||info.corrupt,cooldown}}
     catch{return {blocked:true,cooldown}}
   }
   function pending(style){
@@ -157,6 +158,7 @@ function create(root=process.env.DATA_DIR||"/data",preview=render,interval=800){
     const style=form.get("style"),k=form.get("key"),raw=form.get("id"),id=Number(raw);
     if(!allowed()||!keys(style).includes(k)||!/^\d{1,10}$/.test(raw)||id>(k==="bag"?2147483647:16777215))
       return {error:"Choose a supported category and ID."};
+    if(index?.corrupt)return {error:"Catalogue integrity check failed."};
     if(blocked)return {error:"Check cooldown storage before continuing."};
     if(busy>=(reviewing?4:3))return {error:"Another test is running."};
     if(cooldown>Date.now())return {retry:cooldown,error:"Preview cooling down. Try later."};
@@ -204,11 +206,13 @@ function create(root=process.env.DATA_DIR||"/data",preview=render,interval=800){
       const stored=store().get(style,k,id);
       if(review&&!stored)return {error:"Only saved discoveries can be reviewed."};
       if(!review&&(stored?.visible||catalog[style][k]?.includes(id)||k==="dress"&&id===dress))return {status:"known"};
+      let front;
       for(const angle of [0,1]){
         const plain=await image(k,null,angle,true);
         if(!plain)throw Error("Could not load the reference avatar.");
         const candidate=await image(k,id,angle);
         if(!candidate)return miss(null,"missing");
+        if(!angle)front=candidate;
         if(candidate.width!==plain.width||candidate.height!==plain.height)return miss(candidate,"dimensions");
         if(!visible(candidate,plain,k))return miss(candidate,angle?"partial":"unchanged");
         const fallback=await image(k,2147483647,angle,true);
@@ -255,7 +259,9 @@ function create(root=process.env.DATA_DIR||"/data",preview=render,interval=800){
       }
       if(!allowed())return {error:"Session ended."};
       if(!stored&&active(style,k,id))return {status:"known"};
-      const at=store().set(style,k,id,"verified",Date.now());
+      // Reuse the existing sampled front pixels. Group comparisons run on an idle snapshot.
+      const fingerprint=front.width+"x"+front.height+":"+hash("sha256",front.data,"hex").slice(0,32);
+      const at=store().set(style,k,id,"verified",Date.now(),fingerprint);
       return {status:"found",classification:"verified",at};
     }catch(e){
       if(e.retry)hold(e.retry);
@@ -288,7 +294,7 @@ function create(root=process.env.DATA_DIR||"/data",preview=render,interval=800){
     }
     function later(delay){if(!stopped){timer=setTimeout(step,delay);timer.unref()}}
     async function step(){
-      if(stopped||blocked)return;
+      if(stopped||blocked||index?.corrupt)return;
       try{
         if(!idle()||busy||cooldown>Date.now())return later(30000);
         while(refill()){
@@ -304,7 +310,7 @@ function create(root=process.env.DATA_DIR||"/data",preview=render,interval=800){
       finally{reviewing=false}
     }
     later(initialDelay);
-    const copies=setInterval(()=>{if(index&&!busy&&idle())void index.snapshot()},60000);
+    const copies=setInterval(()=>{if(index&&!busy&&idle())void index.snapshot(idle)},60000);
     copies.unref();
     return ()=>{stopped=true;clearTimeout(timer);clearInterval(copies)};
   }

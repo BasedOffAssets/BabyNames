@@ -262,11 +262,12 @@ export function Island({
         aria-expanded={open}
         aria-controls="activity20"
       >
-        <span className="signal20" key={tone + label}>
+        <span className="signal20" key={tone==="job"?tone:tone+label}>
           <Icon size={17} />
           <span>{label}</span>
         </span>
         {fresh.length ? <b>{badge}</b> : <i />}
+        {job?.running&&job.continuous&&!job.cooling&&!job.stopping&&<span aria-hidden="true" className="line20 sweep44"/>}
         {job?.running && percent !== null && <span className="line20" style={{ width: percent + "%" }} />}
       </button>
       <span className="spoken20" role="status">
@@ -332,9 +333,10 @@ export function Island({
               <div>
                 <ScanLine />
                 <div>
-                  <b>ID tester · {jobLabel}</b>
+                  <b>ID Finder · {jobLabel}</b>
                   <small>
                     {progress} · {job.added} found
+                    {job.updatedAt&&<time className="stamp44">Checkpoint · {stamp(job.updatedAt)}</time>}
                   </small>
                   {percent !== null && (
                     <progress value={job.pos} max={job.total} aria-label="ID tester progress" />

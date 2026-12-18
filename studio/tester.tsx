@@ -1,3 +1,6 @@
+import {Finder} from "./finder";
+import {Backup} from "./backup";
+import {statusTiming} from "./precision";
 import React,{useState,useEffect,useRef} from "react";
 import {ScanLine,Play,Pause,ArrowUpRight,History,ChevronRight,Check,ChevronDown,X} from "lucide-react";
 import {live,csrf} from "./account";
@@ -133,17 +136,19 @@ export default function Tester({keys,names,found,inspect}){
  const currentId=(shown?.first??Number(first))+Math.floor(pos/(shown?.keys||list).length);
  const until=Math.max(health.cooldown||0,shown?.retry||0);
  const cool=until>Date.now();
- async function downloadCatalogue(){
-   try{
+ async function getCatalogue(){
      const r=await fetch("/studio/scan-job",{method:"POST",redirect:"error",body:new URLSearchParams({_csrf:csrf,action:"export",style:live.style})});
      if(!r.ok)throw Error();
      const {catalogue}=await r.json();
      if(!catalogue)throw Error();
-     exportReport(catalogue);
+     return catalogue;
+ }
+ async function downloadCatalogue(){
+   try{exportReport(await getCatalogue());
    }catch{warn("Could not export catalogue. Check storage and sign-in.")}
  }
  async function command(action:string,initial=false){
-   const turn=++seq.current;
+   const turn=++seq.current,started=performance.now();
    if(action!=="status")wait(true);
    try{
      const res=await fetch("/studio/scan-job",{method:"POST",cache:"no-store",body:new URLSearchParams({
@@ -155,6 +160,7 @@ export default function Tester({keys,names,found,inspect}){
      if(data.error||!res.ok)throw Error(data.error||"Sign in again.");
      if(action!=="status"||initial||data.running!==active)
        window.dispatchEvent(new Event("connect-alerts"));
+     if(action==="status")statusTiming(performance.now()-started);
      const rows=data.checkpoints||{};
      monitor({...data.storage,damaged:data.damaged});warn("");setHistory(data.history||[]);store(rows);run(data.running);stop(data.stopping);
      const j=data.job;
@@ -211,7 +217,8 @@ export default function Tester({keys,names,found,inspect}){
  }):[];
  const results=list.filter(key=>live.itemFinds?.[key]?.length);
  return <section className="idRunner" aria-label="ID tester">
-   <div className="runHeading"><ScanLine size={26}/><h2>ID tester</h2><small>{cool?"Cooling down":active?"Testing":complete?"Finished":match?"Paused":"Ready"}</small></div>
+   <div className="runHeading"><ScanLine size={26}/><h2>ID Finder</h2><small>{cool?"Cooling down":active?"Testing":complete?"Finished":match?"Paused":"Ready"}</small></div>
+   <button className="jump44" onClick={()=>document.querySelector(".finder44")?.scrollIntoView({block:"center"})}>Discovery feed & coverage <ChevronDown size={16}/></button>
    <div className="dash23">
      <div className="top23"><b>{active&&!cool?number16(speed)+" checks/min":complete?"Session complete":"Session overview"}</b>
        <span>{shown?.updatedAt?"Saved "+new Date(shown.updatedAt).toLocaleTimeString():"No checkpoint"}</span></div>
@@ -226,7 +233,7 @@ export default function Tester({keys,names,found,inspect}){
      <Breakdown row={shown} names={names}/>
      <details><summary>Result guide & catalogue export</summary>
        <p>Verified means visible in both previews. No match means unchanged, fallback or single-piece output. Missing or conflicting previews are uncertain. Known and cached checks use earlier results. Verification does not guarantee an item can be worn.</p>
-       <button onClick={downloadCatalogue}>Export catalogue JSON</button>
+       <button disabled={active} onClick={downloadCatalogue}>Export catalogue JSON</button>
      </details>
    </div>
    <dialog className="picker14" ref={picker} aria-labelledby="categoryTitle14"
@@ -294,7 +301,11 @@ export default function Tester({keys,names,found,inspect}){
    {shown?.message&&<p role="status">{shown.message} </p>}
    {job&&!match&&!active&&!job.done&&<p>A new range replaces only this selection’s progress. <button onClick={()=>select(scope)}>Restore #{job.first+Math.floor(job.pos/job.keys.length)}</button></p>}
    {error&&<p role="alert">{error} <button onClick={()=>command("status",true)}>Refresh status</button></p>}
+   <Finder {...{history,health,names,inspect,list,saved,select}} first={valid?+first:null}
+     last={continuous?Math.min(max,Math.max(+first,currentId)+999):+first+Number(length)-1}
+     disabled={active||loading||stopping} refresh={()=>command("status")}/>
    <ScanHistory rows={history} names={names}/>
+   <Backup {...{getCatalogue,active}}/>
    {results.length>0&&<section className="catalogue25" aria-label="Discoveries by category">
      <h3>Discoveries by category</h3>
      <p>Loaded finds for the selected categories. Export includes every saved page.</p>

@@ -81,10 +81,12 @@ function open(root){
   try{
     db.exec("PRAGMA busy_timeout=3000; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;");
     migrate(db,root);
+    if(!db.prepare("PRAGMA table_info(finds)").all().some(c=>c.name==="fingerprint"))
+      db.exec("ALTER TABLE finds ADD COLUMN fingerprint TEXT");
     const recovered=!!db.prepare("SELECT recovered FROM metadata").get().recovered;
     const lookup=db.prepare("SELECT visible,decision,found FROM finds WHERE style=? AND category=? AND id=?");
-    const write=db.prepare(`INSERT INTO finds(style,category,id,found,decision) VALUES(?,?,?,?,?)
-      ON CONFLICT(style,category,id) DO UPDATE SET decision=excluded.decision
+    const write=db.prepare(`INSERT INTO finds(style,category,id,found,decision,fingerprint) VALUES(?,?,?,?,?,?)
+      ON CONFLICT(style,category,id) DO UPDATE SET decision=excluded.decision,fingerprint=excluded.fingerprint
       RETURNING found`);
     const stats=db.prepare("SELECT count,pending FROM totals WHERE style=?");
     const rows=db.prepare("SELECT category,id,visible,found FROM finds WHERE style=? ORDER BY seq DESC");
@@ -94,13 +96,26 @@ function open(root){
     const batch=db.prepare(`SELECT seq,id,found FROM finds WHERE style=? AND category=? AND visible=1 AND seq<?
       ORDER BY seq DESC LIMIT ?`);
     let dirty=true,copying=false,lastCopy=0,failed=false;
-    async function snapshot(){
-      if(copying||!dirty||Date.now()-lastCopy<300000)return;
+    let checkedAt=0,corrupt=false,groups={};
+    async function snapshot(idle=()=>true){
+      if(copying||(!dirty&&Date.now()-checkedAt<86400000)||Date.now()-lastCopy<300000)return;
       copying=true;dirty=false;lastCopy=Date.now();
       const tmp=file+".tmp";
       try{
         await backup(db,tmp,{rate:64});
-        fs.renameSync(tmp,file+".bak");failed=false;
+        if(!idle()){dirty=true;return}
+        const result=await new Promise((resolve,reject)=>{
+          const {Worker}=require("node:worker_threads");
+          const worker=new Worker(require.resolve("./audit-worker"),{workerData:tmp});
+          let report;
+          worker.once("message",value=>{report=value});
+          worker.once("error",reject);
+          worker.once("exit",code=>code||!report?reject(Error("Audit stopped")):resolve(report));
+        });
+        if(result.failed){corrupt=dirty=true;return}
+        fs.renameSync(tmp,file+".bak");failed=corrupt=false;
+        checkedAt=Date.now();groups=result.groups;
+        if(idle())db.exec("PRAGMA wal_checkpoint(PASSIVE)");
       }catch{failed=dirty=true;console.warn("Discovery snapshot unavailable")}
       finally{copying=false}
     }
@@ -113,14 +128,15 @@ function open(root){
     }
     return {
       reviewBatch:(style,key,after)=>reviewBatch.all(style,key,after),
-      page,snapshot,close:()=>db.close(),
+      page,snapshot,get corrupt(){return corrupt},close:()=>db.close(),
       get:(style,key,id)=>lookup.get(style,key,id),
-      set(style,key,id,verdict,at=null){
-        const row=write.get(style,key,id,at,verdict);
+      set(style,key,id,verdict,at=null,fingerprint=null){
+        if(corrupt)throw Error("Catalogue integrity check failed");
+        const row=write.get(style,key,id,at,verdict,fingerprint);
         dirty=true;
         return row.found??undefined;
       },
-      health(style){return {...(stats.get(style||"")||{count:0,pending:0}),recovered:recovered||failed}},
+      health(style){return {...(stats.get(style||"")||{count:0,pending:0}),checkedAt,corrupt,matches:groups[style],recovered:recovered||failed}},
       pending:style=>waiting.all(style).map(({key,id})=>({key,id})),
       all(style){
         const items={},dates={};

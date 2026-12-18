@@ -375,8 +375,9 @@ function startWeb({ password, port, state, persist, store }) {
     const now = Date.now();
     const points=restores.points();
     const latest=points.find(p=>!p.undo);
-    const devices = [...sessions]
-      .filter(([, v]) => sameOwner(v) && validSession(v, now))
+    const activeDevices = [...sessions].filter(([, v]) => sameOwner(v) && validSession(v, now));
+    const current=req&&sessionId(req);
+    const devices = activeDevices.sort(([a,x],[b,y])=>Number(b===current)-Number(a===current)||y.active-x.active)
       .map(
         ([id, v]) =>
           '<div class="part"><span>' +
@@ -451,6 +452,8 @@ function startWeb({ password, port, state, persist, store }) {
         passkeys.list().map(key=>action("passkey-remove","Remove "+esc(key.label)+' · '+new Date(key.created).toISOString().slice(0,10),'<input type="hidden" name="id" value="'+esc(key.id)+'">',true)).join("")+
         '<details><summary>Add a passkey</summary><form method="post" action="/security/passkey-start"><label>Device name<input name="label" required maxlength="40" placeholder="My phone"></label>'+passwordField+(factor?otpField:"")+'<button type="button" class="primary" data-key-add>Register passkey</button><p role="status"></p></form></details>'):"")+
       group("03","Active sessions",
+        '<p>'+activeDevices.length+' active · '+activeDevices.filter(([,v])=>v.active>now-300000).length+' seen in the last 5 minutes</p>'+
+        (activeDevices.length>1?'<details><summary>Sign out other sessions</summary><form method="post" action="/security/others"><button>Keep only this session</button></form></details>':"")+
         (id==="main"?"<p>Owner devices stay signed in until revoked or signed out.</p>":"<p>30 minutes idle or eight hours total. Remembered browsers stay signed in for up to 30 days.</p>")+devices+
         '<form method="post" action="/security/end"><button>Sign out on all devices</button></form>')+
       group("04","Recent security events",events||"<p>No recent activity.</p>")+
@@ -487,6 +490,13 @@ function startWeb({ password, port, state, persist, store }) {
     if(path==="/security/clear"){
       sessions.delete(sessionId(req));
       return logout(res,"/signin?clear",true);
+    }
+    if(path==="/security/others"){
+      const current=req&&sessionId(req);
+      if(!current||sessions.get(current)!==auth)return send(res,403,"Session changed.");
+      endSessions(current);
+      archive.audit("Session revoked · Other devices");
+      return send(res,303,"",{Location:"/security#section03"});
     }
     if (path === "/security/revoke") {
       for (const [id, v] of sessions)

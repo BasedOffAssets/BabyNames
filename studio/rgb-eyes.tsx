@@ -15,6 +15,8 @@ export function useRgbEyes({blocked,hold,commit,notify}){
   const [state,set]=useState(()=>localTime(live.rgbEyes||{enabled:false}));
   const [pending,wait]=useState(false);
   const [unknown,warn]=useState(false);
+  const [minutes,pace]=useState(state.minutes||1);
+  const [reverse,direction]=useState(!!state.reverse);
   const sequence=useRef(0);
   const latest=useRef({commit,notify,state});
   latest.current={commit,notify,state};
@@ -25,6 +27,8 @@ export function useRgbEyes({blocked,hold,commit,notify}){
       const body=new URLSearchParams({_csrf:csrf,action});
       if(action==="start"){
         body.set("_base",live.base);
+        body.set("minutes",String(minutes));
+        body.set("reverse",reverse?"yes":"no");
         body.set("colour",String(live.current.pupil_tone));
         body.set("reviewed","yes");
       }
@@ -72,7 +76,7 @@ export function useRgbEyes({blocked,hold,commit,notify}){
     if(unknown||state.enabled)void command("stop");
     else if(!hold&&!blocked)void command("start");
   }
-  return {...state,unknown,toggle,saving:pending||state.saving,blocked,hold,pending};
+  return {...state,minutes:state.enabled?state.minutes||1:minutes,reverse:state.enabled?state.reverse:reverse,pace,direction,unknown,toggle,saving:pending||state.saving,blocked,hold,pending};
 }
 
 function RememberDevice({busy}){
@@ -123,7 +127,15 @@ export function RgbEyes({cycle,restore}){
       <button role="switch" aria-label="RGB eyes" aria-checked={enabled}
         disabled={pending||(!enabled&&(saving||!!blocked||hold||left>0))} onClick={toggle}><span/></button>}
     </div>
-    <p>Changes your Bitmoji’s eye colour every minute, even with Locker closed. Switch off to keep the last colour. Signing out or losing access stops the cycle.</p>
+    <div className="tools31">
+      <select aria-label="RGB interval" disabled={enabled||saving||unknown} value={cycle.minutes} onChange={e=>cycle.pace(+e.target.value)}>
+        {[1,2,5].map(n=><option key={n} value={n}>Every {n===1?"minute":n+" minutes"}</option>)}
+      </select>
+      <select aria-label="RGB direction" disabled={enabled||saving||unknown} value={cycle.reverse?"reverse":"forward"} onChange={e=>cycle.direction(e.target.value==="reverse")}>
+        <option value="forward">Forward</option><option value="reverse">Reverse</option>
+      </select>
+    </div>
+    <p>Updates your Bitmoji immediately and runs while signed in, even with Locker closed. Stop to keep the last colour or change settings.</p>
     <RememberDevice busy={pending||saving}/>
     <div role="status" aria-live="off">{unknown?"Status unknown. RGB may still be running.":saving?"Saving and checking…":enabled?
       "Background on · "+(cycle.colour!=null?hex(cycle.colour)+" · ":"")+(left?"Next in "+left+"s":"Checking…"):

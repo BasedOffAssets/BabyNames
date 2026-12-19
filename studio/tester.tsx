@@ -20,15 +20,51 @@ function exportReport(rows){
  link.download=(Array.isArray(rows)?"Locker-sessions-":"Locker-catalogue-")+Date.now()+".json";link.click();
  setTimeout(()=>URL.revokeObjectURL(link.href),30000);
 }
+function RunInsights({row,active,cool,stopping}){
+ const [samples,record]=useState<{time:number,pos:number,added:number}[]>([]);
+ const running=active&&!cool&&!stopping&&!row.done;
+ useEffect(()=>{
+   if(!running)return;
+   const sample={time:Date.now(),pos:row.pos,added:row.added||0};
+   record(old=>{
+     const last=old.at(-1);
+     if(!last||sample.time-last.time>30000||sample.pos<last.pos)return [sample];
+     return [...old.filter(x=>x.time>=sample.time-120000),sample].slice(-60);
+   });
+ },[row,running]);
+ const start=samples[0],end=samples.at(-1);
+ const ms=end?end.time-start.time:0;
+ const checked=end?end.pos-start.pos:0;
+ const gained=end?end.added-start.added:0;
+ const mins=checked>0?Math.ceil((row.total-row.pos)*ms/(checked*60000)):0;
+ const eta=mins>60?Math.floor(mins/60)+"h "+mins%60+"m":mins+" min";
+ const points=ms?samples.map(x=>[300*(x.time-start.time)/ms,54-50*(x.added-start.added)/Math.max(1,gained)].join(",")).join(" "):"";
+ return <div className="insights31" aria-live="off">
+   <strong>{row.done?"Complete":stopping?"Pausing · saving progress":cool?"Waiting for cooldown":!active?"Paused · checkpoint saved":ms<2000?"Measuring discovery rate…":
+     (gained*60000/ms).toFixed(1)+" discoveries/min"}</strong>
+   {running&&!row.continuous&&ms>=5000&&mins>0&&<span> · About {eta} left</span>}
+   {running&&ms>0&&<>
+     <svg viewBox="0 0 300 58" preserveAspectRatio="none" role="img" aria-label={gained+" discoveries over "+Math.round(ms/1000)+" seconds"}>
+       <path d="M0 4H300M0 29H300M0 54H300" stroke="currentColor" opacity=".14"/>
+       <polyline points={points} fill="none" vectorEffect="non-scaling-stroke" stroke="currentColor" strokeWidth="2"/>
+     </svg>
+     <small>+{gained} verified in the last {Math.round(ms/1000)}s</small>
+   </>}
+ </div>
+}
+
 function Breakdown({row,names}){
  const stats=row?.stats;
  if(!stats?.categories)return null;
  return <details className="break25">
    <summary>Session by category</summary>
    {stats.partial&&<p>Earlier checks predate this breakdown. Counts start when this session resumed.</p>}
-   <div className="rows25">{row.keys.map(key=>{
+   <div className="rows25">{row.keys.map((key,index)=>{
      const c=stats.categories[key];
-     return <div key={key}><b>{names(key)}</b>
+     const covered=Math.floor(row.pos/row.keys.length)+Number(index<row.pos%row.keys.length);
+     const length=row.total/row.keys.length;
+     return <div key={key}><b>{names(key)} · {number16(covered)}{!row.continuous&&" / "+number16(length)}
+       {!row.continuous&&<progress aria-label={names(key)+" progress"} value={covered} max={length}/>}</b>
        <span>{number16(c?.tested||0)} tested</span>
        <span>{number16(c?.verified||0)} verified</span>
        <span>{number16(c?.uncertain||0)} uncertain</span>
@@ -90,6 +126,7 @@ function ScanHistory({rows,names}){
            <strong>{range(row)}</strong><div className="name16">{label(row)}</div>
            {row.status!=="complete"&&<progress aria-label="Range progress" value={row.pos} max={row.total}/>}
            {!row.pos?<small>No IDs checked</small>:row.partial>0?<small>Last ID covered {row.keys.slice(0,row.partial).map(names).join(", ")} only.</small>:null}
+           {row.tested>0&&<small>{number16(row.added)} discoveries from {number16(row.tested)} tests · {(100*row.added/row.tested).toFixed(1)}% yield</small>}
            {row.stats&&<small>{row.stats.invalid} no match · {row.stats.inconclusive} uncertain · {row.stats.interruptions} interrupted checks</small>}
      <Breakdown row={row} names={names}/>
            {!!(row.recent?.length||row.stats?.issues?.length)&&<details><summary>Recent finds & issues</summary>
@@ -225,12 +262,13 @@ export default function Tester({keys,names,found,inspect}){
    <div className="runHeading"><ScanLine size={26}/><h2>ID tester</h2><small>{cool?"Cooling down":active?"Testing":complete?"Finished":match?"Paused":"Ready"}</small></div>
    <button className="jump44" onClick={()=>document.querySelector(".finder44")?.scrollIntoView({block:"center"})}>Discovery feed & coverage <ChevronDown size={16}/></button>
    <div className="dash23">
-     <div className="top23"><b>{active&&!cool?number16(speed)+" checks/min":complete?"Session complete":"Session overview"}</b>
+     <div className="top23"><b>{active&&!cool&&speed>0?number16(speed)+" checks/min":complete?"Session complete":"Session overview"}</b>
        <span>{shown?.updatedAt?"Saved "+new Date(shown.updatedAt).toLocaleTimeString():"No checkpoint"}</span></div>
-     <div className="tiles23">{[["Verified",shown?.added],["No match",shown?.stats?.invalid],["Uncertain",shown?.stats?.inconclusive],["Known + cached",(shown?.skipped||0)+(shown?.cached||0)]].map(([label,value])=>
-       <div key={label}><strong>{shown&&value==null?"—":number16(value||0)}</strong><small>{label}</small></div>)}</div>
+     {shown&&<RunInsights key={[shown.startedAt,shown.scope,active,cool].join(":")} row={shown} {...{active,cool,stopping}}/>}
+     {shown&&!!shown.pos&&<div className="tiles23">{[["Verified",shown?.added],["No match",shown?.stats?.invalid],["Uncertain",shown?.stats?.inconclusive],["Known + cached",(shown?.skipped||0)+(shown?.cached||0)]].filter(([,value])=>value>0).map(([label,value])=>
+       <div key={label}><strong>{shown&&value==null?"—":number16(value||0)}</strong><small>{label}</small></div>)}</div>}
      <div className="top23"><span>{health.count!=null?"Catalogue · "+number16(health.count)+" saved":"Checking catalogue"}</span>
-     <span>{shown?.stats?.interruptions||0} interrupted checks</span></div>
+     {!!shown?.stats?.interruptions&&<span>{shown.stats.interruptions} interrupted checks</span>}</div>
      {cool&&<div className="wait23">
        <strong>{failedPreview&&health.status?failedPreview+" · HTTP "+health.status:reason}</strong>{health.source==="review"?" · Background review":""} · <Countdown until={until}/>
        <p>{stopping?"Saving your checkpoint.":active?"Waiting for the preview service.":match&&!complete?"Testing is paused. Press Resume after the countdown.":"No test is running. You can start after the countdown."}</p>
@@ -239,7 +277,7 @@ export default function Tester({keys,names,found,inspect}){
      {health.recovered&&<p role="alert">Catalogue backup in use or unavailable. Check storage.</p>}
      <Breakdown row={shown} names={names}/>
      <details><summary>Result guide & catalogue export</summary>
-       <p>Verified means visible in both previews. No match means unchanged, fallback or single-piece output. Missing or conflicting previews are uncertain. Known and cached checks use earlier results. Verification does not guarantee an item can be worn. Bag testing is disabled because clothing can trigger a match. Old bag results appear in Shirts as recovered IDs. The original category is preserved in exports.</p>
+       <p>Verified items appeared in both previews. Saving may still fail. Uncertain results need review. Known and cached items skip repeat tests. Old bag results are listed under Shirts and retain their original category in exports.</p>
        <button disabled={active} onClick={downloadCatalogue}>Export catalogue JSON</button>
      </details>
    </div>
@@ -303,7 +341,7 @@ export default function Tester({keys,names,found,inspect}){
      <div className="runMeter"><strong>{complete?"Range complete":names((shown?.keys||list)[pos%(shown?.keys||list).length])+" · #"+currentId}</strong>
      <span>{pos} / {continuous?"∞":shown?.total??Number(length)*list.length}</span></div>
      {!continuous&&<progress aria-label="Test progress" value={pos} max={shown?.total??Number(length)*list.length}/>}
-     <div className="runMeter"><span>{shown?.tested||0} tested · {Math.max(0,(shown?.total||0)-pos)} pending</span><span>{shown?.total&&!continuous?Math.floor(pos*100/shown.total)+"%":""}</span></div>
+     {shown&&pos>0&&<div className="runMeter"><span>{number16(shown.tested)} tested{!continuous&&!complete&&" · "+number16(shown.total-pos)+" pending"}</span><span>{shown.total&&!continuous?Math.floor(pos*100/shown.total)+"%":""}</span></div>}
    </>}
    {shown?.message&&shown.message!=="Preview cooling down. Progress saved."&&<p role="status">{shown.message} </p>}
    {job&&!match&&!active&&!job.done&&<p>A new range replaces only this selection’s progress. <button onClick={()=>select(scope)}>Restore #{job.first+Math.floor(job.pos/job.keys.length)}</button></p>}

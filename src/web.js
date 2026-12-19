@@ -1285,6 +1285,7 @@ function startWeb({ password, port, state, persist, store }) {
         return reply(403,{error:"Check your connection and reload before enabling RGB."});
       const colour=Number(form.get("colour"));
       const result=await eyes.command(action,{binding:eyeBinding(viewer),base:form.get("_base"),
+        minutes:Number(form.get("minutes")),reverse:form.get("reverse")==="yes",
         colour:Number.isInteger(colour)&&colour>=0&&colour<=0xffffff?colour:undefined});
       if(session(req)!==viewer||!guard(req,form))return reply(409,{error:"Session changed. Reload Locker."});
       return reply(200,result);
@@ -1335,6 +1336,12 @@ function startWeb({ password, port, state, persist, store }) {
       if(!style||style!==form.get("style"))return reply(409,{error:"Reload your profile."});
       const key=form.get("category"),before=Number(form.get("before"));
       try{
+        if(form.has("names")){
+          const tags=[...new Set(form.get("names").split(","))];
+          const permitted=new Set(tester.keys(style));
+          if(tags.length>48||tags.some(t=>!/^[a-z_]+:\d{1,10}$/.test(t)||!permitted.has(t.split(":")[0])))return reply(400,{});
+          return reply(200,{matches:tester.named(style,tags)});
+        }
         if(form.has("items")){
           const tags=form.get("items").split(",");
           if(tags.length>24||tags.some(tag=>! /^[a-z_]+:\d{1,10}$/.test(tag)))return reply(400,{});

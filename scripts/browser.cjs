@@ -21,6 +21,11 @@ let fixture={}
 if(prefix==="bags"){
  fs.writeFileSync(path.join(process.env.DATA_DIR,"item-finds.json"),JSON.stringify({"1-5":{bag:[12000001,12000002],top:[12000001]}}))
 }
+if(prefix==="refine"){
+ const outfit=[...Array.from({length:600},(_,i)=>9000000+i),1017862]
+ fs.writeFileSync(path.join(process.env.DATA_DIR,"item-finds.json"),JSON.stringify({"1-5":{outfit}}))
+ fs.writeFileSync(path.join(process.env.DATA_DIR,"finds-review-v2.json"),JSON.stringify(Object.fromEntries(outfit.map(n=>["1-5:outfit:"+n,"verified"]))))
+}
 if(prefix==="catalogue"||prefix==="precision"){
  const ids=Array.from({length:100000},(_,i)=>9000000+i);
  fs.writeFileSync(path.join(process.env.DATA_DIR,"item-finds.json"),JSON.stringify({"1-5":{hat:ids}}));
@@ -54,7 +59,65 @@ let h=Object.fromEntries(res.headers);delete h['content-encoding'];delete h['con
 const assert=require("node:assert/strict")
 const navigate=async(p,name)=>p.goto(origin+'/studio?test='+Math.random()+'#'+name,{waitUntil:'domcontentloaded'})
 const button=(p,name)=>p.getByRole('button',{name,exact:true})
-if(prefix==="eyes"){
+if(prefix==="insights"){
+ const p=await page(320)
+ let count=0
+ await p.route("**/studio/scan-job",async route=>{
+   count++;
+   const job={style:"1-5",scope:"all",first:1,length:100,keys:["hat","hair"],pos:count*5,added:count,tested:count*5,continuous:false,total:200,startedAt:1,stats:{categories:{},invalid:4*count,inconclusive:0,interruptions:0}}
+   await route.fulfill({json:{storage:{serverNow:Date.now()},running:true,history:[],checkpoints:{all:job},job}})
+ })
+ await p.goto(origin+"/security/tester")
+ await p.locator(".insights31 svg").waitFor({timeout:9000})
+ await p.locator(".insights31").getByText(/min left/).waitFor({timeout:12000})
+ await p.locator(".dash23 .break25 summary").click()
+ const progress=await p.locator(".dash23 .rows25 progress").evaluateAll(rows=>rows.map(r=>r.value))
+ assert.equal(progress.length,2)
+ assert.equal(progress[0]+progress[1],count*5)
+ assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),320)
+ console.log("Live rate, chart, ETA, category progress and phone layout passed")
+ await p.close()
+}else if(prefix==="refine"){
+ for(const width of [320,1440]){
+   const p=await page(width)
+   p.setDefaultTimeout(8000)
+   await navigate(p,"wardrobe")
+   await button(p,"Select items").click()
+   const items=p.locator(".tile .product:enabled")
+   await items.nth(0).click()
+   await items.nth(1).click()
+   await button(p,"Favourite 2").click()
+   await p.getByLabel("Sort items").selectOption("Colour")
+   await p.locator('.tile .product[aria-pressed=false]:enabled').first().click()
+   await p.getByLabel("Filter results").selectOption("Removed")
+   await p.locator('.product[title*="#2869"]').first().waitFor()
+   await button(p.locator(".rail"),"Outfits").click()
+   const response=p.waitForResponse(r=>r.url().endsWith("/studio/discoveries")&&r.request().postData()?.includes("names="))
+   await p.getByPlaceholder("Search name or ID").fill("bareft04")
+   assert.equal((await response).status(),200)
+   await p.locator('.product[title*="#1017862"]').first().waitFor()
+   await navigate(p,"studio")
+   await p.locator(".wheel31 summary").click()
+   await p.locator(".disc31").click({position:{x:32,y:19}})
+   await button(p,"Save colour").click()
+   await p.locator(".wheel31 button").filter({hasText:"Use #"}).click()
+   await button(p,"See original face").click()
+   await button(p,"See edits").click()
+   await p.getByLabel("Face history").selectOption("0")
+   await p.getByLabel("RGB interval").selectOption("5")
+   await p.getByLabel("RGB direction").selectOption("reverse")
+   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),width)
+   await navigate(p,"home")
+   await p.locator(".shelf31").first().waitFor()
+   assert.equal(await p.locator(".raceCover").count(),0)
+   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),width)
+   await p.locator(".accountBar16>button").first().click()
+   await button(p,"Member pass").click()
+   await p.getByRole("dialog",{name:"Member pass"}).waitFor()
+   console.log(width,"wardrobe actions, unloaded name search, face edits, home and member pass passed")
+   await p.close()
+ }
+}else if(prefix==="eyes"){
  const mobile=await page(320)
  await navigate(mobile,"wardrobe")
  await mobile.locator('.tile .product[aria-pressed="false"]').first().click()

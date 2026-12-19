@@ -156,6 +156,19 @@ function create(root=process.env.DATA_DIR||"/data",preview=render,interval=800){
     if(prior)matches.push({key:"top",id,at:prior.found,recovered:true});
     return matches;
   }
+  function named(style,tags){
+    const matches=[];
+    for(const t of tags){
+      const [key,value]=t.split(":"),id=Number(value);
+      const row=store().get(style,key,id);
+      if(row?.visible)matches.push({key,id,at:row.found});
+      else if(key==="top"){
+        const prior=store().recoveredShirt(style,id);
+        if(prior)matches.push({key,id,at:prior.found,recovered:true});
+      }
+    }
+    return matches;
+  }
   function firstPage(style){
     const itemFinds={},foundAt={},findCursors={},recoveredShirts={};
     for(const key of keys(style)){
@@ -343,6 +356,6 @@ function create(root=process.env.DATA_DIR||"/data",preview=render,interval=800){
     later(initialDelay);
     return ()=>{stopped=true;clearTimeout(timer)};
   }
-  return {ready,snapshots,maintain,pending,dates,items,active,lookup,firstPage,page:(style,key,before)=>key==="bag"?{ids:[],dates:{},cursor:null}:store().page(style,key,before),close:()=>index?.close(),keys,check,recent,recentMisses,health,deadline:()=>cooldown};
+  return {ready,snapshots,maintain,pending,dates,items,active,lookup,named,firstPage,page:(style,key,before)=>key==="bag"?{ids:[],dates:{},cursor:null}:store().page(style,key,before),close:()=>index?.close(),keys,check,recent,recentMisses,health,deadline:()=>cooldown};
 }
 module.exports={create,sample,distinct,visible,url};

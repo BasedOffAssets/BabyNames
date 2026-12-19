@@ -29,7 +29,7 @@ import {
   Heart,
 } from "lucide-react";
 import { csrf, live, storageStyle, request } from "./account";
-import { src, change } from "./model";
+import { src, change, label as pieceName, title as slotName } from "./model";
 import { choicesFor } from "./palette";
 const base = "locker19." + storageStyle + ".";
 function read(key, fallback) {
@@ -671,9 +671,9 @@ export function Settings({ s, show, go, sync, next, toast, setTarget, initial })
           {tab === "Storage" && (
             <>
               <h3>{(bytes / 1024).toFixed(1)} KB · studio & index preferences</h3>
-              <p>
-                {s.saved.length} saved looks · {s.stars.length} favourite items · {s.recent.length} recent items
-              </p>
+              {!!(s.saved.length||s.stars.length||s.recent.length)&&<p>
+                {[[s.saved.length,"saved looks"],[s.stars.length,"favourite items"],[s.recent.length,"recent items"]].filter(([n])=>n).map(row=>row.join(" ")).join(" · ")}
+              </p>}
               <button
                 onClick={() => {
                   next({ recent: [] });
@@ -792,10 +792,10 @@ export function Explorer({
   const [variant, selectVariant] = useState<any>();
   const stamp=r=>live.foundAt?.[key(r)]|| (r.k==="top"?live.foundAt?.["dress:"+r.id]:0)||0;
   const list = [...unique.values()].filter(r=>
-    (!q.trim()||[itemName(r.k,r.id),r.k,r.id,labels[key(r)],community.labels?.[key(r)],notes[key(r)]].join(" ").toLowerCase().includes(q.trim().toLowerCase().replace(/^#/,"")))
+    (!q.trim()||[itemName(r.k,r.id),pieceName(r.k,r.id),slotName(r.k),r.k,r.id,labels[key(r)],community.labels?.[key(r)],notes[key(r)]].join(" ").toLowerCase().includes(q.trim().toLowerCase().replace(/^#/,"")))
   ).filter(
     (r) =>
-      mode === "All" ||
+      mode === "All" || mode==="Category" ||
       (mode === "Annotated" && (notes[key(r)]||labels[key(r)])) ||
       ((mode === "Found"||mode==="Newest") && verified(r)) ||
       (mode === "No preview" && unavailable(r)) ||
@@ -804,7 +804,7 @@ export function Explorer({
       (mode === "Selected" && picked.includes(key(r))),
   );
   const filtered =
-    mode==="Newest"?list.sort((a,b)=>stamp(b)-stamp(a)):mode === "Recent" ? list.sort((a, b) => s.recent.indexOf(key(a)) - s.recent.indexOf(key(b))) : list;
+    mode==="Category"?list.sort((a,b)=>slotName(a.k).localeCompare(slotName(b.k))):mode==="Newest"?list.sort((a,b)=>stamp(b)-stamp(a)):mode === "Recent" ? list.sort((a, b) => s.recent.indexOf(key(a)) - s.recent.indexOf(key(b))) : list;
   function record(pin) {
     const word = q.trim().slice(0, 80);
     if (!word) return;
@@ -846,6 +846,7 @@ export function Explorer({
         {[
           "All",
           "Newest",
+          "Category",
           "Found",
           ...(Object.keys((live as any).recentMisses || {}).length ? ["No preview"] : []),
           "Recent",
@@ -960,7 +961,7 @@ export function Explorer({
           </div>
         ))}
       </div>
-      {more(filtered.length,mode)}
+      {more(filtered.length,mode,{...community.labels,...labels})}
       {item && (
         <Sheet close={() => edit(null)} title={item === "compare" ? "Compare items" : itemName(item.k, item.id)}>
           {item === "compare" ? (

@@ -1,15 +1,16 @@
 import {CatalogueEnd} from "./catalogue-end";
 import {useRgbEyes,RgbEyes} from "./rgb-eyes";
 import {WindowGrid,CachedShot} from "./precision";
-import {ProfileName} from "./portrait";
+import {Wheel,usePortraitHistory,portraitFit} from "./face-tools";
+import {refs} from "./model";
 import {clothes} from "./social";
 import {evidence,Review,useQueue} from "./evidence";
 import {Runway,PortraitRoom} from "./stages";
 import defaults34 from "./base.json";
-import {Frame,Scene} from "./portrait";
+import {Frame} from "./portrait";
 import {useAppearance} from "./account";
 function ToneIcon({children}){return <Frame compact frame={useAppearance().frame}>{children}</Frame>}
-import {Spotlight,Editorial} from "./spotlight";
+import {Spotlight} from "./spotlight";
 import {exportStarted} from "./island-events";
 import {Settings,Library,Explorer} from "./upgrade";
 import {Alerts} from "./social";
@@ -50,7 +51,6 @@ import {
   Rows3,
   SwatchBook,
   Trophy,
-  BadgeCheck,
   BookOpen,
   ScanFace,
   Hash,
@@ -229,7 +229,7 @@ const titles: Record<string, string> = {
   is_tucked: "Tucked shirt",
 };
 const title = (k: string) =>
-  titles[k] || k.replaceAll("_", " ").replace(/^./, (x) => x.toUpperCase());
+  titles[k] || k.replace(/_tone(\d+)$/, " colour $1").replaceAll("_", " ").replace(/^./, (x) => x.toUpperCase());
 const faces = [
   ...new Set([
     "pupil_tone",
@@ -314,11 +314,11 @@ function Art({
         : k === "glasses" || Object.hasOwn(jewels,k) || (faces.includes(k) && k !== "body" && k!=="ring")
           ? [245, 22]
           : k === "bag" ? [120, 52] : k === "top" || k === "outerwear"
-            ? [166, 47]
+            ? [183, 47]
             : k === "footwear" || k === "sock"
-              ? [206, 84]
+              ? [222, 84]
               : k === "bottom"
-                ? [164, 70]
+                ? [180, 70]
                 : [80, 50];
   if(cache)return <CachedShot key={url} {...{url,scale,y}}/>;
   return failed === url ? (
@@ -591,6 +591,7 @@ export default function Locker() {
   const [loadingPage,setLoadingPage]=useState(false);
   const fetching=useRef(false);
   const [failedPage,failPage]=useState("");
+  const [checkedNames,checkNames]=useState("");
   const [checkedId,checkId]=useState("");
   const appended=useRef(new Map<string,number>());
   async function browse(fields:Record<string,string>,request:string){
@@ -599,10 +600,20 @@ export default function Locker() {
     failPage("");
     setLoadingPage(true);
     try{
-      const response=await fetch("/studio/discoveries",{method:"POST",redirect:"error",
-        body:new URLSearchParams({_csrf:csrf,style:live.style,...fields})});
-      if(!response.ok)throw Error();
-      const result=await response.json();
+      async function post(data){
+        const response=await fetch("/studio/discoveries",{method:"POST",redirect:"error",
+          body:new URLSearchParams({_csrf:csrf,style:live.style,...data})});
+        if(!response.ok)throw Error();
+        return response.json();
+      }
+      const result=fields.names?{matches:[]}:await post(fields);
+      if(fields.names){
+        const tags=fields.names.split(",");
+        for(let i=0;i<tags.length;i+=48){
+          const page=await post({names:tags.slice(i,i+48).join(",")});
+          result.matches.push(...page.matches);
+        }
+      }
       const next={...live.itemFinds};
       const dates=live.foundAt||={};
       if(fields.category){
@@ -629,7 +640,7 @@ export default function Locker() {
           if(!next[key]?.includes(id))next[key]=[...(next[key]||[]),id];
           if(at)dates[tag(key,id)]=at;
         }
-        checkId(fields.id);
+        if(fields.names)checkNames(request);else checkId(fields.id);
       }
       live.itemFinds=next;
       updateFinds(next);
@@ -714,6 +725,7 @@ export default function Locker() {
     tab=category;
   const [dk, dn] = detail,
     detailFit = change(v, dk, dn);
+  const portraits=usePortraitHistory(v);
   const linked = useMemo(() => {
     const rows = linkItems(s.folders[linkFolder] || []);
     const byCategory: Record<string, number[]> = {};
@@ -913,9 +925,7 @@ export default function Locker() {
       for(let i=1;i<=jewels[x][2];i++)fit[x+"_tone"+i]??=14027008;
     }
     const replaced=["outfit",...parts].filter(k=>k!==x&&v[k]>=0&&fit[k]!==v[k]);
-    if(replaced.length&&!window.confirm("This will replace "+replaced.map(title).join(", ")+
-      " and associated colours. Continue?"))return;
-    apply(fit, tag(x, n));
+    if(apply(fit,tag(x,n))!==false&&replaced.length)toast(replaced.map(title).join(", ")+" replaced · Undo available");
   }
   // Optional layers have an explicit empty value. Required parts revert to
   // the connected avatar or a clothed default when replacing a dress.
@@ -961,28 +971,55 @@ export default function Locker() {
     faces.filter((x) => !tone(x)),
     extraWearables.filter(x => !faces.includes(x)), "is_tucked",
   );
+  const localLabels=useMemo(()=>{
+    try{return JSON.parse(localStorage.getItem("locker19."+storageStyle+".labels")||"{}")||{}}catch{return {}}
+  },[pg]);
   const queryText=q.trim().toLowerCase().replace(/^#(?=\d+$)/,"");
   const piercing=tab==="piercings"?v[k]:undefined;
+  const [sort,sortBy]=useState("Default");
+  const [chosen,pick]=useState<string[]|null>(null);
+  useEffect(()=>pick(null),[pg,tab,filter,queryText]);
+  const [removed,rememberRemoved]=useState<string[]>([]);
+  const priorFit=useRef(v);
+  useEffect(()=>{
+    const before=priorFit.current;
+    priorFit.current=v;
+    const gone=wardrobes.filter(x=>before[x]>0&&before[x]!==v[x]).map(x=>tag(x,before[x]));
+    if(gone.length)rememberRemoved(old=>[...new Set([...gone,...old])].slice(0,80));
+  },[v]);
   const ids=useMemo(()=>{
     if(tab==="piercings")return [...new Set([-1,jewels[k][1],...(k.startsWith("earring")?[2,11]:[]),
       piercing,live.current[k],...(discoveries[k]||[])].filter(Number.isInteger))];
-    const recent=filter==="Recent";
-    const source=recent?s.recent.filter(t=>t.startsWith(k+":")).map(t=>Number(t.split(":")[1])):all[k]||[];
+    const recent=filter==="Recent"||filter==="Removed";
+    const source=recent?(filter==="Removed"?removed:s.recent).filter(t=>t.startsWith(k+":")).map(t=>Number(t.split(":")[1])):all[k]||[];
     const bag=recent&&k==="bag"?new Set(all.bag):null;
     const selected=filter==="Favourites"?new Set(s.stars):
       filter.startsWith("› ")?new Set(s.folders[filter.slice(2)]):null;
     const ordered=appended.current.size&&!recent?[...source].sort((a,b)=>(appended.current.get(tag(k,a))||0)-(appended.current.get(tag(k,b))||0)):source;
-    return ordered.filter(n=>{
+    const results=ordered.filter(n=>{
       if(bag&&!bag.has(n))return false;
       if(tab==="dress"?!isDress(n):group(k,n)==="dress")return false;
       if(selected&&!selected.has(tag(k,n)))return false;
       if(filter==="Worn"&&!worn.has(tag(k,n)))return false;
       if(filter==="Imported"&&!isIndexed(k,n))return false;
       if(filter==="With swatches"&&!choicesFor(live.gender,live.version,k,n).length)return false;
-      return !queryText||[itemName(k,n),label(k,n),title(k),n,archived.get(tag(k,n)),tone(k)?hex(n):""]
+      return !queryText||[localLabels[tag(k,n)],itemName(k,n),label(k,n),title(k),n,archived.get(tag(k,n)),tone(k)?hex(n):""]
         .join(" ").toLowerCase().includes(queryText);
     });
-  },[k,tab,filter,queryText,all,linked,worn,discoveries,piercing,s.recent,s.stars,s.folders]);
+    if(face||sort==="Default")return results;
+    const rank=new Map<number,number>();
+    if(sort==="Recently worn"){
+      for(const fit of [live.current,...(live.history||[]).map(h=>h.v)])if(!rank.has(fit[k]))rank.set(fit[k],rank.size);
+    }else for(const n of results){
+      if(sort==="Newest")rank.set(n,-(live.foundAt?.[tag(group(k,n),n)]||live.foundAt?.[tag(k,n)]||0));
+      else{
+        const inks=choicesFor(live.gender,live.version,k,n);
+        const ink=inks.find(i=>i.default)||inks[0];
+        if(ink)rank.set(n,ink.primary);
+      }
+    }
+    return results.sort((a,b)=>(rank.get(a)??Infinity)-(rank.get(b)??Infinity));
+  },[face,localLabels,sort,removed,k,tab,filter,queryText,all,linked,worn,discoveries,piercing,s.recent,s.stars,s.folders]);
   const fav = (x: string, n: number) => (
     <Icon
       className="heart"
@@ -994,15 +1031,16 @@ export default function Locker() {
     </Icon>
   );
   function tile(x: string, n: number) {
-    const active = v[x] === n,
-      name = itemName(x, n);
+    const selecting=pg===0&&chosen!==null&&n>=0;
+    const active = selecting?chosen.includes(tag(x,n)):v[x] === n,
+      name = pg===0&&typeof localLabels[tag(x,n)]==="string"?localLabels[tag(x,n)]:itemName(x, n);
     return (
       <article className={"tile" + (active ? " active" : "")} key={tag(x, n)}>
         <button
           className="product"
           title={name + " · #" + n}
           aria-pressed={active}
-          aria-label={"Try " + name + " " + n}
+          aria-label={(selecting?"Select ":"Try ") + name + " " + n}
           onContextMenu={e=>{e.preventDefault();clearTimeout(hold.current);context({x,n,name})}}
           onPointerDown={e=>{
             if(e.pointerType==="mouse")return;
@@ -1012,7 +1050,12 @@ export default function Locker() {
           onPointerMove={e=>{if(Math.abs(e.movementX)+Math.abs(e.movementY)>5)clearTimeout(hold.current)}}
           onPointerCancel={()=>clearTimeout(hold.current)}
           onPointerUp={()=>clearTimeout(hold.current)}
-          onClick={()=>{if(Date.now()>=suppress.current)equip(x,n)}}
+          disabled={pg===0&&chosen!==null&&n<0}
+          onClick={()=>{
+            if(Date.now()<suppress.current)return;
+            if(selecting)pick(toggle(chosen,tag(x,n)));
+            else equip(x,n);
+          }}
         >
           {n<0?<span className="shot"><X/></span>:
             <TileImage v={change(v,x,n)} k={group(x,n)==="dress"?"":x}/>}
@@ -1049,21 +1092,34 @@ export default function Locker() {
       />
     </label>
   );
-  function catalogueEnd(count:number,mode="All"){
+  function catalogueEnd(count:number,mode="All",labels=localLabels){
+
     const section=pg===2?filter:tab==="dress"?"dress":k;
     const pending=Object.keys(cursors).filter(key=>section==="All"||key===section);
     const exact=/^\d{1,10}$/.test(queryText)?queryText:"";
     const local=pg===2&&limit<count;
-    const remote=pending.length && (pg===2?["All","Found","Newest","Colours"].includes(mode):["All","With swatches"].includes(filter));
+    const remote=pending.length && (pg===2?["All","Category","Found","Newest","Colours"].includes(mode):["All","With swatches"].includes(filter));
     if(exact&&Object.keys(cursors).length&&checkedId!==exact){
       return <CatalogueEnd key={"id"+exact} exact={exact} loading={loadingPage} failed={failedPage===exact} advance={()=>browse({id:exact},exact)}/>;
+    }
+    // Names are shipped in small dictionaries. Check matching keys against the
+    // full SQL catalogue, including pages that have never been downloaded.
+    if(queryText&&!exact&&pending.length){
+      const named=new Map<string,string>();
+      function add(code,name){named.set(code,(named.get(code)||"")+" "+name)}
+      for(const [slot,entries] of Object.entries(refs))for(const [id,name] of Object.entries(entries))add(slot+":"+id,name);
+      for(const [code,name] of [...lookup,...archived,...Object.entries(labels)])add(code,name);
+      const tags=[...named].filter(([code,name])=>pending.includes(code.split(":")[0])&&/^[a-z_]+:\d{1,10}$/.test(code)&&name.toLowerCase().includes(queryText)).map(([code])=>code);
+      const request="names:"+tags.join(",");
+      if(tags.length&&checkedNames!==request)return <CatalogueEnd key={request} exact={request} loading={loadingPage} failed={failedPage===request} advance={()=>browse({names:tags.join(",")},request)}/>;
     }
     if(local)return <CatalogueEnd key={"rows"+limit} exact="" loading={false} failed={false} advance={()=>L(limit+48)}/>;
     if(!remote||exact)return !count?<p className="empty">No matches. Try another filter or ID.</p>:null;
     // A text filter can leave the sentinel visible across hundreds of pages.
     // Do not walk the entire database for a missing name on every keystroke.
-    if(queryText&&!count)return <p className="empty">No matching names in loaded items. Search by ID to check the full catalogue.</p>;
-    const category=pending[0],before=String(cursors[category]),request=category+":"+before;
+    const category=pending.find(x=>!queryText||[title(x),x,label(x,0)].some(name=>name.toLowerCase().includes(queryText)));
+    if(!category)return count?null:<p className="empty">No matches. Try another name or ID.</p>;
+    const before=String(cursors[category]),request=category+":"+before;
     return <CatalogueEnd key={request+":"+queryText} exact="" delay={queryText?500:0} loading={loadingPage} failed={failedPage===request}
       advance={()=>browse({category,before},request)}/>;
   }
@@ -1154,7 +1210,7 @@ export default function Locker() {
           <Icon
             name="Compare with Bitmoji"
             aria-pressed={!!peek}
-            onClick={() => T(peek ? null : live.current)}
+            onClick={() => T(peek ? null : face?portraitFit(v,live.current):live.current)}
           >
             <SplitSquareHorizontal />
           </Icon>
@@ -1273,6 +1329,17 @@ export default function Locker() {
           <div className="rail">
             <Switcher withIcons items={tabs} value={tab} on={select} />
           </div>
+          {face&&!!portraits.length&&<div className="tools31">
+            <button aria-pressed={!!peek} onClick={()=>T(peek?null:portraitFit(v,live.current))}>{peek?"See edits":"See original face"}</button>
+            <select aria-label="Face history" value="" onChange={e=>{if(e.target.value)apply(portraitFit(v,portraits[+e.target.value]))}}>
+              <option value="">Face history</option>
+              {portraits.map((step,i)=>{
+                const newer=portraits[i-1]||v;
+                const field=Object.keys(step).find(x=>step[x]!==newer[x]);
+                return <option key={i} value={i}>{i+1} · {field?title(field)+" "+(tone(field)&&step[field]>=0?hex(step[field]):"#"+step[field]):"Earlier face"}</option>
+              })}
+            </select>
+          </div>}
           {tone(k) ? (
             <div className="tintBox">
               <div className="line">
@@ -1281,6 +1348,7 @@ export default function Locker() {
               </div>
               <Colour key={k + v[k]} value={v[k]} on={(n) => equip(k, n)} />
 
+              {face&&<Wheel key={k} value={v[k]} on={n=>equip(k,n)} toast={toast}/>}
               {k==="pupil_tone"&&<RgbEyes cycle={eyes} restore={n=>equip(k,n)}/>}
               {k === "pupil_tone" && (
                 <div className="row wrap">
@@ -1323,6 +1391,7 @@ export default function Locker() {
                 "All",
                 "Favourites",
                 "Worn",
+                ...(!face&&removed.length?["Removed"]:[]),
                 ...(!face ? ["With swatches"] : []),
                 "Recent",
                 "Imported",
@@ -1334,12 +1403,24 @@ export default function Locker() {
               ))}
             </select>
           </div>}
+          {!face&&<div className="tools31">
+            <select value={sort} aria-label="Sort items" onChange={e=>sortBy(e.target.value)}>
+              {["Default","Newest","Colour","Recently worn"].map(x=><option key={x} value={x}>{x==="Default"?"Sort":x}</option>)}
+            </select>
+            <button onClick={()=>pick(chosen?null:[])}>{chosen?"Cancel":"Select items"}</button>
+            {!!chosen?.length&&<button onClick={()=>{
+              next({stars:Array.from(new Set([...chosen,...s.stars]))});pick(null);toast("Favourites updated")
+            }}><Heart size={15}/> Favourite {chosen.length}</button>}
+            {!!chosen?.length&&chosen.every(t=>s.stars.includes(t))&&<button onClick={()=>{
+              next({stars:s.stars.filter(t=>!chosen.includes(t))});pick(null)
+            }}>Unfavourite {chosen.length}</button>}
+          </div>}
           <div className={tone(k)?"line sub toneHeader":"line sub"}>
             {tone(k)&&<button className="tonePortrait" aria-label="Return to avatar" onClick={()=>window.scrollTo(0,0)}>
               <ToneIcon><span className="shot"><Art v={peek||v} k={face?"glasses":""} r={rotation}/></span></ToneIcon>
             </button>}
             <span>
-              {title(tab)} <em>{ids.length}</em>
+              {title(tab)} {!!ids.length&&<em>{ids.length}</em>}
             </span>
             {(tab!=="dress"||isDress(v.top))&&removal(k)}
             {v[k] != null && v[k]>=0 && (tab!=="dress"||isDress(v.top)) && (
@@ -2293,9 +2374,9 @@ export default function Locker() {
         };
         node.ontouchcancel=()=>{node.ontouchend=null};
       }}>
-        <AccountBar sync={/^(Collection synced ·|Ready to sync)/.test(sync.status)?"":sync.status}/>
+        <AccountBar showPass={()=>show("Member pass")} sync={/^(Collection synced ·|Ready to sync)/.test(sync.status)?"":sync.status}/>
         {pg===5&&welcome&&!diff.length&&<div className="releaseBox">
-          <strong>{live.profileName} · Private preview</strong>
+          <strong>{s.history[0]?.name==="Last device draft"?"Unfinished outfit":"Get started"}</strong>
           {s.history[0]?.name==="Last device draft"?<>
             <button onClick={()=>{if(apply(s.history[0].v)!==false)dismiss(false)}}>Resume device draft</button>
             <button onClick={()=>{try{localStorage.removeItem(key+".draft")}catch{return toast("Storage unavailable")}next({history:s.history.slice(1)});dismiss(false)}}>Start fresh</button>
@@ -2343,63 +2424,8 @@ export default function Locker() {
     </>
   );
 }
-function randomView(last=-1){
-  const views=[0,1,7,2,6,3,5,4].filter(n=>n!==last);
-  return views[Math.floor(Math.random()*views.length)];
-}
-function CoverSlide({issue,v,leaving}:any){
-  
-  return <article aria-hidden={leaving}
-    className={"raceCover"+(leaving?" leaving12":"")}>
-      <b><Shirt/>Daily style</b>
-      <h1>{issue.first}<br/>{issue.last}</h1>
-      <div className="shot"><Art v={v} r={issue.view} priority/></div>
-  </article>
-}
-function ClubHome({ broadcast,all,s, go, apply, p, show,inspect,setTarget }: any) {
-  const appearance=useAppearance();
-  const [day, setDay] = useState(londonDate);
-  const [offset, turn] = useState(0);
-  const [pose, setPose] = useState(()=>randomView());
-  const [upcoming,queuePose]=useState(()=>randomView(pose));
-  const lite=document.documentElement.dataset.lite==="true";
-  const [previous,leave]=useState<any>(null);
-  const [direction,move]=useState(1);
-  const [visible,watch]=useState(false);
-  const stage=useRef<HTMLDivElement>(null);
-
-  useEffect(()=>{
-    const el=stage.current!;
-    const observer=new IntersectionObserver(([entry])=>watch(entry.intersectionRatio>=.4),{threshold:[0,.4]});
-    observer.observe(el);
-    return ()=>observer.disconnect();
-  },[]);
-  useEffect(()=>{
-    const check=()=>{if(londonDate()!==day){setDay(londonDate());turn(0);setPose(upcoming);queuePose(randomView(upcoming))}};
-    const timer=setInterval(check,60000);
-    document.addEventListener("visibilitychange",check);
-    return ()=>{clearInterval(timer);document.removeEventListener("visibilitychange",check)};
-  },[day,upcoming]);
-  const editions = useMemo(()=>Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(Date.parse(day) - 86400000 * i)
-      .toISOString()
-      .slice(0, 10);
-    const n = Math.floor(Date.parse(d) / 86400000) % 7;
-    const [first, last] = [
-      ["Your", "look"],
-      ["Soft", "glow"],
-      ["After", "dark"],
-      ["Fresh", "fit"],
-      ["Golden", "hour"],
-      ["Blue", "sky"],
-      ["Day", "out"],
-    ][n];
-    return (
-      { date: d, first, last }
-    );
-  }),[day]);
-  const issue = editions[offset],
-    v = s.v;
+function ClubHome({ broadcast,all,s,go,apply,p,show,inspect,setTarget }:any){
+  const v=s.v;
   const pinned=useMemo(()=>{
     if(!p.pins.length)return [];
     const byId=new Map(s.saved.map(l=>[dna(l.v),l]));
@@ -2411,107 +2437,58 @@ function ClubHome({ broadcast,all,s, go, apply, p, show,inspect,setTarget }: any
   const activeFit=compareLive&&count?live.current:v;
   const fitted=isDress(activeFit.top)?["dress","footwear","hat"]:activeFit.outfit>=0?["outfit","hat","glasses"]:["top","bottom","footwear"];
   const deck=Array.from(new Set(Object.entries(activeFit).filter(([x,n])=>/_tone1$/.test(x)&&parts.includes(root(x))&&n>=0).map(([,n])=>hex(n)))).slice(0,4);
-  const selected={...issue,view:pose};
-  const jump=(step:number)=>{
-    move(step);
-    leave(selected);
-    turn((offset+step+editions.length)%editions.length);
-    setPose(upcoming);
-    queuePose(randomView(upcoming));
-  };
-  useEffect(()=>{
-    if(!previous)return;
-    const id=setTimeout(()=>leave(null),950);
-    return ()=>clearTimeout(id);
-  },[previous]);
-  useEffect(()=>{
-    if(lite||!visible)return;
-    const id=setInterval(()=>{
-      if(!document.hidden&&!document.querySelector("dialog[open]")
-        &&!stage.current?.matches(":focus-visible, :has(:focus-visible)"))jump(1);
-    },6500);
-    return ()=>clearInterval(id);
-  },[lite,visible,offset,pose,day,upcoming]);
-  // Warm only the upcoming frame so the avatar arrives with the cover.
-  const nextImage=src(v,upcoming);
-  useEffect(()=>{
-    if(lite||!visible||document.hidden||(navigator as any).connection?.saveData)return;
-    const id=setTimeout(()=>{
-      const image=new Image();
-      image.referrerPolicy="no-referrer";
-      image.src=nextImage;
-    },900);
-    return ()=>clearTimeout(id);
-  },[nextImage,lite,visible]);
+  const reports=useQueue();
+  const shelves=useMemo(()=>{
+    const seen=new Set<string>();
+    const rows=[];
+    function add(name:string,keys:string[]){
+      const pieces=[];
+      for(const code of keys){
+        const [slot,id]=code.split(":");
+        if(!wardrobes.includes(slot)||!(+id>0)||seen.has(code)||reports[code]||live.recentMisses?.[code]>Date.now()||!all[slot]?.includes(+id))continue;
+        pieces.push(code);
+        seen.add(code);
+        if(pieces.length===10)break;
+      }
+      if(pieces.length)rows.push({name,pieces});
+    }
+    add("Favourites",s.stars);
+    const dates=live.foundAt||{};
+    add("Recently discovered",Object.keys(dates).filter(t=>dates[t]).sort((a,b)=>dates[b]-dates[a]).map(t=>t.replace(/^dress:/,"top:")));
+    const interest=new Map<string,number>();
+    for(const t of [...s.stars,...s.recent.slice(0,20)]){
+      const slot=t.split(":")[0];
+      if(wardrobes.includes(slot))interest.set(slot,1+(interest.get(slot)||0));
+    }
+    const personalised=interest.size>0;
+    if(!personalised)for(const x of wardrobes)if(v[x]>0)interest.set(x,1);
+    const picks=[...interest.keys()].sort((a,b)=>interest.get(b)-interest.get(a)).slice(0,3)
+      .map(slot=>(all[slot]||[]).slice(0,60).filter(n=>n>0&&n!==v[slot]&&!s.recent.includes(tag(slot,n))).map(n=>tag(slot,n)));
+    add(personalised?"Based on your try-ons & favourites":"More like your outfit",Array.from({length:30},(_,i)=>picks.map(row=>row[i]).filter(Boolean)).flat());
+    add("Recently tried",s.recent);
+    return rows;
+  },[reports,s.stars,s.recent,v,all]);
   return (
-    <div className="club season26">
-      <aside className="clubSide">
-        <div className="user35">
-          <Scene scene={appearance.scene}/>
-          <Frame frame={appearance.frame}><span className="shot"><Art v={v} k="glasses"/></span></Frame>
-          <ProfileName as="strong" owner={live.isAdmin}>@{live.profileName}</ProfileName>
-          <button onClick={()=>show("Member pass")}><BadgeCheck/>Member pass</button>
-        </div>
-        <RecentPieces recent={s.recent} v={v} inspect={inspect}/>
-      </aside>
+    <div className="club season26 home31">
       <section className="pit">
-        <div className="clubLine"><h2>Home</h2></div>
-        {broadcast&&<aside className="broadcast26" role="status"><strong>Studio news</strong>{broadcast}</aside>}
-        <div className="coverGrid">
-          <div className={"reel12"+(previous?" moving12":"")+(direction<0?" reverse12":"")}
-            ref={stage} role="region" aria-label="Weekly covers">
-            {previous&&<CoverSlide key={previous.date} issue={previous} v={v} leaving/>}
-            <CoverSlide key={selected.date} issue={selected} v={v} leaving={false}/>
-            <div className="coverControls">
-              <button onClick={()=>go("Wardrobe")}>Edit fit <ArrowRight/></button>
-              <button className="mixJump" onClick={reachMixer}><Shuffle size={16}/>Mix a fit</button>
-
-            </div>
-          </div>
-          <button className="pitPass" onClick={() => {setTarget({panel:"Feed"});go("Friends")}}>
-            <b><MessageCircle/> Connect</b>
-            <strong>
-              Outfit feed
-            </strong>
-            <img alt="" src="/club.svg" />
-            <span>
-              Explore <ArrowRight />
-            </span>
-          </button>
+        <div className="clubLine"><h2>Home</h2>
+          {!live.controls?.linked&&!live.controls?.chat&&<button onClick={()=>{setTarget({panel:"Feed"});go("Friends")}}><MessageCircle size={16}/> Outfit feed</button>}
         </div>
-        <div className="mobileClub" aria-label="Locker shortcuts">
-          {["Member pass", "Equipped IDs"].map(
-            (name, i) => (
-              <button
-                key={name}
-                onClick={() => show(name)}
-              >
-                {[<BadgeCheck />, <Rows3 />][i]}
-                <span>{name}</span>
-                <small>
-                  {
-                    [
-                      s.saved.length +
-                        (s.saved.length === 1 ? " look" : " looks"),
-                      wardrobes.filter((k) => v[k] > 0).length + " pieces",
-                    ][i]
-                  }
-                </small>
-              </button>
-            ),
-          )}
-        </div>
-        <Editorial looks={s.saved} day={day} {...{v,go,inspect,apply,setTarget}} name={itemName}/>
+        {broadcast&&<aside className="broadcast26" role="status">{broadcast}</aside>}
         <section className="fit22" aria-label="Fit check">
           <div className="model22">
             <span aria-hidden="true">{String(view+1).padStart(2,"0")}</span>
-            <Art v={activeFit} r={view}/>
-            <div><button aria-label="Rotate left" onClick={()=>rotateFit((view+7)%8)}>←</button>
-              <small>{view*45}°</small><button aria-label="Rotate right" onClick={()=>rotateFit((view+1)%8)}>→</button></div>
+            <Art v={activeFit} r={view} priority/>
+            <div><button aria-label="Rotate left" onClick={()=>rotateFit((view+7)%8)}><ChevronLeft size={18}/></button>
+              <small>{view*45}°</small><button aria-label="Rotate right" onClick={()=>rotateFit((view+1)%8)}><ChevronRight size={18}/></button></div>
           </div>
           <div className="fitInfo22">
-            <div className="flag22"><i/>{count&&!compareLive?"Draft":"Loaded avatar"}</div>
-            <h2>Fit check</h2>
+            {!!count&&<div className="flag22"><i/>{compareLive?"Original":"Unsaved changes"}</div>}
+            <h2>{count&&!compareLive?"Your draft":"Your Bitmoji"}</h2>
+            <div className="coverControls">
+              <button onClick={()=>go("Wardrobe")}>{count?"Continue editing":"Edit fit"} <ArrowRight size={16}/></button>
+              <button className="mixJump" onClick={reachMixer}><Shuffle size={16}/>Mix a fit</button>
+            </div>
             <div className="ink22">{deck.map(ink=><span key={ink} style={{background:ink}}/>)}<small>#{dna(activeFit)}</small></div>
             <div className="layers22">{fitted.map(x=><button key={x} onClick={()=>go("Wardrobe",x)}>
               <CategoryIcon kind={x}/><span>{title(x)}</span><ArrowUpRight/></button>)}</div>
@@ -2520,60 +2497,21 @@ function ClubHome({ broadcast,all,s, go, apply, p, show,inspect,setTarget }: any
           </div>
           {!!pinned.length&&<div className="pinned22">{pinned.map(l=><button key={dna(l.v)} onClick={()=>{if(apply(resolveLook(v,l.v))!==false)go("Wardrobe")}}><span className="shot"><Art v={l.v}/></span>{l.name}</button>)}</div>}
         </section>
-        <div className="clubLine">
-          <h2>
-            Studio tools
-          </h2>
-        </div>
-        <div className="pitLinks">
-          {pages.slice(0, 4).map((page, i) => {
-            const Glyph = icons[i];
-            return (
-              <button key={page} onClick={() => go(page)}>
-                <Glyph />
-                {page}
-                <ArrowRight />
-              </button>
-            );
-          })}
-        </div>
+        {shelves.map(({name,pieces})=><section className="shelf31" key={name}>
+          <h3>{name}</h3>
+          <div>{pieces.map(code=>{
+            const [slot,id]=code.split(":");
+            return <button key={code} onClick={()=>inspect(slot,+id)}>
+              <TileImage v={change(v,slot,+id)} k={group(slot,+id)==="dress"?"":slot}/>
+              <span>{itemName(slot,+id)}</span>
+            </button>
+          })}</div>
+        </section>)}
       </section>
       <FitMixer {...{v,go,apply,all,locks:s.locks,show}}/>
     </div>
   );
 }
-function londonDate() {
-  return new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Europe/London",
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-  })
-    .format()
-    .split("/")
-    .reverse()
-    .join("-");
-}
-
-
-function RecentPieces({recent,v,inspect}:{recent:string[],v:Fit,inspect:(key:string,id:number)=>void}){
-  const items=Array.from(new Set(recent)).filter(t=>{
-    const [key,id]=t.split(":");
-    return wardrobes.includes(key)&&Number.isSafeInteger(+id)&&+id>0;
-  }).slice(0,3);
-  if(!items.length)return null;
-  return <section className="rail35 history43">
-    <h3>Recently tried</h3>
-    <div>{items.map(t=>{
-      const [key,id]=t.split(":");
-      const name=itemName(key,+id);
-      return <button key={t} aria-label={name} title={name} onClick={()=>inspect(key,+id)}>
-        <span className="shot"><Art v={change(v,key,+id)} k={group(key,+id)==="dress"?"":key}/></span>
-      </button>
-    })}</div>
-  </section>
-}
-
 function reachMixer(){
   const heading=document.getElementById("mixTitle");
   heading?.focus({preventScroll:true});
@@ -2626,7 +2564,8 @@ function FitMixer({v,apply,go,all,locks,show}){
   }
   const groups=mixerGroups.map(list=>list.filter(k=>keys.includes(k)&&fit[k]>0));
   const active=groups[group].length?group:1-group;
-  const ready=keys.some(canRoll);
+  const changing=keys.filter(canRoll).length;
+  const ready=changing>0;
   const unavailable=mixerGroups.flat().filter(k=>!pools[k].length);
   const optional=["sock","hat","glasses","bag","outerwear"].filter(k=>pools[k].length);
   const lockCount=keys.filter(k=>held.includes(k)||permanent(k)).length;
@@ -2641,7 +2580,7 @@ function FitMixer({v,apply,go,all,locks,show}){
         {groups.every(g=>g.length>0)&&<div className="switch47" role="group" aria-label="Show pieces">
           {["Clothes","Extras"].map((name,i)=><button key={name} aria-current={active===i} onClick={()=>selectGroup(i)}>{name}</button>)}
         </div>}
-        <p aria-live="polite">{keys.filter(canRoll).length} changing · {lockCount} locked</p>
+        <p aria-live="polite">{[changing&&changing+" changing",lockCount&&lockCount+" locked"].filter(Boolean).join(" · ")}</p>
         {previous&&<button onClick={()=>{setPieces(previous.pieces);startHere(previous.fromDraft);undo(null)}}>Undo last shuffle</button>}
         <details><summary>Mix options</summary>
           <p>Mixer locks last here. Wardrobe locks stay on.</p>

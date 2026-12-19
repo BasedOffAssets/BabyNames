@@ -123,3 +123,19 @@ test("an unavailable writer waits without queuing duplicates and stop cancels a 
   assert.equal(job.status().enabled,false);
   assert.equal(x.writes.length,1);
 });
+test("reverse rotation and slower intervals survive a restart",async t=>{
+  const x=setup(t);
+  let job=x.restart();
+  await job.command("start",{base:"start",binding:"credential-reference-main",colour:0,minutes:5,reverse:true});
+  assert.equal(x.writes[0].colour,0xff368d);
+  job=x.restart();
+  assert.equal(job.status().minutes,5);
+  assert.equal(job.status().reverse,true);
+  x.advance(299999);await job.tick();assert.equal(x.writes.length,1);
+  x.advance(1);await job.tick();assert.equal(x.writes[1].colour,0xe348ff);
+});
+test("unrecognised RGB intervals cannot shorten the minimum",async t=>{
+  const x=setup(t),job=x.restart();
+  const result=await job.command("start",{base:"start",binding:"credential-reference-main",minutes:-1});
+  assert.equal(result.due-result.now,60000);
+});

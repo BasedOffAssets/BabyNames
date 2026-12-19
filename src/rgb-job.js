@@ -34,8 +34,8 @@ function create({accounts,authorised,available,apply,now=Date.now}){
     const job=jobs.get(profiles.id());
     if(!job)return {enabled:false};
     if(job.enabled&&!allowed(job))disable(job,"RGB stopped. Access or connection changed.");
-    const {enabled,saving,due,error,original,base,colour,cycle}=job;
-    return {enabled,saving,due,error,original,base,colour,cycle,now:now()};
+    const {enabled,saving,due,error,original,base,colour,cycle,minutes=1,reverse=false}=job;
+    return {enabled,saving,due,error,original,base,colour,cycle,minutes,reverse,now:now()};
   }
   for(const {id} of accounts.all())run(id,()=>{
     try{
@@ -55,10 +55,11 @@ function create({accounts,authorised,available,apply,now=Date.now}){
     if(closed||job.saving||!job.enabled||job.due>now()||!available())return;
     if(!allowed(job))return disable(job,"RGB stopped. Access or connection changed.");
     job.saving=true;
-    job.due=now()+minute;
+    job.due=now()+minute*(job.minutes||1);
     try{
       persist(job);
-      const colour=colours[(colours.indexOf(job.colour)+1)%colours.length];
+      const last=colours.indexOf(job.colour);
+      const colour=colours[job.reverse?(last<0?colours.length-1:(last+colours.length-1)%colours.length):(last+1)%colours.length];
       const result=await apply(job.base,colour,()=>allowed(job));
       if(closed||!accounts.get(profiles.id()))return;
       if(result.error){
@@ -89,6 +90,7 @@ function create({accounts,authorised,available,apply,now=Date.now}){
     if(existing?.due>now())return {...status(),error:"Wait for the cooldown before restarting RGB."};
     if(!available())return {...status(),error:"Finish the current save first."};
     const job={binding:options.binding,cycle:sec.random(),base:options.base,colour:options.colour,
+      minutes:[2,5].includes(options.minutes)?options.minutes:1,reverse:options.reverse===true,
       enabled:true,saving:false,due:now(),error:""};
     jobs.set(id,job);
     await step(job);

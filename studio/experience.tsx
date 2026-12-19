@@ -14,7 +14,7 @@ export function syncDisplay(p,notify){
    if(!response.ok)throw Error();
  }).catch(()=>notify("Saved locally. Display sync unavailable."));
 }
-export function AccountBar({sync}){
+export function AccountBar({sync,showPass}){
  const style=useAppearance();
  const [online,set]=useState(navigator.onLine),[expired,expire]=useState(false);
  const [switching,choose]=useState(false);
@@ -37,7 +37,7 @@ export function AccountBar({sync}){
  },[]);
  return <div className="accountBar16">
    <button onClick={()=>{choose(true);sheet.current?.showModal()}} aria-label={"Switch profile · "+(live.profileName||"Profile")}><Frame frame={style.frame} compact><span className="mini18"><img alt="" referrerPolicy="no-referrer" src={src(live.current,0)}/></span></Frame><ProfileName as="b" owner={live.isAdmin}>@{live.profileName||"Profile"}</ProfileName> ⇄</button>
-   <a href="/security">Security</a>
+
    {!live.profile&&<a href="/security/admin">Admin</a>}
    <a href="/privacy" target="_blank" rel="noopener">Privacy &amp; terms</a>
    <small role="status">{online?sync:"Offline · changes on this device"}</small>
@@ -54,6 +54,7 @@ export function AccountBar({sync}){
        </div>
        <Frame frame={style.frame}><Face11 name={live.profileName||"L"} url={src(live.current)}/></Frame>
      </div>
+     <button onClick={()=>{sheet.current?.close();showPass()}}>Member pass</button>
      {live.switchable?.some(r=>r.id!==(live.profile||"main"))&&<>
        <h3>Linked profiles</h3>
        <input type="search" className="search22" placeholder="Find a profile" aria-label="Find a profile" value={query} onChange={e=>search(e.target.value)}/>

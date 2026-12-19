@@ -355,7 +355,7 @@ function startWeb({ password, port, state, persist, store }) {
       <a href="/connection">Accounts →</a>${banner(style)}</div>
       <div class="title34"><h2>${admin?"Administration":"Security Centre"}</h2>
       <nav aria-label="Jump to section">${(admin?
-        [["overview34","Overview"],["members34","Members"],["reports28","Reports"],["office","Inbox"],["/security/invitations","Invitations ↗"]]:
+        [["overview34","Overview"],["members34","Members"],["reports28","Reports"],["office","Inbox"],["/security/tester","ID tester ↗"],["/security/invitations","Invitations ↗"]]:
         [["section01","Password"],["section02","Two-factor"],["section03","Devices"],["section04","Events"],["section05","Backups"],["section06","Privacy"]]
       ).map(([to,text])=>`<a href="${to.startsWith("/")?to:"#"+to}">${text}</a>`).join("")}</nav></div></div>`;
   }
@@ -1033,9 +1033,15 @@ function startWeb({ password, port, state, persist, store }) {
       return send(res,signedIn(req)?204:200,"");
     if(req.method==="GET"&&path==="/signin"&&!new URL(req.url,"https://locker.invalid").searchParams.has("switch")&&signedIn(req))
       return send(res,303,"",{Location:"/studio"});
+    const workspace=path==="/security/tester";
+    const reviewer=workspace&&session(req);
+    if(workspace){
+      if(!reviewer)return access.login(res,"Please sign in to continue.",401,false);
+      if(!isAdmin(reviewer))return send(res,403,page('<a href="/security">Access denied</a>'));
+    }
     const limits=ops.permissions(profiles.id());
-    if(limits.maintenance && signedIn(req) && (path==="/"||path==="/studio"||path.startsWith("/studio/"))){
-      if(path==="/"||path==="/studio")return send(res,503,page('<h2>Studio maintenance</h2><p>Please try again later.</p><a href="/security">Security Centre</a>'));
+    if(limits.maintenance && signedIn(req) && (workspace||path==="/"||path==="/studio"||path.startsWith("/studio/"))){
+      if(workspace||path==="/"||path==="/studio")return send(res,503,page('<h2>Studio maintenance</h2><p>Please try again later.</p><a href="/security">Security Centre</a>'));
       return reply(503,{error:"Studio maintenance. Try again later."});
     }
 
@@ -1060,13 +1066,15 @@ function startWeb({ password, port, state, persist, store }) {
     if (req.method === "GET" && path === "/club.svg") return send(res,200,club,{"Content-Type":"image/svg+xml","Cache-Control":"public, max-age=3600"});
     if (req.method === "GET" && path === "/login")
       return send(res, 303, "", { Location: "/" });
-    if (req.method === "GET" && ["/", "/studio"].includes(path)) {
+    if (req.method === "GET" && (workspace || ["/", "/studio"].includes(path))) {
       if (!signedIn(req)) return access(req,res,"/signin");
       if (!studio.available)
         return send(res, 503, page("Studio build unavailable."));
       if (!activeToken()) return send(res, 200, connection());
       const token = activeToken(),
         avatar = await currentAvatar();
+      if(workspace&&(session(req)!==reviewer||!isAdmin(reviewer)||token!==activeToken()))
+        return access.login(res,"Please sign in to continue.",401,false);
       if (!signedIn(req) || (session(req).account || "main") !== profiles.id() || token !== activeToken())
         return access.login(res,"Sign in again.",401);
       if (!avatar)
@@ -1087,8 +1095,15 @@ function startWeb({ password, port, state, persist, store }) {
         catalogueStyles.set(session(req),view.style);
       }
       catch{view.notices.push("Item catalogue unavailable.")}
-      if(profiles.id()==="main"){
-        view.scanKeys=tester.keys(view.style);
+      if(workspace){
+        // Avoid consuming pending save confirmations and alerts from the studio.
+        const {style,gender,version,current,fixed,extra,catalog,itemFinds,findCursors,foundAt,recoveredShirts}=view;
+        return send(res,200,studio.html({
+          testerWorkspace:true,isAdmin:true,profileName:accounts.get().name,
+          scanKeys:tester.keys(style),style,gender,version,current,fixed,extra,catalog,itemFinds,findCursors,foundAt,recoveredShirts,
+        }),{"Content-Security-Policy":studio.csp,"Referrer-Policy":"no-referrer"});
+      }
+      if(isAdmin(session(req))){
         view.recentMisses=tester.recentMisses(view.style);
       }
       view.rgbEyes=eyes.status();

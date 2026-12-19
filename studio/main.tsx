@@ -1,7 +1,9 @@
 import { createRoot } from "react-dom/client";
 import "../src/tap.js";
 import Locker from "./three";
-createRoot(document.getElementById("studio-root")!).render(<Locker />);
+import {live} from "./account";
+import TesterWorkspace from "./tester-workspace";
+createRoot(document.getElementById("studio-root")!).render(live.testerWorkspace && live.isAdmin ? <TesterWorkspace/> : <Locker />);
 window.addEventListener("pagehide",event=>{
   if(event.persisted)document.getElementById("studio-root")!.hidden=true;
 });

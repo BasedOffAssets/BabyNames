@@ -798,3 +798,19 @@ body dialog[open] .sheet .selfieBrowser .selfieGrid button[aria-pressed=true]{ba
 @keyframes eyeSpectrum{to{filter:hue-rotate(360deg)}}
 .eyeNotice{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:3px 8px 3px 14px;background:#1d1d20;border-radius:15px;margin:8px 0;font-size:13px}
 .eyeNotice button{color:#ffed23;min-height:44px;padding-inline:10px;font-weight:700}
+
+/* Dedicated catalogue tools */
+.testerAdmin{max-width:1160px;margin:auto;padding:clamp(12px,3vw,36px) clamp(10px,3vw,32px) calc(42px + env(safe-area-inset-bottom))}
+.testerAdmin nav,.deskAdmin{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+.testerAdmin nav a,.deskAdmin .kicker{display:inline-flex;align-items:center;gap:8px}
+.testerAdmin nav a{font-size:14px;min-height:44px;font-weight:700}
+.testerAdmin nav a:hover,.deskAdmin .kicker{color:var(--ice)}
+.deskAdmin{margin:12px 0 22px;padding:clamp(18px,4vw,40px);border:1px solid var(--frame);border-radius:22px;background:linear-gradient(110deg,#1c1c1e 35%,transparent),repeating-linear-gradient(115deg,#282826 0 12px,#21211f 12px 24px)}
+.deskAdmin h1{font-size:clamp(35px,6vw,74px);margin:10px 0 0;line-height:1.12}
+.deskAdmin small{background:#101011;color:var(--ice);border:1px solid var(--frame);border-radius:22px;padding:10px 14px;font:700 12px monospace}
+.studyAdmin{position:fixed;inset:0;margin:auto;width:min(450px,94vw);max-height:90dvh;overflow:auto;background:var(--pane);color:inherit;border:1px solid var(--frame);padding:20px;border-radius:22px}
+.studyAdmin::backdrop{background:#000b}
+.studyAdmin img{width:100%;height:min(46dvh,420px);object-fit:contain}
+.studyAdmin summary{cursor:pointer;padding:12px 0}
+.studyAdmin p{color:var(--dim);font-size:14px}
+.studyAdmin button{margin:3px;min-height:44px}

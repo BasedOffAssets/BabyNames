@@ -19,7 +19,7 @@ import {
   ChevronRight,
   Shirt,
 } from "lucide-react";
-import { csrf } from "./account";
+import { csrf, live } from "./account";
 
 type Notice = { kind: string; text: string; at: number; thread?: string; request?: string; direct?: boolean };
 const glyph = { Friends: UserPlus, Messages: MessageCircle, Security: Shield, Studio: Megaphone };
@@ -329,7 +329,7 @@ export function Island({
                 <RefreshCw />
               </button>
             </div>
-            {job && (
+            {live.isAdmin && job && (
               <div>
                 <ScanLine />
                 <div>
@@ -342,15 +342,7 @@ export function Island({
                     <progress value={job.pos} max={job.total} aria-label="ID tester progress" />
                   )}
                 </div>
-                <button
-                  onClick={() => {
-                    close();
-                    if (page !== 2) go("Code index");
-                    else document.querySelector(".idRunner")?.scrollIntoView({ block: "center" });
-                  }}
-                >
-                  View
-                </button>
+                <button onClick={()=>location.assign("/security/tester")}>View</button>
               </div>
             )}
             {draft > 0 && (

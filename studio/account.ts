@@ -8,6 +8,7 @@ type Account = {
   appearance: Appearance;
   rememberedUntil?:number;
   rgbEyes?:import("./rgb-eyes").EyeStatus;
+  testerWorkspace?: boolean;
   scanKeys?: string[];
   findCursors?:Record<string,number>;
   foundAt?: Record<string,number>;

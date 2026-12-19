@@ -79,7 +79,7 @@ test("private setup, direct login, optional personal MFA and isolation from Main
   assert.match(await a("/join/security"),/Save your recovery key/);
   await a("/join/ack",{saved:"yes"},303);
   assert.match(await a("/join/security"),/Skip for now/);
-  for(const route of ["/security/admin","/security/invitations"]){
+  for(const route of ["/security/admin","/security/tester","/security/invitations"]){
     const denied=await a(route,null,403);
     assert.match(denied,/Access denied/);
     assert.doesNotMatch(denied,/\bMain\b|Reported messages|Test &lt;admin&gt;/);
@@ -89,6 +89,14 @@ test("private setup, direct login, optional personal MFA and isolation from Main
   await a("/security/privacy",{owner:"Member",email:"member@example.org",password},403);
   assert.equal(require("./operations").permissions("member").maintenance,false);
   const studio=await a("/studio");
+  const privateData=/scanKeys|testerWorkspace|checkpoints|recentMisses|account-view/;
+  assert.doesNotMatch(await a("/security/tester?tab=history",null,403),privateData);
+  assert.doesNotMatch(studio,/scanKeys|testerWorkspace|recentMisses/);
+  assert.match(await main("/security/admin"),/href="\/security\/tester"/);
+  assert.doesNotMatch(await main("/studio"),/scanKeys|testerWorkspace/);
+  const workspace=await main("/security/tester");
+  assert.match(workspace,/"testerWorkspace":true/);
+  assert.match(workspace,/"scanKeys":\[[^\]]*"hat"/);
   const id=studio.match(/"profile":"([a-f0-9]+)"/)[1];
   assert.doesNotMatch(await main("/connection"),/alt_1/);
   await a("/security/admin/portrait/"+id,null,403);
@@ -164,10 +172,10 @@ test("private setup, direct login, optional personal MFA and isolation from Main
   await a("/security");
   await main(moderate,action("enable",7),303);
   await a("/logout",{},303);
-  for(const route of ["/security/admin","/security/invitations","/security","/connection"]){
+  for(const route of ["/security/admin","/security/tester","/security/invitations","/security","/connection"]){
     const html=await a(route,null,401);
     assert.match(html,/Please sign in to continue/);
-    assert.doesNotMatch(html,/\bMain\b|class="profileChoices"|alt_1|manage invitations|Reported messages/);
+    assert.doesNotMatch(html,/\bMain\b|class="profileChoices"|alt_1|manage invitations|Reported messages|scanKeys|testerWorkspace|account-view/);
   }
   const picker=await a("/signin");
   assert.match(picker,/class="profileChoices"/);

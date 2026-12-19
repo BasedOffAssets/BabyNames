@@ -15,7 +15,6 @@ import {Settings,Library,Explorer} from "./upgrade";
 import {Alerts} from "./social";
 import {jewels} from "../src/jewellery";
 import {Gem,Cloud,RefreshCw,Shield,LogOut,Unlock,Users} from "lucide-react";
-import Tester from "./tester";
 import {isDress} from "./model";
 import Friends from "./friends";
 import {MessageCircle} from "lucide-react";
@@ -623,14 +622,6 @@ export default function Locker() {
       updateFinds(next);
     }catch{toast("Could not load discoveries. Reload Locker and try again.")}
     finally{setLoadingPage(false)}
-  }
-  function addFind(key:string,id:number){
-    const recovered=key==="top"&&live.recoveredShirts?.[id];
-    if(recovered)delete live.recoveredShirts![id];
-    const ids=live.itemFinds?.[key]||[];
-    const next={...live.itemFinds,[key]:[id,...(recovered?ids.filter(n=>n!==id):ids)]};
-    live.itemFinds=next;
-    updateFinds(next);
   }
   const [s, set] = useState<Store>(localState),
     [pg, P] = useState(readPage),
@@ -1381,9 +1372,6 @@ export default function Locker() {
           <button className="jump34" onClick={()=>document.getElementById("indexFilters")?.scrollIntoView({block:"center"})}><Hash/>{index.length.toLocaleString()} {Object.keys(cursors).length?"loaded":"items"} <ChevronDown/></button>
         </div>
         <SelfieButton open={()=>show("Selfie IDs")}/>
-        {!!live.scanKeys?.length && <Tester keys={live.scanKeys} names={title} found={addFind}
-
-          inspect={(key,n)=>inspect(key==="dress"?"top":key,n)} />}
         <LinkPanel
           store={s}
           status={sync.status}

@@ -35,7 +35,7 @@ function Finder({pages,go,close,all,name,title,looks,inspect,apply,target,settin
  for(const p of pages)add("Go to",p==="Friends"?"Connect":p,()=>go(p),p+" "+(p==="Wardrobe"?"fits clothing":p==="Looks"?"saved outfits":""));
  for(const p of ["Account","Security","Privacy","Notifications","Storage","Performance","Accessibility","Data"])
    add("Settings",p,()=>settings(p),({Security:"password passkey login authenticator",Data:"backup restore",Performance:"memory",Accessibility:"motion contrast"})[p]);
- if(live.scanKeys?.length)add("Code index","ID tester",()=>{go("Code index");requestAnimationFrame(()=>document.querySelector(".idRunner")?.scrollIntoView({block:"start"}))},"sessions history discoveries");
+ if(live.isAdmin)add("Administration","ID tester",()=>location.assign("/security/tester"),"sessions history discoveries");
  if(!live.controls?.linked&&!live.controls?.chat)for(const panel of ["Feed","My profile","Add a friend"])add("Connect",panel,()=>{target({panel});go("Friends")});
  for(const p of ["Member pass"])add("Open",p,()=>show(p));
  for(const r of remote)rows.push({kind:"Connect",text:r.title+(r.detail?" · "+r.detail:""),fn:()=>{target({id:r.thread,query:r.detail?q:""});go("Friends")}});

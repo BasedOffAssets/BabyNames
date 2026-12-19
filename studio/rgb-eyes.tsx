@@ -75,6 +75,34 @@ export function useRgbEyes({blocked,hold,commit,notify}){
   return {...state,unknown,toggle,saving:pending||state.saving,blocked,hold,pending};
 }
 
+function RememberDevice({busy}){
+  const [until,setUntil]=useState(live.rememberedUntil);
+  const [pending,setPending]=useState(false);
+  const [failed,setFailed]=useState(false);
+  if(until==null)return null;
+  if(until)return <p role="status">Signed in until {new Date(until).toLocaleString()}.</p>;
+  async function remember(){
+    setPending(true);
+    setFailed(false);
+    try{
+      const res=await fetch("/studio/remember",{method:"POST",redirect:"error",
+        body:new URLSearchParams({_csrf:csrf,remember:"yes"}),signal:AbortSignal.timeout(15000)});
+      if(res.status===401)window.dispatchEvent(new Event("locker-expired"));
+      if(!res.ok)throw Error();
+      const data=await res.json();
+      if(!Number.isSafeInteger(data.rememberedUntil)||data.rememberedUntil<=0)throw Error();
+      live.rememberedUntil=data.rememberedUntil;
+      setUntil(data.rememberedUntil);
+    }catch{setFailed(true)}
+    finally{setPending(false)}
+  }
+  return <>
+    <p>This session ends after 30 minutes idle. To keep RGB running longer, stay signed in on a private device.</p>
+    <button type="button" disabled={pending||busy} onClick={remember}>{pending?"Remembering…":"Stay signed in for 30 days"}</button>
+    {failed&&<p role="alert">Couldn’t confirm sign-in. Reload Locker to check.</p>}
+  </>;
+}
+
 export function RgbEyes({cycle,restore}){
   const {enabled,toggle,saving,due,blocked,hold,original,error,unknown,pending}=cycle;
   const [now,time]=useState(Date.now);
@@ -96,6 +124,7 @@ export function RgbEyes({cycle,restore}){
         disabled={pending||(!enabled&&(saving||!!blocked||hold||left>0))} onClick={toggle}><span/></button>}
     </div>
     <p>Changes your Bitmoji’s eye colour every minute, even with Locker closed. Switch off to keep the last colour. Signing out or losing access stops the cycle.</p>
+    <RememberDevice busy={pending||saving}/>
     <div role="status" aria-live="off">{unknown?"Status unknown. RGB may still be running.":saving?"Saving and checking…":enabled?
       "Background on · "+(cycle.colour!=null?hex(cycle.colour)+" · ":"")+(left?"Next in "+left+"s":"Checking…"):
       [error||blocked,left?"Restart in "+left+"s":""].filter(Boolean).join(" · ")||"First colour applies immediately."}</div>

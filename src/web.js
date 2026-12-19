@@ -1030,8 +1030,8 @@ function startWeb({ password, port, state, persist, store }) {
     if(req.method==="GET"&&["/privacy","/cookies","/terms","/contact"].includes(path))
       return send(res,200,page(notices.notice(path,esc)));
     if(req.method==="GET"&&path==="/session/current")
-      return send(res,session(req)?.account==="main"?204:200,"");
-    if(req.method==="GET"&&path==="/signin"&&!new URL(req.url,"https://locker.invalid").searchParams.has("switch")&&session(req)?.account==="main")
+      return send(res,signedIn(req)?204:200,"");
+    if(req.method==="GET"&&path==="/signin"&&!new URL(req.url,"https://locker.invalid").searchParams.has("switch")&&signedIn(req))
       return send(res,303,"",{Location:"/studio"});
     const limits=ops.permissions(profiles.id());
     if(limits.maintenance && signedIn(req) && (path==="/"||path==="/studio"||path.startsWith("/studio/"))){
@@ -1101,6 +1101,7 @@ function startWeb({ password, port, state, persist, store }) {
       view.profileName = accounts.get().name;
       if (profiles.independent() || profiles.id()==="main") access.refresh(req,avatar);
       const viewer = session(req);
+      if(profiles.independent()&&viewer.account!=="main")view.rememberedUntil=viewer.remember?viewer.expiry:0;
       if(viewer.alert){view.notices.push(viewer.alert);delete viewer.alert;}
       view.experiments=process.env.NODE_ENV==="development"&&process.env.LOCKER_LOCAL_TRIAL==="1";
       view.firstVisit = !!viewer.firstVisit;
@@ -1232,6 +1233,17 @@ function startWeb({ password, port, state, persist, store }) {
       );
     if(ops.permissions(profiles.id()).maintenance && path.startsWith("/studio/"))return reply(503,{error:"Studio maintenance."});
     if(path==="/studio/apply"&&ops.permissions(profiles.id()).editing)return reply(403,{error:"Avatar saves are paused."});
+    if(path==="/studio/remember"){
+      const viewer=session(req);
+      if(!viewer||viewer.account==="main"||!profiles.independent()||form.get("remember")!=="yes")
+        return reply(403,{error:"Sign in to a member account first."});
+      if(viewer.remember)return reply(200,{rememberedUntil:viewer.expiry});
+      // Rotate the browser cookie but preserve the device ref used for RGB and revocation.
+      const raw=security.random(),expiry=Date.now()+REMEMBER_MS;
+      sessions.rotate(sessionId(req),sha(raw).toString("hex"),{...viewer,remember:true,expiry});
+      return send(res,200,JSON.stringify({rememberedUntil:expiry}),{
+        "Content-Type":"application/json","Set-Cookie":cookie(raw,REMEMBER_MS/1000)});
+    }
     if(path==="/studio/rgb-eyes"){
       const viewer=session(req),account=profiles.id(),action=form.get("action");
       if(!["start","status","stop"].includes(action))return reply(400,{error:"Unknown RGB action."});

@@ -14,13 +14,17 @@ test("private setup, direct login, optional personal MFA and isolation from Main
   process.env.LOCKER_ENROL_HASH=crypto.createHash("sha256").update(invite).digest("hex");
   delete process.env.RAILWAY_PUBLIC_DOMAIN;
   const api=require("./bitmoji"), sec=require("./security");
-  let secret, reads=0;
+  let secret, reads=0, options={hat:1,top:5};
+  t.mock.method(api,"saveAvatar",async payload=>{
+    options=structuredClone(payload.option_ids);
+    return {};
+  });
   const original=sec.base32;
   t.mock.method(sec,"base32",b=>{secret=b;return original(b)});
   t.mock.method(api,"fetchAvatar",async value=>{
     reads++;
     if (![token,"original"].includes(value)) throw Error();
-    return {gender:1,style:5,option_ids:{hat:1,top:5}};
+    return {gender:1,style:5,option_ids:structuredClone(options)};
   });
   let server,url;
   async function boot(){
@@ -38,6 +42,8 @@ test("private setup, direct login, optional personal MFA and isolation from Main
         headers:{cookie:[...jar.values()].join("; "),origin:url.replace("http:","https:")},
         body:body && new URLSearchParams({_csrf:csrf,...body})});
       for(const cookie of res.headers.getSetCookie()) jar.set(cookie.split("=")[0],cookie.split(";")[0]);
+      if(route==="/studio/remember"&&res.status===200&&res.headers.has("set-cookie"))
+        assert.match(res.headers.get("set-cookie"),/__Host-locker=.*HttpOnly; Secure; SameSite=Strict;.*Max-Age=2592000/);
       const html=await res.text();
       assert.equal(res.status,status,route);
       assert.ok(!html.includes(token) && !html.includes(password) && !html.includes(invite));
@@ -173,7 +179,31 @@ test("private setup, direct login, optional personal MFA and isolation from Main
   await a("/signin",{forget:"yes"},303);
   assert.doesNotMatch(await a("/signin"),/alt_1/);
   await a("/signin",{...login,password:"primary"},401);
+  await a("/signin",{...login,remember:""},303);
+  const memberView=JSON.parse((await a("/studio")).match(/id="account-view">([^<]+)/)[1]);
+  assert.equal(memberView.rememberedUntil,0);
+  await a("/session/current",null,204);
+  await a("/signin",null,303);
+  await a("/signin?switch=1");
+  await a("/studio/remember",{remember:"yes",_csrf:"bad"},403);
+  await a("/studio/remember",{remember:"no"},403);
+  const rgb=JSON.parse(await a("/studio/rgb-eyes",{action:"start",reviewed:"yes",colour:"0",_base:memberView.base}));
+  assert.equal(rgb.enabled,true);
+  const remembered=JSON.parse(await a("/studio/remember",{remember:"yes"}));
+  assert.ok(remembered.rememberedUntil>Date.now()+29*86400000);
+  const time=Date.now;
+  const clock=t.mock.method(Date,"now",()=>time()+31*60000);
+  await boot();
+  await a("/session/current",null,204);
+  assert.equal(JSON.parse(await a("/studio/rgb-eyes",{action:"status"})).cycle,rgb.cycle);
+  assert.equal(JSON.parse(await a("/studio/rgb-eyes",{action:"status"})).enabled,true);
+  await a("/security/admin",null,403);
+  await a("/logout",{},303);
+  await a("/session/current",null,200);
+  clock.mock.restore();
   await a("/signin",login,303);
+  await a("/studio");
+  assert.equal(JSON.parse(await a("/studio/rgb-eyes",{action:"status"})).enabled,false);
   await boot();
   assert.match(await a("/studio"),/alt_1/);
   await other("/signin",login,303);

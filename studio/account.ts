@@ -6,6 +6,7 @@ type Account = {
   firstVisit?: boolean;
   isAdmin: boolean;
   appearance: Appearance;
+  rememberedUntil?:number;
   rgbEyes?:import("./rgb-eyes").EyeStatus;
   scanKeys?: string[];
   findCursors?:Record<string,number>;

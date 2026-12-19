@@ -1,3 +1,4 @@
+import {useRgbEyes,RgbEyes} from "./rgb-eyes";
 import {Selfies,SelfieButton} from "./selfies";
 import {WindowGrid,CachedShot} from "./precision";
 import {ProfileName} from "./portrait";
@@ -742,6 +743,15 @@ export default function Locker() {
     ...Object.entries(live.current).map(([x,n])=>tag(x,n)),
   ]);
   const locked = (x: string) => locks.includes(x) || locks.includes(root(x));
+  const eyes=useRgbEyes({
+    blocked:live.controls?.editing?"Avatar saves are paused.":locked("pupil_tone")?"Unlock eye colour to use RGB.":
+      v.pupil_tone!==live.current.pupil_tone?"Apply or discard your eye colour edit first.":
+      verification?"Finish checking your last save first.":"",
+    hold:busy||!!dialog,
+    commit:(before:number,colour:number)=>set(prev=>prev.v.pupil_tone!==before?prev:
+      {...prev,v:{...prev.v,pupil_tone:colour}}),
+    notify:toast
+  });
   function toast(str: string) {
     M(str);
     clearTimeout(timer.current);
@@ -1257,6 +1267,7 @@ export default function Locker() {
                 Try a custom colour or choose a catalogue swatch. Check the
                 preview before saving.
               </p>
+              {k==="pupil_tone"&&<RgbEyes cycle={eyes} restore={n=>equip(k,n)}/>}
               {k === "pupil_tone" && (
                 <div className="row wrap">
                   {[5639732, 16730759, 65535, 0xb78745].map((n) => (
@@ -1807,7 +1818,7 @@ export default function Locker() {
             })}
             <button
               className="hot wide"
-              disabled={busy || (!verification&&!diff.length)}
+              disabled={busy || eyes.saving || (!verification&&!diff.length)}
               onClick={() =>
                 task(async () => {
                   try{
@@ -2290,6 +2301,10 @@ export default function Locker() {
             try{localStorage.setItem(key+".intro","1")}catch{}
             dismiss(false);if(!i)requestAnimationFrame(()=>{reachMixer();document.querySelector<HTMLButtonElement>(".poster43 button")?.click()})
           }}>{label}</button>)}
+        </div>}
+        {eyes.enabled&&(!face||k!=="pupil_tone")&&<div className="eyeNotice">
+          <span>RGB eyes · {eyes.saving?"Saving…":"Active"}</span>
+          <button onClick={eyes.toggle}>Stop RGB</button>
         </div>}
         {live.controls?.editing&&<p role="status">Avatar saves are paused. You can still preview outfits.</p>}
         {live.notices?.map((n) => (

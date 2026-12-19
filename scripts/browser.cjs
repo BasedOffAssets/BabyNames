@@ -45,7 +45,51 @@ let h=Object.fromEntries(res.headers);delete h['content-encoding'];delete h['con
 const assert=require("node:assert/strict")
 const navigate=async(p,name)=>p.goto(origin+'/studio?test='+Math.random()+'#'+name,{waitUntil:'domcontentloaded'})
 const button=(p,name)=>p.getByRole('button',{name,exact:true})
-if(prefix==="bags"){
+if(prefix==="eyes"){
+ for(const width of [320,390,1440]){
+   const p=await page(width)
+   const writes=[]
+   await p.clock.install()
+   await p.route("**/studio/apply",async route=>{
+     const form=new URLSearchParams(route.request().postData())
+     const changes=JSON.parse(form.get("changes"))
+     writes.push({changes,base:form.get("_base"),mode:form.get("mode")})
+     if(writes.length===3)return route.fulfill({status:429,json:{error:"Rate limited"}})
+     return route.fulfill({json:{ok:true,colour:changes.pupil_tone,base:"revision"+writes.length}})
+   })
+   await navigate(p,"wardrobe")
+   const hat=p.locator('.tile .product[aria-pressed="false"]').first()
+   await hat.click()
+   await p.evaluate(()=>{location.hash="studio"})
+   const toggle=p.getByRole("switch",{name:"RGB eyes"})
+   await toggle.waitFor()
+   assert.equal(await toggle.getAttribute("aria-checked"),"false")
+   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),width)
+   assert.equal(writes.length,0)
+   await toggle.click()
+   await p.getByText(/Applied #FF304D/).waitFor()
+   assert.deepEqual(writes[0].changes,{pupil_tone:0xff304d})
+   assert.equal(writes[0].mode,"rgb-eyes")
+   await p.evaluate(()=>{location.hash="wardrobe"})
+   await button(p,"Stop RGB").waitFor()
+   await p.clock.fastForward(45000)
+   assert.equal(writes.length,1)
+   await p.clock.fastForward(16000)
+   await p.evaluate(()=>{location.hash="studio"})
+   await p.getByText(/Applied #FF8626/).waitFor()
+   assert.deepEqual(writes[1],{changes:{pupil_tone:0xff8626},base:"revision1",mode:"rgb-eyes"})
+   await toggle.click()
+   await p.clock.fastForward(125000)
+   assert.equal(writes.length,2)
+   await toggle.click()
+   await p.locator(".eyeCycle [role=status]").filter({hasText:/RGB stopped/}).waitFor()
+   assert.equal(await toggle.getAttribute("aria-checked"),"false")
+   await p.clock.fastForward(120000)
+   assert.equal(writes.length,3)
+   console.log(width,"RGB consent, eye-only updates, cadence, stop and refusal passed")
+   await p.close()
+ }
+}else if(prefix==="bags"){
  for(const width of [320,390,1440]){
   const p=await page(width)
   fixture={extra:{bag:[12000003]}}

@@ -785,6 +785,7 @@ function startWeb({ password, port, state, persist, store }) {
     }
   };
 
+  const eyeWrites = new WeakMap();
   const pendingChecks = new WeakMap();
   // An acknowledgement is valid only for the same session and returned fields.
   const confirmations = new WeakMap();
@@ -806,11 +807,15 @@ function startWeb({ password, port, state, persist, store }) {
       const { after } = await archive.change(
         token,
         changes,
-        "Studio",
+        report.rgb?"RGB eyes":"Studio",
         () => activeToken() === token,
         {
           async fetchAvatar(t) {
             const avatar = await fetchAvatar(t);
+            if(report.rgb){
+              if(!submitted)report.expectedBase=revision({...avatar,option_ids:{...avatar.option_ids,...changes}});
+              else report.returnedBase=revision(avatar);
+            }
             if (!submitted && stale(form, avatar))
               throw Object.assign(Error(conflict), { stale: true });
             return avatar;
@@ -1324,11 +1329,19 @@ function startWeb({ password, port, state, persist, store }) {
       if (path === "/studio/apply") {
         if (form.get("reviewed") !== "yes" || !Object.keys(delta).length)
           return reply(400, { error: "Review the changes first." });
+        const rgb=form.get("mode")==="rgb-eyes";
+        if(rgb&&(Object.keys(delta).length!==1||!Number.isInteger(delta.pupil_tone)||delta.pupil_tone<0||delta.pupil_tone>0xffffff))
+          return reply(400,{error:"RGB can only change eye colour."});
         if (busy)
           return reply(409, { error: "A save is already in progress." });
+        if(rgb){
+          const viewer=session(req);
+          if((eyeWrites.get(viewer)||0)>Date.now())return reply(429,{error:"Wait a minute before starting RGB again."});
+          eyeWrites.set(viewer,Date.now()+59000);
+        }
         busy = true;
         try {
-          const viewer=session(req), token=activeToken(),account=profiles.id(),report={};
+          const viewer=session(req), token=activeToken(),account=profiles.id(),report={rgb};
           confirmations.delete(viewer);
           pendingChecks.delete(viewer);
           const message = await applyChanges(form, delta, req,report);
@@ -1341,6 +1354,11 @@ function startWeb({ password, port, state, persist, store }) {
               return reply(409,{error:message,verification:{id,rows:report.rows||[],waiting:!!report.waiting}});
             }
             return reply(409, { error: message });
+          }
+          if(rgb){
+            if(!report.returnedBase||report.expectedBase!==report.returnedBase)
+              return reply(409,{error:"Other avatar settings changed. Reload before continuing."});
+            return reply(200,{ok:true,colour:delta.pupil_tone,base:report.returnedBase});
           }
           confirmations.set(viewer,{expected:report.expected,token,account,until:Date.now()+60000});
           return reply(200, { ok: true });

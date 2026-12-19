@@ -25,6 +25,13 @@ function snapshot(avatar,source){
     /^[a-z][a-z0-9_]{0,55}$/.test(key) && !/token|cookie|password|secret|session|email|owner|auth|user_id|avatar_id/.test(key) &&
     !['constructor','prototype','gender','style','scale','rotation'].includes(key) && Number.isSafeInteger(id)&&id>=-1));
   if(!Object.keys(values).length)throw Error('No cosmetics available');
+  // Keep the pre-cycle restore point without evicting outfit history
+  // every minute. Any intervening change to other fields gets a new backup.
+  const previous=state.entries[0];
+  if(source==="RGB eyes"&&previous?.source===source&&previous.style===avatar.gender+"-"+avatar.style&&
+     Date.now()-previous.time<3600000&&
+     [...new Set([...Object.keys(values),...Object.keys(previous.values)])].every(k=>
+       k==="pupil_tone"||previous.values[k]===values[k]))return previous.id;
   const entry={id:crypto.randomUUID(),time:Date.now(),source,style:avatar.gender+'-'+avatar.style,values,pinned:false};
   state.entries.unshift(entry);
   let count=0;

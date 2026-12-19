@@ -205,12 +205,29 @@ test("signed-in account, private assets, named fits, stale drafts, write confirm
   assert.equal(writes,2);
   const face = await (await get("/studio")).text();
   const latest = JSON.parse(face.match(/id="account-view">([^<]+)/)[1]);
+  const rgb={_base:latest.base,mode:"rgb-eyes",reviewed:"yes"};
+  for(const changes of [{hat:2,pupil_tone:1},{pupil_tone:-1},{pupil_tone:0x1000000},{hair:44}]){
+    assert.equal((await post("/studio/apply",{...rgb,changes:JSON.stringify(changes)})).status,400);
+  }
+  assert.equal(writes,2);
   const tone = await post("/studio/apply", {
+    mode:"rgb-eyes",
     _base: latest.base,
     reviewed: "yes",
     changes: JSON.stringify({ pupil_tone: 0xff4a87 }),
   });
   assert.equal(tone.status, 200);
+  const receipt=await tone.json();
+  assert.equal(receipt.colour,0xff4a87);
+  assert.notEqual(receipt.base,latest.base);
+  const savedPage=await (await get("/studio")).text();
+  assert.equal(receipt.base,JSON.parse(savedPage.match(/id="account-view">([^<]+)/)[1]).base);
+  assert.equal((await post("/studio/apply",{...rgb,_base:receipt.base,changes:'{"pupil_tone":456}'})).status,429);
+  assert.equal(writes,3);
+  const firstBackup=archive.report().entries[0];
+  assert.equal(firstBackup.source,"RGB eyes");
+  assert.equal(archive.snapshot(avatar,"RGB eyes"),firstBackup.id);
+  assert.notEqual(archive.snapshot({...avatar,option_ids:{...avatar.option_ids,hat:4}},"RGB eyes"),firstBackup.id);
   assert.equal(avatar.option_ids.pupil_tone, 16730759);
   assert.equal(avatar.option_ids.hat, 2776);
   avatar.option_ids.hat_tone1=15591134;

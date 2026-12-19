@@ -1,113 +1,105 @@
 import {useEffect,useRef,useState} from "react";
 import {csrf,live} from "./account";
 
-const colours=[0xff304d,0xff8626,0xffe735,0x55ee47,0x00e7b6,0x00ceff,0x3971ff,0x995aff,0xe348ff,0xff368d];
-const minute=60_000;
 const hex=(n:number)=>"#"+n.toString(16).padStart(6,"0").toUpperCase();
+export type EyeStatus={
+  enabled:boolean; saving?:boolean; cycle?:string; due?:number; now?:number;
+  original?:number; colour?:number; base?:string; error?:string;
+};
+function localTime(s:EyeStatus){
+  return {...s,due:s.due&&s.now?Date.now()+s.due-s.now:0};
+}
 
-// This timer belongs to the open studio. Never persist permission to write
-// across a reload, logout, or a profile switch.
+// The browser only controls and observes the job. It never schedules a save.
 export function useRgbEyes({blocked,hold,commit,notify}){
-  const [enabled,enable]=useState(false);
-  const [saving,save]=useState(false);
-  const [message,say]=useState("");
-  const [due,schedule]=useState(0);
-  const inFlight=useRef(false);
-  const original=useRef<number|undefined>(undefined);
-  const latest=useRef({blocked,hold,commit,notify});
-  latest.current={blocked,hold,commit,notify};
-
-  function stop(reason=""){
-    enable(false);
-    say(reason);
-    if(reason)latest.current.notify(reason);
-  }
-  function toggle(){
-    if(enabled){stop();return}
-    if(blocked||hold||inFlight.current)return;
-    if(!due||due<=Date.now())original.current=live.current.pupil_tone;
-    say("");
-    enable(true);
+  const [state,set]=useState(()=>localTime(live.rgbEyes||{enabled:false}));
+  const [pending,wait]=useState(false);
+  const [unknown,warn]=useState(false);
+  const sequence=useRef(0);
+  const latest=useRef({commit,notify,state});
+  latest.current={commit,notify,state};
+  async function command(action:"status"|"start"|"stop"){
+    const seq=++sequence.current;
+    if(action!=="status")wait(true);
+    try{
+      const body=new URLSearchParams({_csrf:csrf,action});
+      if(action==="start"){
+        body.set("_base",live.base);
+        body.set("colour",String(live.current.pupil_tone));
+        body.set("reviewed","yes");
+      }
+      const res=await fetch("/studio/rgb-eyes",{method:"POST",redirect:"error",body,
+        signal:AbortSignal.timeout(45000)});
+      if(res.status===401)window.dispatchEvent(new Event("locker-expired"));
+      const data:EyeStatus=await res.json();
+      if(seq!==sequence.current)return;
+      if(!res.ok||typeof data.enabled!=="boolean")throw Error();
+      const prev=latest.current.state;
+      // Never advance a stale draft to another session's unrelated revision.
+      if(data.base&&data.base!==live.base&&data.colour!=null&&!data.error&&
+         (action==="start"||prev.cycle===data.cycle&&prev.base===live.base)){
+        const before=live.current.pupil_tone;
+        live.base=data.base;
+        live.current={...live.current,pupil_tone:data.colour};
+        latest.current.commit(before,data.colour);
+      }
+      set(localTime(data));
+      warn(false);
+      if(data.error&&prev.error!==data.error)latest.current.notify(data.error);
+    }catch{
+      if(seq===sequence.current){
+        warn(true);
+        if(action!=="status")latest.current.notify("RGB status unknown. Reconnect and check the switch.");
+      }
+    }finally{if(seq===sequence.current)wait(false)}
   }
   useEffect(()=>{
-    if(!enabled)return;
-    if(blocked){stop(blocked);return}
-    let timer=0,disposed=false;
-    function plan(){
-      window.clearTimeout(timer);
-      if(disposed||document.hidden||inFlight.current)return;
-      timer=window.setTimeout(tick,Math.max(0,due-Date.now()));
-    }
-    async function tick(){
-      const state=latest.current;
-      if(disposed||document.hidden||inFlight.current)return;
-      if(state.blocked){stop(state.blocked);return}
-      if(state.hold){timer=window.setTimeout(tick,1000);return}
-      const before=live.current.pupil_tone;
-      const colour=colours[(colours.indexOf(before)+1)%colours.length];
-      const next=Date.now()+minute;
-      inFlight.current=true;
-      save(true);
-      try{
-        // Bypass the draft serializer. It would include unrelated pending edits.
-        const res=await fetch("/studio/apply",{method:"POST",redirect:"error",
-          body:new URLSearchParams({_csrf:csrf,_base:live.base,reviewed:"yes",mode:"rgb-eyes",
-            changes:JSON.stringify({pupil_tone:colour})})});
-        if(res.status===401)window.dispatchEvent(new Event("locker-expired"));
-        const data=await res.json();
-        if(!res.ok||!data.ok||!data.base||data.colour!==colour)
-          throw Error(data.error||"Reload to check your Bitmoji.");
-        live.base=data.base;
-        live.current={...live.current,pupil_tone:colour};
-        latest.current.commit(before,colour);
-        say("Applied "+hex(colour));
-      }catch(e){
-        stop("RGB stopped. "+(e instanceof Error&&e.name==="Error"?e.message:"Reload to check your Bitmoji."));
-      }finally{
-        inFlight.current=false;
-        save(false);
-        schedule(next);
-      }
-    }
-    function expire(){stop()}
-    plan();
-    document.addEventListener("visibilitychange",plan);
-    window.addEventListener("locker-expired",expire);
-    window.addEventListener("pagehide",expire);
+    if(pending)return;
+    function refresh(){if(!document.hidden)void command("status")}
+    const delay=unknown?15000:state.saving?2500:state.enabled?
+      Math.max(2500,Math.min(15000,state.due-Date.now()+3000)):60000;
+    const timer=window.setInterval(refresh,delay);
+    document.addEventListener("visibilitychange",refresh);
+    window.addEventListener("pageshow",refresh);
     return ()=>{
-      disposed=true;
-      window.clearTimeout(timer);
-      document.removeEventListener("visibilitychange",plan);
-      window.removeEventListener("locker-expired",expire);
-      window.removeEventListener("pagehide",expire);
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange",refresh);
+      window.removeEventListener("pageshow",refresh);
     };
-  },[enabled,due,blocked]);
-  return {enabled,toggle,saving,message,due,blocked,hold,original:original.current};
+  },[state,pending,unknown]);
+  function toggle(){
+    if(pending)return;
+    if(unknown||state.enabled)void command("stop");
+    else if(!hold&&!blocked)void command("start");
+  }
+  return {...state,unknown,toggle,saving:pending||state.saving,blocked,hold,pending};
 }
 
 export function RgbEyes({cycle,restore}){
-  const {enabled,toggle,saving,message,due,blocked,hold,original}=cycle;
+  const {enabled,toggle,saving,due,blocked,hold,original,error,unknown,pending}=cycle;
   const [now,time]=useState(Date.now);
   useEffect(()=>{
-    if(!enabled&&!saving&&due<=Date.now())return;
+    time(Date.now());
+    if(!due||due<=Date.now())return;
     const timer=window.setInterval(()=>{
       time(Date.now());
       if(Date.now()>=due)window.clearInterval(timer);
     },1000);
     return ()=>window.clearInterval(timer);
-  },[enabled,due,saving]);
+  },[due]);
   const left=Math.max(0,Math.ceil((due-now)/1000));
   return <div className="eyeCycle">
     <div className="eyeHeading">
       <i aria-hidden="true"/><strong>RGB eyes</strong>
+      {unknown?<button disabled={pending} onClick={toggle}>Stop RGB</button>:
       <button role="switch" aria-label="RGB eyes" aria-checked={enabled}
-        disabled={!enabled&&(saving||!!blocked||hold)} onClick={toggle}><span/></button>
+        disabled={pending||(!enabled&&(saving||!!blocked||hold||left>0))} onClick={toggle}><span/></button>}
     </div>
-    <p>Applies a new eye colour to your Bitmoji every minute while Locker is visible. Closing or reloading stops the cycle and keeps the last colour.</p>
-    <div role="status" aria-live="off">{saving?"Saving and checking…":enabled?
-      (message?message+" · ":"")+(hold?"Paused during edits":left?"Next in "+left+"s":"Starting…"):
-      message||blocked||(left?"Next change available in "+left+"s":"First colour applies immediately.")}</div>
-    {!enabled&&!saving&&Number.isInteger(original)&&original>=0&&original!==live.current.pupil_tone&&
+    <p>Changes your Bitmoji’s eye colour every minute, even with Locker closed. Switch off to keep the last colour. Signing out or losing access stops the cycle.</p>
+    <div role="status" aria-live="off">{unknown?"Status unknown. RGB may still be running.":saving?"Saving and checking…":enabled?
+      "Background on · "+(cycle.colour!=null?hex(cycle.colour)+" · ":"")+(left?"Next in "+left+"s":"Checking…"):
+      [error||blocked,left?"Restart in "+left+"s":""].filter(Boolean).join(" · ")||"First colour applies immediately."}</div>
+    {!enabled&&!saving&&!unknown&&Number.isInteger(original)&&original>=0&&original!==live.current.pupil_tone&&
       <button disabled={!!blocked||hold} onClick={()=>restore(original)}>Preview original {hex(original)}</button>}
   </div>
 }

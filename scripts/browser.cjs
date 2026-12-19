@@ -2,6 +2,15 @@ const fs=require("fs"),path=require("path"),pw=require('playwright'),prefix=proc
 process.env.DATA_DIR=fs.mkdtempSync(require('os').tmpdir()+'/qa-');process.env.LOCKER_STORAGE_KEY=require("crypto").randomBytes(32).toString('hex')
 load('bitmoji').fetchAvatar=async()=>({gender:1,style:5,option_ids:{...require(process.cwd()+'/studio/base.json'),hat:2869}})
 load('bitmoji').saveAvatar=async()=>{throw Error("no")}
+const eyeWrites=[]
+if(prefix==="eyes"){
+ let avatar={gender:1,style:5,option_ids:{...require(process.cwd()+'/studio/base.json'),hat:2869}}
+ load("bitmoji").fetchAvatar=async()=>structuredClone(avatar)
+ load("bitmoji").saveAvatar=async payload=>{
+   avatar=structuredClone(payload)
+   eyeWrites.push({at:Date.now(),...avatar.option_ids})
+ }
+}
 const realFetch=global.fetch;
 global.fetch=(url,...args)=>{
  if(new URL(url).hostname!=="127.0.0.1")throw Error("Offline fixtures only");
@@ -46,47 +55,45 @@ const assert=require("node:assert/strict")
 const navigate=async(p,name)=>p.goto(origin+'/studio?test='+Math.random()+'#'+name,{waitUntil:'domcontentloaded'})
 const button=(p,name)=>p.getByRole('button',{name,exact:true})
 if(prefix==="eyes"){
- for(const width of [320,390,1440]){
+ const mobile=await page(320)
+ await navigate(mobile,"wardrobe")
+ await mobile.locator('.tile .product[aria-pressed="false"]').first().click()
+ await mobile.evaluate(()=>{location.hash="studio"})
+ const switchOn=p=>p.getByRole("switch",{name:"RGB eyes"})
+ const toggle=switchOn(mobile)
+ await toggle.waitFor()
+ assert.equal(await toggle.getAttribute("aria-checked"),"false")
+ assert.equal(eyeWrites.length,0)
+ await toggle.click()
+ await mobile.getByText(/Background on · #FF304D/).waitFor()
+ assert.equal(eyeWrites.length,1)
+ assert.equal(eyeWrites[0].hat,2869)
+ assert.equal(await mobile.evaluate(()=>document.documentElement.scrollWidth),320)
+ await mobile.close()
+ console.log("Closed the only Locker tab after one verified eye-only save")
+ const deadline=Date.now()+68000
+ while(eyeWrites.length<2&&Date.now()<deadline)await new Promise(r=>setTimeout(r,250))
+ assert.equal(eyeWrites.length,2)
+ assert.ok(eyeWrites[1].at-eyeWrites[0].at>=59000)
+ assert.equal(eyeWrites[1].pupil_tone,0xff8626)
+ assert.equal(eyeWrites[1].hat,2869)
+ console.log("Background update after",eyeWrites[1].at-eyeWrites[0].at,"ms")
+ for(const width of [390,1440]){
    const p=await page(width)
-   const writes=[]
-   await p.clock.install()
-   await p.route("**/studio/apply",async route=>{
-     const form=new URLSearchParams(route.request().postData())
-     const changes=JSON.parse(form.get("changes"))
-     writes.push({changes,base:form.get("_base"),mode:form.get("mode")})
-     if(writes.length===3)return route.fulfill({status:429,json:{error:"Rate limited"}})
-     return route.fulfill({json:{ok:true,colour:changes.pupil_tone,base:"revision"+writes.length}})
-   })
-   await navigate(p,"wardrobe")
-   const hat=p.locator('.tile .product[aria-pressed="false"]').first()
-   await hat.click()
-   await p.evaluate(()=>{location.hash="studio"})
-   const toggle=p.getByRole("switch",{name:"RGB eyes"})
-   await toggle.waitFor()
-   assert.equal(await toggle.getAttribute("aria-checked"),"false")
+   await navigate(p,"studio")
+   await p.getByText(/Background on · #FF8626/).waitFor()
+   assert.equal(await switchOn(p).getAttribute("aria-checked"),"true")
    assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),width)
-   assert.equal(writes.length,0)
-   await toggle.click()
-   await p.getByText(/Applied #FF304D/).waitFor()
-   assert.deepEqual(writes[0].changes,{pupil_tone:0xff304d})
-   assert.equal(writes[0].mode,"rgb-eyes")
-   await p.evaluate(()=>{location.hash="wardrobe"})
-   await button(p,"Stop RGB").waitFor()
-   await p.clock.fastForward(45000)
-   assert.equal(writes.length,1)
-   await p.clock.fastForward(16000)
-   await p.evaluate(()=>{location.hash="studio"})
-   await p.getByText(/Applied #FF8626/).waitFor()
-   assert.deepEqual(writes[1],{changes:{pupil_tone:0xff8626},base:"revision1",mode:"rgb-eyes"})
-   await toggle.click()
-   await p.clock.fastForward(125000)
-   assert.equal(writes.length,2)
-   await toggle.click()
-   await p.locator(".eyeCycle [role=status]").filter({hasText:/RGB stopped/}).waitFor()
-   assert.equal(await toggle.getAttribute("aria-checked"),"false")
-   await p.clock.fastForward(120000)
-   assert.equal(writes.length,3)
-   console.log(width,"RGB consent, eye-only updates, cadence, stop and refusal passed")
+   if(width===1440){
+     await p.evaluate(()=>{location.hash="wardrobe"})
+     await button(p,"Stop RGB").click()
+     await button(p,"Stop RGB").waitFor({state:"detached"})
+     await navigate(p,"studio")
+     await switchOn(p).waitFor()
+     assert.equal(await switchOn(p).getAttribute("aria-checked"),"false")
+     assert.equal(eyeWrites.length,2)
+   }
+   console.log(width,"RGB persisted across reload and viewport fits")
    await p.close()
  }
 }else if(prefix==="bags"){

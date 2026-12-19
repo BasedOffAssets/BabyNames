@@ -185,6 +185,7 @@ function startWeb({ password, port, state, persist, store }) {
       if (id !== sessionId(req) && (auth.account || "main") === key)
         sessions.delete(id);
     portraits.delete(session(req));
+    eyes.stop(key);
     accounts.update(key, token);
     friendCache.delete(key);
     if(key==="main")session(req).alert="Main connection updated. Your Locker profile and saved looks were kept.";
@@ -194,6 +195,7 @@ function startWeb({ password, port, state, persist, store }) {
     if (!auth || !accounts.get(account) || owner(account) !== owner(auth.account)) return send(res, 409, "Reload your accounts.");
     // Rotate the form secret. Tabs opened before the switch cannot post on
     // behalf of the newly selected account, even for identical avatars.
+    eyes.stop(auth.account,eyeBinding(auth));
     sessions.set(sessionId(req), {
       ...auth, account, firstVisit:false, resumeKey:null, resumeUntil:0, csrf: security.random(), setup: undefined,
     });
@@ -219,7 +221,7 @@ function startWeb({ password, port, state, persist, store }) {
       sessions.delete(id);
       return null;
     }
-    if(req.url!=="/security/measurements"&&!/^\/studio\/(live|friends|scan-job|friend-portrait|inbox)(?:[/?]|$)/.test(req.url))value.active = now;
+    if(req.url!=="/security/measurements"&&!/^\/studio\/(live|friends|scan-job|friend-portrait|inbox|rgb-eyes)(?:[/?]|$)/.test(req.url))value.active = now;
     return value;
   }
   const signedIn = (req) => Boolean(session(req));
@@ -785,7 +787,32 @@ function startWeb({ password, port, state, persist, store }) {
     }
   };
 
-  const eyeWrites = new WeakMap();
+  function eyeBinding(auth){
+    const token=accounts.get(auth.account)?.token;
+    return token&&auth.ref?sha(JSON.stringify([auth.account,auth.ref,token])).toString("hex"):null;
+  }
+  const eyes=require("./rgb-job").create({
+    accounts,available:()=>!busy,
+    authorised(id,binding){
+      const limits=ops.permissions(id);
+      if(!binding||locked()||limits.suspended||limits.editing||limits.maintenance)return false;
+      for(const auth of sessions.values()){
+        if(auth.account===id&&validSession(auth)&&eyeBinding(auth)===binding)return true;
+      }
+      return false;
+    },
+    async apply(base,colour,authorised){
+      busy=true;
+      try{
+        const report={rgb:true,authorised};
+        const message=await applyChanges(new URLSearchParams({_base:base}),{pupil_tone:colour},null,report);
+        if(!message.startsWith("Bitmoji confirms"))return {error:message,retryAt:report.retryAt};
+        if(!report.returnedBase||report.expectedBase!==report.returnedBase)
+          return {error:"Other avatar settings changed. Reload before continuing."};
+        return {base:report.returnedBase,original:report.original};
+      }finally{busy=false}
+    }
+  });
   const pendingChecks = new WeakMap();
   // An acknowledgement is valid only for the same session and returned fields.
   const confirmations = new WeakMap();
@@ -808,13 +835,14 @@ function startWeb({ password, port, state, persist, store }) {
         token,
         changes,
         report.rgb?"RGB eyes":"Studio",
-        () => activeToken() === token,
+        () => activeToken() === token && (!report.rgb||report.authorised()),
         {
           async fetchAvatar(t) {
             const avatar = await fetchAvatar(t);
-            if(report.rgb){
-              if(!submitted)report.expectedBase=revision({...avatar,option_ids:{...avatar.option_ids,...changes}});
-              else report.returnedBase=revision(avatar);
+            if(submitted)report.returnedBase=revision(avatar);
+            if(report.rgb&&!submitted){
+                report.original=avatar.option_ids.pupil_tone;
+                report.expectedBase=revision({...avatar,option_ids:{...avatar.option_ids,...changes}});
             }
             if (!submitted && stale(form, avatar))
               throw Object.assign(Error(conflict), { stale: true });
@@ -832,7 +860,7 @@ function startWeb({ password, port, state, persist, store }) {
                 }
               }
             }
-            if(!guard(req,form)||ops.permissions(profiles.id()).editing)throw Error("Access changed.");
+            if(!(report.rgb?report.authorised():guard(req,form))||ops.permissions(profiles.id()).editing)throw Error("Access changed.");
             centre.count("attempts");
             submitted = true;
             const result=await saveAvatar(payload,t); accepted=true;return result;
@@ -852,6 +880,7 @@ function startWeb({ password, port, state, persist, store }) {
         ? `Bitmoji accepted the save but did NOT apply: ${missed.join(", ")}.`
         : `Bitmoji confirms: ${Object.keys(changes).join(", ")} changed.`;
     } catch (e) {
+      if(report.rgb&&e.status===429)report.retryAt=e.retryAt||Date.now()+60000;
       if (e.stale) return conflict;
       if (e.backup)
         return "No changes made. Check storage before saving again.";
@@ -1062,6 +1091,7 @@ function startWeb({ password, port, state, persist, store }) {
         view.scanKeys=tester.keys(view.style);
         view.recentMisses=tester.recentMisses(view.style);
       }
+      view.rgbEyes=eyes.status();
       view.profile = profiles.id() === "main" ? "" : profiles.id();
       view.notices.push(...ops.notices(profiles.id()));
       view.controls={...limits,linked:profiles.id()!=="main"&&!profiles.independent()};view.display=ops.prefs();
@@ -1202,6 +1232,18 @@ function startWeb({ password, port, state, persist, store }) {
       );
     if(ops.permissions(profiles.id()).maintenance && path.startsWith("/studio/"))return reply(503,{error:"Studio maintenance."});
     if(path==="/studio/apply"&&ops.permissions(profiles.id()).editing)return reply(403,{error:"Avatar saves are paused."});
+    if(path==="/studio/rgb-eyes"){
+      const viewer=session(req),account=profiles.id(),action=form.get("action");
+      if(!["start","status","stop"].includes(action))return reply(400,{error:"Unknown RGB action."});
+      if(action==="start"&&(form.get("reviewed")!=="yes"||!(/^[a-f0-9]{64}$/.test(form.get("_base")||""))||
+          !activeToken()||ops.permissions(account).editing||locked()))
+        return reply(403,{error:"Check your connection and reload before enabling RGB."});
+      const colour=Number(form.get("colour"));
+      const result=await eyes.command(action,{binding:eyeBinding(viewer),base:form.get("_base"),
+        colour:Number.isInteger(colour)&&colour>=0&&colour<=0xffffff?colour:undefined});
+      if(session(req)!==viewer||!guard(req,form))return reply(409,{error:"Session changed. Reload Locker."});
+      return reply(200,result);
+    }
     if(path==="/studio/recheck"){
       const auth=session(req),pending=pendingChecks.get(auth);
       const valid=()=>pending && pending.id===form.get("check") && pendingChecks.get(auth)===pending &&
@@ -1329,19 +1371,11 @@ function startWeb({ password, port, state, persist, store }) {
       if (path === "/studio/apply") {
         if (form.get("reviewed") !== "yes" || !Object.keys(delta).length)
           return reply(400, { error: "Review the changes first." });
-        const rgb=form.get("mode")==="rgb-eyes";
-        if(rgb&&(Object.keys(delta).length!==1||!Number.isInteger(delta.pupil_tone)||delta.pupil_tone<0||delta.pupil_tone>0xffffff))
-          return reply(400,{error:"RGB can only change eye colour."});
-        if (busy)
-          return reply(409, { error: "A save is already in progress." });
-        if(rgb){
-          const viewer=session(req);
-          if((eyeWrites.get(viewer)||0)>Date.now())return reply(429,{error:"Wait a minute before starting RGB again."});
-          eyeWrites.set(viewer,Date.now()+59000);
-        }
+        if(form.get("mode")==="rgb-eyes")return reply(409,{error:"Reload Locker to use background RGB."});
+        if(busy)return reply(409,{error:"A save is already in progress."});
         busy = true;
         try {
-          const viewer=session(req), token=activeToken(),account=profiles.id(),report={rgb};
+          const viewer=session(req), token=activeToken(),account=profiles.id(),report={};
           confirmations.delete(viewer);
           pendingChecks.delete(viewer);
           const message = await applyChanges(form, delta, req,report);
@@ -1355,11 +1389,7 @@ function startWeb({ password, port, state, persist, store }) {
             }
             return reply(409, { error: message });
           }
-          if(rgb){
-            if(!report.returnedBase||report.expectedBase!==report.returnedBase)
-              return reply(409,{error:"Other avatar settings changed. Reload before continuing."});
-            return reply(200,{ok:true,colour:delta.pupil_tone,base:report.returnedBase});
-          }
+          eyes.manualSave(base,report.returnedBase,Object.hasOwn(delta,"pupil_tone"));
           confirmations.set(viewer,{expected:report.expected,token,account,until:Date.now()+60000});
           return reply(200, { ok: true });
         } finally {
@@ -1457,6 +1487,7 @@ function startWeb({ password, port, state, persist, store }) {
       });
     }
     if (path === "/logout") {
+      eyes.stop(profiles.id(),eyeBinding(session(req)));
       archive.audit("Signed out");
       sessions.delete(sessionId(req));
       return logout(res);
@@ -1566,6 +1597,7 @@ function startWeb({ password, port, state, persist, store }) {
   server.maxRequestsPerSocket = 100;
   const stopSnapshots=tester.snapshots(()=>!locked()&&!scans.activity()?.running);
   server.once("close",stopSnapshots);
+  server.once("close",eyes.close);
   const cleanCases=()=>{try{notices.prune();friends.sweep();ops.prune()}catch{console.error("Privacy retention check unavailable")}};
   cleanCases();
   const refreshArt=()=>{try{friends.tick()}catch{console.error("Atelier update unavailable. Will retry.")}};

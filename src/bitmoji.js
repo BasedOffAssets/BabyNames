@@ -15,9 +15,14 @@ const headers = token => ({
 });
 
 // Errors from a 401/403 are flagged so Locker can forget the dead token.
-function apiError(message, status) {
+function apiError(message, status, headers) {
   const e = new Error(message);
   e.status = status;
+  if(status===429){
+    const retry=headers?.get?.("retry-after");
+    const until=retry&&/^\d+$/.test(retry)?Date.now()+Number(retry)*1000:Date.parse(retry);
+    if(Number.isSafeInteger(until))e.retryAt=until;
+  }
   e.auth = status === 401 || status === 403;
   return e;
 }
@@ -41,7 +46,7 @@ function findAvatar(node, parent = {}) {
 // Read your current avatar and return a save-ready payload.
 async function fetchAvatar(token) {
   const res = await fetch(API, { redirect:'error', signal:AbortSignal.timeout(12000), headers: headers(token) });
-  if (!res.ok) throw apiError(`Bitmoji returned ${res.status} when reading your avatar.`, res.status);
+  if (!res.ok) throw apiError(`Bitmoji returned ${res.status} when reading your avatar.`, res.status, res.headers);
   let json;
   try { json = await res.json(); } catch { throw new Error('Bitmoji sent back something that is not JSON.'); }
   const found = findAvatar(json);
@@ -56,7 +61,7 @@ async function saveAvatar(payload, token) {
     body: JSON.stringify(payload),
   });
   const text = await res.text();
-  if (!res.ok) throw apiError(`Bitmoji returned ${res.status}`, res.status);
+  if (!res.ok) throw apiError(`Bitmoji returned ${res.status}`, res.status, res.headers);
   try { return JSON.parse(text); } catch { return {}; }
 }
 

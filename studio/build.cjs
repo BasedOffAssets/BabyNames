@@ -36,7 +36,7 @@ const css =
     )
     .join("\n") +
   read("node_modules/tailwindcss/preflight.css") +
-  read("studio/three.css").replace(/^@(import|source).*$/gm, "") + read("studio/connect.css")+read("studio/upgrade.css")+read("studio/island.css")+read("studio/portrait.css")+read("studio/interface.css")+read("studio/four/studio.css");
+  read("studio/three.css").replace(/^@(import|source).*$/gm, "") + read("studio/connect.css")+read("studio/upgrade.css")+read("studio/island.css")+read("studio/portrait.css")+read("studio/interface.css");
 fs.writeFileSync(dir + "/app.css", esbuild.transformSync(css, {loader:"css",minify:true,target:"es2021"}).code);
 
 // Render the same art for account pages that don't load the Studio client.

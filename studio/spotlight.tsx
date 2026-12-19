@@ -1,8 +1,8 @@
 import {createPortal} from "react-dom";
 import {useState,useEffect,useRef} from "react";
 import {live,storageStyle} from "./account";
-import {social} from "./community";
-import {resolveLook} from "./model";
+import {social,useCommunity} from "./community";
+import {src,resolveLook,change,names} from "./model";
 import {Search,X,ArrowUpRight} from "lucide-react";
 
 export function Spotlight(props){
@@ -68,4 +68,29 @@ function Finder({pages,go,close,all,name,title,looks,inspect,apply,target,settin
    {rows.map((r,i)=><button key={i} onClick={()=>choose(r)}><span><small>{r.kind}</small>{r.text}</span><ArrowUpRight size={16}/></button>)}
   </section>
  </dialog>
+}
+import {evidence,useQueue} from "./evidence";
+export function Editorial({looks,day,v,go,inspect,apply,name,setTarget}){
+ const {data}=useCommunity("feed",{home:"yes"});
+ const reports=useQueue();
+ const latest=Object.entries(live.foundAt||{}).sort((a,b)=>b[1]-a[1]).filter(([t])=>{const [k,n]=t.split(":");return !reports[(k==="dress"?"top":k)+":"+n]&&live.itemFinds?.[k]?.includes(+n)}).slice(0,6);
+ const featured=data.featured||[];
+ const issue=Array.from(live.profileName||"").reduce((n,c)=>n+c.charCodeAt(0),Math.floor(Date.parse(day)/86400000));
+ const pick=looks[issue%looks.length];
+ const item=([tag,at])=>{
+   const [raw,n]=tag.split(":"),k=raw==="dress"?"top":raw;
+   const title=raw==="dress"?"Dress":name(k,+n).replace(/\s*#\d+$/,"")||names[k];
+   return <button key={tag} className="find32" onClick={()=>inspect(k,+n)}>
+    <span><img loading="lazy" referrerPolicy="no-referrer" src={src(change(v,k,+n))} alt="" onError={e=>e.currentTarget.hidden=true}/></span>
+    <b><span>{title}</span><ArrowUpRight/></b><strong>#{n}</strong>
+    <small>{evidence(k,+n)}</small>
+   </button>
+ };
+ return <div className={"daily26 issue"+issue%2}>
+ {pick&&<button className="dailyPick26" onClick={()=>{go("Wardrobe");apply(resolveLook(v,pick.v))}}>
+ <img loading="lazy" src={src(resolveLook(v,pick.v))} alt=""/><span><small>FROM YOUR LOOKS / TODAY</small>{pick.name}</span>↗</button>}
+ {featured.length>0&&<section className="edit26"><header><h2>From friends</h2><button onClick={()=>{setTarget({panel:"Feed"});go("Friends")}}>Feed ↗</button></header>
+ <div className="strip26">{featured.map(x=><button key={x.name} onClick={()=>{go("Wardrobe");apply(resolveLook(v,x.fit))}}><img loading="lazy" src={src(resolveLook(v,x.fit))} alt="Preview featured outfit"/><span className={x.owner?"owner36":""}>@{x.name}</span></button>)}</div></section>}
+ {!!latest.length&&<section className="edit26 finds32"><header><h2>New finds</h2><button onClick={()=>go("Code index")}>Index <ArrowUpRight/></button></header><div className="strip26">{latest.map(item)}</div></section>}
+ </div>
 }

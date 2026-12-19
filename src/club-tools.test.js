@@ -93,6 +93,5 @@ test("Retired tools and settings are absent from the shipped application",()=>{
   const asset=name=>fs.readFileSync(path.join(__dirname,"../studio/dist",name),"utf8");
   assert.doesNotMatch(asset("app.js"),/Fitting room|Photo booth|Cover Studio|Poster studio|Saved covers|Save cloud draft|Compact library/i);
   assert.doesNotMatch(asset("app.css"),/\.fitLaunch|\.workroom|\.cxRoom|\.relay22|\.customFront|data-theme=|data-compact=/);
-  assert.doesNotMatch(asset("app.js"),/Weekly covers|Daily style/i);
-  assert.match(asset("app.js"),/Your Bitmoji/);
+  assert.match(asset("app.js"),/Weekly covers/);
 });

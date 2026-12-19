@@ -54,6 +54,33 @@ let h=Object.fromEntries(res.headers);delete h['content-encoding'];delete h['con
 const assert=require("node:assert/strict")
 const navigate=async(p,name)=>p.goto(origin+'/studio?test='+Math.random()+'#'+name,{waitUntil:'domcontentloaded'})
 const button=(p,name)=>p.getByRole('button',{name,exact:true})
+if(prefix==="paid"){
+ for(const w of [320,390,1440]){
+  const p=await page(w)
+  await navigate(p,"wardrobe")
+  await p.locator(".tile .magnify").nth(2).click()
+  await p.locator(".priceNote summary").click()
+  await button(p,"Mark paid for everyone").click()
+  await button(p,"Clear for everyone").waitFor()
+  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),w)
+  await navigate(p,"wardrobe")
+  const filter=p.getByLabel("Filter results")
+  await filter.selectOption("Hide paid")
+  assert.equal(await p.locator(".tile .priceTag").count(),0)
+  await filter.selectOption("Paid")
+  await p.locator(".tile .priceTag").first().waitFor()
+  await p.locator(".tile .product").first().click()
+  await p.getByRole("button",{name:/^Review · |^Review edits/}).first().click()
+  await p.getByText("Paid items in this look").waitFor()
+  await p.locator("section.priceNote button").first().click()
+  await p.locator(".priceNote summary").click()
+  await button(p,"Clear for everyone").click()
+  await button(p,"Mark paid for everyone").waitFor()
+  await p.close()
+  console.log(w,"paid labels, reload, filters, warning and clear passed")
+ }
+ return
+}
 if(prefix==="eyes"){
  const mobile=await page(320)
  await navigate(mobile,"wardrobe")

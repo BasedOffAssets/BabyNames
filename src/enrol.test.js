@@ -89,6 +89,14 @@ test("private setup, direct login, optional personal MFA and isolation from Main
   await a("/security/privacy",{owner:"Member",email:"member@example.org",password},403);
   assert.equal(require("./operations").permissions("member").maintenance,false);
   const studio=await a("/studio");
+  const price={style:"1-5",slot:"hat",id:"777",scope:"catalogue",action:"mark"};
+  await a("/studio/paid",price,403);
+  await a("/studio/paid",{...price,scope:"personal",_csrf:"bad"},403);
+  await a("/studio/paid",{...price,scope:"personal",style:"2-5"},400);
+  await a("/studio/paid",{...price,scope:"personal",slot:"pupil_tone"},400);
+  assert.equal(JSON.parse(await a("/studio/paid",{...price,scope:"personal"})).paid["hat:777"],"personal");
+  assert.match(await a("/studio"),/"hat:777":"personal"/);
+  assert.doesNotMatch(await main("/studio"),/"hat:777":"personal"/);
   const id=studio.match(/"profile":"([a-f0-9]+)"/)[1];
   assert.doesNotMatch(await main("/connection"),/alt_1/);
   await a("/security/admin/portrait/"+id,null,403);

@@ -3,6 +3,7 @@ const http = require("http");
 const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
+const paid=require("./paid");
 const { fetchAvatar, saveAvatar } = require("./bitmoji");
 
 const security = require("./security");
@@ -863,6 +864,7 @@ function startWeb({ password, port, state, persist, store }) {
             if(!(report.rgb?report.authorised():guard(req,form))||ops.permissions(profiles.id()).editing)throw Error("Access changed.");
             centre.count("attempts");
             submitted = true;
+            report.style=payload.gender+"-"+payload.style;
             const result=await saveAvatar(payload,t); accepted=true;return result;
           },
         },
@@ -889,6 +891,11 @@ function startWeb({ password, port, state, persist, store }) {
       if(!e.backup&&!e.stale)centre.count("providerErrors");
       if(accepted)return "Bitmoji accepted the update but verification failed. Reload before trying another save.";
       if(e.status===429)return "Bitmoji is rate limiting requests. Wait before trying again.";
+      if(submitted&&!accepted&&Array.isArray(e.purchase)){
+        report.purchase=e.purchase;
+        return e.purchase.length?"Bitmoji requires a purchase for "+e.purchase.join(", ")+". Check these items in Snapchat or replace them. Your draft was kept.":
+          "Bitmoji requires a purchase but didn’t identify the item. Check for a $ icon in Snapchat Fashion. Your draft was kept.";
+      }
       if(!e.auth){
         if(!submitted)return "Could not check your current Bitmoji. No changes were sent. Reload to reconnect.";
         if([400,422].includes(e.status))return "Bitmoji rejected this combination (HTTP "+e.status+"). Try the default colours or remove the last item. Your draft is still here.";
@@ -1091,6 +1098,7 @@ function startWeb({ password, port, state, persist, store }) {
         view.scanKeys=tester.keys(view.style);
         view.recentMisses=tester.recentMisses(view.style);
       }
+      try{view.paid=paid.list(view.style)}catch{view.notices.push("Paid labels unavailable.")}
       view.rgbEyes=eyes.status();
       view.profile = profiles.id() === "main" ? "" : profiles.id();
       view.notices.push(...ops.notices(profiles.id()));
@@ -1233,6 +1241,17 @@ function startWeb({ password, port, state, persist, store }) {
       );
     if(ops.permissions(profiles.id()).maintenance && path.startsWith("/studio/"))return reply(503,{error:"Studio maintenance."});
     if(path==="/studio/apply"&&ops.permissions(profiles.id()).editing)return reply(403,{error:"Avatar saves are paused."});
+    if(path==="/studio/paid"){
+      const auth=session(req),style=catalogueStyles.get(auth),item=paid.key(form.get("slot"),form.get("id"));
+      const scope=form.get("scope"),action=form.get("action");
+      if(!style||style!==form.get("style")||!item||!["personal","catalogue"].includes(scope)||!["mark","clear"].includes(action))
+        return reply(400,{error:"Check the item and reload your wardrobe."});
+      if(scope==="catalogue"&&!isAdmin(auth))return reply(403,{error:"Access denied."});
+      try{
+        paid.update(style,[item],action==="mark"?scope:null,scope==="catalogue");
+        return reply(200,{paid:paid.list(style)});
+      }catch{return reply(503,{error:"Could not store the paid label. Reload and try again."})}
+    }
     if(path==="/studio/remember"){
       const viewer=session(req);
       if(!viewer||viewer.account==="main"||!profiles.independent()||form.get("remember")!=="yes")
@@ -1394,6 +1413,12 @@ function startWeb({ password, port, state, persist, store }) {
           if(session(req)!==viewer||!guard(req,form)||activeToken()!==token||account!==profiles.id())
             return reply(409,{error:"Profile changed. Reopen the original profile."});
           if (!message.startsWith("Bitmoji confirms")){
+            if(report.purchase?.length){
+              try{
+                paid.update(report.style,report.purchase,"purchase");
+                return reply(409,{error:message,paid:paid.list(report.style)});
+              }catch{return reply(409,{error:message+" Could not store the label."})}
+            }
             if(report.rows||report.waiting){
               const id=security.random();
               pendingChecks.set(viewer,{id,token,account,expected:report.expected,until:Date.now()+900000});

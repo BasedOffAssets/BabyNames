@@ -798,9 +798,3 @@ body dialog[open] .sheet .selfieBrowser .selfieGrid button[aria-pressed=true]{ba
 @keyframes eyeSpectrum{to{filter:hue-rotate(360deg)}}
 .eyeNotice{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:3px 8px 3px 14px;background:#1d1d20;border-radius:15px;margin:8px 0;font-size:13px}
 .eyeNotice button{color:#ffed23;min-height:44px;padding-inline:10px;font-weight:700}
-
-.priceTag{display:inline-block;vertical-align:middle;background:#ffef30;color:#16160a;font:800 11px/1.4 var(--font35,sans-serif);padding:2px 6px;border-radius:6px;margin-right:6px;letter-spacing:0}
-.priceNote{margin:12px 0;padding:12px 14px;border:1px solid #fff2;border-radius:14px;background:#ffffff06;overflow-wrap:anywhere}
-.priceNote summary{cursor:pointer;min-height:44px;line-height:1.5;padding:10px 0}
-.priceNote p{color:#c7c7ce;font-size:13px;line-height:1.5}
-.priceNote button:not([hidden]){display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;max-width:100%;padding:8px 12px;margin:4px 4px 0 0;border-radius:12px;background:#ffffff10;color:#fff;font-size:13px}

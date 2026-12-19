@@ -28,8 +28,6 @@ api.fetchAvatar = async () => {
 };
 api.saveAvatar = async (payload) => {
   writes++;
-  if(payload.option_ids.hat===8771)
-    throw Object.assign(Error("purchase"),{status:403,auth:true,purchase:["hat:8771"]});
   if(payload.option_ids.hat===8770){
     assert.equal(payload.option_ids.hat_tone1,undefined);
     throw Object.assign(Error("declined"),{status:403,auth:true});
@@ -250,12 +248,6 @@ test("signed-in account, private assets, named fits, stale drafts, write confirm
   avatar.option_ids.hat=999;
   const changed=JSON.parse((await (await get("/studio")).text()).match(/id="account-view">([^<]+)/)[1]);
   assert.equal(changed.saved,false);
-  assert.deepEqual(changed.paid,{});
-  const price=await post("/studio/apply",{_base:changed.base,reviewed:"yes",changes:JSON.stringify({hat:8771})});
-  assert.equal(price.status,409);
-  assert.deepEqual((await price.json()).paid,{"hat:8771":"purchase"});
-  assert.equal(avatar.option_ids.hat,999);
-  assert.match(await (await get("/studio")).text(),/"hat:8771":"purchase"/);
   unavailable = true;
   assert.equal((await get("/studio")).status, 503);
   await post("/logout", {});

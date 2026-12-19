@@ -6,7 +6,6 @@ type Account = {
   firstVisit?: boolean;
   isAdmin: boolean;
   appearance: Appearance;
-  paid?:Record<string,"personal"|"catalogue"|"purchase">;
   rememberedUntil?:number;
   rgbEyes?:import("./rgb-eyes").EyeStatus;
   scanKeys?: string[];
@@ -50,7 +49,7 @@ export function delta(v: Fit) {
   return result;
 }
 export async function request(
-  route: "paid" | "recheck" | "apply" | "fit" | "remove" | "photo",
+  route: "recheck" | "apply" | "fit" | "remove" | "photo",
   v: Fit,
   fields: Record<string, string> = {},
 ) {
@@ -68,7 +67,7 @@ export async function request(
     throw Error("Session expired. Reload and sign in again.");
   if (!res.ok) {
     const data = await res.json().catch(() => null);
-    throw Object.assign(Error(data?.error || "Request failed. Reload and check your avatar."),{verification:data?.verification,paid:data?.paid});
+    throw Object.assign(Error(data?.error || "Request failed. Reload and check your avatar."),{verification:data?.verification});
   }
   return res;
 }

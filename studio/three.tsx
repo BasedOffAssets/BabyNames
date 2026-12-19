@@ -110,7 +110,7 @@ import { hydrate, useSync } from "./sync";
 import { choicesFor, paint } from "./palette";
 import codes from "./dispatch.json";
 import archive from "./archive.json";
-import { fromFit, inspect as inspectCloset, type Piece } from "./closet";
+import { inspect as inspectCloset, type Piece } from "./closet";
 const key = "locker2.studio.settings." + storageStyle;
 function localState() {
   try {
@@ -682,22 +682,8 @@ export default function Locker() {
     face = pg === 1,
     k = category==="piercings"?jewel:category==="dress"?"top":category,
     tab=category;
-  const [paid,setPaid]=useState(live.paid||{});
-  function refreshPaid(rows:typeof paid){
-    live.paid=rows;
-    setPaid(rows);
-  }
   const [dk, dn] = detail,
     detailFit = change(v, dk, dn);
-  const price=paid[tag(dk,dn)];
-  function labelPrice(scope:"personal"|"catalogue",action:"mark"|"clear"){
-    return task(async()=>{
-      const result=await request("paid",live.current,{slot:dk,id:String(dn),scope,style:live.style,action});
-      refreshPaid((await result.json()).paid);
-    });
-  }
-  const paidDraft=[...fromFit(v).map(row=>row.key),...extraWearables]
-    .filter(x=>paid[tag(x,v[x])]);
   const linked = useMemo(() => {
     const rows = linkItems(s.folders[linkFolder] || []);
     const byCategory: Record<string, number[]> = {};
@@ -976,8 +962,6 @@ export default function Locker() {
       (tab==="dress"?isDress(n):group(k,n)!=="dress") && found(k, n) &&
       (filter === "All" ||
         (filter === "Favourites" && s.stars.includes(tag(k, n))) ||
-        (filter === "Paid" && !!paid[tag(k,n)]) ||
-        (filter === "Hide paid" && !paid[tag(k,n)]) ||
         (filter === "With swatches" && choicesFor(live.gender,live.version,k,n).length>0) ||
         (filter === "Worn" && worn.has(tag(k, n))) ||
         (filter === "Imported" && isIndexed(k, n)) ||
@@ -997,14 +981,14 @@ export default function Locker() {
   );
   function tile(x: string, n: number) {
     const active = v[x] === n,
-      priced=paid[tag(x,n)], name = itemName(x, n);
+      name = itemName(x, n);
     return (
       <article className={"tile" + (active ? " active" : "")} key={tag(x, n)}>
         <button
           className="product"
           title={name + " · #" + n}
           aria-pressed={active}
-          aria-label={"Try " + name + " " + n + (priced?" · Paid":"")}
+          aria-label={"Try " + name + " " + n}
           onContextMenu={e=>{e.preventDefault();clearTimeout(hold.current);context({x,n,name})}}
           onPointerDown={e=>{
             if(e.pointerType==="mouse")return;
@@ -1019,7 +1003,7 @@ export default function Locker() {
           {n<0?<span className="shot"><X/></span>:
             <TileImage v={change(v,x,n)} k={group(x,n)==="dress"?"":x}/>}
           <span className="description">
-            <strong>{priced&&<span className="priceTag">Paid</span>}{name}</strong>
+            <strong>{name}</strong>
             <small>
               {active ? "Equipped · " : x==="top"&&live.recoveredShirts?.[n]?"Recovered · ":""}#{n}
             </small>
@@ -1325,7 +1309,7 @@ export default function Locker() {
                 "All",
                 "Favourites",
                 "Worn",
-                ...(!face ? ["With swatches","Paid","Hide paid"] : []),
+                ...(!face ? ["With swatches"] : []),
                 "Recent",
                 "Imported",
                 ...Object.keys(s.folders).map((n) => "› " + n),
@@ -1371,7 +1355,6 @@ export default function Locker() {
               )
             )}
           </div>:<WindowGrid key={k} ids={ids.slice(0,limit)} render={n=>tile(k,n)}/>}
-          {filter==="Paid"&&!ids.length&&<p className="empty">No paid labels in these results. Inspect an item to mark it.</p>}
           {k==="bag"&&!all.bag.length?<p className="empty">No bags found in your avatar history or imported links. Previous bag scan results are now in Shirts.</p>:
           tab==="ring"&&!ids.length?<p className="empty">Try a ring ID above or import a look with rings.</p>:more(ids.length)}
           {older(tab)}
@@ -1652,7 +1635,7 @@ export default function Locker() {
         <div className="audit">
           {rows.map(([x, n]) => (
             <div className="line" key={x}>
-              <b>{title(x)} {paid[tag(x,n)]&&<span className="priceTag">Paid</span>}</b>
+              <b>{title(x)}</b>
               <span>
                 {tone(x) && n >= 0 && (
                   <i className="dot" style={{ background: hex(n) }} />
@@ -1795,11 +1778,6 @@ export default function Locker() {
         return (
           <>
             <strong>{live.profileName||"Connected profile"}</strong>
-            {!!paidDraft.length&&<section className="priceNote" role="status">
-              <strong>Paid items in this look</strong>
-              <p>Snapchat may reject the save if you don’t own these items. You can still try them on.</p>
-              {paidDraft.map(x=><button key={x} onClick={()=>inspect(x,v[x])}>{title(x)} · #{v[x]} <ScanEye size={16}/></button>)}
-            </section>}
             {verification&&verification.signature!==canon(v)&&<p>This result concerns your earlier save. Newer edits remain on this device.</p>}
             {verification&&<section className="releaseBox" role="status">
               <b>{verification.waiting?"Waiting for confirmation":"Some changes differ"}</b>
@@ -1849,7 +1827,6 @@ export default function Locker() {
                       if(!result.ok){verify({...verification,rows:result.rows,waiting:false});return}
                     }else await request("apply", v, { reviewed: "yes" });
                   }catch(error){
-                    if(error.paid)refreshPaid(error.paid);
                     if(!error.verification)throw error;
                     verify({...error.verification,signature:canon(v)});return;
                   }
@@ -2044,14 +2021,6 @@ export default function Locker() {
                   {title(dk)} · #{dn} ·{" "}
                   {evidence(dk,dn)}
                 </p>
-                {dn>0&&(wardrobes.includes(dk)||extraWearables.includes(dk))&&<details className="priceNote">
-                  <summary>{price?<><span className="priceTag">Paid</span>{price==="purchase"?"Purchase required at last save":price==="catalogue"?"Marked by Locker admin":"Marked by you"}</>:"Price unknown"}</summary>
-                  <p>Check for the $ icon in Snapchat Fashion. Unlabelled items may also cost money. Ownership is separate.</p>
-                  {price?<button disabled={busy} onClick={()=>labelPrice(price==="catalogue"?"catalogue":"personal","clear")}
-                    hidden={price==="catalogue"&&!live.isAdmin}>{price==="catalogue"?"Clear for everyone":"Clear my label"}</button>:
-                    <button disabled={busy} onClick={()=>labelPrice("personal","mark")}>Mark paid for me</button>}
-                  {live.isAdmin&&price!=="catalogue"&&<button disabled={busy} onClick={()=>labelPrice("catalogue","mark")}>Mark paid for everyone</button>}
-                </details>}
                 {dn>0&&<Review slot={dk} id={dn}/>}
                 {dn === 10000504 && (
                   <p>Two names in your list use this same shoe ID.</p>

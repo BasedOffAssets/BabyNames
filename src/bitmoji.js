@@ -61,12 +61,7 @@ async function saveAvatar(payload, token) {
     body: JSON.stringify(payload),
   });
   const text = await res.text();
-  if (!res.ok) {
-    const error=apiError(`Bitmoji returned ${res.status}`,res.status,res.headers);
-    if([400,402,403,409,422].includes(res.status))
-      error.purchase=require("./paid").purchase(text,payload.option_ids);
-    throw error;
-  }
+  if (!res.ok) throw apiError(`Bitmoji returned ${res.status}`, res.status, res.headers);
   try { return JSON.parse(text); } catch { return {}; }
 }
 

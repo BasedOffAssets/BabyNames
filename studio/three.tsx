@@ -1,3 +1,4 @@
+import {Four} from "./four/studio";
 import {CatalogueEnd} from "./catalogue-end";
 import {useRgbEyes,RgbEyes} from "./rgb-eyes";
 import {WindowGrid,CachedShot} from "./precision";
@@ -195,7 +196,7 @@ const pages = [
   "Home",
   "Settings",
 ];
-const routes = ["wardrobe", "studio", "vault", "looks", "friends", "home","settings"];
+const routes = ["wardrobe", "studio", "vault", "looks", "friends", "home","settings","four"];
 const icons = [Shirt, ScanFace, Hash, FolderHeart, MessageCircle, House];
 const wardrobes = [
   "hat",
@@ -2212,6 +2213,31 @@ export default function Locker() {
       </aside>
     </>
   }
+  if(pg===7){
+    const rows=Object.fromEntries(["outerwear","top","bottom","footwear","hat","glasses"].map(slot=>{
+      const ids=[...new Set([v[slot],...(all[slot]||[])])].filter(n=>Number.isInteger(n)&&n>=0&&!((slot==="top"||slot==="bottom")&&isDress(n)));
+      if(appended.current.size)ids.sort((a,b)=>(appended.current.get(tag(slot,a))||0)-(appended.current.get(tag(slot,b))||0));
+      const pieces=ids.map(id=>({id,name:itemName(slot,id)}));
+      if(["outerwear","hat","glasses"].includes(slot))pieces.push({id:-1,name:"No "+title(slot).toLowerCase()});
+      return [slot,pieces];
+    }));
+    return <>
+      <Four initial={v} scope={storageStyle} rows={rows} Art={FourArt} initialLocks={locks}
+        swatches={(slot,id)=>choicesFor(live.gender,live.version,slot,id)} recolor={paint}
+        tail={(slot,query,atEnd)=>{
+          const exact=query.trim().replace(/^#/,"");
+          if(exact&&/^\d{1,10}$/.test(exact)&&checkedId!==exact&&Object.keys(cursors).length)
+            return <CatalogueEnd key={exact} exact={exact} loading={loadingPage} failed={failedPage===exact} advance={()=>browse({id:exact},exact)}/>;
+          if(exact||!atEnd||!cursors[slot])return null;
+          const before=String(cursors[slot]),request=slot+":"+before;
+          return <CatalogueEnd key={request} exact="" loading={loadingPage} failed={failedPage===request} advance={()=>browse({category:slot,before},request)}/>;
+        }}
+        change={change} baseLooks={s.saved.map(l=>({...l,v:resolveLook(v,l.v)}))}
+        onUse={(draft:Fit)=>{if(apply(draft)!==false)go("Wardrobe")}}
+        leave={()=>go("Home")}/>
+      {message&&<div className="toast" role="status">{message}</div>}
+    </>
+  }
   return (
     <>
       {shortcuts()}
@@ -2455,7 +2481,7 @@ function ClubHome({ broadcast,all,s, go, apply, p, show,inspect,setTarget }: any
         <RecentPieces recent={s.recent} v={v} inspect={inspect}/>
       </aside>
       <section className="pit">
-        <div className="clubLine"><h2>Home</h2></div>
+        <div className="clubLine"><h2>Home</h2><a className="launchFour" href="#four">Try Locker 4.0 <ArrowUpRight size={16}/></a></div>
         {broadcast&&<aside className="broadcast26" role="status"><strong>Studio news</strong>{broadcast}</aside>}
         <div className="coverGrid">
           <div className={"reel12"+(previous?" moving12":"")+(direction<0?" reverse12":"")}
@@ -2666,4 +2692,8 @@ function FitMixer({v,apply,go,all,locks,show}){
       </div>
     </section>
   </aside>
+}
+
+function FourArt({v,part}:{v:Fit,part?:string}){
+  return <span className="f-art f-real"><Art v={v} k={part||""} priority={!part}/></span>
 }

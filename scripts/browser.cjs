@@ -21,7 +21,7 @@ let fixture={}
 if(prefix==="bags"){
  fs.writeFileSync(path.join(process.env.DATA_DIR,"item-finds.json"),JSON.stringify({"1-5":{bag:[12000001,12000002],top:[12000001]}}))
 }
-if(prefix==="catalogue"||prefix==="precision"){
+if(prefix==="catalogue"||prefix==="precision"||prefix==="four"){
  const ids=Array.from({length:100000},(_,i)=>9000000+i);
  fs.writeFileSync(path.join(process.env.DATA_DIR,"item-finds.json"),JSON.stringify({"1-5":{hat:ids}}));
  fs.writeFileSync(path.join(process.env.DATA_DIR,"finds-review-v2.json"),
@@ -54,7 +54,31 @@ let h=Object.fromEntries(res.headers);delete h['content-encoding'];delete h['con
 const assert=require("node:assert/strict")
 const navigate=async(p,name)=>p.goto(origin+'/studio?test='+Math.random()+'#'+name,{waitUntil:'domcontentloaded'})
 const button=(p,name)=>p.getByRole('button',{name,exact:true})
-if(prefix==="eyes"){
+if(prefix==="four"){
+ for(const w of [320,390,1440]){
+  const p=await page(w)
+  p.setDefaultTimeout(8000)
+  let writes=0
+  p.on("request",r=>{if(r.url().includes("/studio/apply"))writes++})
+  await navigate(p,"home")
+  await p.getByRole("link",{name:/Try Locker 4/}).click()
+  await p.locator(".four").waitFor()
+  await p.waitForTimeout(400)
+  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),w)
+  await button(p,"Hats").click()
+  await button(p,"Search items").click()
+  await p.getByRole("searchbox").fill("9099999")
+  await p.locator("dialog .f-primary").click()
+  await p.locator(".f-piece[aria-pressed=false]").first().click()
+  await button(p,"Undo").click()
+  await button(p,"Redo").click()
+  await button(p,"Use draft").click()
+  await p.locator(".wardrobeSet").waitFor()
+  assert.equal(writes,0)
+  await p.close()
+  console.log(w,"preview, undo, redo and wardrobe handoff passed")
+ }
+}else if(prefix==="eyes"){
  const mobile=await page(320)
  await navigate(mobile,"wardrobe")
  await mobile.locator('.tile .product[aria-pressed="false"]').first().click()

@@ -50,26 +50,3 @@ test("Timed maintenance has an end, preserves Main and allows independent featur
   assert.equal(ops.permissions("member").maintenance, false);
   assert.equal(ops.permissions("member").chat, true);
 });
-
-test("Locker 4 editions, independent folder membership and atomic restore",()=>{
- const call=(op,rev,extra={})=>update(store,studio,new URLSearchParams({op,rev,id:"group",style:"2-5",...extra}),(status,data)=>({status,...data}));
- store.saveLooks([{key:"2-5",id:"group",name:"One",created:77,option_ids:{hat:1}}]);
- assert.deepEqual(call("folders",0,{folders:'["A","B"]'}).looks[0].folders,["A","B"]);
- const row=call("version",1,{index:"draft",changes:'{"hat":2}'}).looks[0];
- assert.equal(row.versions[0].at,77);
- assert.equal(row.versions[0].parent,"group");
- assert.ok(row.versions[0].id);
- assert.equal(call("folders",1,{folders:"[]"}).status,409);
- const after=call("folders",2,{folders:'["B"]'}).looks[0];
- assert.deepEqual(after.folders,["B"]);
- assert.deepEqual(after.versions,row.versions);
- const restore=rows=>require("./organiser").restore(store,studio,"2-5",rows,(status,data)=>({status,...data}));
- const copy={...row,v:{hat:3}};
- assert.equal(restore([copy,{...copy,v:{token:1}}]).status,400);
- assert.equal(store.looks().length,1);
- const result=restore([row,copy]);
- assert.equal(result.added,1);
- assert.notEqual(result.looks[0].name,row.name);
- assert.equal(result.looks[0].versions[0].parent,result.looks[0].id);
- assert.equal(restore([copy]).added,0);
-});

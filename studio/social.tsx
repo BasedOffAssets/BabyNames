@@ -8,7 +8,7 @@ import { Plus, Star } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { Shirt, X, Check } from "lucide-react";
 import { live, csrf } from "./account";
-import { src, resolveLook, canon, clean, title, change } from "./model";
+import { src, resolveLook, canon, clean } from "./model";
 export function Alerts(props: any) {
   const [items, set] = useState<any[] | null>(null),
     [error, fail] = useState(false);
@@ -197,22 +197,6 @@ export function LookSheet({ offline,api,preferences,error,mode, box, looks, curr
   try {
     if (raw) fit = clean(raw);
   } catch {}
-  const trial=document.documentElement.classList.contains("four")
-  const [omit,exclude]=useState<string[]>([])
-  const wearable=clothes(fit||{})
-  const keys=Object.keys(wearable).filter(k=>!k.includes("_tone")&&!["clothing_type","is_tucked"].includes(k))
-  const linked=wearable.outfit>=0||wearable.top>0&&wearable.top===wearable.bottom
-  const bundle=k=>linked&&["outfit","top","bottom","outerwear","sock","footwear"].includes(k)?"outfit":k
-  const pieces=[...new Set(keys.map(bundle))]
-  let subset=current
-  if(trial&&mode.fit){
-    for(const k of keys)if(!omit.includes(bundle(k)))subset=change(subset,k,wearable[k],[],wearable)
-    if(!omit.length)subset=resolveLook(current,wearable)
-    else for(const [field,value] of Object.entries(wearable)){
-      const slot=field.split("_tone")[0]
-      if(field.includes("_tone")&&!omit.includes(bundle(slot))&&subset[slot]===wearable[slot])subset={...subset,[field]:value}
-    }
-  }
   const index = fits.findIndex((x) => canon(x) === canon(fit || {}));
   useEffect(() => {
     const d = dialog.current!;
@@ -257,7 +241,6 @@ export function LookSheet({ offline,api,preferences,error,mode, box, looks, curr
               detail={fits.length+" featured"} presence={offline||box.settings.presence==="invisible"?"offline":box.settings.presence||"offline"} status={box.settings.status}>
               <Face11 name={box.name} url={src(live.current)}/>
             </Portrait>:<p>Your featured profile is private.</p>}
-            {trial&&visible&&<FeaturedCards fits={fits} current={current}/>}
           </details>
           <div className="segments27 tabs30">
             {["Style","Atelier","About","Outfits"].map(tab=><button key={tab} aria-pressed={panel===tab} onClick={()=>changePanel(tab)}>{tab}</button>)}
@@ -391,7 +374,7 @@ export function LookSheet({ offline,api,preferences,error,mode, box, looks, curr
                 style={{ width: compare ? "46%" : "100%" }}
                 alt="Outfit on your avatar"
                 referrerPolicy="no-referrer"
-                src={src(trial&&mode.fit?subset:resolveLook(current, clean(fit)), angle)}
+                src={src(resolveLook(current, clean(fit)), angle)}
               />
             </div>
             <div className="line">
@@ -407,23 +390,19 @@ export function LookSheet({ offline,api,preferences,error,mode, box, looks, curr
             ? "Preview on your avatar. Review changes before saving."
             : "Only clothing and accessory IDs and colours are shared. Your face and account details stay private."}
         </p>
-        {trial&&<div className="form4">
-          <strong>{mode.fit?"Choose pieces · private preview":"Sending to "+(mode.name||"this conversation")}</strong>
-          {pieces.map(k=><label key={k}>{mode.fit&&<input type="checkbox" checked={!omit.includes(k)} onChange={e=>exclude(e.target.checked?omit.filter(x=>x!==k):[...omit,k])}/>}{title(k)} · #{wearable[k]??wearable.top}{linked&&k==="outfit"?" (linked)":""}</label>)}
-        </div>}
         {mode.fit ? (
           <>
-            <button className="hot" disabled={!fit||trial&&omit.length===pieces.length} onClick={() => preview(trial?subset:fit,trial?{id:thread,message:mode.message}:undefined)}>
-              {trial?"Keep in a private take":"Preview in Wardrobe"}
+            <button className="hot" disabled={!fit} onClick={() => preview(fit)}>
+              Preview in Wardrobe
             </button>
             <button
-              disabled={!fit||trial&&omit.length===pieces.length}
+              disabled={!fit}
               onClick={() => {
                 close();
-                saveLook(trial?subset:fit);
+                saveLook(fit);
               }}
             >
-              {trial?"Save to Shelf":"Save to Looks"}
+              Save to Looks
             </button>
           </>
         ) : (
@@ -438,26 +417,4 @@ export function LookSheet({ offline,api,preferences,error,mode, box, looks, curr
       </section>
     </dialog>
   );
-}
-
-// Never pass private collection records into a public profile card.
-export function FeaturedCards({fits,current,open}:any){
-  const [at,select]=useState(0),[reverse,flip]=useState(false)
-  const touch=useRef(0)
-  if(!fits?.length)return null
-  const index=Math.min(at,fits.length-1)
-  const piece=clothes(fits[index])
-  function move(n:number){select((index+n+fits.length)%fits.length);flip(false)}
-  return <section className="card4 featured4" aria-label="Featured outfits" onTouchStart={e=>touch.current=e.touches[0].clientX}
-    onTouchEnd={e=>{const dx=e.changedTouches[0].clientX-touch.current;if(Math.abs(dx)>60)move(dx<0?1:-1)}}>
-    <div className="line"><strong>Featured</strong><span aria-live="polite">{index+1} / {fits.length}</span></div>
-    {reverse?<div className="parts4">{Object.entries(piece).filter(([key,id])=>!key.includes("_tone")&&key!=="clothing_type"&&id>=0).map(([key,id])=><p key={key}>{title(key)} · #{id}</p>)}</div>:
-      <img alt="Featured clothing on your avatar" src={src(resolveLook(current,piece))} referrerPolicy="no-referrer"/>}
-    <div className="pair4">
-      <button disabled={fits.length===1} onClick={()=>move(-1)}>Previous</button>
-      <button aria-pressed={reverse} onClick={()=>flip(!reverse)}>Flip</button>
-      <button disabled={fits.length===1} onClick={()=>move(1)}>Next</button>
-    </div>
-    {open&&<button className="hot" onClick={()=>open(piece)}>Try a copy</button>}
-  </section>
 }

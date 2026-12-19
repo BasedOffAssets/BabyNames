@@ -35,7 +35,7 @@ function create({accounts,authorised,available,apply,now=Date.now}){
     if(!job)return {enabled:false};
     if(job.enabled&&!allowed(job))disable(job,"RGB stopped. Access or connection changed.");
     const {enabled,saving,due,error,original,base,colour,cycle}=job;
-    return {enabled,saving,due,error,original,base,colour,cycle,confirmedAt:job.confirmedAt,now:now()};
+    return {enabled,saving,due,error,original,base,colour,cycle,now:now()};
   }
   for(const {id} of accounts.all())run(id,()=>{
     try{
@@ -69,7 +69,6 @@ function create({accounts,authorised,available,apply,now=Date.now}){
       if(job.original===undefined)job.original=result.original;
       job.base=result.base;
       job.colour=colour;
-      job.confirmedAt=now();
       job.saving=false;
       persist(job);
     }catch{

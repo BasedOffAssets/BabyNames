@@ -1,4 +1,3 @@
-import {four,page4,links4,switchShell,Dock,loadTakes,useTakes,Takes,TakeSheet,Light,Preflight,SaveEdition,Editions,StageImage} from "./four";
 import {useRgbEyes,RgbEyes} from "./rgb-eyes";
 import {Selfies,SelfieButton} from "./selfies";
 import {WindowGrid,CachedShot} from "./precision";
@@ -266,7 +265,7 @@ const archived = new Map(
 );
 const itemName = (k: string, n: number) =>
   group(k,n)==="dress"?"Dress #"+n:lookup.get(tag(k, n)) || archived.get(tag(k, n)) || label(k, n);
-const readPage = () =>four?page4(location.hash.slice(1).toLowerCase()):
+const readPage = () =>
   routes.indexOf(location.hash.slice(1).toLowerCase()) < 0
     ? 5
     : routes.indexOf(location.hash.slice(1).toLowerCase());
@@ -624,12 +623,7 @@ export default function Locker() {
     }catch{toast("Could not load discoveries. Reload Locker and try again.")}
     finally{setLoadingPage(false)}
   }
-  const [init]=useState(()=>{const state=localState();const book=four?loadTakes(state):null;const take=book?.rows[book.index]
-    return {state:take?{...state,v:take.v,locks:take.locks}:state,book}})
-  const [book,setBook]=useState(init.book||{rows:[{}],index:0})
-  const [tray,position]=useState("Browse"),[reviewKey,ready]=useState("")
-  const touch4=useRef(0)
-  const [s, set] = useState<Store>(init.state),
+  const [s, set] = useState<Store>(localState),
     [pg, P] = useState(readPage),
     [category, C] = useState(readPage() === 1 ? "pupil_tone" : "hat");
   const [q, Q] = useState(""),
@@ -638,15 +632,6 @@ export default function Locker() {
     [rotation, R] = useState(0),
     [zoom, Z] = useState(false);
   const [target,setTarget]=useState<any>(null);
-  useEffect(()=>{
-    if(!four)return;
-    const keydown=(e:KeyboardEvent)=>{
-      if(e.key!=="Escape"||document.querySelector("dialog[open]"))return
-      if(document.activeElement?.matches("input,textarea,select")){(document.activeElement as HTMLElement).blur();return}
-      position(prev=>prev==="Expand"?"Browse":"Peek")
-    }
-    addEventListener("keydown",keydown);return()=>removeEventListener("keydown",keydown)
-  },[])
   const [mainRead,readMain]=useState<{same:boolean,items:Fit}|null>(null);
   const [dialog, show] = useState(""),
     [message, M] = useState(""),
@@ -685,7 +670,6 @@ export default function Locker() {
     drag = useRef<number | null>(null),
     sync = useSync(s, true, set);
   const next = (data: Partial<Store>) => set((prev) => ({ ...prev, ...data }));
-  const takes=useTakes(book,setBook,s,next,()=>{A([]);U([]);G([]);T(null);ready("")},toast)
   const [jewel,setJewel]=useState("earringL_lobe1");
   const [customJewel,setCustomJewel]=useState("");
   const v = s.v,
@@ -769,7 +753,7 @@ export default function Locker() {
   }
   function close() {
     if (!busy) {
-      ready("");show("");
+      show("");
       E("");
       T(null);
       highlightRegion("");
@@ -787,27 +771,25 @@ export default function Locker() {
   const [broadcast,announce]=useState("");
   const [settingsTab,setSettings]=useState("Account");
   const [menu,context]=useState<any>(null);
-  const hold=useRef(0),held=useRef(false);
+  const hold=useRef(0);
   const suppress=useRef(0);
   const haptic=()=>{if(document.documentElement.dataset.motion!=="true"&&document.documentElement.dataset.lite!=="true"&&!matchMedia("(prefers-reduced-motion:reduce)").matches)navigator.vibrate?.(8)};
   useEffect(()=>{return()=>clearTimeout(hold.current)},[]);
   function go(page: string, x?: string) {
-    if(four){position("Browse");T(null)}
-    if(four&&page==="Home")page="Wardrobe";
     if(page==="Wardrobe" && (x==="hair" || x==="ring"))page="Face studio";
     const j = pages.indexOf(page);
     if(j<0)return;
     if(pg!==j)scroll.current.set(pg,{top:window.scrollY,category,filter,q,limit});
     const previous=pg!==j&&!x?scroll.current.get(j):undefined;
     if(j!==6)setSettings("Account");
-    if(j!==4&&(!four||pg!==4))setTarget(null);
+    if(j!==4)setTarget(null);
     if(j!==pg)haptic();
     P(j);
     select(x || previous?.category || (j === 1 ? "pupil_tone" : "hat"));
     if(previous&&j<=2){F(previous.filter);Q(previous.q);L(previous.limit)}
     Z(false);
     R(0);
-    if (readPage() !== j) window.history.pushState(null, "", "#" + (four?links4[j]:routes[j]));
+    if (readPage() !== j) window.history.pushState(null, "", "#" + routes[j]);
     const top=previous?.top||0;
     requestAnimationFrame(()=>window.scrollTo({top,behavior:"instant"}));
   }
@@ -820,8 +802,8 @@ export default function Locker() {
     };
     window.addEventListener("hashchange", fn);
     try{sessionStorage.removeItem("locker.selfie.tab."+storageStyle);localStorage.removeItem("locker.chat.default."+storageStyle)}catch{}
-    if (live.saved) toast(four?"Changes confirmed for @"+live.profileName:"Bitmoji returned the requested items");
-    else if (!four&&s.history.length)
+    if (live.saved) toast("Bitmoji returned the requested items");
+    else if (s.history.length)
       toast("Previous draft available in Looks → History.");
     return () => window.removeEventListener("hashchange", fn);
   }, []);
@@ -836,7 +818,6 @@ export default function Locker() {
         ".folders",
         Object.entries(s.folders).map(([name, ids]) => ({ name, ids })),
       );
-      if(four)return;
       if (diff.length) save(".draft", { v });
       else if (back.length)
         localStorage.removeItem(key + ".draft");
@@ -845,7 +826,6 @@ export default function Locker() {
     }
   }, [s]);
   function apply(fit: Fit, item?: string) {
-    if(four&&peek===live.current){toast("Select a take to edit. Live is read only.");return false}
     if (canon(fit) === canon(v)) {
       toast(
         item && v[item.split(":")[0]] === Number(item.split(":")[1])
@@ -997,15 +977,7 @@ export default function Locker() {
           onPointerMove={e=>{if(Math.abs(e.movementX)+Math.abs(e.movementY)>5)clearTimeout(hold.current)}}
           onPointerCancel={()=>clearTimeout(hold.current)}
           onPointerUp={()=>clearTimeout(hold.current)}
-          onKeyDown={e=>{
-            if(!four||!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(e.key))return
-            const grid=e.currentTarget.closest(".tile")!.parentElement!
-            const buttons=Array.from(grid.querySelectorAll<HTMLButtonElement>(".product"))
-            const cols=buttons.filter(b=>b.offsetTop===buttons[0].offsetTop&&b.getBoundingClientRect().top===buttons[0].getBoundingClientRect().top).length||1
-            const offset={ArrowLeft:-1,ArrowRight:1,ArrowUp:-cols,ArrowDown:cols}[e.key]
-            e.preventDefault();buttons[buttons.indexOf(e.currentTarget)+offset]?.focus()
-          }}
-          onClick={()=>{if(Date.now()>=suppress.current){if(four&&pg===2)inspect(x,n);else equip(x,n)}}}
+          onClick={()=>{if(Date.now()>=suppress.current)equip(x,n)}}
         >
           {n<0?<span className="shot"><X/></span>:
             <TileImage v={change(v,x,n)} k={group(x,n)==="dress"?"":x}/>}
@@ -1033,8 +1005,7 @@ export default function Locker() {
       <Search size={17} />
       <input
         type="search"
-        placeholder="Search name or ID" aria-label="Search name or ID"
-        onFocus={()=>{if(four&&innerWidth<768&&pg<2)position("Expand")}}
+        placeholder="Search name or ID"
         value={q}
         onChange={(e) => {
           Q(e.target.value);
@@ -1072,11 +1043,10 @@ export default function Locker() {
     return (
       <section className={face ? "stage faceSet" : "stage wardrobeSet"} aria-label="Your avatar">
         <div className="set15" aria-hidden="true">
-          {four?<Light v={v} k={k} mode={book.light} freeze={!!peek}/>:face?<PortraitRoom/>:<Runway/>}
+          {face?<PortraitRoom/>:<Runway/>}
         </div>
-        {four&&peek&&<span className="live4" role="status">Live · Read only</span>}
         <div className="line stageTitle">
-          <b role="status">
+          <b>
             <i />
             {peek ? "Comparing" : diff.length ? "Draft on this device" : "Loaded avatar"}
           </b>
@@ -1111,7 +1081,6 @@ export default function Locker() {
           style={{"--light44":(Math.sin(rotation*Math.PI/4)*9+2)+"px"} as React.CSSProperties}
           className={"model" + (enlarged ? " closeup" : "")}
           onPointerDown={(e) => {
-            if(four&&!peek&&e.isPrimary)hold.current=window.setTimeout(()=>{if(drag.current===e.clientX){held.current=true;T(live.current)}},420)
             if(!e.isPrimary||(window.visualViewport?.scale??1)>1.01){drag.current=null;return}
             drag.current = e.clientX;
             e.currentTarget.setPointerCapture(e.pointerId);
@@ -1125,12 +1094,12 @@ export default function Locker() {
               drag.current = e.clientX;
             }
           }}
-          onLostPointerCapture={() => {drag.current=null;clearTimeout(hold.current);if(four&&held.current){held.current=false;T(null)}}}
+          onLostPointerCapture={() => (drag.current = null)}
           onPointerUp={() => (drag.current = null)}
           onPointerCancel={() => (drag.current = null)}
         >
-          {four?<StageImage url={src(peek||v,rotation)}/>:<Art v={peek || v} r={rotation} priority />}
-          {!four&&!face && !enlarged && (
+          <Art v={peek || v} r={rotation} priority />
+          {!face && !enlarged && (
             <div aria-hidden="true" className="reflection">
               <Art v={peek || v} r={rotation} />
             </div>
@@ -1188,10 +1157,7 @@ export default function Locker() {
             <RotateCw />
           </Icon>
         </div>
-        {four?<div className="stageActions">
-          <button onClick={()=>show("Save to Shelf")}>Save to Shelf</button>
-          <button className="hot" disabled={!diff.length||live.controls?.editing} onClick={()=>show("Review changes")}>Review · {diff.length}</button>
-        </div>:<div className="stageActions">
+        <div className="stageActions">
           <button className="hot" onClick={() => show("Save look")}>
             <BookmarkPlus /> Save look
           </button>
@@ -1199,7 +1165,7 @@ export default function Locker() {
             <ScanFace />
             Inspect
           </button>
-        </div>}
+        </div>
       </section>
     );
   };
@@ -1216,15 +1182,9 @@ export default function Locker() {
   );
   function studio() {
     return (
-      <div className="edit" data-tray={tray}>
-        {four?<aside className="stage4"><Takes {...{takes,show,v,go,face,peek}} compare={T}/>{stage()}
-          <div className="tray4" onTouchStart={e=>touch4.current=e.touches[0].clientY} onTouchEnd={e=>{
-            const dy=e.changedTouches[0].clientY-touch4.current
-            const sizes=["Peek","Browse","Expand"]
-            if(Math.abs(dy)>35)position(sizes[Math.max(0,Math.min(2,sizes.indexOf(tray)+(dy<0?1:-1)))])
-          }}>{["Peek","Browse","Expand"].map(x=><button key={x} aria-pressed={tray===x} onClick={()=>position(x)}>{x}</button>)}</div>
-        </aside>:stage()}
-        {!four&&mini && !tone(k) && (
+      <div className="edit">
+        {stage()}
+        {mini && !tone(k) && (
           <button
             className="floatPreview"
             aria-label="Return to avatar"
@@ -1236,11 +1196,10 @@ export default function Locker() {
           </button>
         )}
         <section className="panel">
-          {four&&tray==="Peek"&&<button className="peek4" onClick={()=>position("Browse")}>{title(k)} · {v[k]??"None"} · Browse</button>}
           <div className="line">
             <div>
               <span className="kicker">{face?"Appearance":"Your closet"}</span>
-              <h1>{four?(face?"Portrait":"Parts"):pages[pg]}</h1>
+              <h1>{pages[pg]}</h1>
             </div>
             <div className="row">
               {live.isAdmin&&!face&&(
@@ -1272,7 +1231,7 @@ export default function Locker() {
               ) : null}
             </div>
           </div>
-          {face&&<><SelfieButton open={()=>show("Selfie IDs")}/>{four&&<small>Selfies are preview only.</small>}</>}
+          {face&&<SelfieButton open={()=>show("Selfie IDs")}/>}
           <div className="rail">
             <Switcher withIcons items={tabs} value={tab} on={select} />
           </div>
@@ -1307,7 +1266,7 @@ export default function Locker() {
             else toast("Enter a valid ring ID.");
           }}><input name="ring" inputMode="numeric" required maxLength={8} placeholder="Ring ID" aria-label="Ring ID"/><button className="hot">Try ID</button></form>}
           {tab==="piercings"?<div className="jewels26">
-            {four&&<small>Left and right are from your avatar’s perspective.</small>}<label>Placement<select value={jewel} onChange={e=>{setJewel(e.target.value);setCustomJewel("")}}>
+            <label>Placement<select value={jewel} onChange={e=>{setJewel(e.target.value);setCustomJewel("")}}>
               {Object.entries(jewels).map(([key,[label]])=><option key={key} value={key}>{label}</option>)}
             </select></label>
             <form onSubmit={e=>{e.preventDefault();if(/^\d{1,8}$/.test(customJewel)&&+customJewel<=16777215)equip(k,+customJewel)}}>
@@ -1344,7 +1303,7 @@ export default function Locker() {
             {tone(k)&&<button className="tonePortrait" aria-label="Return to avatar" onClick={()=>window.scrollTo(0,0)}>
               <ToneIcon><span className="shot"><Art v={peek||v} k={face?"glasses":""} r={rotation}/></span></ToneIcon>
             </button>}
-            <span aria-live="polite">
+            <span>
               {title(tab)} <em>{ids.length}</em>
             </span>
             {(tab!=="dress"||isDress(v.top))&&removal(k)}
@@ -1407,8 +1366,8 @@ export default function Locker() {
       <section className="vault workspace">
         <div className="line hero34">
           <div>
-            <span className="kicker">{four?"Shelf · Loaded pieces":"Item library"}</span>
-            <h1>{four?"Pieces":"Code index"}</h1>
+            <span className="kicker">Item library</span>
+            <h1>Code index</h1>
           </div>
           <button className="jump34" onClick={()=>document.getElementById("indexFilters")?.scrollIntoView({block:"center"})}><Hash/>{index.length.toLocaleString()} {Object.keys(cursors).length?"loaded":"items"} <ChevronDown/></button>
         </div>
@@ -1517,7 +1476,7 @@ export default function Locker() {
         <div className="line hero34">
           <div>
             <span className="kicker">Personal archive</span>
-            <h1>{four?"Manage collection":"Looks"}</h1>
+            <h1>Looks</h1>
             <button className="backup34" onClick={() => show("Backup centre")}><Cloud size={16}/>Backup centre</button>
           </div>
           <div className="row">
@@ -1668,8 +1627,6 @@ export default function Locker() {
       );
     }
     switch (dialog) {
-      case "Takes": return <TakeSheet {...{takes,s,all,apply,close,toast}}/>;
-      case "Save to Shelf": return <SaveEdition {...{s,next,close,toast}} initial={takes.row.name}/>;
       case "Selfie IDs": return <Selfies/>;
       case "Member pass":
         return <Pass {...{ s, p, update, Art }} />;
@@ -1797,10 +1754,6 @@ export default function Locker() {
         return (
           <>
             <strong>{live.profileName||"Connected profile"}</strong>
-            {four&&!verification&&<Preflight {...{takes,v,eyes,ready}} accept={(data,merged)=>{
-              live.current=data.current;live.base=data.base;takes.create(merged,data.current,locks);close();toast("Merged copy created. Review again before applying.")
-            }}/>}
-            {four&&eyes.enabled&&v.pupil_tone!==live.current.pupil_tone&&<button disabled={eyes.saving} onClick={eyes.toggle}>Stop RGB before applying a fixed colour</button>}
             {verification&&verification.signature!==canon(v)&&<p>This result concerns your earlier save. Newer edits remain on this device.</p>}
             {verification&&<section className="releaseBox" role="status">
               <b>{verification.waiting?"Waiting for confirmation":"Some changes differ"}</b>
@@ -1841,7 +1794,7 @@ export default function Locker() {
             })}
             <button
               className="hot wide"
-              disabled={busy || eyes.saving || (!verification&&(!diff.length||four&&(reviewKey!==canon(v)||eyes.enabled&&v.pupil_tone!==live.current.pupil_tone)))}
+              disabled={busy || eyes.saving || (!verification&&!diff.length)}
               onClick={() =>
                 task(async () => {
                   try{
@@ -1854,7 +1807,6 @@ export default function Locker() {
                     verify({...error.verification,signature:canon(v)});return;
                   }
                   try {
-                    if(four&&(!verification||verification.signature===canon(v)))takes.applied();
                     const stored=JSON.parse(localStorage.getItem(key+".draft")||"null");
                     if(stored?.v&&canon(stored.v)===(verification?.signature||canon(v)))
                       localStorage.removeItem(key+".draft");
@@ -1863,7 +1815,7 @@ export default function Locker() {
                 })
               }
             >
-              {verification?"Recheck":four?"Apply to Snapchat · @"+live.profileName:"Apply to Bitmoji"} <ArrowRight />
+              {verification?"Recheck":"Apply to Bitmoji"} <ArrowRight />
             </button>
             <button
               className="wide"
@@ -2063,7 +2015,6 @@ export default function Locker() {
                 className="wide hot"
                 disabled={blocked}
                 onClick={() => {
-                  if(four&&pg===2){if(apply(detailFit,tag(dk,dn))!==false){close();toast("Kept in "+takes.row.name)}return}
                   if(Object.hasOwn(jewels,dk))setJewel(dk);
                   equip(dk, dn);
                   close();
@@ -2075,7 +2026,7 @@ export default function Locker() {
                   );
                 }}
               >
-                {blocked ? "Locked" : four?"Keep in draft":"Try in wardrobe"}
+                {blocked ? "Locked" : "Try in wardrobe"}
                 <ArrowRight />
               </button>
             )}
@@ -2237,10 +2188,7 @@ export default function Locker() {
   return (
     <>
       {shortcuts()}
-      {four?<Dock {...{pg,go}}>
-            <Spotlight {...{pages,go,all,title,inspect,apply,show}} name={itemName} looks={s.saved} target={setTarget} settings={tab=>{setSettings(tab);go("Settings")}}/>
-            <Alerts announce={announce} go={go} select={setTarget} sync={sync} page={pg} busy={busy} message={message} draft={diff.length} review={()=>show("Review changes")}/>
-      </Dock>:<header className="top">
+      <header className="top">
         <div className="dock">
           <button
             className="brand"
@@ -2288,7 +2236,7 @@ export default function Locker() {
             </button>
           </div>
         </div>
-      </header>}
+      </header>
       {menu&&<Modal name={menu.name.replace(new RegExp(" #"+menu.n+"$"),"")} close={()=>context(null)}>
         <div className="quick34">
           <span className="shot">{menu.n<0?<X/>:<Art v={change(v,menu.x,menu.n)} k={group(menu.x,menu.n)==="dress"?"":menu.x} priority/>}</span>
@@ -2303,8 +2251,7 @@ export default function Locker() {
           <button onClick={()=>context(null)}>Cancel</button>
         </div>
       </Modal>}
-      <main className="shell" data-view={routes[pg]} key={four&&pg<2?"edit":pg} onTouchStart={e=>{
-        if(four)return;
+      <main className="shell" data-view={routes[pg]} key={pg} onTouchStart={e=>{
         e.currentTarget.ontouchend=null;
         if(pg===6||(window.visualViewport?.scale??1)>1.01||e.touches.length!==1||e.target.closest("button,input,select,textarea,a,dialog,.rail,.feed24,.reel12,.stage,.cx,.friends24,.row"))return;
         const {clientX:x,clientY:y}=e.touches[0],node=e.currentTarget;
@@ -2319,14 +2266,7 @@ export default function Locker() {
         };
         node.ontouchcancel=()=>{node.ontouchend=null};
       }}>
-        {!four&&pg===5&&<button className="trial4" onClick={switchShell}>Try Locker 4.0 · Keep your current interface available →</button>}
-        {four&&pg===4&&<div className="line circle4"><h1>Circle</h1><button onClick={()=>setTarget({panel:"My profile"})}>My profile</button></div>}
-        {four&&(pg===2||pg===3)&&<div className="pair4 shelfNav4"><button aria-pressed={pg===3} onClick={()=>go("Looks")}>Editions</button><button aria-pressed={pg===2} onClick={()=>go("Code index")}>Pieces</button></div>}
-        {four&&pg===3&&<Editions {...{s,next,go,takes,toast,show}}/>}
-        {pg===6&&<div className="account4"><div><strong>@{live.profileName}</strong><p>{four?takes.row.name+" · This device":"Locker 3.0"} · {sync.status}</p>
-        {eyes.enabled&&<p>RGB eyes · {eyes.confirmedAt?"Last confirmed "+new Date(eyes.confirmedAt).toLocaleTimeString():"Waiting for confirmation"}</p>}</div>
-        <button onClick={()=>show("Backup centre")}>Backup centre</button><button onClick={switchShell}>{four?"Return to Locker 3.0":"Try Locker 4.0"}</button></div>}
-        {(!four||pg===6)&&<AccountBar eyes={eyes} localTake={four?takes.row.name:""} sync={pg===5&&/^(Collection synced ·|Ready to sync)/.test(sync.status)?"":sync.status}/>}
+        <AccountBar sync={pg===5&&/^(Collection synced ·|Ready to sync)/.test(sync.status)?"":sync.status}/>
         {pg===5&&welcome&&!diff.length&&<div className="releaseBox">
           <strong>{live.profileName} · Private preview</strong>
           <p>Applying to Bitmoji is a separate step.</p>
@@ -2359,7 +2299,7 @@ export default function Locker() {
             const outfit=resolveLook(v,fit),name="Connect look";
             const {id}=await (await request("fit",outfit,{name})).json();
             next({saved:[{id,name,v:outfit,color:"#ffed30"},...s.saved]});toast("Saved to Looks");
-          })} current={v} looks={s.saved} target={target} preview={(fit:Fit,returnTo?:any)=>{if(four){if(returnTo)setTarget(returnTo);takes.create(resolveLook(v,fit));toast("Private copy created")}else apply(resolveLook(v,fit));go("Wardrobe")}}/>
+          })} current={v} looks={s.saved} target={target} preview={(fit:Fit)=>{go("Wardrobe");apply(resolveLook(v,fit))}}/>
         )}
       </main>
       {dialog && (
@@ -2369,7 +2309,7 @@ export default function Locker() {
           {err && <p role="alert">{err}</p>}
         </Modal>
       )}
-      {message && (four||pg!==4) && (
+      {message && pg!==4 && (
         <div className="toast" role="status">
           {message}
         </div>

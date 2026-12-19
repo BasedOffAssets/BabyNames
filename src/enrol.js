@@ -93,8 +93,8 @@ function create({decorateShortcut=(_,html)=>html,locked, vault, resetSessions, a
   }
   function destination(req) {
     const url=new URL(req.url,"https://locker.invalid");
-    const next=["/signin","/recover","/passkey/login"].includes(url.pathname) ? url.searchParams.get("next") : url.pathname.slice(1);
-    return next==="security/tester" || next==="security/admin" || next==="security/invitations" || next==="security" || next==="connection" ? next : "studio";
+    const next=url.pathname==="/signin" ? url.searchParams.get("next") : url.pathname.slice(1);
+    return next==="security/admin" || next==="security/invitations" || next==="security" || next==="connection" ? next : "studio";
   }
   function login(res,error="",status=200,showShortcuts=true) {
     const req=res.req;
@@ -118,7 +118,7 @@ function create({decorateShortcut=(_,html)=>html,locked, vault, resetSessions, a
       picker+field("Locker password","password","password","current-password")+
       shortcutField(usePicker)+remember+button("Continue")+forget+
       '<button class="useKey10" data-key-login type="button">Sign in with a passkey</button><small role="status"></small>'+
-      '<a class="joinLink" href="/recover'+(destination(req)==="studio"?"":"?next="+destination(req))+'">Forgot name or password?</a>'+'<a class="joinLink" href="/join">Create account</a>',error,status);
+      '<a class="joinLink" href="/recover">Forgot name or password?</a>'+'<a class="joinLink" href="/join">Create account</a>',error,status);
   }
   // A pending check grants no studio access. Keep only the selected account
   // and sign-in preferences, never the password, until verification succeeds.
@@ -141,7 +141,7 @@ function create({decorateShortcut=(_,html)=>html,locked, vault, resetSessions, a
   function complete(req,res,id,options,resumeKey=null) {
     vault.clear("login:"+id);
     vault.clear("factor:"+id);
-    const target=options.get("destination")==="security/tester"?"/security/tester":options.get("destination")==="security/admin"?"/security/admin":options.get("destination")==="security/invitations"?"/security/invitations":options.get("destination")==="security"?"/security":options.get("destination")==="connection"?"/connection":"/studio";
+    const target=options.get("destination")==="security/admin"?"/security/admin":options.get("destination")==="security/invitations"?"/security/invitations":options.get("destination")==="security"?"/security":options.get("destination")==="connection"?"/connection":"/studio";
     if(id==="main")return profiles.run("main",()=>issue(req,res,target,options.get("remember")==="yes","main",false,pickerCookie(req,options,id),null,resumeKey));
     return profiles.run(id,()=>issue(req,res,target,options.get("remember")==="yes",
       id,false,pickerCookie(req,options,id)),true);
@@ -308,7 +308,7 @@ function create({decorateShortcut=(_,html)=>html,locked, vault, resetSessions, a
     } finally {running--;}
   }
   function recoveryForm(res,error="",status=200){
-    return view(res,destination(res.req)==="studio"?"/recover":"/recover?next="+destination(res.req),"Recovery",
+    return view(res,"/recover","Recovery",
       '<p>Use the private recovery key from setup or Security. If you never saved one, check the profile picker or an already signed-in device.</p>'+
       field("Recovery key","key","password")+
       field("New password · 15+ characters","password","password","new-password",'required minlength="15" maxlength="256"')+
@@ -316,7 +316,7 @@ function create({decorateShortcut=(_,html)=>html,locked, vault, resetSessions, a
       field("Authenticator or backup code if enabled","code","text","one-time-code",'maxlength="32"')+
       button("Reset password")+
       '<button class="findName" value="name" name="action" formnovalidate>Find my username →</button>'+
-      '<a class="joinLink" href="/signin?next='+destination(res.req)+'">Back to sign-in</a>',error,status);
+      '<a class="joinLink" href="/signin">Back to sign-in</a>',error,status);
   }
   async function recover(req,res){
     if(req.method==="GET")return recoveryForm(res);
@@ -327,7 +327,7 @@ function create({decorateShortcut=(_,html)=>html,locked, vault, resetSessions, a
     const failure=()=>recoveryForm(res,"Check the recovery key and any verification code.",400);
     if(!id)return failure();
     if(form.get("action")==="name")
-      return view(res,"/signin","Your username",`<p>Sign in as <strong>${esc(accounts.get(id).name)}</strong></p><a class="joinLink" href="/signin?manual&amp;next=${destination(req)}">Sign in</a>`);
+      return view(res,"/signin","Your username",`<p>Sign in as <strong>${esc(accounts.get(id).name)}</strong></p><a class="joinLink" href="/signin?manual">Sign in</a>`);
     const password=form.get("password");
     if(!auth.valid(password,form.get("repeat")) || password===form.get("key") || password===accounts.get(id).token)
       return recoveryForm(res,"Choose matching, unique passwords of 15 or more characters.",400);
@@ -337,7 +337,7 @@ function create({decorateShortcut=(_,html)=>html,locked, vault, resetSessions, a
       resetSessions(id);
       const next=vault.replace(id,login);
       vault.audit(id,"Password reset");
-      return view(res,"/signin","Password reset",`<p>All sessions ended. Save this replacement recovery key. The old key is invalid.</p><div class="saveKey"><code>${next}</code></div><a class="joinLink" href="/signin?manual&amp;next=${destination(req)}">Sign in</a>`);
+      return view(res,"/signin","Password reset",`<p>All sessions ended. Save this replacement recovery key. The old key is invalid.</p><div class="saveKey"><code>${next}</code></div><a class="joinLink" href="/signin?manual">Sign in</a>`);
     },id!=="main");
   }
   handle.login=login;

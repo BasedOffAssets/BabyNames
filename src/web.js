@@ -83,7 +83,7 @@ const loginForm = (message, custom=null) => {
 <body>
 
 <main>
-<div class="mast"><div class="brand">${entryArt}Locker</div><span class="entryTag34">4.0 · Avatar studio</span>
+<div class="mast"><div class="brand">${entryArt}Locker</div><span class="entryTag34">Avatar studio</span>
 </div>
 <div class="access">
 <div class="posterDeck" aria-hidden="true">
@@ -139,7 +139,7 @@ const loginForm = (message, custom=null) => {
       <div class="signal"><i></i> Locker account</div>
       <h1>${esc(custom.title)}</h1>
       ${message ? '<p class="notice" role="alert">'+esc(message)+'</p>' : ""}
-      ${custom.body}${custom.title==="Sign in"?require("./sample"):""}</form></div>
+      ${custom.body}</form></div>
 <footer>${notices.links}<time></time></footer>
 </main>
 <script>${uiScript}</script></body></html>`;
@@ -1238,7 +1238,7 @@ function startWeb({ password, port, state, persist, store }) {
 
     if (path === "/login") return send(res,404,"Use /signin.");
     if (!signedIn(req)) return access.login(res,"Please sign in to continue.",401,false);
-    const form = await readForm(req, path==="/studio/restore-looks"?5000000:path==="/studio/organise"?40000:path==="/studio/collection" ? 1600000 : path==="/studio/friends"?1500000:10000);
+    const form = await readForm(req, path==="/studio/organise"?40000:path==="/studio/collection" ? 1600000 : path==="/studio/friends"?1500000:10000);
 
     if (!guard(req, form))
       return send(
@@ -1248,13 +1248,6 @@ function startWeb({ password, port, state, persist, store }) {
       );
     if(ops.permissions(profiles.id()).maintenance && path.startsWith("/studio/"))return reply(503,{error:"Studio maintenance."});
     if(path==="/studio/apply"&&ops.permissions(profiles.id()).editing)return reply(403,{error:"Avatar saves are paused."});
-    if(path==="/studio/review"){
-      const viewer=session(req),token=activeToken(),avatar=await currentAvatar();
-      if(!token||session(req)!==viewer||!guard(req,form)||activeToken()!==token)return reply(403,{});
-      if(!avatar)return reply(503,{error:"Check connection."});
-      if(form.get("style")!==avatar.gender+"-"+avatar.style)return reply(409,{error:"Profile changed. Reload to continue."});
-      return reply(200,{current:studio.filter(avatar.option_ids),base:revision(avatar)});
-    }
     if(path==="/studio/remember"){
       const viewer=session(req);
       if(!viewer||viewer.account==="main"||!profiles.independent()||form.get("remember")!=="yes")
@@ -1483,7 +1476,6 @@ function startWeb({ password, port, state, persist, store }) {
         id: crypto.randomBytes(8).toString("hex"),
         key: avatar.gender + "-" + avatar.style,
         name: (form.get("name") || "").trim().slice(0, 40) || "My fit",
-        created:Date.now(),
         option_ids: studio.filter(values),
       };
       if (!store.saveLooks([...list, look]))
@@ -1492,13 +1484,6 @@ function startWeb({ password, port, state, persist, store }) {
         });
       archive.audit("Saved a studio fit");
       return reply(200, { ok: true, id: look.id });
-    }
-    if(path==="/studio/restore-looks"){
-      let rows;
-      try{rows=JSON.parse(form.get("looks"))}catch{return reply(400,{})}
-      const style=form.get("style");
-      if(!activeToken()||!style||catalogueStyles.get(session(req))!==style)return reply(409,{error:"Reopen the matching profile first."});
-      return require("./organiser").restore(store,studio,style,rows,reply);
     }
     if(path==="/studio/organise")return require("./organiser").update(store,studio,form,reply);
     if (path === "/studio/remove") {

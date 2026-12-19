@@ -166,7 +166,7 @@ for(const button of document.querySelectorAll("[data-key-login],[data-key-add]")
      const result=add?await navigator.credentials.create({publicKey:PublicKeyCredential.parseCreationOptionsFromJSON(options)}):
        await navigator.credentials.get({publicKey:PublicKeyCredential.parseRequestOptionsFromJSON(options)});
      const post=document.createElement("form");
-     post.action=add?"/passkey/finish":"/passkey/login?next="+encodeURIComponent(new URL(form.action).searchParams.get("next")||"studio");post.method="post";
+     post.action=add?"/passkey/finish":"/passkey/login";post.method="post";
      const fields={credential:JSON.stringify(result.toJSON()),ticket};
      if(add)fields._csrf=body.get("_csrf");
      for(const [name,value] of Object.entries(fields)){
@@ -241,7 +241,7 @@ for(const button of document.querySelectorAll("[data-key-login],[data-key-add]")
  }
  if(url.searchParams.has("clear")){storage(null).catch(()=>{});return}
  if(url.searchParams.has("switch")||
-   !["/","/signin","/studio","/security","/security/admin","/security/tester","/security/invitations","/connection"].includes(url.pathname))return;
+   !["/","/signin","/studio","/security","/security/admin","/security/invitations","/connection"].includes(url.pathname))return;
  const request=(path,fields)=>fetch(path,{credentials:"same-origin",cache:"no-store",redirect:"error",
    ...(fields?{method:"POST",body:new URLSearchParams(fields)}:{})});
  let checking=false;
@@ -266,9 +266,7 @@ for(const button of document.querySelectorAll("[data-key-login],[data-key-add]")
        res=await request("/session/current");
      }
      if(res.status===204&&!submitting){
-       const next=url.searchParams.get("next");
-       const target=["security","security/admin","security/tester","security/invitations","connection"].includes(next)?"/"+next:"/studio";
-       location.replace(url.pathname==="/signin"?target:url.href);
+       location.replace(url.pathname==="/signin"?"/studio":url.href);
      }
    }catch{}finally{checking=false}
  }
@@ -311,41 +309,4 @@ for(const button of document.querySelectorAll("[data-key-login],[data-key-add]")
    }
    count.textContent=String(n);
  }catch{count.textContent="Storage unavailable"}
-})();
-
-(()=>{
- const demo=document.querySelector("#sample4");
- if(!demo)return;
- const get=s=>demo.querySelector(s),parts=[get("#sampleCap"),get("#sampleJacket")];
- const palette=["#9d91ff","#fffc00","#f67263","#70e7b9","#f6f6f9","#454457"];
- let current=1,compare=false,locked=[false,false],paint=[0,1];
- try{
-   const sample=JSON.parse(localStorage.getItem("locker.sample4"));
-   if(sample?.paint?.length===2&&sample.paint.every(n=>Number.isInteger(n)&&palette[n])&&sample.locked?.length===2&&sample.locked.every(x=>typeof x==="boolean"))({locked,paint}=sample);
- }catch{}
- function draw(){
-   parts.forEach((part,i)=>{
-     part.setAttribute("fill",palette[compare?i:paint[i]]);
-     get('[data-piece="'+i+'"]').setAttribute("aria-pressed",String(i===current));
-   });
-   get("[data-lock]").textContent=locked[current]?"Unlock":"Lock";
-   get("[data-compare]").textContent=compare?"View sample draft":"Compare";
-   get("[role=status]").textContent=compare?"Sample original":"Sample · "+palette[paint[current]]+(locked[current]?" · Locked":"");
-   Array.from(get(".paints4").children).forEach((b,i)=>{b.disabled=locked[current]||compare;b.setAttribute("aria-pressed",String(i===paint[current]))});
- }
- palette.forEach((hex,i)=>{
-   const button=document.createElement("button");
-   button.type="button";button.style.background=hex;button.setAttribute("aria-label","Select "+hex);
-   button.onclick=()=>{paint[current]=i;draw()};
-   get(".paints4").append(button);
- });
- demo.querySelectorAll("[data-piece]").forEach(b=>b.onclick=()=>{current=+b.dataset.piece;draw()});
- get("[data-lock]").onclick=()=>{locked[current]=!locked[current];draw()};
- get("[data-compare]").onclick=()=>{compare=!compare;draw()};
- get("[data-keep]").onclick=()=>{
-   try{localStorage.setItem("locker.sample4",JSON.stringify({paint,locked}));get("[role=status]").textContent="Sample saved on this device only."}
-   catch{get("[role=status]").textContent="Local storage unavailable."}
- };
- get("[data-exit]").onclick=()=>demo.close();
- document.querySelector("#sampleOpen").onclick=()=>{draw();demo.showModal()};
 })();

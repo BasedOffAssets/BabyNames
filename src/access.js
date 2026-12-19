@@ -15,8 +15,7 @@ async function credential(value) {
   const salt=sec.random();
   return {salt,hash:await hash(value,salt)};
 }
-const valid = (value,repeat) => typeof value==="string" && value.trim().length>=15 &&
-  value.length<=256 && value===repeat;
+const valid = (value,repeat) => typeof value==="string" && value.length<=256 && Array.from(value.trim()).length>=15 && value===repeat;
 const key = () => "LKR-"+crypto.randomBytes(24).toString("hex");
 function qrCode(secret,name) {
   const code=qr(0,"M");
@@ -75,9 +74,15 @@ function create(accounts,sitePassword) {
     return value;
   }
   // Bound memory use, including requests for names that don't exist.
-  const buckets=new Map();
+  const shared=new Map();
+  // Keep known-account limits independent of traffic for arbitrary names.
+  const unknown=new Map();
+  function loginScope(row,name) {
+    return row ? "login:"+row.id : "unknown-login:"+digest(name);
+  }
+  const pool=scope=>scope.startsWith("unknown-login:")?unknown:shared;
   function limited(scope,limit=10) {
-    const now=Date.now(), k=digest(scope);
+    const now=Date.now(), k=digest(scope), buckets=pool(scope);
     let b=buckets.get(k);
     if(!b || b.until<=now){
       if(buckets.size>=4096)buckets.delete(buckets.keys().next().value);
@@ -85,9 +90,9 @@ function create(accounts,sitePassword) {
     }
     return ++b.n>limit;
   }
-  const clear=scope=>buckets.delete(digest(scope));
+  const clear=scope=>pool(scope).delete(digest(scope));
   const audit=(id,event)=>profiles.run(id,()=>archive.audit(event),id!=="main");
-  return {verify,issueKey,find,get,replace,limited,clear,audit};
+  return {loginScope,verify,issueKey,find,get,replace,limited,clear,audit};
 }
 module.exports={create,credential,valid,key,qrCode,epoch,revoke,expire,browser};
 

@@ -69,6 +69,8 @@ test("Security Centre • recovery, expiry, permissions and profile boundaries",
   const verified=await a("/join/token",{token:"synthetic-extra"});
   const nonce=verified.match(/name="nonce" value="(\w+)"/)[1];
   assert.match(await a("/join/finish",{...user,nonce,repeat:"oops"},400),/value="compact"/);
+  const weak="Password123456789!";
+  assert.match(await a("/join/finish",{...user,nonce,password:weak,repeat:weak},400),/less predictable/);
   await a("/join/finish",{...user,nonce,repeat:user.password},303);
   await other("/join/access",{invite},403);
   const log=await main("/security/invitations");
@@ -105,6 +107,8 @@ test("Security Centre • recovery, expiry, permissions and profile boundaries",
   await main("/security/username",{password,handle:"COMPACT"},400);
   await main("/security/username",{password,handle:"River_42"},400);
   await a("/security/username",{password:user.password,handle:"compact"},303);
+  assert.match(await fresh("/recover",{key,password:weak,repeat:weak},400),/less predictable/);
+  assert.match(await fresh("/recover",{key,password:user.password,repeat:user.password},400),/different password/);
   const next=keyOf(await fresh("/recover",{key,password:updated,repeat:updated}));
   assert.notEqual(next,key);
   await fresh("/recover",{key,action:"name"},400);
@@ -137,6 +141,7 @@ test("Security Centre • recovery, expiry, permissions and profile boundaries",
   await main("/security");
   assert.equal(state.token,"main-only");
   const changed=crypto.randomUUID();
+  assert.match(await main("/security/password",{password,next:weak,repeat:weak},400),/less predictable/);
   const masterKey=keyOf(await main("/security/password",{password,next:changed,repeat:changed}));
   await main("/security",null,401);
   await boot();

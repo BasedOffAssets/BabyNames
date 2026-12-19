@@ -3,6 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
 const auth = require("./access");
+const policy = require("./password-policy");
 const sec = require("./security");
 const profiles = require("./profiles");
 const { fetchAvatar } = require("./bitmoji");
@@ -244,7 +245,7 @@ function create({decorateShortcut=(_,html)=>html,locked, vault, resetSessions, a
         checks.delete(checkKey(req));
         const name=username(form);
         const row=accounts.all().find(r=>(r.login || r.id==="main") && r.name.toLowerCase()===name);
-        const scope="login:"+(row?.id||digest(name));
+        const scope=vault.loginScope(row,name);
         if(vault.limited(scope))return send(res,429,"Please wait ten minutes before trying again.");
         if (!await vault.verify(row?.id||"invalid",form.get("password")||"") || !row || accounts.get(row.id)?.name!==row.name) {
           if(row)vault.audit(row.id,"Sign-in failed");
@@ -291,9 +292,9 @@ function create({decorateShortcut=(_,html)=>html,locked, vault, resetSessions, a
       if(["username","nonce","password","repeat"].some(k=>form.getAll(k).length>1))return finish(res,nonce,"Enter one username.",400);
       const name=form.get("username")?require("./handles").parse(form.get("username"))||"":record.suggestion, value=form.get("password")||"";
       record.chosen=(form.get("username")||name).slice(0,32);
-      if(!/^[a-z0-9_]{3,32}$/.test(name) || value.trim().length<15 || value.length>256 ||
-          value!==form.get("repeat") || value===record.token)
+      if(!/^[a-z0-9_]{3,32}$/.test(name) || !auth.valid(value,form.get("repeat")) || value===record.token)
         return finish(res,nonce,"Choose an available username with 3–32 letters, digits or underscores and matching passwords of at least 15 characters.",400);
+      if(policy.predictable(value,name))return finish(res,nonce,policy.guidance,400);
       const loginData=await auth.credential(value), newKey=auth.key();
       loginData.recovery=digest(newKey);
       if(locked() || !allowed(req) || !pending.has(nonce) || record.until<=Date.now() || accounts.all().some(r=>r.token===record.token))
@@ -331,7 +332,15 @@ function create({decorateShortcut=(_,html)=>html,locked, vault, resetSessions, a
     const password=form.get("password");
     if(!auth.valid(password,form.get("repeat")) || password===form.get("key") || password===accounts.get(id).token)
       return recoveryForm(res,"Choose matching, unique passwords of 15 or more characters.",400);
-    const login=await auth.credential(password);
+    if(policy.predictable(password,accounts.get(id).name))
+      return recoveryForm(res,policy.guidance,400);
+    if(running>=4)return send(res,429,"Too many attempts. Try again later.");
+    running++;
+    let login;
+    try {
+      if(await vault.verify(id,password))return recoveryForm(res,"Choose a different password.",400);
+      login=await auth.credential(password);
+    } finally {running--;}
     return profiles.run(id,()=>{
       if((locked()&&id!=="main")||vault.find(form.get("key"))!==id || !sec.verify((form.get("code")||"").trim()))return failure();
       resetSessions(id);

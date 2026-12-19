@@ -58,6 +58,8 @@ const page = (
 <main${narrow ? ' class="narrow"' : ""}>
 ${body}${notices.links}</main><script>${uiScript}</script></body></html>`;
 class FormTooLarge extends Error {}
+class AmbiguousForm extends Error {}
+const policy = require("./password-policy");
 const entryArt = fs.readFileSync(
   path.join(__dirname, "../studio/mark.svg"),
   "utf8",
@@ -583,6 +585,8 @@ function startWeb({ password, port, state, persist, store }) {
       }
       if(path==="/security/password" && (!accessTools.valid(value,form.get("repeat")) || value===form.get("password") || value===activeToken()))
         return fail("Choose a new, matching password of at least 15 characters.");
+      if(path==="/security/password" && policy.predictable(value,accounts.get(identity).name))
+        return fail(policy.guidance);
       if(path==="/security/delete" && (!profiles.independent() || busy || form.get("confirmation")!=="DELETE "+accounts.get().name))
         return fail("Check the confirmation text and finish any pending save.");
       if(path==="/security/revoke-setup" && identity!=="main")return fail("Access denied.");
@@ -944,6 +948,8 @@ function startWeb({ password, port, state, persist, store }) {
       "Content-Security-Policy": `default-src 'none'; worker-src 'self'; manifest-src 'self'; img-src 'self' ${PREVIEW} data:; connect-src 'self' ${PREVIEW}; script-src ${typeof html==="string"&&html.includes("<script>"+uiScript+"</script>")?uiSource:"'none'"}; font-src data:; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
       "Referrer-Policy": "same-origin",
       "X-Content-Type-Options": "nosniff",
+      "X-DNS-Prefetch-Control": "off",
+      "X-Permitted-Cross-Domain-Policies": "none",
       ...extra,
     });
     res.end(html);
@@ -967,7 +973,19 @@ function startWeb({ password, port, state, persist, store }) {
             ),
           );
       });
-      req.on("end", () => resolve(new URLSearchParams(body)));
+      req.on("end", () => {
+        if(size>limit)return;
+        const form=new URLSearchParams(body);
+        const route=req.url.split("?")[0];
+        if(/^\/(signin|join|recover|passkey|session|token|accounts|security|logout)(?:\/|$)/.test(route)){
+          const seen=new Set();
+          for(const key of form.keys()){
+            if(seen.has(key))return reject(new AmbiguousForm());
+            seen.add(key);
+          }
+        }
+        resolve(form);
+      });
       req.on("error", reject);
     });
 
@@ -1534,8 +1552,9 @@ function startWeb({ password, port, state, persist, store }) {
           429,
           securityPage("Wait 15 minutes before trying again."),
         );
+      // Reserve an attempt before awaiting password verification.
+      auth.attempts.push(Date.now());
       if (!await checkPassword(form.get("password") || "") || session(req)!==auth) {
-        auth.attempts.push(Date.now());
         return send(
           res,
           403,
@@ -1548,7 +1567,6 @@ function startWeb({ password, port, state, persist, store }) {
         !security.factor() ||
         !security.verify((form.get("code") || "").trim())
       ) {
-        auth.attempts.push(Date.now());
         return send(
           res,
           403,
@@ -1558,6 +1576,7 @@ function startWeb({ password, port, state, persist, store }) {
           ),
         );
       }
+      auth.attempts=[];
       const action = form.get("action");
       const account = profiles.id();
       if (profiles.independent() && action === "add") return send(res,403,connection("Create a separate login instead."));
@@ -1609,6 +1628,7 @@ function startWeb({ password, port, state, persist, store }) {
     instruments.watch(req,res);
     const key = session(req)?.account || "main";
     profiles.run(key, () => handle(req, res), owner(key) !== "main").catch((e) => {
+      if (e instanceof AmbiguousForm && !res.headersSent) return send(res,400,"Invalid form.");
       if (e instanceof FormTooLarge && !res.headersSent)
         return send(res, 413, "Request too large.");
       console.error("Web request failed", e.name);

@@ -39,6 +39,11 @@ test("Sign-in and collection sync work independently of retired routes and worn 
   }
   const duplicate=await call("/signin",[["username","alias"],["username","main"],["password","test"]]);
   assert.equal(duplicate.status,400);
+  for(const route of ["/recover","/join/access","/session/restore","/passkey/login"]){
+    const r=await call(route,[["key","first"],["key","second"]]);
+    assert.equal(r.status,400,route);
+    assert.equal(await r.text(),"Invalid form.");
+  }
   assert.equal((await call("/login")).headers.get("location"), "/");
   assert.equal((await call("/signin",{username:"1",password:"a".repeat(10005)})).status,413);
   assert.equal((await call("/login",{password})).status,404);

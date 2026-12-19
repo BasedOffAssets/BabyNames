@@ -8,10 +8,8 @@ const dir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'locker-archive-'
 process.env.DATA_DIR=dir;
 process.env.LOCKER_STORAGE_KEY=crypto.randomBytes(32).toString('hex');
 const archive=require('./archive');
-const scan=require('./scanner');
-const store=require('./store');
 const avatar={gender:1,style:5,option_ids:{hat:10,hair:15,hat_tone1:90000,session:44,token:'synthetic'}};
-test('snapshots, save ordering, data separation and cross-style index',async t=>{
+test('snapshots, save ordering, encrypted checkpoints and failure recovery',async t=>{
   t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
   const id=archive.snapshot(avatar,'Manual');
   archive.pin(id,true);
@@ -35,15 +33,14 @@ test('snapshots, save ordering, data separation and cross-style index',async t=>
   const result=await archive.change('fake',{hat:18},'Studio',()=>true,api);
   assert.equal(result.after.hat,18);
   assert.equal(avatar.option_ids.hat,10);
-  const json=JSON.stringify([{category:'hat',id:999999999,title:'Straw',collection:'Summer'}]);
-  await scan.run(new URLSearchParams({from:'1',json}),store);
   archive.checkpoint();
   assert.equal(archive.report().checkpoints.length,1);
   archive.checkpoint();
   assert.equal(archive.report().checkpoints.length,1);
-  const db=archive.database();
-  assert.ok(db.some(r=>r.styles?.length>1));
-  assert.equal(db.find(r=>r.id===999999999).collection,'Summer');
+  const file=fs.readdirSync(dir).find(name=>name.startsWith('collection-day-'));
+  const checkpoint=JSON.parse(fs.readFileSync(path.join(dir,file),'utf8'));
+  const restored=require('./security').unseal(checkpoint,'catalogue-checkpoint');
+  assert.deepEqual(restored['wardrobe-history.json'],JSON.parse(fs.readFileSync(path.join(dir,'wardrobe-history.json'),'utf8')));
   fs.writeFileSync(path.join(dir,'wardrobe-history.json'),'{');
   await assert.rejects(archive.change('fake',{hat:18},'Studio',()=>true,api),{backup:true});
   assert.equal(saves,1);

@@ -8,11 +8,26 @@ const groups = data.groups as Record<number, number[][]>;
 export function forStyle(gender: number, style: number) {
   return style === 5 ? links[gender] || {} : {};
 }
+// Discovery pages replace the dress array. Rebuild once per page, not per tile.
+let dressPage:number[]|undefined;
+let dressIds=new Set<number>();
+export function isDress(id:number){
+  const page=live.itemFinds?.dress;
+  if(page!==dressPage){
+    dressPage=page;
+    dressIds=new Set(page);
+  }
+  return id===dress||dressIds.has(id);
+}
 const cache = new Map<string, ReturnType<typeof buildPalette>>();
 export function palette(gender: number, style: number, k: string, id: number) {
   const key = [gender, style, k, id].join(":");
-  if (!cache.has(key)) cache.set(key, buildPalette(gender, style, k, id));
-  return cache.get(key)!;
+  const prior=cache.get(key);
+  if(prior)return prior;
+  const rows=buildPalette(gender,style,k,id);
+  // IDs without a published palette can be unbounded.
+  if(rows.length)cache.set(key,rows);
+  return rows;
 }
 function buildPalette(gender: number, style: number, k: string, id: number) {
   if(style===5&&id===dress&&(k==="top"||k==="bottom"))
@@ -39,7 +54,7 @@ function buildPalette(gender: number, style: number, k: string, id: number) {
     });
 }
 export function paint(v: Fit, k: string, values: Fit, locks: string[]) {
-  if((v.top===dress||live.itemFinds?.dress?.includes(v.top))&&v.bottom===v.top&&(k==="top"||k==="bottom")){
+  if(isDress(v.top)&&v.bottom===v.top&&(k==="top"||k==="bottom")){
     const other=k==="top"?"bottom":"top";
     if(locks.includes(other))return v;
     values={...values};

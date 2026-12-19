@@ -1,6 +1,6 @@
 # Locker
 
-A private single-user wardrobe, outfit studio and collection manager. Both / and /studio open the same application. Settings contains sync status, history, backup export, and account connection.
+A private, multi-profile wardrobe, outfit studio and collection manager. Both / and /studio open the same application. Settings contains sync status, history, backup export, and account connection.
 
 ## Run and verify
 
@@ -25,3 +25,9 @@ The wardrobe loads 256 discoveries per category at a time. Exact ID lookup and a
 When there are changes, an idle timer takes a SQLite snapshot at most once per five minutes to `discoveries.sqlite.bak`. This copy is on the same volume. For recovery, stop the writer, preserve the database and sidecars separately, verify the snapshot with SQLite integrity_check, then copy the snapshot to a clean database path without stale WAL or SHM files before restarting. A rollback to a JSON-only version sees the pre-migration files only. Preserve the SQLite database and reconcile any subsequent legacy edits before upgrading again.
 
 Run `node scripts/catalogue-bench.cjs` and `node scripts/bench.cjs` for local synthetic benchmarks. The browser check is `node scripts/browser.cjs catalogue` with Playwright and Chromium available.
+
+## Active code and verification
+
+The browser entry point is `studio/main.tsx`. It loads `studio/three.tsx` and the current studio components. `studio/build.cjs` combines the stylesheets, embeds the fonts and compiles the portrait renderer used by account pages. The server starts at `src/index.js`. Keep the studio assets and server on the same revision.
+
+Run `npm test` for the complete Node suite. With Playwright available and CHROME set to a Chromium executable, run `node scripts/browser.cjs catalogue` and `node scripts/browser.cjs precision` for offline catalogue fixtures, search, filters, scrolling and backup checks. Each run starts a temporary server with simulated avatar data. The legacy interface and tests for removed routes are available in Git history before the cleanup.

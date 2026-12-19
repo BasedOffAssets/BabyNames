@@ -253,6 +253,11 @@ const faces = [
   ]),
 ].filter((k) => !wardrobes.includes(k) && (k==="ring"||k==="hair"||catalog[k]?.length));
 const lookup = new Map(codes.map((row) => [tag(row.k, row.id), row.name]));
+const codesBySlot=new Map<string,number[]>();
+if(live.version===5)for(const {k,id} of codes){
+  if(!codesBySlot.has(k))codesBySlot.set(k,[]);
+  codesBySlot.get(k)!.push(id);
+}
 const archived = new Map(
   archive.map((row) => [
     tag(row.category, row.id),
@@ -720,9 +725,7 @@ export default function Locker() {
           ...(discoveries[x]||[]),
           ...(x==="top"?discoveries.dress||[]:[]),
           ...(linked.byCategory[x] || []),
-          ...(live.version === 5
-            ? codes.filter((r) => r.k === x).map((r) => r.id)
-            : []),
+          ...(codesBySlot.get(x) || []),
           ...(s.extra[x] || []),
           ...(catalog[x] || []),
           ...(saved.get(x) || []),
@@ -734,14 +737,14 @@ export default function Locker() {
       ].filter(Number.isInteger);
     }
     return output;
-  }, [s.recent, s.extra, s.stars, s.saved, s.cards, s.folders, s.v.bag, linked, discoveries]);
+  }, [s.recent, s.extra, s.stars, s.folders, linked, discoveries, live.current]);
   const all = collection;
-  const worn = new Set([
+  const worn = useMemo(()=>new Set([
     ...Object.entries(live.extra).flatMap(([key, ids]) =>
       ids.map((n) => tag(key, n)),
     ),
     ...Object.entries(live.current).map(([x,n])=>tag(x,n)),
-  ]);
+  ]),[live.extra,live.current]);
   const locked = (x: string) => locks.includes(x) || locks.includes(root(x));
   const eyes=useRgbEyes({
     blocked:live.controls?.editing?"Avatar saves are paused.":locked("pupil_tone")?"Unlock eye colour to use RGB.":
@@ -933,42 +936,27 @@ export default function Locker() {
     faces.filter((x) => !tone(x)),
     extraWearables.filter(x => !faces.includes(x)), "is_tucked",
   );
-  const found = (x: string, n: number) =>
-    [
-      itemName(x, n),
-      label(x, n),
-      title(x),
-      n,
-      archived.get(tag(x, n)),
-      tone(x) ? hex(n) : "",
-    ]
-      .join(" ")
-      .toLowerCase()
-      .includes(
-        q
-          .trim()
-          .toLowerCase()
-          .replace(/^#(?=\d+$)/, ""),
-      );
-  const listFor = (k:string) => (
-    filter === "Recent"
-      ? s.recent
-          .filter((t) => t.startsWith(k + ":"))
-          .map((t) => Number(t.split(":")[1]))
-      : all[k] || []
-  ).filter(
-    (n) =>
-      (k!=="bag"||all.bag.includes(n)) &&
-      (tab==="dress"?isDress(n):group(k,n)!=="dress") && found(k, n) &&
-      (filter === "All" ||
-        (filter === "Favourites" && s.stars.includes(tag(k, n))) ||
-        (filter === "With swatches" && choicesFor(live.gender,live.version,k,n).length>0) ||
-        (filter === "Worn" && worn.has(tag(k, n))) ||
-        (filter === "Imported" && isIndexed(k, n)) ||
-        (filter === "Recent" && s.recent.includes(tag(k, n))) ||
-        s.folders[filter.slice(2)]?.includes(tag(k, n))),
-  );
-  const ids=tab==="piercings"?[...new Set([-1,jewels[k][1],...(k.startsWith("earring")?[2,11]:[]),v[k],live.current[k],...(discoveries[k]||[])].filter(Number.isInteger))]:listFor(k);
+  const queryText=q.trim().toLowerCase().replace(/^#(?=\d+$)/,"");
+  const piercing=tab==="piercings"?v[k]:undefined;
+  const ids=useMemo(()=>{
+    if(tab==="piercings")return [...new Set([-1,jewels[k][1],...(k.startsWith("earring")?[2,11]:[]),
+      piercing,live.current[k],...(discoveries[k]||[])].filter(Number.isInteger))];
+    const recent=filter==="Recent";
+    const source=recent?s.recent.filter(t=>t.startsWith(k+":")).map(t=>Number(t.split(":")[1])):all[k]||[];
+    const bag=recent&&k==="bag"?new Set(all.bag):null;
+    const selected=filter==="Favourites"?new Set(s.stars):
+      filter.startsWith("› ")?new Set(s.folders[filter.slice(2)]):null;
+    return source.filter(n=>{
+      if(bag&&!bag.has(n))return false;
+      if(tab==="dress"?!isDress(n):group(k,n)==="dress")return false;
+      if(selected&&!selected.has(tag(k,n)))return false;
+      if(filter==="Worn"&&!worn.has(tag(k,n)))return false;
+      if(filter==="Imported"&&!isIndexed(k,n))return false;
+      if(filter==="With swatches"&&!choicesFor(live.gender,live.version,k,n).length)return false;
+      return !queryText||[itemName(k,n),label(k,n),title(k),n,archived.get(tag(k,n)),tone(k)?hex(n):""]
+        .join(" ").toLowerCase().includes(queryText);
+    });
+  },[k,tab,filter,queryText,all,linked,worn,discoveries,piercing,s.recent,s.stars,s.folders]);
   const fav = (x: string, n: number) => (
     <Icon
       className="heart"

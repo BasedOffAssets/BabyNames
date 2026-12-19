@@ -37,7 +37,9 @@ export function CachedShot({url,scale,y}){
  const [failed,setFailed]=useState("");
  useLayoutEffect(()=>{
    const root=host.current!;
+   if((warm.get(url)?.expires??Infinity)<=Date.now())drop(url);
    const cached=warm.get(url);
+   setFailed("");
    const image=cached?.image||new Image();
    if(cached){reuse++;drop(url)}
    image.alt="";image.draggable=false;image.referrerPolicy="no-referrer";image.decoding="async";
@@ -110,8 +112,11 @@ export function WindowGrid({ids,render}){
    grid.addEventListener("focusout",queue);measure();
    return()=>{ro.disconnect();cancelAnimationFrame(frame);removeEventListener("scroll",queue,true);removeEventListener("resize",queue);grid.removeEventListener("focusout",queue)}
  },[large,ids.length]);
- const virtual=large&&!!window.ResizeObserver&&win.start<ids.length;
- return <div ref={ref} className={"grid"+(large?" window44":"")} style={virtual?{paddingTop:win.top,paddingBottom:win.bottom}:undefined}>
-   {(virtual?ids.slice(win.start,win.end):ids).map(render)}
+ // When filtering shrinks a deep page, only mount the first window until
+ // the layout effect has measured its new height.
+ const virtual=large&&!!window.ResizeObserver;
+ const range=win.start<ids.length?win:{start:0,end:48,top:0,bottom:0};
+ return <div ref={ref} className={"grid"+(large?" window44":"")} style={virtual?{paddingTop:range.top,paddingBottom:range.bottom}:undefined}>
+   {(virtual?ids.slice(range.start,range.end):ids).map(render)}
  </div>
 }

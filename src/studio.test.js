@@ -7,7 +7,7 @@ const path = require("node:path");
 const bundle = esbuild.buildSync({
   stdin: {
     contents:
-      'export {fromFit} from "./closet";export * from "./daily";export * from "./model";export * from "./sync";export {delta} from "./account"',
+      'export {fromFit} from "./closet";export * from "./daily";export * from "./model";export * from "./sync";export {delta,live} from "./account"',
     resolveDir: path.resolve(__dirname, "../studio"),
   },
   platform: "node",
@@ -154,4 +154,18 @@ test("Main clothing recovery leaves the current identity alone and rejects incom
   assert.deepEqual(recoverClothing(now,{...before,clothing_type:3}),{hair:35,hat:2,body:7,outfit:12,clothing_type:3});
   assert.equal(recoverClothing(now,{top:55}),null);
   assert.equal(now.top,34);
+});
+
+test("dress membership follows loaded discovery pages",()=>{
+  const {live,isDress}=api.exports;
+  const before=live.itemFinds;
+  try{
+    const id=9900111;
+    live.itemFinds={dress:[id]};
+    assert.equal(isDress(id),true);
+    live.itemFinds={dress:[id+1]};
+    assert.equal(isDress(id),false);
+    assert.equal(isDress(id+1),true);
+    assert.equal(isDress(10000329),true);
+  }finally{live.itemFinds=before}
 });

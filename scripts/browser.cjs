@@ -320,6 +320,22 @@ if(prefix==="eyes"){
    await p.waitForSelector(".rail")
    assert.equal(await p.evaluate(()=>JSON.parse(document.querySelector("#account-view").textContent).itemFinds.hat.length),256)
    const search=p.getByPlaceholder("Search name or ID")
+   const filter=p.getByLabel("Filter results");
+   const first=p.locator('.product[title*="#9000000"]').first();
+   await first.waitFor();
+   const heart=first.locator("..").locator(".heart");
+   if(await heart.getAttribute("aria-pressed")!=="true")await heart.click();
+   await filter.selectOption("Favourites");
+   assert.equal(await p.locator(".tile .product").count(),1);
+   await first.click();
+   await filter.selectOption("Recent");
+   await first.waitFor();
+   await filter.selectOption("Worn");
+   await p.locator('.product[title*="#2869"]').first().waitFor();
+   await filter.selectOption("All");
+   await search.fill(" #9000000 ");
+   await first.waitFor();
+   assert.equal(await p.locator(".tile .product").count(),1);
    await search.fill("9099999")
    await p.getByText("Find #9099999 across saved pages").click()
    await p.locator('.product[title*="9099999"]').waitFor()

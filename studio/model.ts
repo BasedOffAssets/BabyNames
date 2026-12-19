@@ -1,6 +1,6 @@
 import {jewelleryFields} from "../src/jewellery";
 import {clearTones,mergeFit,dress} from "../src/wearables";
-import { palette, forStyle, paint, observed } from "./palette";
+import { palette, forStyle, paint, observed, isDress } from "./palette";
 import base from "./base.json";
 import { live } from "./account";
 import pieces from "./refs.json";
@@ -78,7 +78,7 @@ export const refs: Record<string, Record<string, string>> = {
   },
 };
 export const parts = Object.keys(pieces);
-export const isDress=(n:number)=>n===dress || !!live.itemFinds?.dress?.includes(n);
+export { isDress };
 export const catalog: Record<string, number[]> = { ...live.catalog };
 for (const k of Object.keys(names)) catalog[k] ||= [];
 for (const [k, v] of Object.entries(refs))

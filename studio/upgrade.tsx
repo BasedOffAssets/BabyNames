@@ -827,6 +827,12 @@ export function Explorer({
     const [category, n] = k.split(":");
     return { k: category, id: +n };
   };
+  const quickModes=["All","Newest","Recent"];
+  function setMode(value:string){
+    choose(value);
+    if(value==="No preview")F("All");
+    L(20);
+  }
   function organise() {
     const n = name.trim();
     if (!n || ["constructor", "prototype", "__proto__"].includes(n) || Object.hasOwn(Object.prototype, n))
@@ -841,34 +847,20 @@ export function Explorer({
       <ReviewQueue inspect={inspect}/>
       {error&&<p role="alert">{error}</p>}
       {!live.profile&&!!community.pending?.length&&<details><summary>Review corrections · {community.pending.length}</summary>{community.pending.map(p=><div className="tools22" key={p.id}><b>{p.key} → {p.label}</b>{["Approve","Reject"].map(a=><button key={a} disabled={busy} onClick={()=>send("reviewLabel",{proposal:p.id,approve:a==="Approve"?"yes":"no"})}>{a}</button>)}</div>)}</details>}
-      {mode==="Newest"&&<p>Most recently verified first. Finds from before date tracking appear last.</p>}
-      <div className="buttons19">
-        {[
-          "All",
-          "Newest",
-          "Category",
-          "Found",
-          ...(Object.keys((live as any).recentMisses || {}).length ? ["No preview"] : []),
-          "Recent",
-          "Colours",
-          "Annotated",
-          "Selected",
-        ].map((x) => (
-          <button
-            key={x}
-            aria-pressed={mode === x}
-            onClick={() => {
-              choose(x);
-              if (x === "No preview") F("All");
-              L(20);
-            }}
-          >
-            {x}
-          </button>
-        ))}
-        {q.trim()&&<button onClick={()=>record(true)}><Bookmark/>{saved.includes(q.trim())?"Unsave":"Save search"}</button>}
-        {(q||filter!=="All"||mode!=="All")&&<button onClick={()=>{Q("");F("All");choose("All");L(20)}}>Reset filters</button>}
+      <div className="indexModes" role="group" aria-label="Code index filters">
+        {quickModes.map(x=><button key={x} aria-pressed={mode===x} onClick={()=>setMode(x)}>{x}</button>)}
+        <label data-active={!quickModes.includes(mode)}>
+          <span>{quickModes.includes(mode)?"More":mode}</span>
+          <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.6"/></svg>
+          <select aria-label="All index filters" value={mode} onChange={e=>setMode(e.target.value)}>
+            {[...quickModes,"Category","Found",...(Object.keys((live as any).recentMisses||{}).length?["No preview"]:[]),"Colours","Annotated","Selected"].map(x=><option key={x}>{x}</option>)}
+          </select>
+        </label>
       </div>
+      {(q||filter!=="All"||mode!=="All")&&<div className="indexActions">
+        {q.trim()&&<button onClick={()=>record(true)}><Bookmark/>{saved.includes(q.trim())?"Unsave":"Save search"}</button>}
+        <button onClick={()=>{Q("");F("All");setMode("All")}}>Reset filters</button>
+      </div>}
       {saved.length + recent.length > 0 && (
         <details>
           <summary>Saved searches & recent keywords</summary>

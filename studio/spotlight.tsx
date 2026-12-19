@@ -1,5 +1,5 @@
 import {createPortal} from "react-dom";
-import {useState,useEffect,useRef} from "react";
+import {Fragment,useState,useEffect,useRef} from "react";
 import {live,storageStyle} from "./account";
 import {social,useCommunity} from "./community";
 import {src,resolveLook,change,names} from "./model";
@@ -65,7 +65,10 @@ function Finder({pages,go,close,all,name,title,looks,inspect,apply,target,settin
   <section><header><Search/><input type="search" aria-label="Search everything" placeholder="Search Locker…" maxLength={80} value={query} onChange={e=>type(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")choose(rows[0])}}/><button aria-label="Close search" onClick={close}><X/></button></header>
    {offline&&<p>Connect search unavailable.</p>}
    {!rows.length&&<p>No matches for “{query}”</p>}
-   {rows.map((r,i)=><button key={i} onClick={()=>choose(r)}><span><small>{r.kind}</small>{r.text}</span><ArrowUpRight size={16}/></button>)}
+   {rows.map((r,i)=><Fragment key={i}>
+     {rows[i-1]?.kind!==r.kind&&<h3>{r.kind}</h3>}
+     <button title={r.text} onClick={()=>choose(r)}><span>{r.text}</span><ArrowUpRight size={16}/></button>
+   </Fragment>)}
   </section>
  </dialog>
 }

@@ -682,7 +682,6 @@ export default function Locker() {
   const [dialog, show] = useState(""),
     [message, M] = useState(""),
     [verification,verify] = useState<any>(null),
-    [welcome,dismiss]=useState(()=>{try{return s.history[0]?.name==="Last device draft"||!live.saved&&live.firstVisit&&!localStorage.getItem(key+".intro")}catch{return false}}),
     [busy, B] = useState(false),
     [err, E] = useState("");
   const [back, U] = useState<Fit[]>([]),
@@ -2376,16 +2375,6 @@ export default function Locker() {
         node.ontouchcancel=()=>{node.ontouchend=null};
       }}>
         <AccountBar showPass={()=>show("Member pass")} sync={/^(Collection synced ·|Ready to sync)/.test(sync.status)?"":sync.status}/>
-        {pg===5&&welcome&&!diff.length&&<div className="releaseBox">
-          <strong>{live.profileName} · Private preview</strong>
-          {s.history[0]?.name==="Last device draft"?<>
-            <button onClick={()=>{if(apply(s.history[0].v)!==false)dismiss(false)}}>Resume device draft</button>
-            <button onClick={()=>{try{localStorage.removeItem(key+".draft")}catch{return toast("Storage unavailable")}next({history:s.history.slice(1)});dismiss(false)}}>Start fresh</button>
-          </>:["Mix my first outfit","Explore on my own"].map((label,i)=><button key={label} onClick={()=>{
-            try{localStorage.setItem(key+".intro","1")}catch{}
-            dismiss(false);if(!i)requestAnimationFrame(()=>{reachMixer();document.querySelector<HTMLButtonElement>(".poster43 button")?.click()})
-          }}>{label}</button>)}
-        </div>}
         {eyes.enabled&&(!face||k!=="pupil_tone")&&<div className="eyeNotice">
           <span>RGB eyes · {eyes.saving?"Saving…":"Active"}</span>
           <button onClick={eyes.toggle}>Stop RGB</button>

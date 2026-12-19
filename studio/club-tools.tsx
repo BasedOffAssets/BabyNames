@@ -1,5 +1,5 @@
 import {exportStarted} from "./island-events";
-import { storageStyle } from "./account";
+import { storageStyle,csrf } from "./account";
 import { useState, useRef } from "react";
 import { live, request } from "./account";
 import {
@@ -168,6 +168,10 @@ export function validate(raw) {
       v: clean(l.v),
       name: l.name,
       color: l.color || "#ffeb1a",
+      star: l.star===true,
+      created: l.created||0,
+      folders: list(l.folders??(l.folder?[l.folder]:[]),24,f=>typeof f==="string"&&f.trim()&&f.length<=64),
+      versions: list(l.versions??[],100,x=>x&&!!clean(x.v)).map(x=>({at:x.at||0,v:clean(x.v)})),
     }));
   const { pins, room, finish } = raw.p;
   check(
@@ -232,6 +236,10 @@ export function Backups({ s, p, update, next, close, toast, block }) {
       fail(e.message || "Cannot read collection. Check device storage.");
     }
   }
+  const additions=unique(s.saved,file?.saved||[],row=>canon(row.v)).slice(s.saved.length);
+  const names=new Set(s.saved.map(l=>l.name));
+  const renamed=additions.filter(row=>{const known=names.has(row.name);names.add(row.name);return known}).length;
+  const prior="locker.beforeRestore."+storageStyle;
   async function restore() {
     block(true);
     setBusy(true);
@@ -251,12 +259,13 @@ export function Backups({ s, p, update, next, close, toast, block }) {
       };
       if (new Blob([JSON.stringify(shelf)]).size > 500000)
         throw Error("The combined collection exceeds the sync limit.");
-      for (const l of file.saved) {
-        if (saved.some((x) => canon(x.v) === canon(l.v))) continue;
-        const { id } = await (
-          await request("fit", l.v, { name: l.name })
-        ).json();
-        saved.push({ ...l, id });
+      localStorage.setItem(prior,JSON.stringify({style:live.style,version:1,p,v:s.v,stars:s.stars,saved:s.saved,folders:s.folders,recent:s.recent,locks:s.locks,sound:s.sound}));
+      if(additions.length){
+        const response=await fetch("/studio/restore-looks",{method:"POST",redirect:"error",
+          body:new URLSearchParams({_csrf:csrf,style:live.style,looks:JSON.stringify(additions)})});
+        const data=await response.json();
+        if(!response.ok||!Array.isArray(data.looks))throw Error(data.error||"Check the connected profile.");
+        saved.splice(0,saved.length,...data.looks);
       }
       if (!update(file.p))
         throw Error("Studio preferences could not be saved.");
@@ -291,6 +300,10 @@ export function Backups({ s, p, update, next, close, toast, block }) {
       <button className="hot" onClick={backup}>
         Download studio backup
       </button>
+      <button disabled={busy} onClick={()=>{
+        try{preview(validate(JSON.parse(localStorage.getItem(prior)||"null")));fail("")}
+        catch{fail("No compatible previous collection on this device.")}
+      }}>Preview pre-import copy</button>
       <label>
         Preview a backup
         <input
@@ -317,7 +330,7 @@ export function Backups({ s, p, update, next, close, toast, block }) {
       {file && (
         <>
           <b>
-            {file.saved.length} looks · 
+            {additions.length} to add · {file.saved.length-additions.length} duplicates skipped · {renamed} renamed · 
             {file.stars.length} favourites
           </b>
           <p>
@@ -325,6 +338,7 @@ export function Backups({ s, p, update, next, close, toast, block }) {
             locks and display settings. Your live Bitmoji stays
             unchanged.
           </p>
+          <button disabled={busy} onClick={()=>preview(null)}>Cancel import</button>
           <button disabled={busy} onClick={restore}>
             {busy ? "Restoring…" : "Merge and restore"}
           </button>

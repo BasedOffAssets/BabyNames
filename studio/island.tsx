@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import { csrf, live } from "./account";
 
-type Notice = { kind: string; text: string; at: number; thread?: string; request?: string; direct?: boolean };
+type Notice = { message?:string; kind: string; text: string; at: number; thread?: string; request?: string; direct?: boolean };
 const glyph = { Friends: UserPlus, Messages: MessageCircle, Security: Shield, Studio: Megaphone };
 const stamp = (at: number) =>
   new Date(at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -43,6 +43,7 @@ export function Island({
   go,
   select,
 }: any) {
+  const lastPosition=useRef(0);
   const dialog = useRef<HTMLDialogElement>(null),
     trigger = useRef<HTMLButtonElement>(null);
   const [open, expand] = useState(false),
@@ -182,7 +183,7 @@ export function Island({
     setFocus("All");
     expand(true);
     el.showModal();
-    el.scrollTop = 0;
+    requestAnimationFrame(()=>{el.scrollTop=lastPosition.current});
     const place = () => {
       const rect = trigger.current!.getBoundingClientRect(),
         w = el.offsetWidth;
@@ -206,10 +207,12 @@ export function Island({
     );
   }
   function visit(n: Notice) {
+    lastPosition.current=dialog.current?.scrollTop||0;
+    if(n.kind==="Studio"){say(n.text);dialog.current?.scrollTo({top:0});return}
     close();
     if (n.kind === "Security") location.assign("/security");
     else {
-      select({ id: n.thread || "", at: Date.now() });
+      select({ id: n.thread || "", message:n.message, at: Date.now() });
       go("Friends");
     }
   }
@@ -294,7 +297,7 @@ export function Island({
                 LOCKER / {offline ? "OFFLINE" : "LIVE"}
               </small>
               <h2 id="island-title20">
-                Activity<span>.</span>
+                {document.documentElement.classList.contains("four")?"Inbox":"Activity"}<span>.</span>
               </h2>
             </div>
             <button aria-label="Close activity" onClick={close}>
@@ -452,7 +455,7 @@ export function Island({
             const Glyph = glyph[n.kind] || Bell;
             return (
               <article key={[n.kind, n.request || n.thread, n.at, n.text].join("/")} data-new={n.at > last}>
-                <button className="notice20" disabled={n.kind === "Studio"} onClick={() => visit(n)}>
+                <button className="notice20" onClick={() => visit(n)}>
                   <span>
                     <Glyph />
                   </span>

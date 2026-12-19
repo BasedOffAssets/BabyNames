@@ -236,7 +236,7 @@ function create(accounts, paused, root = process.env.DATA_DIR || "/data", now = 
             kind: "Messages",
             text: "@" + row.name + " · " + unread.length + " unread",
             at: unread.at(-1).at,
-            thread: pair.id, direct:true,
+            thread: pair.id, direct:true, message:unread.at(-1).id,
           });
       }
     }
@@ -248,7 +248,7 @@ function create(accounts, paused, root = process.env.DATA_DIR || "/data", now = 
             kind: "Messages",
             text: p.name + " · " + unread.length + " unread",
             at: unread.at(-1).at,
-            thread: p.id,
+            thread: p.id, message:unread.at(-1).id,
           });
       }
     return items;

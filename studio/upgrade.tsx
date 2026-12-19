@@ -596,7 +596,7 @@ export function Settings({ s, show, go, sync, next, toast, setTarget, initial })
   return (
     <section className="workspace u19 settings19">
       <div className="heading33 hero34">
-        <div><small className="kicker">Studio preferences</small><h1>Settings</h1></div>
+        <div><small className="kicker">Studio preferences</small><h1>{document.documentElement.classList.contains("four")?"Account":"Settings"}</h1></div>
         <label><Search/><input type="search" className="search22" placeholder="Search settings" aria-label="Find settings" value={query} onChange={e=>search(e.target.value)}/></label>
       </div>
       {query.trim()&&<div className="tools22">{results.length===0&&<small>No matching settings</small>}{results.map(name=><button key={name} onClick={()=>{pick(name);search("")}}>{name} ↗</button>)}</div>}
@@ -794,7 +794,7 @@ export function Explorer({
   const stamp=r=>live.foundAt?.[key(r)]|| (r.k==="top"?live.foundAt?.["dress:"+r.id]:0)||0;
   const list = [...unique.values()].filter(r=>
     (!date||stamp(r)>=new Date(date+"T00:00:00").getTime())&&
-    (!q.trim()||[itemName(r.k,r.id),r.k,r.id,labels[key(r)],community.labels?.[key(r)],notes[key(r)]].join(" ").toLowerCase().includes(q.trim().toLowerCase().replace(/^#/,"")))
+    (!q.trim()||(/^#?\d+$/.test(q.trim())?r.id===Number(q.trim().replace(/^#/,"")):[itemName(r.k,r.id),r.k,r.id,labels[key(r)],community.labels?.[key(r)],notes[key(r)]].join(" ").toLowerCase().includes(q.trim().toLowerCase().replace(/^#/,""))))
   ).filter(
     (r) =>
       mode === "All" ||

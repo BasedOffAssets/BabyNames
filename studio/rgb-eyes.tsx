@@ -3,7 +3,7 @@ import {csrf,live} from "./account";
 
 const hex=(n:number)=>"#"+n.toString(16).padStart(6,"0").toUpperCase();
 export type EyeStatus={
-  enabled:boolean; saving?:boolean; cycle?:string; due?:number; now?:number;
+  confirmedAt?:number; enabled:boolean; saving?:boolean; cycle?:string; due?:number; now?:number;
   original?:number; colour?:number; base?:string; error?:string;
 };
 function localTime(s:EyeStatus){
@@ -70,7 +70,7 @@ export function useRgbEyes({blocked,hold,commit,notify}){
   function toggle(){
     if(pending)return;
     if(unknown||state.enabled)void command("stop");
-    else if(!hold&&!blocked)void command("start");
+    else if(!hold&&!blocked&&(!document.documentElement.classList.contains("four")||confirm("Start RGB eyes for @"+live.profileName+"? Eye colours rotate every minute, even after closing Locker, until stopped or access expires.")))void command("start");
   }
   return {...state,unknown,toggle,saving:pending||state.saving,blocked,hold,pending};
 }
@@ -117,6 +117,7 @@ export function RgbEyes({cycle,restore}){
   },[due]);
   const left=Math.max(0,Math.ceil((due-now)/1000));
   return <div className="eyeCycle">
+    {cycle.confirmedAt&&<p>Last confirmed {new Date(cycle.confirmedAt).toLocaleTimeString()} · {hex(cycle.colour)}</p>}
     <div className="eyeHeading">
       <i aria-hidden="true"/><strong>RGB eyes</strong>
       {unknown?<button disabled={pending} onClick={toggle}>Stop RGB</button>:

@@ -97,6 +97,12 @@ test("private setup, direct login, optional personal MFA and isolation from Main
   const workspace=await main("/security/tester");
   assert.match(workspace,/"testerWorkspace":true/);
   assert.match(workspace,/"scanKeys":\[[^\]]*"hat"/);
+  await a("/studio/review",{style:"1-5",_csrf:"wrong"},403);
+  const liveReview=JSON.parse(await a("/studio/review",{style:"1-5"}));
+  assert.deepEqual(Object.keys(liveReview).sort(),["base","current"]);
+  assert.equal(liveReview.current.hat,1);
+  await a("/studio/restore-looks",{style:"1-5",looks:'[{"v":{"hat":1}}]'},400);
+  await a("/studio/restore-looks",{style:"1-5",looks:"[]",_csrf:"invalid"},403);
   const id=studio.match(/"profile":"([a-f0-9]+)"/)[1];
   assert.doesNotMatch(await main("/connection"),/alt_1/);
   await a("/security/admin/portrait/"+id,null,403);

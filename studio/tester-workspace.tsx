@@ -12,9 +12,12 @@ function found(key:string,id:number){
   (live.itemFinds||={})[key]=[id,...(recovered?ids.filter(n=>n!==id):ids)];
 }
 
-function Study({category,id,close}){
+function Study({category,id,close,decisions,record}){
   const ref=useRef<HTMLDialogElement>(null);
   const [image,setImage]=useState("Loading preview…");
+  const [reason,type]=useState("")
+  const tag=category+":"+id
+  const last=decisions[tag]
   const slot=category==="dress"?"top":category;
   const fit=change(live.current,slot,id);
   if(category==="dress")fit.bottom=id;
@@ -28,10 +31,27 @@ function Study({category,id,close}){
       onLoad={()=>setImage("")} onError={()=>setImage("Unresolved · preview unavailable")}/>
     {image&&<p role="status">{image}</p>}
     <Review slot={slot} id={id}/>
+    <section className="form4">
+      {last&&<p>{last.status} · @{last.by} · {new Date(last.at).toLocaleString()}<br/>{last.reason}</p>}
+      <label>Decision reason<input value={reason} maxLength={160} onChange={e=>type(e.target.value)}/></label>
+      <div className="pair4">{["Verified","Rejected","Unresolved"].map(status=><button key={status}
+        disabled={!reason.trim()||!!image&&status!=="Unresolved"}
+        onClick={()=>{if(record(tag,{status,by:live.profileName,at:Date.now(),reason:reason.trim()}))ref.current?.close()}}>{status}</button>)}</div>
+      <small>Review log on this device only. The shared catalogue stays unchanged.</small>
+    </section>
   </dialog>
 }
 
 export default function TesterWorkspace(){
+  const storage="locker.review4."+live.style
+  const queue=useQueue()
+  const [decisions,set]=useState(()=>{try{return JSON.parse(localStorage.getItem(storage)||"{}")||{}}catch{return {}}})
+  const [kind,issue]=useState(""),[slot,category]=useState(""),[state,filter]=useState("")
+  function record(tag,row){
+    try{const next={...decisions,[tag]:row};localStorage.setItem(storage,JSON.stringify(next));set(next);return true}
+    catch{alert("Review log unavailable. Decision not saved.");return false}
+  }
+  const tags=[...new Set([...Object.keys(queue),...Object.keys(decisions)])]
   const [item,inspect]=useState<{category:string,id:number}|null>(null);
   useEffect(()=>{document.title="ID tester · Locker Admin"},[]);
   return <main className="testerAdmin">
@@ -42,7 +62,21 @@ export default function TesterWorkspace(){
         <h1>Catalogue lab</h1></div>
       <small>Style {live.style} · {live.scanKeys!.length} categories</small>
     </div>
+    <details className="review4"><summary>Review queue · {tags.length} on this device</summary>
+     <div className="pair4">
+      <select aria-label="Issue" value={kind} onChange={e=>issue(e.target.value)}><option value="">All issues</option>{["Looks blank","Wrong category","Duplicate"].map(x=><option key={x}>{x}</option>)}</select>
+      <select aria-label="Review category" value={slot} onChange={e=>category(e.target.value)}><option value="">All categories</option>{[...new Set(tags.map(t=>t.split(":")[0]))].map(x=><option key={x} value={x}>{title(x)}</option>)}</select>
+      <select aria-label="Review state" value={state} onChange={e=>filter(e.target.value)}><option value="">All states</option>{["Unreviewed","Verified","Rejected","Unresolved"].map(x=><option key={x}>{x}</option>)}</select>
+     </div>
+     {tags.map(tag=>{
+       const [category,id]=tag.split(":")
+       const status=decisions[tag]?.status||"Unreviewed"
+       if(kind&&queue[tag]?.reason!==kind||slot&&category!==slot||state&&state!==status)return null
+       return <button key={tag} onClick={()=>inspect({category,id:+id})}>{title(category)} #{id} · {queue[tag]?.reason||"Inspection"} · {status}</button>
+     })}
+     {!tags.length&&<p>Report a piece from Item study to review it here.</p>}
+    </details>
     <Tester keys={live.scanKeys!} names={title} found={found} inspect={(category,id)=>inspect({category,id})}/>
-    {item&&<Study {...item} close={()=>inspect(null)}/>}
+    {item&&<Study {...item} {...{decisions,record}} close={()=>inspect(null)}/>}
   </main>
 }

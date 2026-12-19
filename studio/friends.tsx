@@ -3,7 +3,7 @@ import {updateAppearance,useAppearance} from "./account";
 import {Face11} from "./experience";
 import {Portrait,Preferences,Frame,presenceLabels} from "./portrait";
 import {Feed} from "./community";
-import { LookSheet,clothes } from "./social";
+import { FeaturedCards,LookSheet,clothes } from "./social";
 import { useEffect, useRef, useState } from "react";
 import { Shirt, ArrowLeft, ArrowUpRight, Send, UserPlus, Users, X, MoreHorizontal } from "lucide-react";
 import { csrf, live } from "./account";
@@ -372,6 +372,8 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
     }
     say(e.message || "Connection lost. Try again.");
   }
+  const destination=useRef("");
+  useEffect(()=>{destination.current=target?.message||""},[target])
   const currentChat = useRef(thread);
   currentChat.current = thread;
   const fields = { thread, query, filter, topic };
@@ -381,7 +383,17 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
       const result = await api("list", fields);
       if (token !== seq.current) return;
       lost(false);
-      if (thread && !result.messages) open("");
+      if (thread && !result.messages){open("");say("Conversation unavailable. Check your contacts.")}
+      else if(thread&&thread===target?.id&&destination.current){
+        const id=destination.current
+        destination.current=""
+        if(!result.messages.some(m=>m.id===id))say("Message unavailable or outside recent history. Showing the conversation.")
+        else requestAnimationFrame(()=>requestAnimationFrame(()=>{
+          if(currentChat.current!==thread)return
+          const el=feed.current?.querySelector('[data-message="'+CSS.escape(id)+'"]')
+          if(el){follow.current=false;el.scrollIntoView({block:"center"});el.classList.add("destination4")}
+        }))
+      }
       updateAppearance(result.profile);
       set(result);
       if (!older.length) next(result.more);
@@ -618,6 +630,8 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
           )}
           {box.showcase&&<><b>{box.showcase.title}</b><div className="cxFits">{box.showcase.fits.map((fit,i)=><button key={i} onClick={()=>{close();present({fit})}}><img src={src(resolveLook(current,fit))} alt={"Shared outfit "+(i+1)}/></button>)}</div></>}
           {box.mutual?.length > 0 && <small>Mutual friends · {box.mutual.join(", ")}</small>}
+          {document.documentElement.classList.contains("four")?
+            <FeaturedCards key={thread} fits={box.friend?.fits} current={current} open={fit=>{close();present({fit})}}/>:
           <div className="cxFits">
             {box.friend?.fits.map((fit, i) => (
               <button
@@ -630,7 +644,7 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
                 <img src={src(resolveLook(current, fit))} alt={"Featured look " + (i + 1)} />
               </button>
             ))}
-          </div>
+          </div>}
         </>
       )}
       <div className="links33">
@@ -963,7 +977,7 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
                       className={
                         "cxLine " + (msg.mine ? "mine24" : "theirs24") + (many.includes(msg.id) ? " chosen" : "")
                       }
-                      key={msg.id}
+                      key={msg.id} data-message={msg.id}
                     >
                       {(!i || new Date(msg.at).toDateString() !== new Date(msgs[i - 1].at).toDateString()) && (
                         <time>
@@ -1034,7 +1048,7 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
                         )}
                         {msg.fit && (
                           <>
-                            <button className="cxOutfit" onClick={() => present({ fit: msg.fit })}>
+                            <button className="cxOutfit" onClick={() => present({ fit: msg.fit, message:msg.id })}>
                               <img loading="lazy" src={src(resolveLook(current, msg.fit))} alt="Outfit preview" />
                               <b>Try outfit ↗</b>
                             </button>

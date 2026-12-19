@@ -14,7 +14,7 @@ export function syncDisplay(p,notify){
    if(!response.ok)throw Error();
  }).catch(()=>notify("Saved locally. Display sync unavailable."));
 }
-export function AccountBar({sync}){
+export function AccountBar({sync,eyes,localTake}){
  const style=useAppearance();
  const [online,set]=useState(navigator.onLine),[expired,expire]=useState(false);
  const [switching,choose]=useState(false);
@@ -38,7 +38,7 @@ export function AccountBar({sync}){
  return <div className="accountBar16">
    <button onClick={()=>{choose(true);sheet.current?.showModal()}} aria-label={"Switch profile · "+(live.profileName||"Profile")}><Frame frame={style.frame} compact><span className="mini18"><img alt="" referrerPolicy="no-referrer" src={src(live.current,0)}/></span></Frame><ProfileName as="b" owner={live.isAdmin}>@{live.profileName||"Profile"}</ProfileName> ⇄</button>
    <a href="/security">Security</a>
-   {!live.profile&&<a href="/security/admin">Admin</a>}
+   {live.isAdmin&&<a href="/security/admin">Admin</a>}
    <a href="/privacy" target="_blank" rel="noopener">Privacy &amp; terms</a>
    <small role="status">{online?sync:"Offline · changes on this device"}</small>
    {expired&&<aside role="alert">Session expired. <a href="/" target="_blank" rel="noopener">Sign in ↗</a><button onClick={()=>expire(false)}>Dismiss</button></aside>}
@@ -71,7 +71,7 @@ export function AccountBar({sync}){
        <a href="/signin?switch=1"><ArrowRightLeft size={19}/>Sign in to another account<ArrowUpRight size={17}/></a>
        <a href="/connection"><UserRoundPlus size={19}/>Manage connections<ArrowUpRight size={17}/></a>
      </div>
-     <p>Save your look before switching.</p>
+     <p>{localTake?localTake+" stays on this device. Switching never applies a take. "+(eyes?.enabled?"RGB is running on @"+live.profileName+". Stop it in Account to end rotation.":""):"Save your look before switching."}</p>
     </section>}
    </dialog>
  </div>

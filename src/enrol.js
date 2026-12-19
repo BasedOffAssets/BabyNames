@@ -115,7 +115,6 @@ function create({decorateShortcut=(_,html)=>html,locked, vault, resetSessions, a
     const forget=usePicker ? `<div class="forget"><button name="remove" value="${selected.id}" formnovalidate>Remove this shortcut</button>
       <button name="forget" value="yes" formnovalidate>Clear saved profiles</button></div>` : '';
     return view(res,target+suffix,"Sign in",
-      (usePicker?"":'<p>Enter your Locker username and password.</p>')+
       picker+field("Locker password","password","password","current-password")+
       shortcutField(usePicker)+remember+button("Continue")+forget+
       '<button class="useKey10" data-key-login type="button">Sign in with a passkey</button><small role="status"></small>'+

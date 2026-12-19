@@ -495,16 +495,16 @@
 .finder26 small,.dailyPick26 small,.strip26 small{display:block;font:700 10px/1.7 monospace;text-transform:uppercase;letter-spacing:.08em;color:#ffe928}
 .finder26 svg{flex:none}
 .actions26{display:grid;gap:8px}
-.actions26 button,.feed26 button,.edit26 header button,.catalog26 button{border-radius:24px;background:#ffffff0f;padding:9px 14px;border:1px solid #ffffff19;font-size:13px;min-height:42px;font-weight:750}
+.actions26 button,.feed26 button,.edit26 header button{border-radius:24px;background:#ffffff0f;padding:9px 14px;border:1px solid #ffffff19;font-size:13px;min-height:42px;font-weight:750}
 .cx>header{flex-wrap:wrap}
 .feed26{max-width:1120px;margin:0 auto 100px;overflow-wrap:anywhere}
 .feed26>header,.edit26 header{margin:16px 0}
 .feed26 h2,.edit26 h2{font-size:clamp(21px,3vw,34px);font-weight:800;letter-spacing:-.045em;line-height:1.12}
 .feed26 button.hot,.feed26 button[aria-pressed=true]{color:#111;background:#ffeb25}
-.feed26 form input,.feed26 select,.catalog26 :is(input,select){display:block;min-width:0;width:100%;max-width:100%;height:46px;border-radius:14px;border:1px solid #ffffff25;color:white;background:#161619;padding:0 10px;font-size:16px;font-weight:500;color-scheme:dark}
-.composer26,.posts26,.catalog26{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr));margin-block:16px}
+.feed26 form input,.feed26 select{display:block;min-width:0;width:100%;max-width:100%;height:46px;border-radius:14px;border:1px solid #ffffff25;color:white;background:#161619;padding:0 10px;font-size:16px;font-weight:500;color-scheme:dark}
+.composer26,.posts26{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr));margin-block:16px}
 .composer26{grid-template-columns:1fr 2fr 1fr auto}
-.composer26,.posts26 article,.catalog26,.feed26>details,.overlap26{padding:16px;border-radius:22px;background:linear-gradient(125deg,#252528,#19191c);border:1px solid #ffffff1c}
+.composer26,.posts26 article,.feed26>details,.overlap26{padding:16px;border-radius:22px;background:linear-gradient(125deg,#252528,#19191c);border:1px solid #ffffff1c}
 .posts26{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));align-items:start}
 .posts26 article{min-width:0;content-visibility:auto;contain-intrinsic-size:auto 510px}
 .posts26 small,.status26 small,.overlap26 p{color:#bcbcc3;font-size:12px}
@@ -514,10 +514,7 @@
 .feed26 summary,.overlap26 summary{cursor:pointer;font-weight:750;padding:10px 0}
 .feed26 :is(p,.tools22){margin-block:10px}
 .feed26 .tools22{display:flex;gap:6px;flex-wrap:wrap}
-.feed26 button:hover,.catalog26 button:hover,.strip26 button:hover,.dailyPick26:hover{border-color:#ffeb25}
-.catalog26 label{min-width:0;font-size:13px;font-weight:750;text-transform:capitalize}
-.catalog26 :is(input,select){margin-top:6px}
-.catalog26{grid-template-columns:minmax(0,1fr) auto;align-items:end}
+.feed26 button:hover,.strip26 button:hover,.dailyPick26:hover{border-color:#ffeb25}
 .explorer19 .grid.index{grid-template-columns:repeat(auto-fill,minmax(min(100%,184px),1fr));gap:14px}
 .status26{display:grid;gap:4px;text-align:left;overflow-wrap:anywhere;font-size:13px;padding:9px 6px}
 .overlap26{margin-block:12px;border-color:#ffe92855}
@@ -542,18 +539,16 @@
 .daily26 small{color:var(--tint)}
 @media(max-width:820px){
  .finder26{margin:auto 0 0;width:100%;max-width:100%;max-height:80dvh;border-radius:26px 26px 0 0;padding-bottom:env(safe-area-inset-bottom)}
- .composer26,.catalog26{grid-template-columns:repeat(2,minmax(0,1fr))}
- .catalog26 button{grid-column:1/-1}
+ .composer26{grid-template-columns:repeat(2,minmax(0,1fr))}
  .top .dock>.row{gap:4px}
  .top .dock .spotButton26{width:36px;height:36px}
  .cx>header{gap:6px}
  .cx>header button,.feed26>header button{padding-inline:10px}
  .explorer19 .grid.index{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
- .feed26 input,.catalog26 :is(input,select),.feed26 select{font-size:16px}
+ .feed26 input,.feed26 select{font-size:16px}
 }
 @media(max-width:500px){
  .composer26{grid-template-columns:minmax(0,1fr)}
- .catalog26{grid-template-columns:minmax(0,1fr)}
  .cx>header>div:first-child{flex:1 0 100%}
  .feed26>header{flex-wrap:wrap}
 }

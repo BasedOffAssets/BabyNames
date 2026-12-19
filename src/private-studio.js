@@ -47,7 +47,6 @@ const {prepare}=require("./static-assets");
 for (const [file, name, type] of [
   ["dist/app.js", "app.js", "text/javascript"],
   ["dist/app.css", "app.css", "text/css"],
-  ["selfies.webp","selfies.webp","image/webp"],
   ["suite.webp","suite.webp","image/webp"],
   ["terrace.webp","terrace.webp","image/webp"],
   ["circuit.svg","circuit.svg","image/svg+xml"],

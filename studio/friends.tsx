@@ -791,9 +791,9 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
                         ? "Invite friends to a private group."
                         : "Add a friend by their exact Locker username."}
                 </p>
-                {tab !== 3 && !search && (
-                  <button className="gold" onClick={() => modal({ title: tab === 2 ? "Groups" : "Add a friend" })}>
-                    {tab === 2 ? "Open groups" : "Add a friend"}
+                {tab !== 3 && tab !== 2 && !search && (
+                  <button className="gold" onClick={() => modal({ title:"Add a friend" })}>
+                    Add a friend
                   </button>
                 )}
               </div>
@@ -841,7 +841,7 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
           {!active ? (
             <div className="cxWelcome">
               <Frame frame={style.frame}><Face11 name={live.profileName||"L"} url={src(live.current)}/></Frame>
-              <small>CONNECT / {friends.length} FRIENDS</small>
+              {friends.length>0&&<small>{friends.length} {friends.length===1?"friend":"friends"}</small>}
               <h2>
                 Share a look<span>.</span>
               </h2>

@@ -706,3 +706,11 @@ body :focus-visible{outline:3px solid #fffc00;outline-offset:3px}
 .joinForm .signal a.cancelEntry{display:inline;margin-left:12px;font:inherit;color:#fffc00;text-decoration:underline}
 /* The field wrapper paints the focus ring around the input and its controls. */
 .joinForm .field input:focus-visible{outline:none}
+
+/* Keep fields solid enough to read over the sign-in artwork. */
+body main .access{background:linear-gradient(135deg,#30303570,#17171be8),#19191dbd;box-shadow:inset 0 1px 1px #ffffff40,0 26px 80px #0007,0 0 0 1px #ffffff20}
+body .access .joinForm .field{background:#ffffff0c;box-shadow:inset 0 1px 2px #0003;border-color:#ffffff1c}
+body .access .joinForm .field:focus-within{border-color:#fffc00;box-shadow:0 0 0 3px #fffc0017}
+@media(prefers-reduced-transparency:no-preference){
+ body main .access{-webkit-backdrop-filter:blur(18px) saturate(150%);backdrop-filter:blur(18px) saturate(150%)}
+}

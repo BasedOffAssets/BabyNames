@@ -178,48 +178,6 @@ if(prefix==="eyes"){
   assert.equal(await model.locator("small").textContent(),"0°")
   await p.close()
  }
-}else if(prefix==="selfies"){
- assert.equal((await fetch(root+"/studio/selfies.webp")).status,401)
- for(const w of [320,390,1440]){
-  const p=await page(w)
-  p.setDefaultTimeout(8000)
-  await p.addInitScript(()=>Object.defineProperty(navigator,"clipboard",{value:{writeText:async t=>window.copied=t}}))
-  const requests=[]
-  await p.route("https://cf-st.sc-cdn.net/**",r=>{
-    requests.push(r.request().url())
-    return r.fulfill({status:404,body:""})
-  })
-  await navigate(p,w===390?"studio":"vault")
-  await button(p,"Selfie IDs").click()
-  const d=p.getByRole("dialog",{name:"Selfie IDs"})
-  await d.locator(".selfieThumb").first().waitFor()
-  assert.equal(await d.locator(".selfieGrid button").count(),86)
-  await p.waitForTimeout(500)
-  await p.screenshot({path:process.env.TMPDIR+"/self"+w+".png"})
-  assert.ok(await d.evaluate(el=>el.scrollWidth<=el.clientWidth))
-  await button(d,"Next selfie").click()
-  await button(d,"Copy ID").click()
-  assert.equal(await p.evaluate(()=>window.copied),"35835789")
-  const search=d.getByLabel("Search selfie IDs")
-  await search.fill("#10226843")
-  assert.equal(await d.locator(".selfieGrid button").count(),1)
-  await search.fill("99999999")
-  await button(d,"Clear search").click()
-  await d.locator("summary").click()
-  await d.getByLabel("Selfie image URL").fill("https://example.test/3d/render/10226021-12345_1-s5-v1.webp")
-  await button(d,"Preview").click()
-  await d.getByRole("alert").waitFor()
-  assert.equal(requests.length,0)
-  await d.getByLabel("Selfie image URL").fill("https://cf-st.sc-cdn.net/3d/render/10226021-12345_1-s5-v1.webp?discard=1")
-  await button(d,"Preview").click()
-  await d.getByText(/Reference shown/).waitFor()
-  assert.deepEqual(requests,["https://cf-st.sc-cdn.net/3d/render/10226021-12345_1-s5-v1.webp?scale=1"])
-  await button(d,"Close").click()
-  await button(p,"Selfie IDs").click()
-  assert.equal(await d.getByLabel("Selfie image URL").inputValue(),"")
-  console.log(w,"Selfie gallery, search, copy, URL validation, fallback and close passed")
-  await p.close()
- }
 }else if(prefix==="outage"){
  for(const w of [320,1440]){
   const p=await page(w)
@@ -265,7 +223,6 @@ if(prefix==="eyes"){
   const p=await page(w)
   p.setDefaultTimeout(8000)
   await navigate(p,"wardrobe")
-  for(let j=0;j<3;j++)await p.getByRole("button",{name:/Show more · .* left/}).first().click()
   const grid=p.locator(".window44")
   await grid.waitFor()
   await grid.evaluate(g=>window.scrollTo(0,g.offsetHeight/2+g.getBoundingClientRect().top+scrollY))
@@ -334,6 +291,7 @@ if(prefix==="eyes"){
    await navigate(p,"wardrobe")
    await p.waitForSelector(".rail")
    assert.equal(await p.evaluate(()=>JSON.parse(document.querySelector("#account-view").textContent).itemFinds.hat.length),256)
+   assert.equal(await p.getByRole("button",{name:/Load older|Show more/}).count(),0)
    const search=p.getByPlaceholder("Search name or ID")
    const filter=p.getByLabel("Filter results");
    const first=p.locator('.product[title*="#9000000"]').first();
@@ -351,14 +309,19 @@ if(prefix==="eyes"){
    await search.fill(" #9000000 ");
    await first.waitFor();
    assert.equal(await p.locator(".tile .product").count(),1);
+   await search.fill("")
+   const grid=p.locator(".window44")
+   const paging=p.waitForResponse(r=>r.url().endsWith("/studio/discoveries")&&r.request().postData()?.includes("category=hat"))
+   await grid.evaluate(g=>g.scrollIntoView({block:"end"}))
+   assert.equal((await paging).status(),200)
    await search.fill("9099999")
-   await p.getByText("Find #9099999 across saved pages").click()
    await p.locator('.product[title*="9099999"]').waitFor()
    await search.fill("9000256")
-   await p.getByText(/Load older · Hat/i).first().click()
    await p.locator('.product[title*="9000256"]').waitFor()
    assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),width)
    await navigate(p,"vault")
+   await p.locator("#indexFilters").waitFor({state:"attached"})
+   assert.equal(await p.locator('input[type="date"]').count(),0)
    await p.getByLabel("Bitmoji avatar URL").fill("https://preview.bitmoji.com/avatar-builder-v3/preview/body?hat=9099998")
    await button(p,"Add missing IDs").click()
    await p.getByText(/Nothing new.*1 already in Locker/).waitFor()

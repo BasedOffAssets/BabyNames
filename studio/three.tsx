@@ -1,5 +1,5 @@
+import {CatalogueEnd} from "./catalogue-end";
 import {useRgbEyes,RgbEyes} from "./rgb-eyes";
-import {Selfies,SelfieButton} from "./selfies";
 import {WindowGrid,CachedShot} from "./precision";
 import {ProfileName} from "./portrait";
 import {clothes} from "./social";
@@ -30,7 +30,7 @@ import {
   savePrefs,
 } from "./club-tools";
 import { House } from "lucide-react";
-import { useState, useEffect, useRef, useMemo, type ReactNode } from "react";
+import { useLayoutEffect, useState, useEffect, useRef, useMemo, type ReactNode } from "react";
 import {
   Shirt,
   Backpack,
@@ -589,8 +589,14 @@ export default function Locker() {
   const [discoveries,updateFinds]=useState(live.itemFinds||{});
   const [cursors,setCursors]=useState(live.findCursors||{});
   const [loadingPage,setLoadingPage]=useState(false);
-  async function browse(fields:Record<string,string>){
-    if(loadingPage)return;
+  const fetching=useRef(false);
+  const [failedPage,failPage]=useState("");
+  const [checkedId,checkId]=useState("");
+  const appended=useRef(new Map<string,number>());
+  async function browse(fields:Record<string,string>,request:string){
+    if(fetching.current)return;
+    fetching.current=true;
+    failPage("");
     setLoadingPage(true);
     try{
       const response=await fetch("/studio/discoveries",{method:"POST",redirect:"error",
@@ -601,7 +607,14 @@ export default function Locker() {
       const dates=live.foundAt||={};
       if(fields.category){
         const key=fields.category;
-        next[key]=[...new Set([...(next[key]||[]),...result.ids])];
+        if(String(result.cursor)===fields.before)throw Error();
+        const previous=new Set(next[key]||[]);
+        for(const id of result.ids){
+          const code=tag(key==="dress"?"top":key,id);
+          if(!previous.has(id)&&!appended.current.has(code))appended.current.set(code,appended.current.size+1);
+          previous.add(id);
+        }
+        next[key]=[...previous];
         Object.assign(dates,result.dates);
         for(const id of result.recovered||[])(live.recoveredShirts||={})[id]=true;
         const remaining={...cursors};
@@ -609,23 +622,44 @@ export default function Locker() {
         else delete remaining[key];
         live.findCursors=remaining;
         setCursors(remaining);
-        toast("Loaded "+result.ids.length+" older "+title(key).toLowerCase()+" IDs.");
+
       }else{
         for(const {key,id,at,recovered} of result.matches){
           if(recovered)(live.recoveredShirts||={})[id]=true;
           if(!next[key]?.includes(id))next[key]=[...(next[key]||[]),id];
           if(at)dates[tag(key,id)]=at;
         }
-        toast(result.matches.length?"Found in "+result.matches.map(r=>title(r.key)).join(", "):"No saved discovery for this ID.");
+        checkId(fields.id);
       }
       live.itemFinds=next;
       updateFinds(next);
-    }catch{toast("Could not load discoveries. Reload Locker and try again.")}
-    finally{setLoadingPage(false)}
+    }catch{failPage(request)}
+    finally{fetching.current=false;setLoadingPage(false)}
   }
   const [s, set] = useState<Store>(localState),
     [pg, P] = useState(readPage),
     [category, C] = useState(readPage() === 1 ? "pupil_tone" : "hat");
+  const navigation=useRef<HTMLElement>(null);
+  useLayoutEffect(()=>{
+    const bar=navigation.current;
+    if(!bar)return;
+    const selected=bar.querySelector<HTMLElement>("[aria-current]");
+    if(!selected){delete bar.dataset.lens;return}
+    const measure=()=>{
+      if(!selected.offsetWidth)return;
+      bar.style.setProperty("--lens-x",selected.offsetLeft+"px");
+      bar.style.setProperty("--lens-y",selected.offsetTop+"px");
+      bar.style.setProperty("--lens-width",selected.offsetWidth+"px");
+      bar.style.setProperty("--lens-height",selected.offsetHeight+"px");
+      bar.dataset.lens="on";
+    };
+    measure();
+    if(!window.ResizeObserver)return;
+    const observer=new ResizeObserver(measure);
+    observer.observe(bar);
+    for(const child of bar.children)observer.observe(child);
+    return ()=>observer.disconnect();
+  },[pg]);
   const [q, Q] = useState(""),
     [filter, F] = useState("All"),
     [limit, L] = useState(20),
@@ -801,7 +835,7 @@ export default function Locker() {
       Z(false);
     };
     window.addEventListener("hashchange", fn);
-    try{sessionStorage.removeItem("locker.selfie.tab."+storageStyle);localStorage.removeItem("locker.chat.default."+storageStyle)}catch{}
+    try{localStorage.removeItem("locker.chat.default."+storageStyle)}catch{}
     if (live.saved) toast("Bitmoji returned the requested items");
     else if (s.history.length)
       toast("Previous draft available in Looks → History.");
@@ -937,7 +971,8 @@ export default function Locker() {
     const bag=recent&&k==="bag"?new Set(all.bag):null;
     const selected=filter==="Favourites"?new Set(s.stars):
       filter.startsWith("› ")?new Set(s.folders[filter.slice(2)]):null;
-    return source.filter(n=>{
+    const ordered=appended.current.size&&!recent?[...source].sort((a,b)=>(appended.current.get(tag(k,a))||0)-(appended.current.get(tag(k,b))||0)):source;
+    return ordered.filter(n=>{
       if(bag&&!bag.has(n))return false;
       if(tab==="dress"?!isDress(n):group(k,n)==="dress")return false;
       if(selected&&!selected.has(tag(k,n)))return false;
@@ -1014,16 +1049,23 @@ export default function Locker() {
       />
     </label>
   );
-  function older(category:string){
-    const pending=Object.keys(cursors).filter(key=>category==="All"||key===category);
-    if(!pending.length)return null;
-    const exact=q.trim().replace(/^#/,"");
-    return <div className="row wrap">
-      {/^\d{1,10}$/.test(exact)&&<button disabled={loadingPage} onClick={()=>browse({id:exact})}>Find #{exact} across saved pages</button>}
-      {pending.map(key=><button key={key} disabled={loadingPage} onClick={()=>browse({category:key,before:String(cursors[key])})}>
-        Load older · {title(key)}
-      </button>)}
-    </div>
+  function catalogueEnd(count:number,mode="All"){
+    const section=pg===2?filter:tab==="dress"?"dress":k;
+    const pending=Object.keys(cursors).filter(key=>section==="All"||key===section);
+    const exact=/^\d{1,10}$/.test(queryText)?queryText:"";
+    const local=pg===2&&limit<count;
+    const remote=pending.length && (pg===2?["All","Found","Newest","Colours"].includes(mode):["All","With swatches"].includes(filter));
+    if(exact&&Object.keys(cursors).length&&checkedId!==exact){
+      return <CatalogueEnd key={"id"+exact} exact={exact} loading={loadingPage} failed={failedPage===exact} advance={()=>browse({id:exact},exact)}/>;
+    }
+    if(local)return <CatalogueEnd key={"rows"+limit} exact="" loading={false} failed={false} advance={()=>L(limit+48)}/>;
+    if(!remote||exact)return !count?<p className="empty">No matches. Try another filter or ID.</p>:null;
+    // A text filter can leave the sentinel visible across hundreds of pages.
+    // Do not walk the entire database for a missing name on every keystroke.
+    if(queryText&&!count)return <p className="empty">No matching names in loaded items. Search by ID to check the full catalogue.</p>;
+    const category=pending[0],before=String(cursors[category]),request=category+":"+before;
+    return <CatalogueEnd key={request+":"+queryText} exact="" delay={queryText?500:0} loading={loadingPage} failed={failedPage===request}
+      advance={()=>browse({category,before},request)}/>;
   }
   const more = (count: number) => (
     <>
@@ -1046,10 +1088,7 @@ export default function Locker() {
           {face?<PortraitRoom/>:<Runway/>}
         </div>
         <div className="line stageTitle">
-          <b>
-            <i />
-            {peek ? "Comparing" : diff.length ? "Draft on this device" : "Loaded avatar"}
-          </b>
+          {peek||diff.length ? <b><i />{peek ? "Comparing" : "Draft on this device"}</b> : <span/>}
           <div className="row">
             <Icon
               name="Undo"
@@ -1231,7 +1270,6 @@ export default function Locker() {
               ) : null}
             </div>
           </div>
-          {face&&<SelfieButton open={()=>show("Selfie IDs")}/>}
           <div className="rail">
             <Switcher withIcons items={tabs} value={tab} on={select} />
           </div>
@@ -1239,13 +1277,10 @@ export default function Locker() {
             <div className="tintBox">
               <div className="line">
                 <h3>{title(k)}</h3>
-                <small>{k}</small>
+
               </div>
               <Colour key={k + v[k]} value={v[k]} on={(n) => equip(k, n)} />
-              <p>
-                Try a custom colour or choose a catalogue swatch. Check the
-                preview before saving.
-              </p>
+
               {k==="pupil_tone"&&<RgbEyes cycle={eyes} restore={n=>equip(k,n)}/>}
               {k === "pupil_tone" && (
                 <div className="row wrap">
@@ -1319,7 +1354,7 @@ export default function Locker() {
             )}
           </div>
           {tone(k)?<div className="colours" key={k}>
-            {ids.slice(0, limit).map((n) =>
+            {ids.map((n) =>
               (
                 <button
                   key={n}
@@ -1333,10 +1368,9 @@ export default function Locker() {
                 </button>
               )
             )}
-          </div>:<WindowGrid key={k} ids={ids.slice(0,limit)} render={n=>tile(k,n)}/>}
-          {k==="bag"&&!all.bag.length?<p className="empty">No bags found in your avatar history or imported links. Previous bag scan results are now in Shirts.</p>:
-          tab==="ring"&&!ids.length?<p className="empty">Try a ring ID above or import a look with rings.</p>:more(ids.length)}
-          {older(tab)}
+          </div>:<WindowGrid key={k} ids={ids} render={n=>tile(k,n)}/>}
+          {k==="bag"&&!all.bag.length?<p className="empty">No bags found in your avatar history or imported links.</p>:
+          tab==="ring"&&!ids.length?<p className="empty">Try a ring ID above or import a look with rings.</p>:catalogueEnd(ids.length)}
         </section>
       </div>
     );
@@ -1349,6 +1383,8 @@ export default function Locker() {
       ...linked.rows.filter(({ k, id }) => !lookup.has(tag(k, id))),
       ...codes,
     ];
+    // Keep previously visible pieces ahead of newly fetched pages.
+    if(appended.current.size)index.sort((a,b)=>(appended.current.get(tag(a.k,a.id))||0)-(appended.current.get(tag(b.k,b.id))||0));
     const codeRows = (filter === linkFolder ? linked.rows : index).filter(
       (r) => (filter === "All" || filter === linkFolder || group(r.k,r.id) === filter),
     );
@@ -1371,7 +1407,6 @@ export default function Locker() {
           </div>
           <button className="jump34" onClick={()=>document.getElementById("indexFilters")?.scrollIntoView({block:"center"})}><Hash/>{index.length.toLocaleString()} {Object.keys(cursors).length?"loaded":"items"} <ChevronDown/></button>
         </div>
-        <SelfieButton open={()=>show("Selfie IDs")}/>
         <LinkPanel
           store={s}
           status={sync.status}
@@ -1393,7 +1428,7 @@ export default function Locker() {
           <div>
             <h2>Try an item by ID</h2>
             <p>
-              Preview any listed ID, including items marked (Removed). Availability depends on Bitmoji.
+              Preview availability depends on Bitmoji.
             </p>
             <div className="row wrap">
               <button onClick={() => show("Wardrobe file")}>
@@ -1456,8 +1491,7 @@ export default function Locker() {
             }}
           />
         </div>
-        {older(filter)}
-        <Explorer rows={codeRows} {...{q,Q,F,filter,limit,L,tile,more,s,next,toast,itemName,discoveries,inspect}}/>
+        <Explorer rows={codeRows} {...{q,Q,F,filter,limit,L,tile,more:catalogueEnd,s,next,toast,itemName,discoveries,inspect}}/>
       </section>
     );
   }
@@ -1532,13 +1566,7 @@ export default function Locker() {
             L(20);
           }}
         />
-        <p>
-          {focus === "History"
-            ? "Recent edits in this session, device drafts and account backups."
-              : focus === "Favourites"
-                ? sync.status
-                : "Select a look to stage it in the wardrobe."}
-        </p>
+        {focus==="History"&&<p>Session edits, device drafts and account backups.</p>}
         {focus==="Saved"?<Library {...{s,bin,Art,pin,pins:p.pins,dna,itemName,toast}} update={rows=>{putBin(rows.filter(l=>l.bin));next({saved:rows.filter(l=>!l.bin)})}} apply={l=>{apply(resolveLook(v,l.v));go("Wardrobe")}} compare={l=>{T(l.v);show("Compare looks")}}/>:list ? (
           <div className="grid gallery">
             {list.map((look, i) => (
@@ -1627,7 +1655,6 @@ export default function Locker() {
       );
     }
     switch (dialog) {
-      case "Selfie IDs": return <Selfies/>;
       case "Member pass":
         return <Pass {...{ s, p, update, Art }} />;
       case "Backup centre":
@@ -2198,7 +2225,7 @@ export default function Locker() {
             <img src="/studio/mark.svg" width={35} alt="" />
             <span>Locker</span>
           </button>
-          <nav>
+          <nav ref={navigation} aria-label="Locker pages">
             {[5, 0, 1, 2, 3, 4].map((i) => {
               const name = pages[i];
               const Glyph = icons[i];
@@ -2266,10 +2293,9 @@ export default function Locker() {
         };
         node.ontouchcancel=()=>{node.ontouchend=null};
       }}>
-        <AccountBar sync={pg===5&&/^(Collection synced ·|Ready to sync)/.test(sync.status)?"":sync.status}/>
+        <AccountBar sync={/^(Collection synced ·|Ready to sync)/.test(sync.status)?"":sync.status}/>
         {pg===5&&welcome&&!diff.length&&<div className="releaseBox">
           <strong>{live.profileName} · Private preview</strong>
-          <p>Applying to Bitmoji is a separate step.</p>
           {s.history[0]?.name==="Last device draft"?<>
             <button onClick={()=>{if(apply(s.history[0].v)!==false)dismiss(false)}}>Resume device draft</button>
             <button onClick={()=>{try{localStorage.removeItem(key+".draft")}catch{return toast("Storage unavailable")}next({history:s.history.slice(1)});dismiss(false)}}>Start fresh</button>
@@ -2426,19 +2452,10 @@ function ClubHome({ broadcast,all,s, go, apply, p, show,inspect,setTarget }: any
           <ProfileName as="strong" owner={live.isAdmin}>@{live.profileName}</ProfileName>
           <button onClick={()=>show("Member pass")}><BadgeCheck/>Member pass</button>
         </div>
-        <div className="rail35">
-          <h3>My Locker</h3>
-          <button onClick={()=>go("Looks")}><FolderHeart/>Looks <b>{s.saved.length}</b></button>
-          <button onClick={()=>go("Friends")}><MessageCircle/>Connect</button>
-          <button onClick={()=>go("Settings")}><Settings2/>Settings</button>
-        </div>
         <RecentPieces recent={s.recent} v={v} inspect={inspect}/>
       </aside>
       <section className="pit">
-        <div className="clubLine">
-          <h2>Home</h2>
-          <span>{new Date(day+"T12:00Z").toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"})}</span>
-        </div>
+        <div className="clubLine"><h2>Home</h2></div>
         {broadcast&&<aside className="broadcast26" role="status"><strong>Studio news</strong>{broadcast}</aside>}
         <div className="coverGrid">
           <div className={"reel12"+(previous?" moving12":"")+(direction<0?" reverse12":"")}
@@ -2633,7 +2650,7 @@ function FitMixer({v,apply,go,all,locks,show}){
           {optional.map(k=><label key={k}><input type="checkbox" disabled={held.includes(k)||permanent(k)} checked={!excluded.includes(k)} onChange={()=>{exclude(toggle(excluded,k));undo(null)}}/> {title(k)}</label>)}
           {unavailable.length>0&&<p>No eligible suggestions for {unavailable.map(title).join(", ")}</p>}
         </details>
-        <p>{!ready&&"No pieces to shuffle"}</p>
+        {!ready&&<p>No pieces to shuffle</p>}
         {groups[active].map(key=>{
           const locked=held.includes(key)||permanent(key);
           const Icon=locked?Lock:LockOpen;

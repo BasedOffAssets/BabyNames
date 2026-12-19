@@ -324,8 +324,7 @@ export function Library({ s, bin, update, apply, compare, Art, pin, pins, dna, i
         {trash
           ? "Bin items count towards your 24 saved slots until permanently deleted."
           : results.length +
-            (results.length === 1 ? " look" : " looks") +
-            " · Organise a look to create folders. Drag cards to reorder."}
+            (results.length === 1 ? " look" : " looks")}
       </p>
       <div className={"looks19 " + layout}>
         {results.map((l, i) => (
@@ -770,7 +769,7 @@ export function Explorer({
   inspect,
 }) {
   const {data:community,send,busy,error}=useCommunity("catalog");
-  const [labels,label]=useState(()=>read("labels",{})),[date,since]=useState("");
+  const [labels,label]=useState(()=>read("labels",{}));
   const [notes, set] = useState(() => read("notes", {})),
     [recent, remember] = useState(() => read("recentSearch", [])),
     [saved, save] = useState(() => read("savedSearch", [])),
@@ -780,7 +779,7 @@ export function Explorer({
     [name, folder] = useState("");
   const key = (r) => r.k + ":" + r.id;
   const unique = new Map<string, any>(rows.map((r) => [key(r), r]));
-  const duplicates = rows.length - unique.size;
+
   if (mode === "No preview" && filter === "All")
     for (const k of Object.keys((live as any).recentMisses || {})) {
       const [category, id] = k.split(":");
@@ -793,7 +792,6 @@ export function Explorer({
   const [variant, selectVariant] = useState<any>();
   const stamp=r=>live.foundAt?.[key(r)]|| (r.k==="top"?live.foundAt?.["dress:"+r.id]:0)||0;
   const list = [...unique.values()].filter(r=>
-    (!date||stamp(r)>=new Date(date+"T00:00:00").getTime())&&
     (!q.trim()||[itemName(r.k,r.id),r.k,r.id,labels[key(r)],community.labels?.[key(r)],notes[key(r)]].join(" ").toLowerCase().includes(q.trim().toLowerCase().replace(/^#/,"")))
   ).filter(
     (r) =>
@@ -841,10 +839,6 @@ export function Explorer({
   return (
     <div className="u19 explorer19">
       <ReviewQueue inspect={inspect}/>
-      <div className="catalog26">
-        <label>Discovered since<input type="date" value={date} onChange={e=>{since(e.target.value);L(20)}}/></label>
-        <button onClick={()=>{since("");Q("");F("All");choose("All");L(20)}}>Reset filters</button>
-      </div>
       {error&&<p role="alert">{error}</p>}
       {!live.profile&&!!community.pending?.length&&<details><summary>Review corrections · {community.pending.length}</summary>{community.pending.map(p=><div className="tools22" key={p.id}><b>{p.key} → {p.label}</b>{["Approve","Reject"].map(a=><button key={a} disabled={busy} onClick={()=>send("reviewLabel",{proposal:p.id,approve:a==="Approve"?"yes":"no"})}>{a}</button>)}</div>)}</details>}
       {mode==="Newest"&&<p>Most recently verified first. Finds from before date tracking appear last.</p>}
@@ -871,10 +865,8 @@ export function Explorer({
             {x}
           </button>
         ))}
-        <button disabled={!q.trim()} onClick={() => record(true)}>
-          <Bookmark />
-          {saved.includes(q.trim()) ? "Unsave" : "Save search"}
-        </button>
+        {q.trim()&&<button onClick={()=>record(true)}><Bookmark/>{saved.includes(q.trim())?"Unsave":"Save search"}</button>}
+        {(q||filter!=="All"||mode!=="All")&&<button onClick={()=>{Q("");F("All");choose("All");L(20)}}>Reset filters</button>}
       </div>
       {saved.length + recent.length > 0 && (
         <details>
@@ -906,7 +898,7 @@ export function Explorer({
         </details>
       )}
       <small>
-        {filtered.length} results · {duplicates} duplicates hidden · Found uses previous positive results only
+        {filtered.length.toLocaleString()} {filtered.length===1?"result":"results"}
       </small>
       {picked.length > 0 && (
         <div className="tray19">
@@ -968,7 +960,7 @@ export function Explorer({
           </div>
         ))}
       </div>
-      {more(filtered.length)}
+      {more(filtered.length,mode)}
       {item && (
         <Sheet close={() => edit(null)} title={item === "compare" ? "Compare items" : itemName(item.k, item.id)}>
           {item === "compare" ? (

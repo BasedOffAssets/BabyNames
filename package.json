@@ -13,7 +13,7 @@
   "dependencies": {
     "@fontsource-variable/manrope": "5.3.2",
     "@fontsource/anton": "5.3.1",
-    "@simplewebauthn/server": "^13.3.3",
+    "@simplewebauthn/server": "^14.2.1",
     "esbuild": "0.28.2",
     "lucide-react": "1.91.0",
     "motion": "15.0.2",

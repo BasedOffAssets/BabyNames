@@ -466,8 +466,10 @@ html[data-lite="true"] .shell * {
 .settings19 .heading33{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
 .settings19 .heading33 h1{font:800 clamp(32px,4vw,48px)/1.1 "Manrope Variable",sans-serif;letter-spacing:-.055em;text-transform:none;margin:0}
 .settings19 .heading33 label{display:flex;align-items:center;gap:10px;background:#232327;border-radius:26px;padding:0 17px;width:min(100%,360px);color:#ccc}
-.settings19 .heading33 input.search22{margin:0;width:100%;border:0;background:none;padding:13px 0;font-size:16px}
+.settings19 .heading33 input.search22{margin:0;min-width:0;width:100%;border:0;background:none;padding:13px 0;font-size:16px}
 .settings19 .heading33 label:focus-within{outline:2px solid #ffeb28}
+/* The pill already shows focus around both the icon and field. */
+.settings19 .heading33 label:focus-within input.search22{outline:none;}
 .settings19 .columns19{gap:clamp(16px,3vw,46px)}
 .settings19 .columns19 aside{background:none;border:none;padding:0;gap:3px}
 .settings19 .columns19 aside .pass19{margin-bottom:12px;border-radius:21px}

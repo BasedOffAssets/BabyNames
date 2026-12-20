@@ -115,3 +115,14 @@
 }
 @keyframes driftArt{from{transform:translate(-20px,-12px)}to{transform:translate(40px,174px)}}
 html:not([data-motion=true]):not([data-lite=true]) .scene27 .driftArt.emberArt{animation-direction:reverse}
+
+@keyframes flow32{to{stroke-dashoffset:-440}}
+@keyframes dust32{0%,100%{opacity:.15;transform:translateY(3px)}50%{opacity:1;transform:translateY(-6px)}}
+@keyframes gem32{50%{filter:drop-shadow(0 0 3px #80ffff);transform:translateY(-1.6px)}}
+@keyframes enter32{from{opacity:0;transform:translateY(6px)}}
+.prism29 .wave32{stroke-dasharray:190 30;animation:flow32 6s linear infinite}
+.prism29 .dust32{animation:dust32 3.7s infinite}
+.prism29 .gem32{animation:gem32 3s infinite}
+html .owner36{background-image:linear-gradient(105deg,#ff99ed,#fff 10%,#7dfcff,#83ffaf,#fff072,#ffa073,#ff99ed)!important}
+.owner36:after{content:" ◈";font-size:.78em}
+.portrait27:has(.owner36){animation:enter32 .35s ease-out}

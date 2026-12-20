@@ -761,7 +761,7 @@ function create(accounts, paused, root = process.env.DATA_DIR || "/data", now = 
         )
           return bad();
         if(get("choices")){
-          if(process.env.NODE_ENV!=="development"||process.env.LOCKER_LOCAL_TRIAL!=="1"||
+          if(process.env.LOCKER_SOCIAL_TOOLS==="off"||
              group||!allowed(pair,id)||m.poll.length!==2)return deny();
           try{
             const choices=JSON.parse(get("choices"));

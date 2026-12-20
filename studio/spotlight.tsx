@@ -117,10 +117,10 @@ export function Editorial({looks,day,v,go,inspect,apply,name,setTarget}){
    </button>
  };
  return <div className={"daily26 issue"+issue%2}>
- {pick&&<button className="dailyPick26" onClick={()=>{go("Wardrobe");apply(resolveLook(v,pick.v))}}>
+ {pick&&<button className="dailyPick26" onClick={()=>{if(apply(resolveLook(v,pick.v))!==false)go("Wardrobe")}}>
  <img loading="lazy" src={src(resolveLook(v,pick.v))} alt=""/><span><small>FROM YOUR LOOKS / TODAY</small>{pick.name}</span>↗</button>}
  {featured.length>0&&<section className="edit26"><header><h2>From friends</h2><button onClick={()=>{setTarget({panel:"Feed"});go("Friends")}}>Feed ↗</button></header>
- <div className="strip26">{featured.map(x=><button key={x.name} onClick={()=>{go("Wardrobe");apply(resolveLook(v,x.fit))}}><img loading="lazy" src={src(resolveLook(v,x.fit))} alt="Preview featured outfit"/><span className={x.owner?"owner36":""}>@{x.name}</span></button>)}</div></section>}
+ <div className="strip26">{featured.map(x=><button key={x.name} onClick={()=>{if(apply(resolveLook(v,x.fit))!==false)go("Wardrobe")}}><img loading="lazy" src={src(resolveLook(v,x.fit))} alt="Preview featured outfit"/><span className={x.owner?"owner36":""}>@{x.name}</span></button>)}</div></section>}
  {!!latest.length&&<section className="edit26 finds32"><header><h2>New finds</h2><button onClick={()=>go("Code index")}>Index <ArrowUpRight/></button></header><div className="strip26">{latest.map(item)}</div></section>}
  </div>
 }

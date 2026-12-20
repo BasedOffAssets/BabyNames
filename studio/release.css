@@ -1,0 +1,61 @@
+body dialog[aria-label="Studio deck"],body dialog.large32{inset:0!important;margin:0!important;width:100%!important;max-width:none!important;max-height:none!important;height:100dvh!important;border:0!important;border-radius:0!important;background:#0d0d10!important;padding:0!important}
+dialog[aria-label="Studio deck"] .sheet{max-height:none!important;height:100%;overflow:auto!important;width:100%!important;max-width:1300px!important;margin:auto;padding:clamp(12px,2vw,28px)!important}
+.bench32{display:grid;grid-template-columns:minmax(0,1fr) minmax(305px,390px);gap:24px;align-items:start;padding-bottom:32px}
+.canvas32{position:sticky;top:0;height:calc(100dvh - 130px);border-radius:28px;isolation:isolate;background:#222;overflow:hidden;z-index:2}
+.canvas32 .shot{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;border-radius:0;background:radial-gradient(ellipse 35% 4% at 50% 94%,#10101499,transparent),radial-gradient(ellipse at 50% 40%,#736f67,#39383d 62%,#242428)}
+.canvas32 .shot img{position:absolute;width:100%!important;height:100%!important;inset:0!important;transform:none!important;object-fit:contain;transform-origin:50% 18%;transition:scale .42s}
+.canvas32.focus32 img{scale:var(--magnify,2.15)}
+.canvas32 i{position:absolute;inset-block:0;border-left:2px solid white}
+.canvas32>b,.turn32,.canvas32>button{position:absolute;top:12px;left:12px;color:white;background:#09090ccc;border-radius:28px;font-size:12px;padding:9px 12px}
+.canvas32>button{left:auto;right:12px}
+.turn32{top:auto;bottom:12px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:3px}
+.turn32 button{font-size:20px;background:transparent}
+.console32,.console32 details[open],.wrapped32[open]{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0}
+.console32 h3,.wrapped32 h3{margin:10px 0 0;font-size:18px}
+.console32 small,.wrapped32 small,.hint32,.deck32 small,.wrapped32 summary span{font-size:12px;color:#bcbcc4}
+.console32 input,.wrapped32 input,.console32 details button{width:100%;min-width:0}
+.console32 input[type=color]{padding:3px;height:48px}
+.console32 input[type=range],.chart32 progress{accent-color:#fffc00;width:100%}
+.strip32,.stat32,.deck32,.film32{display:flex;align-items:center;flex-wrap:wrap;gap:7px;min-width:0}
+.strip32 button,.takes32 button,.film32 button,.console32 details .strip32 button{font-size:12px;min-width:0;width:auto;flex:auto;border-radius:14px;padding:9px}
+.strip32 i{display:block;width:21px;height:21px;border-radius:50%;border:1px solid #ffffff25}
+.takes32,.rolls32{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.takes32>div{display:flex;flex-direction:column;gap:4px}
+.takes32 button:first-child,.film32 button,.rolls32 button{display:grid;justify-items:center;gap:4px}
+.takes32 button[aria-pressed=true],.strip32 button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #fffc00}
+.bench32 .takes32 .shot,.film32 .shot,.mixer43 .rolls32 .shot{width:100%;height:auto;aspect-ratio:4/5;display:grid;place-items:center;border-radius:10px}
+.deck32,.wrapped32,.console32 details,.chart32{padding:14px;background:#1e1e22;border:1px solid #ffffff13;border-radius:19px;margin:8px 0;width:100%}
+.deck32 small,.wrapped32 summary span{margin-left:auto}
+.console32 summary,.wrapped32 summary,.chart32 summary{font-weight:650;cursor:pointer}
+.wrapped32 summary,.deck32,.theme32{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.stat32 b{flex:auto;padding:14px;background:#121214;border-radius:12px}
+.film32{overflow:auto;flex-wrap:nowrap}.film32 button{flex:0 0 108px}
+.fresh32{margin:12px 0}.fresh32 button{background:#1e1e22;border-radius:24px}
+.mixer43 .mode32,.mixer43 button.roulette32{width:100%;font-weight:600;font-size:13px;min-width:0;justify-content:center;display:flex;align-items:center;padding:10px}
+.mixer43 .rolls32 button{display:block!important;width:100%;padding:2px;min-width:0}
+.chart32>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;margin-block:12px;align-items:center}
+.chart32 small{grid-column:1/-1}
+.large32>div{display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100%;place-items:center;padding:5dvh 16px;background:radial-gradient(#45454d,#111114)}
+.large32 img{width:100%;height:100%;object-fit:contain}
+.photo36 img{touch-action:manipulation}
+.photo36 button.expand32:first-of-type{left:auto;bottom:auto;top:13px;right:13px;font-size:20px}
+.photo36 button:nth-of-type(2){left:13px;right:auto}
+.theme32{font-size:12px;justify-content:space-between}.theme32 select{flex:1;min-width:100px}
+.cx .cxFeed[data-wall=Aurora]{background:radial-gradient(ellipse at 10% 0%,#145451,transparent 70%),linear-gradient(145deg,#10131b,#322253)!important}
+.cx .cxFeed[data-wall=Afterglow]{background:radial-gradient(ellipse at bottom,#76372d,transparent 76%),#221627!important}
+.cx .cxFeed[data-wall=Dots]{background:radial-gradient(#ffffff21 1px,transparent 1.2px) 0 0/17px 17px,#141416!important}
+@media(max-width:760px){
+ .bench32{grid-template-columns:minmax(0,1fr);gap:14px}
+ .canvas32{height:36dvh;border-radius:20px}
+ .deck32 small{font-size:11px}
+}
+.takes32 button:first-child,.film32 button,.rolls32 button{grid-template-columns:minmax(0,1fr);justify-items:stretch}
+.bench32 .takes32 button .shot,.film32 button .shot,.rolls32 button .shot{min-width:0;width:100%!important;max-width:none!important}
+.shell .club .reel12 .raceCover[data-season="0"]{background:linear-gradient(120deg,#fffc00 30%,#fcff93 65%,#96edf9)}
+.shell .club .reel12 .raceCover[data-season="1"]{background:linear-gradient(125deg,#fffc00 30%,#a9ffbc)}
+.shell .club .reel12 .raceCover[data-season="2"]{background:linear-gradient(110deg,#fffc00 40%,#ffaf56)}
+.shell .club .reel12 .raceCover[data-season="3"]{background:linear-gradient(115deg,#fffc00 24%,#ff8768)}
+.faceSet .model img{transition:height .32s ease,top .32s ease}
+.faceSet .model.closeup[data-focus=eyes] img{height:min(248%,240cqw);top:-6%}
+.faceSet .model.closeup[data-focus=mouth] img{height:min(236%,224cqw);top:-13%}
+.faceSet .model.closeup[data-focus=hair] img{height:min(185%,197cqw);top:3%}

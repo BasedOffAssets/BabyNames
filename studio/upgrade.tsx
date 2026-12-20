@@ -819,11 +819,13 @@ export function Explorer({
   const stamp=r=>live.foundAt?.[key(r)]|| (r.k==="top"?live.foundAt?.["dress:"+r.id]:0)||0;
   const needle=q.trim().toLowerCase();
   const exactId=/^#\d+$/.test(needle)?Number(needle.slice(1)):null;
+  const counts=new Map<number,number>();
+  if(mode==="Shared IDs")for(const r of unique.values())counts.set(r.id,(counts.get(r.id)||0)+1);
   const list = [...unique.values()].filter(r=>exactId!==null?r.id===exactId:
     (!needle||[itemName(r.k,r.id),pieceName(r.k,r.id),slotName(r.k),r.k,r.id,labels[key(r)],community.labels?.[key(r)],notes[key(r)]].join(" ").toLowerCase().includes(needle.replace(/^#/,"")))
   ).filter(
     (r) =>
-      mode === "All" || mode==="Category" ||
+      mode === "All" || mode==="Category" || (mode==="Shared IDs"&&counts.get(r.id)>1) ||
       (mode === "Annotated" && (notes[key(r)]||labels[key(r)])) ||
       ((mode === "Found"||mode==="Newest") && verified(r)) ||
       (mode === "No preview" && unavailable(r)) ||
@@ -832,7 +834,7 @@ export function Explorer({
       (mode === "Selected" && picked.includes(key(r))),
   );
   const filtered =
-    mode==="Category"?list.sort((a,b)=>slotName(a.k).localeCompare(slotName(b.k))):mode==="Newest"?list.sort((a,b)=>stamp(b)-stamp(a)):mode === "Recent" ? list.sort((a, b) => s.recent.indexOf(key(a)) - s.recent.indexOf(key(b))) : list;
+    mode==="Shared IDs"?list.sort((a,b)=>a.id-b.id):mode==="Category"?list.sort((a,b)=>slotName(a.k).localeCompare(slotName(b.k))):mode==="Newest"?list.sort((a,b)=>stamp(b)-stamp(a)):mode === "Recent" ? list.sort((a, b) => s.recent.indexOf(key(a)) - s.recent.indexOf(key(b))) : list;
   function record(pin) {
     const word = q.trim().slice(0, 80);
     if (!word) return;
@@ -886,7 +888,7 @@ export function Explorer({
           <span>{quickModes.includes(mode)?"More":mode}</span>
           <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.6"/></svg>
           <select aria-label="All index filters" value={mode} onChange={e=>setMode(e.target.value)}>
-            {[...quickModes,"Category","Found",...(Object.keys((live as any).recentMisses||{}).length?["No preview"]:[]),"Colours","Annotated",...(picked.length?["Selected"]:[])].map(x=><option key={x} value={x}>{modeLabel(x)}</option>)}
+            {[...quickModes,"Category","Shared IDs","Found",...(Object.keys((live as any).recentMisses||{}).length?["No preview"]:[]),"Colours","Annotated",...(picked.length?["Selected"]:[])].map(x=><option key={x} value={x}>{modeLabel(x)}</option>)}
           </select>
         </label>
       </div>
@@ -926,8 +928,10 @@ export function Explorer({
       <small>
         {filtered.length.toLocaleString()} {filtered.length===1?"result":"results"}
       </small>
+      {mode==="Shared IDs"&&<p>Matching numbers across loaded categories. Each category can use the same ID for a different item.</p>}
       {picked.length > 0 && (
         <div className="tray19">
+          <button onClick={()=>{next({stars:Array.from(new Set([...picked,...s.stars]))});toast("Favourites updated")}}>Favourite selection</button>
           <div className="shelf19">
             {picked.map((k) => {
               const r = row(k);
@@ -964,6 +968,7 @@ export function Explorer({
             {tile(r.k, r.id)}
             <section className="status26">
               <b>{labels[key(r)]||community.labels?.[key(r)]||r.k.toUpperCase()}</b>
+              {stamp(r)>0&&<small>{new Date(stamp(r)).toLocaleDateString()}</small>}
               <small>{unavailable(r)?"Needs review · "+live.style:evidence(r.k,r.id)}</small>
             </section>
             <div>

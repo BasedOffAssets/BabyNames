@@ -1,3 +1,4 @@
+import {Bench,Capsule,IdTray,Fresh,useLockerShelf,taste,logTry,coordinate,modes} from "./workbench";
 import {CatalogueEnd} from "./catalogue-end";
 import {useRgbEyes,RgbEyes} from "./rgb-eyes";
 import {WindowGrid,CachedShot} from "./precision";
@@ -5,6 +6,7 @@ import {Wheel,usePortraitHistory,portraitFit} from "./face-tools";
 import {refs} from "./model";
 import {clothes} from "./social";
 import {evidence,Review,useQueue} from "./evidence";
+import {Layers} from "lucide-react";
 import {Runway,PortraitRoom} from "./stages";
 import defaults34 from "./base.json";
 import {Frame,Scene,ProfileName} from "./portrait";
@@ -680,6 +682,7 @@ export default function Locker() {
     [zoom, Z] = useState(false);
   const [target,setTarget]=useState<any>(null);
   const [mainRead,readMain]=useState<{same:boolean,items:Fit}|null>(null);
+  const [copyFit,copy]=useState<Fit|null>(null);
   const [dialog, show] = useState(""),
     [message, M] = useState(""),
     [verification,verify] = useState<any>(null),
@@ -727,6 +730,7 @@ export default function Locker() {
   const [dk, dn] = detail,
     detailFit = change(v, dk, dn);
   const portraits=usePortraitHistory(v);
+  const shelf=useLockerShelf();
   const linked = useMemo(() => {
     const rows = linkItems(s.folders[linkFolder] || []);
     const byCategory: Record<string, number[]> = {};
@@ -800,6 +804,7 @@ export default function Locker() {
   }
   function close() {
     if (!busy) {
+      copy(null);
       show("");
       E("");
       T(null);
@@ -808,7 +813,7 @@ export default function Locker() {
     }
   }
   function select(x: string) {
-    C(x);
+    Z(false);C(x);
     F("All");
     Q("");
     L(20);
@@ -899,6 +904,7 @@ export default function Locker() {
       toast("Unlock the affected layers first.");
       return false;
     }
+    logTry(fit);
     U([v, ...back].slice(0, 60));
     A([]);
     T(null);
@@ -1176,6 +1182,7 @@ export default function Locker() {
         </div>
         <div
           style={{"--light44":(Math.sin(rotation*Math.PI/4)*9+2)+"px"} as React.CSSProperties}
+          data-focus={face?(k==="hair"||k.startsWith("hair_")?"hair":/eye|pupil|brow/.test(k)?"eyes":/lip|mouth|beard/.test(k)?"mouth":"face"):undefined}
           className={"model" + (enlarged ? " closeup" : "")}
           onPointerDown={(e) => {
             if(!e.isPrimary||(window.visualViewport?.scale??1)>1.01){drag.current=null;return}
@@ -1328,6 +1335,8 @@ export default function Locker() {
               ) : null}
             </div>
           </div>
+          <button className="deck32" onClick={()=>{shelf.say("");show("Studio deck")}}><Layers size={17}/> {face?"Face presets":"Studio deck"} <small>3 drafts · Compare · Colour Lab</small></button>
+          {!face&&v.outfit>=0&&parts.includes(k)&&<small className="hint32">Choosing a separate piece replaces your one-piece outfit. Undo restores it.</small>}
           <div className="rail">
             <Switcher withIcons items={tabs} value={tab} on={select} />
           </div>
@@ -1490,6 +1499,7 @@ export default function Locker() {
           </div>
           <button className="jump34" onClick={()=>document.getElementById("indexFilters")?.scrollIntoView({block:"center"})}><Hash/>{index.length.toLocaleString()} {Object.keys(cursors).length?"loaded":"items"} <ChevronDown/></button>
         </div>
+        <IdTray {...{all,inspect,title,shelf}}/>
         <LinkPanel
           store={s}
           status={sync.status}
@@ -1621,6 +1631,7 @@ export default function Locker() {
             </button>
           </div>
         </div>
+        <Capsule {...{s,shelf,title,Art,inspect}} peek={fit=>{T(fit);show("Compare looks")}}/>
         {focus==="Saved"&&<div className="runway">
           <div>
             <h2>{diff.length ? "Your draft" : "Current look"}</h2>
@@ -1726,6 +1737,7 @@ export default function Locker() {
       );
     }
     switch (dialog) {
+      case "Studio deck":return <Bench {...{shelf,v,face,apply,Art,close,title,locks,rotation,spin,category}}/>;
       case "Member pass":
         return <Pass {...{ s, p, update, Art }} />;
       case "Backup centre":
@@ -2040,6 +2052,7 @@ export default function Locker() {
           </>
         );
       case "Save look": {
+        const v=copyFit??s.v;
         const signature=(look:Fit)=>canon(Object.fromEntries(Object.entries(clothes(look)).filter(([k,n])=>!tone(k)&&n>=0)));
         const existing=s.saved.find(row=>signature(row.v)===signature(v));
         const suggestion=["hat","top","outfit","footwear"].filter(k=>v[k]>0).map(k=>itemName(k,v[k])).slice(0,2).join(" + ").slice(0,40);
@@ -2055,7 +2068,7 @@ export default function Locker() {
                     await request("fit", v, { name })
                   ).json();
                   next({ saved: [{ id, name, v, color }, ...s.saved] });
-                  J("Saved");
+                  J("Saved");copy(null);
                 show("");
                 toast("Saved to Looks");
               });
@@ -2088,6 +2101,9 @@ export default function Locker() {
         const lens = dialog === "Item study",
           fit = lens ? detailFit : v;
         const blocked = locked(subject);
+        const ids=lens?all[dk]||[]:[];
+        const pos=ids.indexOf(dn);
+        const found=live.foundAt?.[tag(group(dk,dn),dn)]??live.foundAt?.[tag(dk,dn)];
         return (
           <>
             {lens && (
@@ -2100,13 +2116,23 @@ export default function Locker() {
                   {title(dk)} · #{dn} ·{" "}
                   {evidence(dk,dn)}
                 </p>
+                {dn>0&&<button aria-pressed={shelf.data.list.includes(tag(dk,dn))} onClick={()=>{const list=toggle(shelf.data.list,tag(dk,dn));shelf.update({list},"Wishlist updated")}}><Heart size={16}/>{shelf.data.list.includes(tag(dk,dn))?"Remove from wishlist":"Add to wishlist"}</button>}
+                {found>0&&<small>Discovered {new Date(found).toLocaleDateString()}</small>}
+                {pos>=0&&<div className="strip32">{ids.slice(Math.max(0,pos-2),pos+3).filter(n=>n>0&&n!==dn).map(n=><button key={n} onClick={()=>inspect(dk,n)}>#{n}</button>)}</div>}
                 {dn>0&&<Review slot={dk} id={dn}/>}
                 {dn === 10000504 && (
                   <p>Two names in your list use this same shoe ID.</p>
                 )}
               </>
             )}
-            <div className="shot detail">
+            <div className="shot detail" onTouchStart={e=>{
+              if(!lens||pos<0||e.touches.length!==1)return;
+              const {clientX:x,clientY:y}=e.touches[0];
+              e.currentTarget.ontouchend=ev=>{
+                const dx=ev.changedTouches[0].clientX-x,id=ids[pos+(dx<0?1:-1)];
+                if(!ev.touches.length&&Math.abs(dx)>65&&Math.abs(ev.changedTouches[0].clientY-y)<32&&id>0)inspect(dk,id);
+              }
+            }}>
               <Art
                 v={highlight===inkKey&&highlight?{...fit,[inkKey]:fit[inkKey]===0xff00ff?0x00ffff:0xff00ff}:fit}
                 k={subject === "outfit"||group(subject,fit[subject])==="dress" ? "" : subject}
@@ -2382,7 +2408,7 @@ export default function Locker() {
           <p key={n}>{n}</p>
         ))}
         {pg===6?<Settings key={settingsTab} initial={settingsTab} {...{s,show,go,sync,next,toast,setTarget}}/>:pg === 5 ? (
-          <ClubHome {...{ broadcast,all,s, go, apply, p, show,inspect,setTarget }} />
+          <ClubHome preview={fit=>{T(fit);show("Compare looks")}} {...{ broadcast,copy,all,s, go, apply, p, show,inspect,setTarget }} />
         ) : pg < 2 ? (
           studio()
         ) : pg === 2 ? (
@@ -2394,7 +2420,7 @@ export default function Locker() {
             const outfit=resolveLook(v,fit),name="Connect look";
             const {id}=await (await request("fit",outfit,{name})).json();
             next({saved:[{id,name,v:outfit,color:"#ffed30"},...s.saved]});toast("Saved to Looks");
-          })} current={v} looks={s.saved} target={target} preview={(fit:Fit)=>{go("Wardrobe");apply(resolveLook(v,fit))}}/>
+          })} current={v} looks={s.saved} target={target} preview={(fit:Fit)=>{if(apply(resolveLook(v,fit))!==false)go("Wardrobe")}}/>
         )}
       </main>
       {dialog && (
@@ -2419,13 +2445,13 @@ function randomView(last=-1){
 function CoverSlide({issue,v,leaving}:any){
 
   return <article aria-hidden={leaving}
-    className={"raceCover"+(leaving?" leaving12":"")}>
+    data-season={Math.floor(((Number(issue.date.slice(5,7)))%12)/3)} className={"raceCover"+(leaving?" leaving12":"")}>
       <b><Shirt/>Daily style</b>
       <h1>{issue.first}<br/>{issue.last}</h1>
       <div className="shot"><Art v={v} r={issue.view} priority/></div>
   </article>
 }
-function ClubHome({ broadcast,all,s, go, apply, p, show,inspect,setTarget }: any) {
+function ClubHome({ preview,broadcast,copy,all,s, go, apply, p, show,inspect,setTarget }: any) {
   const appearance=useAppearance();
   const [day, setDay] = useState(londonDate);
   const [offset, turn] = useState(0);
@@ -2461,7 +2487,7 @@ function ClubHome({ broadcast,all,s, go, apply, p, show,inspect,setTarget }: any
       ["Fresh", "fit"],
       ["Golden", "hour"],
       ["Blue", "sky"],
-      ["Day", "out"],
+      [["Frost","bite"],["Fresh","bloom"],["Sun","kissed"],["Cosy","days"]][Math.floor(Number(d.slice(5,7))%12/3)],
     ][n];
     return (
       { date: d, first, last }
@@ -2570,6 +2596,7 @@ function ClubHome({ broadcast,all,s, go, apply, p, show,inspect,setTarget }: any
             ),
           )}
         </div>
+        <Fresh {...{s,go,show,inspect,preview}}/>
         <Editorial looks={s.saved} day={day} {...{v,go,inspect,apply,setTarget}} name={itemName}/>
         <section className="fit22" aria-label="Fit check">
           <div className="model22">
@@ -2607,7 +2634,7 @@ function ClubHome({ broadcast,all,s, go, apply, p, show,inspect,setTarget }: any
           })}
         </div>
       </section>
-      <FitMixer {...{v,go,apply,all,locks:s.locks,show}}/>
+      <FitMixer {...{v,go,apply,copy,s,all,locks:s.locks,show}}/>
     </div>
   );
 }
@@ -2649,8 +2676,11 @@ function reachMixer(){
   heading?.scrollIntoView({block:"start"});
 }
 const mixerGroups=[["top","bottom","footwear","sock"],["hat","glasses","bag","outerwear"]];
-function FitMixer({v,apply,go,all,locks,show}){
+function FitMixer({v,apply,go,copy,s,all,locks,show}){
   const reports=useQueue();
+  const [mode,setMode]=useState("Surprise");
+  const [rolls,offer]=useState<Fit[]>([]);
+  const favourites=useMemo(()=>taste(s),[s.stars,s.saved,s.recent]);
   const [held,hold]=useState<string[]>([]);
   const [excluded,exclude]=useState<string[]>([]);
   const [extras,onlyExtras]=useState(false);
@@ -2668,36 +2698,55 @@ function FitMixer({v,apply,go,all,locks,show}){
   const permanent=(k:string)=>locks.some(x=>x===k||root(x)===k||
     (parts.includes(k)&&((x==="outfit"&&v.outfit>=0)||(isDress(v.top)&&["top","bottom"].includes(x)))));
   const keys=mixerGroups.flat().filter(k=>pools[k].length&&!excluded.includes(k)&&
-    !(extras&&(mixerGroups[0].includes(k)||parts.includes(k))));
+    !(extras&&mixerGroups[0].includes(k)));
   const pick=(k:string,prev:number)=>{
-    const options=pools[k].filter(id=>id!==prev);
+    let options=pools[k].filter(id=>id!==prev);
+    if(mode==="Style DNA"){
+      const preferred=favourites.filter(t=>t.startsWith(k+":")).map(t=>+t.split(":")[1]).filter(id=>options.includes(id)).slice(0,5);
+      if(preferred.length)options=preferred;
+    }
     return options[Math.floor(Math.random()*options.length)]??prev;
   };
   const [pieces,setPieces]=useState<Fit>(()=>Object.fromEntries(keys.map(k=>[k,pick(k,v[k])])));
   const [fromDraft,startHere]=useState(false);
+  const heldModes=useRef<Record<string,string>>({});
   const build=(values:Fit)=>keys.reduce((out,k)=>permanent(k)||!pools[k].includes(values[k])||out[k]===values[k]?
-    out:change(out,k,values[k],locks),v);
-  const fit=useMemo(()=>fromDraft?v:build(pieces),[v,fromDraft,pieces,locks,pools,excluded,extras]);
+    out:coordinate(change(out,k,values[k],locks),k,held.includes(k)?heldModes.current[k]:mode,locks),v);
+  const fit=useMemo(()=>fromDraft?v:build(pieces),[v,fromDraft,pieces,locks,pools,excluded,extras,mode]);
   const canRoll=(k:string)=>!held.includes(k)&&!permanent(k)&&pools[k].some(id=>id!==fit[k]);
-  function shuffle(){
+  useEffect(()=>offer([]),[mode,held,excluded,extras,v,locks.join(",")]);
+  function generate(seen:string[]){
     let next,signature;
-    const recent=[canon(fit),...history.current].slice(0,8);
+    const recent=[...seen,canon(fit),...history.current.slice(0,8)];
     for(let i=0;i<8;i++){
       next={...pieces};
       for(const k of keys)if(canRoll(k))next[k]=pick(k,fit[k]);
       signature=canon(build(next));
       if(!recent.includes(signature))break;
     }
-    history.current=recent;
+    return next;
+  }
+  function choose(next){
+    history.current=[canon(fit),...history.current].slice(0,8);
+    offer([]);
     undo({pieces,fromDraft});
     startHere(false);
     setPieces(next);
+  }
+  function shuffle(){choose(generate([]))}
+  function roulette(){
+    const rows=[],seen=[canon(fit)];
+    for(let i=0;i<3;i++){
+      const piece=generate(seen),id=canon(build(piece));
+      if(!seen.includes(id)){rows.push(piece);seen.push(id)}
+    }
+    offer(rows);
   }
   const groups=mixerGroups.map(list=>list.filter(k=>keys.includes(k)&&fit[k]>0));
   const active=groups[group].length?group:1-group;
   const ready=keys.some(canRoll);
   const unavailable=mixerGroups.flat().filter(k=>!pools[k].length);
-  const optional=["sock","hat","glasses","bag","outerwear"].filter(k=>pools[k].length);
+  const optional=["sock","hat","glasses","bag","outerwear"].filter(k=>pools[k].length&&(!extras||k!=="sock"));
   const lockCount=keys.filter(k=>held.includes(k)||permanent(k)).length;
   return <aside className="clubSide mixer43" aria-label="Fit mixer">
     <section>
@@ -2710,27 +2759,35 @@ function FitMixer({v,apply,go,all,locks,show}){
         {groups.every(g=>g.length>0)&&<div className="switch47" role="group" aria-label="Show pieces">
           {["Clothes","Extras"].map((name,i)=><button key={name} aria-current={active===i} onClick={()=>selectGroup(i)}>{name}</button>)}
         </div>}
+        <select className="mode32" aria-label="Mix style" value={mode} onChange={e=>{setMode(e.target.value);undo(null)}}>
+         {[...Object.keys(modes),"Style DNA"].map(m=><option key={m}>{m}</option>)}
+        </select>
+        {mode==="Style DNA"&&<p>{favourites.length?"Shuffle to favour your saved and recent pieces.":"Try or favourite pieces to personalise shuffles."}</p>}
+        {modes[mode]?.length>0&&<div className="strip32" title="Closest available colours">{modes[mode].map(n=><i key={n} style={{background:hex(n)}}/>)}<small>Palette</small></div>}
+        {mode==="Style DNA"&&<small>{favourites.length?"Shuffle to favour your saved, starred and recent pieces.":"Star pieces or save looks to personalise your next shuffle."}</small>}
         <p aria-live="polite">{keys.filter(canRoll).length} changing · {lockCount} locked</p>
-        {previous&&<button onClick={()=>{setPieces(previous.pieces);startHere(previous.fromDraft);undo(null)}}>Undo last shuffle</button>}
+        <button disabled={!ready} className="roulette32" onClick={roulette}>Outfit roulette</button>
+        {rolls.length>0&&<div className="rolls32">{rolls.map((r,i)=><button key={i} aria-label={"Choose mix "+(i+1)} onClick={()=>choose(r)}><span className="shot"><Art v={build(r)}/></span></button>)}</div>}
+        {previous&&<button onClick={()=>{offer([]);setPieces(previous.pieces);startHere(previous.fromDraft);undo(null)}}>Undo last shuffle</button>}
         <details><summary>Mix options</summary>
           <p>Mixer locks last here. Wardrobe locks stay on.</p>
-          <button onClick={()=>{setPieces({...v});startHere(true);undo(null);hold([])}}>Start from this look</button>
+          <button onClick={()=>{offer([]);setPieces({...v});startHere(true);undo(null);hold([])}}>Start from this look</button>
           <label><input type="checkbox" checked={extras} onChange={()=>{onlyExtras(!extras);undo(null)}}/> Only change extras</label>
           {optional.map(k=><label key={k}><input type="checkbox" disabled={held.includes(k)||permanent(k)} checked={!excluded.includes(k)} onChange={()=>{exclude(toggle(excluded,k));undo(null)}}/> {title(k)}</label>)}
           {unavailable.length>0&&<p>No eligible suggestions for {unavailable.map(title).join(", ")}</p>}
         </details>
-        {!ready&&<p>No pieces to shuffle</p>}
+        {!ready&&<p>{lockCount&&lockCount===keys.length?"All pieces locked. Unlock a piece to shuffle.":"No other matches. Change your mix options."}</p>}
         {groups[active].map(key=>{
           const locked=held.includes(key)||permanent(key);
           const Icon=locked?Lock:LockOpen;
-          return <button key={key} disabled={permanent(key)} aria-pressed={locked} onClick={()=>hold(locked?held.filter(x=>x!==key):[...held,key])}>
+          return <button key={key} disabled={permanent(key)} aria-pressed={locked} onClick={()=>{if(!locked)heldModes.current[key]=mode;hold(locked?held.filter(x=>x!==key):[...held,key])}}>
             <span className="shot"><Art v={fit} k={key}/></span>
             <span>{title(key)}<small>#{fit[key]} {permanent(key)&&"· Wardrobe lock"}</small></span>
             <Icon size={16} aria-label="Keep"/>
           </button>
         })}
         <details><summary>Item evidence</summary>{groups[active].map(k=><p key={k}>{title(k)} · {evidence(k,fit[k])}</p>)}</details>
-        <button onClick={()=>{if(apply(fit)!==false)show("Save look")}}>Save a copy</button>
+        <button onClick={()=>{copy(fit);show("Save look")}}>Save a copy</button>
         <button className="try43" onClick={()=>{if(apply(fit)!==false)go("Wardrobe",groups[active][0])}}>{previous?"Keep editing":"Try in Wardrobe"} <ArrowRight size={16}/></button>
       </div>
     </section>

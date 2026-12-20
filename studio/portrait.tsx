@@ -52,10 +52,10 @@ export function Portrait({scene,frame,name,detail,label,badge,children,presence,
 export function Picker({scene,frame,setScene,setFrame,owner,children}){
  return <div className="picker27">
  {owner&&<button type="button" className="owner29" aria-pressed={scene==="Eclipse"&&frame==="Regalia"} onClick={()=>{setScene("Eclipse");setFrame("Regalia")}}>
-   <Scene scene="Eclipse"/><b><small>OWNER EXCLUSIVE</small>Prism Eclipse</b>
+   <Scene scene="Eclipse"/><b><small>OWNER EXCLUSIVE</small>PRISM X</b>
    <Frame frame="Regalia">{children}</Frame>
  </button>}
- <h3>Animated banner <small>{scene==="Eclipse"?"Prism Eclipse":decode(scene)?.title||scenes[scene]?.[0]}</small></h3>
+ <h3>Animated banner <small>{scene==="Eclipse"?"PRISM X":decode(scene)?.title||scenes[scene]?.[0]}</small></h3>
  <div className="scenes27">{Object.entries(scenes).map(([key,[title]])=><button key={key} aria-label={String(title)} title={String(title)} aria-pressed={scene===key} onClick={()=>setScene(key)}><Scene scene={key}/>{scene===key&&<Check size={14}/>}</button>)}</div>
  <h3>Avatar decoration <small>{frame==="Regalia"?"Regalia":decode(frame)?.decoration||frames[frame]}</small></h3>
  <div className="frames27">{Object.entries(frames).map(([key,title])=><button key={key} aria-pressed={frame===key} onClick={()=>setFrame(key)}><Frame frame={key}>{children}</Frame>{title}</button>)}</div>

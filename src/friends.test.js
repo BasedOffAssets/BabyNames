@@ -546,7 +546,7 @@ test("Only me stays private after restart and two-look polls require mutual cons
  const fit=JSON.stringify({hat:123});
  const fields={thread,text:"Choose",poll:'["A","B"]',choices:'[{"hat":123},{"top":456}]'};
  const env={...process.env};
- t.after(()=>{for(const key of ["NODE_ENV","LOCKER_LOCAL_TRIAL"])if(env[key]===undefined)delete process.env[key];else process.env[key]=env[key]});
+ t.after(()=>{for(const key of ["NODE_ENV","LOCKER_LOCAL_TRIAL","LOCKER_SOCIAL_TOOLS"])if(env[key]===undefined)delete process.env[key];else process.env[key]=env[key]});
  process.env.NODE_ENV="development";process.env.LOCKER_LOCAL_TRIAL="1";
  assert.equal(run("lou","send",fields).status,403);
  run("jess","accept",{thread});
@@ -555,8 +555,9 @@ test("Only me stays private after restart and two-look polls require mutual cons
  assert.equal(run("lou","feed").posts.length,1);
  assert.equal(run("jess","feed").posts.length,0);
  process.env.NODE_ENV="production";
+ process.env.LOCKER_SOCIAL_TOOLS="off";
  assert.equal(run("lou","send",fields).status,403);
- process.env.NODE_ENV="development";
+ delete process.env.LOCKER_SOCIAL_TOOLS;
  assert.equal(run("lou","publish",{fit,audience:"friends"}).status,200);
  const post=run("jess","feed").posts[0].id;
  const remix={post,remix:'{"hat":123,"top":999}',audience:"only"};

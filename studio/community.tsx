@@ -2,7 +2,7 @@ import {CatalogueEnd} from "./catalogue-end";
 import {ProfileName} from "./portrait";
 import React,{useState,useEffect,useRef} from "react";
 import {live,csrf} from "./account";
-import {src,resolveLook} from "./model";
+import {src,resolveLook,change} from "./model";
 export async function social(action:string,fields={}){
  const r=await fetch("/studio/friends",{method:"POST",redirect:"error",signal:typeof AbortSignal.timeout==="function"?AbortSignal.timeout(15000):undefined,body:new URLSearchParams({_csrf:csrf,action,...fields})});
  const value=await r.json();
@@ -41,9 +41,9 @@ function OutfitPost({p,current,people,Badge,send,busy,share,preview}){
    const snapshot={...current};
    const shoes=(k:string)=>k==="footwear"||k.startsWith("footwear_tone");
    const pieces=Object.fromEntries(Object.entries(p.fit).filter(([k])=>
-     mode==="hat"?k==="hat"||k.startsWith("hat_tone"):mode==="shoes"?!shoes(k):true));
+     mode==="all"?true:mode==="shoes"?!shoes(k):k===mode||k.startsWith(mode+"_tone")));
    if(!remix)history.pushState({lockerRemix:p.id},"",location.href);
-   setRemix({snapshot,pieces});
+   setRemix({snapshot,pieces:mode==="all"||mode==="shoes"?pieces:{...change(snapshot,mode,p.fit[mode]),...pieces,...(snapshot.outfit>=0&&["outerwear","sock","top","bottom","footwear"].includes(mode)?{outfit:-1}:{})}});
  }
  useEffect(()=>{
    if(!remix)return;
@@ -55,7 +55,10 @@ function OutfitPost({p,current,people,Badge,send,busy,share,preview}){
    if(history.state?.lockerRemix===p.id)history.back();
    setRemix(null);
  }
+ const [large,expand]=useState(false);
+ const viewer=useRef<HTMLDialogElement>(null);
  const stamp=new Date(p.at);
+ const like=()=>{if(!busy&&!p.reactions.some(r=>r.mine&&r.icon==="❤️"))send("votePost",{post:p.id,text:"❤️"})};
  const comment=useRef<HTMLInputElement>(null);
  return <article className="story36">
    <div className="by36">
@@ -68,8 +71,14 @@ function OutfitPost({p,current,people,Badge,send,busy,share,preview}){
     {p.mine&&<button aria-label="Remove post" disabled={busy} onClick={()=>confirm("Remove this post and its reposts?")&&send("unpost",{post:p.id})}><Trash2/></button>}
    </div>
    {p.source&&<small><Repeat2/> {p.remixed?"Remixed":"Reposted"} from @{p.source}</small>}
+   <dialog ref={viewer} onClose={()=>expand(false)} aria-label="Full outfit" className="large32"><div>
+    <button onClick={()=>viewer.current?.close()}>Close</button>
+    {large&&<img src={src(fit,angle)} alt={"Look by @"+p.author} referrerPolicy="no-referrer"/>}
+    <button onClick={()=>turn(a=>(a+1)%8)}>Rotate</button>
+   </div></dialog>
    <div className="photo36">
-     <img loading="lazy" referrerPolicy="no-referrer" src={src(fit,angle)} alt={"Outfit by @"+p.author+" on your avatar"}/>
+     <button className="expand32" aria-label="View full outfit" onClick={()=>{viewer.current?.showModal();expand(true)}}>⛶</button>
+     <img onDoubleClick={like} loading="lazy" referrerPolicy="no-referrer" src={src(fit,angle)} alt={"Outfit by @"+p.author+" on your avatar"}/>
      <small>On your avatar</small>
      <button onClick={()=>turn(a=>(a+1)%8)} aria-label="Rotate outfit"><RotateCw/></button>
      <button className="hot" onClick={()=>preview(remix?.pieces||p.fit)}>{remix?"Use draft":"Try on"} <ArrowUpRight/></button>
@@ -77,6 +86,7 @@ function OutfitPost({p,current,people,Badge,send,busy,share,preview}){
    {live.experiments&&<details onToggle={e=>{if(!e.currentTarget.open&&remix)cancelRemix()}}>
      <summary>Private remix · @{p.author}</summary>
      {p.fit.hat>0&&<button onClick={()=>trial("hat")}>Take the hat</button>}
+     {[["top","shirt"],["bottom","bottoms"],["footwear","shoes"],["glasses","glasses"],["bag","bag"],["outerwear","jacket"],["sock","socks"],["ring","ring"]].map(([key,label])=>p.fit[key]>0&&<button key={key} onClick={()=>trial(key)}>Take the {label}</button>)}
      <button onClick={()=>trial("all")}>Try the whole outfit</button>
      {!(p.fit.outfit>=0)&&<button onClick={()=>trial("shoes")}>Keep my shoes</button>}
      {remix&&p.repostable&&!p.source&&<button onClick={()=>share(fit)}>Compose with credit</button>}

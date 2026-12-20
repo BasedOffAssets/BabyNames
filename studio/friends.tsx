@@ -6,7 +6,7 @@ import {Feed} from "./community";
 import { LookSheet,clothes } from "./social";
 import { useEffect, useRef, useState } from "react";
 import { Shirt, ArrowLeft, ArrowUpRight, Send, UserPlus, Users, X, MoreHorizontal } from "lucide-react";
-import { csrf, live } from "./account";
+import { csrf, live,storageStyle } from "./account";
 const clock = (t: number) => new Date(t).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 async function api(action: string, fields: Record<string, string> = {}) {
   if (fields.upload) {
@@ -408,6 +408,7 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
     window.addEventListener("offline", off);
     let last=Date.now();
     const poll = setInterval(()=>{
+      if(document.hidden||!navigator.onLine)return;
       if(!document.documentElement.dataset.live||Date.now()-last>=60000){last=Date.now();wake()}
     }, thread ? 8500 : 18000);
     wake();
@@ -594,6 +595,7 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
       {notice} <X />
     </button>
   );
+  const [themes,setThemes]=useState(()=>{try{return JSON.parse(localStorage.getItem("chat.themes."+storageStyle)||"{}")||{}}catch{return {}}});
   const detailIcons = {pins:Pin,saved:Bookmark,media:ImageIcon,mentions:AtSign};
   const details = active && (
     <div className="details33">
@@ -602,6 +604,10 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
         detail={group?box.members?.length+" members":"Friends since "+new Date(box.since).toLocaleDateString()}>
         {badge(active)}
       </Portrait>
+      <label className="theme32">Chat backdrop · this device<select value={themes[thread]||"Ink"} onChange={e=>{
+        const next={...themes,[thread]:e.target.value};setThemes(next);
+        try{localStorage.setItem("chat.themes."+storageStyle,JSON.stringify(next))}catch{say("Backdrop changed for this session only.")}
+      }}>{["Ink","Aurora","Afterglow","Dots"].map(t=><option key={t}>{t}</option>)}</select></label>
       {!group && (
         <>
           <button className="follow33" onClick={()=>act("follow",{on:box.following?"no":"yes"})}><Library/>{box.following?"Unfollow collection":"Follow collection"}</button>
@@ -933,7 +939,7 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
                 </div>
               )}
               <div
-                className="cxFeed"
+                className="cxFeed" data-wall={themes[thread]}
                 ref={feed}
                 onScroll={(e) => {
                   const el = e.currentTarget;

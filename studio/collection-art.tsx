@@ -121,6 +121,7 @@ export function ArtScene({art,id}){
  <path d="M308 61Q355 69 404 61L396 71H316ZM318 78H393V83H318ZM325 114V70H333V114ZM378 114V70H386V114Z" fill={dark}/>
  {copies(24,i=>place("petal",i%2?rand(i)*176:500-rand(i)*153,rand(i+63)*38-4,.56+rand(i+32),i))}
  </>}
+ {royal&&<g fill="none" stroke={beam}>{copies(5,i=><path key={i} className="wave32" style={{animationDelay:-i*.65+"s"}} opacity={.85-i*.13} strokeWidth={1+i*.45} d={"M-20 "+(72+i*12)+"Q120 -20 246 "+(90+i*5)+"T530 38"}/>)}</g>}
  {royal&&copies(14,i=><path key={i} transform={"translate("+(i<7?i*24:500-(i-7)*19)+" 162) rotate("+(rand(i)*48-24)+") scale(1 "+(.25+rand(i))+")"} d="M-22 0L-16-43 0-79 16-43 22 0 0-79 0 0Z" fill={beam} stroke={dark}/>)}
  {[1,6,11,12].includes(f)&&copies(12,i=><g key={i} transform={"translate("+rand(i+55)*490+" 0)"}><path className={f===1?"driftArt emberArt":"driftArt"} style={{animationDelay:-rand(i)*7+"s"}} d={f===12?"M0 0l-5 19 3-2Z":f===11?"M0 0Q13-5 6 6Q-3 7 0 0":"M-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0"} fill={f===1?accent:"white"}/></g>)}
  </svg>
@@ -209,6 +210,13 @@ export function ArtFrame({art,id}){
  {m===7&&sides(side=><g transform={"translate(43 "+(side>0?23:-20)+") rotate(23)"}><g className="float27">
  <path d="M-13 16V-3A13 13 0 0 1 13-3V16L5 11 0 16-6 11Z" fill={foil} stroke={light}/><path d="M-6-6V1M5-6V1" stroke={dark} strokeLinecap="round" strokeWidth="4"/><circle cy="5" r="2" fill={dark}/></g></g>)}
  {m===8&&copies(3,i=><g key={i} transform={"rotate("+120*i+")"}><path d="M-44-18Q-26-60 1-56Q19-52 14-37Q9-45 1-40Q-17-47-44-18" fill={foil} stroke={light}/><path d="M-22-45Q3-65 14-37Q12-54-8-49" fill="white"/><circle className="rise27" cx="-18" cy="-53" r="4" fill={accent}/></g>)}
+ {royal&&<g>
+   <g className="gem32" stroke="white" strokeWidth=".8" strokeLinejoin="round">
+     <path d="M-23-61L-10-54 0-68 10-54 23-61 17-42Q0-48-17-42Z" fill={foil}/>
+     <path d="M0-68L7-55 0-46-7-55Z" fill={dark}/><path d="M0-66V-48L6-55Z" fill={ink}/>
+   </g>
+   {copies(10,i=><circle key={i} className="dust32" style={{animationDelay:-i*.37+"s"}} r={i%2?1.5:1} cx={Math.sin(i*.63)*59} cy={Math.cos(i*.63)*55} fill="white"/>)}
+ </g>}
  <g className="tw27" fill="white">{copies(6,i=><path key={i} transform={orbit(i*60+rand(i+28)*35,56,i%2?.55:.94)} d={star}/>)}</g>
  </svg>
 }

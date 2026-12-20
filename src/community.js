@@ -95,7 +95,7 @@ function community({op,id,d,handle,pair,get,ok,bad,deny,commit,limit,slow,name,e
      if(post.source&&post.fit)return deny();
      original=source(post).id;
      if(get("remix")){
-       if(process.env.NODE_ENV!=="development"||process.env.LOCKER_LOCAL_TRIAL!=="1"||post.source)return deny();
+       if(process.env.LOCKER_SOCIAL_TOOLS==="off"||post.source)return deny();
        try{fit=outfit(get("remix"));if(!fit)return bad()}catch{return bad()}
      }
    }else{

@@ -117,6 +117,11 @@ function ScanHistory({rows,names}){
         <input aria-label="Session date" type="date" value={date} onChange={e=>day(e.target.value)}/>
         <button disabled={!entries.length} onClick={()=>exportReport(entries)}>Export JSON · {entries.length}</button>
        </div>
+       {entries.filter(r=>r.tested>0).length>1&&<details className="chart32"><summary>Compare discovery rates</summary>
+         <small>Latest six matching sessions with tests. Categories and ranges affect results.</small>
+         {entries.filter(r=>r.tested>0).slice(0,6).map((r,i)=><div key={i}><small>{label(r)} · {range(r)} · {r.added}/{r.tested}</small>
+          <progress max={r.tested} value={r.added} aria-label={"Discovery rate "+range(r)}/><b>{(r.added*100/r.tested).toFixed(1)}%</b></div>)}
+       </details>}
        <p>Latest 50 sessions for this avatar style. Resuming a scan continues its entry.</p>
        {!entries.length&&<p>{rows.length?"No matching sessions.":"Run your first scan to see its ID range and finds here."}</p>}
        {entries.slice(0,limit).map((row,i)=>{

@@ -1136,7 +1136,7 @@ function startWeb({ password, port, state, persist, store }) {
       const viewer = session(req);
       if(profiles.independent()&&viewer.account!=="main")view.rememberedUntil=viewer.remember?viewer.expiry:0;
       if(viewer.alert){view.notices.push(viewer.alert);delete viewer.alert;}
-      view.experiments=process.env.NODE_ENV==="development"&&process.env.LOCKER_LOCAL_TRIAL==="1";
+      view.experiments=process.env.LOCKER_SOCIAL_TOOLS!=="off";
       view.firstVisit = !!viewer.firstVisit;
       const verified=confirmations.get(viewer);
       view.saved=!!verified&&verified.until>Date.now()&&verified.token===token&&

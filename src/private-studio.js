@@ -46,7 +46,6 @@ const assets = {};
 const {prepare}=require("./static-assets");
 for (const [file, name, type] of [
   ["dist/app.js", "app.js", "text/javascript"],
-  ["dist/four.css","four.css","text/css"],
   ["dist/app.css", "app.css", "text/css"],
   ["suite.webp","suite.webp","image/webp"],
   ["terrace.webp","terrace.webp","image/webp"],
@@ -121,14 +120,11 @@ function studioState(avatar, store, revision) {
 }
 function html(data) {
   const payload = JSON.stringify(data).replace(/</g, "\\u003c");
-  const page = (
+  return (
     '<!doctype html><html lang="en"><head><link rel="manifest" href="/locker.webmanifest"><link rel="apple-touch-icon" href="/locker-192.png"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><meta name="theme-color" content="#101011"><title>Locker 3.0 · Avatar studio</title><link rel="icon" href="/studio/mark.svg"><link rel="stylesheet" href="/studio/app.css"></head><body><div id="studio-root"><p>Opening Locker… <a href="/studio">Reload</a></p></div><script type="application/json" id="account-view">' +
     payload +
     '</script><script src="/studio/app.js" defer></script></body></html>'
   );
-  return data.four?page.replace('<html lang="en">','<html lang="en" class="four">')
-    .replace("Locker 3.0","Locker 4.0").replace("/studio/mark.svg","/fold.svg")
-    .replace("#101011","#c5ccff").replace("/studio/app.css","/studio/four.css"):page;
 }
 const csp =
   "default-src 'none'; manifest-src 'self'; worker-src 'self'; img-src 'self' https://preview.bitmoji.com https://cf-st.sc-cdn.net/3d/render/ data: blob:; connect-src 'self'; media-src 'self' blob:; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";

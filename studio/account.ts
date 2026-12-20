@@ -2,7 +2,6 @@ import type { Fit, Look } from "./model";
 import {useSyncExternalStore} from "react";
 type Appearance = {scene:string,frame:string};
 type Account = {
-  four?:boolean;
   experiments?:boolean;
   firstVisit?: boolean;
   isAdmin: boolean;

@@ -82,7 +82,7 @@ function create({decorateShortcut=(_,html)=>html,locked, vault, resetSessions, a
   }
   function view(res, action, title, body, message="", status=200) {
     const signin = action.startsWith("/join/") ? '<a class="joinLink" href="/signin">Account sign-in</a>' : "";
-    return send(res,status,render(action,title,body+signin,message,res.req));
+    return send(res,status,render(action,title,body+signin,message));
   }
   function signup(req,res,error="",status=200) {
     if (!allowed(req)) return view(res,"/join/access","Private setup",

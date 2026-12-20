@@ -1,7 +1,0 @@
-:root{--ice:#aabcff;--aqua:#aabcff}
-body{font-family:Manrope,system-ui,sans-serif;background:#10152b;color:#f8f9ff}
-body :is(h1,h2,h3){font-family:inherit;letter-spacing:-.035em;text-transform:none;transform:none}
-body :is(input,select,textarea,button){border-radius:16px;accent-color:#4970ff}
-body a{color:#bacaff}
-body :is(.vaultHead,.narrow,main section){border-radius:24px;background:#19223b;border-color:#ffffff14}
-body button[type=submit]:not(.danger){background:#284af6;color:white}

@@ -45,7 +45,7 @@ const p=await b.newPage({viewport:{width:w,height:844},serviceWorkers:'block'});
 await p.route('**/*',async r=>{
 let u=new URL(r.request().url())
 if(u.origin!==origin)return r.fulfill({path:'studio/mark.svg'})
-let res=await fetch(root+u.pathname+u.search,{headers:{origin,cookie:[anon?'':cookie,prefix==='four'?'__Host-locker-view=4':''].filter(Boolean).join('; '),'content-type':'application/x-www-form-urlencoded'},method:r.request().method(),body:r.request().postData()||undefined,redirect:'manual'})
+let res=await fetch(root+u.pathname+u.search,{headers:{origin,cookie:anon?'':cookie,'content-type':'application/x-www-form-urlencoded'},method:r.request().method(),body:r.request().postData()||undefined,redirect:'manual'})
 if((prefix==="fixtures"||prefix==="bags")&&u.pathname==="/studio"){
  const html=(await res.text()).replace(/id="account-view">([^<]+)/,(_,json)=>{
    const view=JSON.parse(json)
@@ -59,40 +59,7 @@ let h=Object.fromEntries(res.headers);delete h['content-encoding'];delete h['con
 const assert=require("node:assert/strict")
 const navigate=async(p,name)=>p.goto(origin+'/studio?test='+Math.random()+'#'+name,{waitUntil:'domcontentloaded'})
 const button=(p,name)=>p.getByRole('button',{name,exact:true})
-if(prefix==="four"){
- for(const path of ["/v4","/v4/login","/v3"]){
-  const response=await fetch(root+path,{redirect:"manual"})
-  assert.equal(response.status,303)
-  assert.match(response.headers.get("set-cookie"),path==="/v3"?/Max-Age=0$/:/__Host-locker-view=4;/)
- }
- const guest=await page(320,true)
- guest.setDefaultTimeout(12000)
- await guest.goto(origin+'/signin?switch=1&welcome=1')
- await guest.locator("[data-enter]").click()
- await guest.locator('input[name=password]').waitFor()
- await guest.goto(origin+"/join")
- await guest.locator(".joinForm").waitFor()
- await guest.close()
- const p=await page(390)
- p.setDefaultTimeout(12000)
- await navigate(p,"home")
- await button(p,"Rotate right").click()
- await button(p,"Mix").click()
- await button(p,"Keep fit").click()
- await p.locator('.vTray [aria-label="Save look"]').click()
- await p.locator("dialog input[name=name]").fill("Night run")
- await button(p,"Save to Looks").click()
- await button(p.locator(".vDock"),"Saved").click()
- await p.getByText("Night run",{exact:true}).first().waitFor()
- await button(p,"Pieces").click()
- await button(p,"History").click()
- await button(p.locator(".vDock"),"Browse").click()
- await p.locator(".vPick").first().waitFor()
- assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),390)
- await button(p,"Profile and settings").click()
- await p.locator(".vMenu").waitFor()
- await p.close()
-}else if(prefix==="insights"){
+if(prefix==="insights"){
  const p=await page(320)
  let count=0
  await p.route("**/studio/scan-job",async route=>{

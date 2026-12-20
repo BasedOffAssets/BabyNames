@@ -1,4 +1,3 @@
-import {FourBar,Canvas,AccountMenu,Variations} from "./four";
 import {CatalogueEnd} from "./catalogue-end";
 import {useRgbEyes,RgbEyes} from "./rgb-eyes";
 import {WindowGrid,CachedShot} from "./precision";
@@ -673,8 +672,6 @@ export default function Locker() {
     for(const child of bar.children)observer.observe(child);
     return ()=>observer.disconnect();
   },[pg]);
-  const [filtersOpen,setFiltersOpen]=useState(false);
-  const [manage,setManage]=useState(false);
   const [q, Q] = useState(""),
     [filter, F] = useState("All"),
     [limit, L] = useState(20),
@@ -828,9 +825,8 @@ export default function Locker() {
     if(page==="Wardrobe" && (x==="hair" || x==="ring"))page="Face studio";
     const j = pages.indexOf(page);
     if(j<0)return;
-    if(live.four){setFiltersOpen(false);setManage(false)}
     if(pg!==j)scroll.current.set(pg,{top:window.scrollY,category,filter,q,limit});
-    const previous=pg!==j&&!x&&(!live.four||j<2)?scroll.current.get(j):undefined;
+    const previous=pg!==j&&!x?scroll.current.get(j):undefined;
     if(j!==6)setSettings("Account");
     if(j!==4)setTarget(null);
     if(j!==pg)haptic();
@@ -853,7 +849,7 @@ export default function Locker() {
     window.addEventListener("hashchange", fn);
     try{localStorage.removeItem("locker.chat.default."+storageStyle)}catch{}
     if (live.saved) toast("Bitmoji returned the requested items");
-    else if (!live.four&&s.history.length)
+    else if (s.history.length)
       toast("Previous draft available in Looks → History.");
     return () => window.removeEventListener("hashchange", fn);
   }, []);
@@ -1045,12 +1041,6 @@ export default function Locker() {
           title={name + " · #" + n}
           aria-pressed={active}
           aria-label={(selecting?"Select ":"Try ") + name + " " + n}
-          onDoubleClick={e=>{
-            if(!live.four||selecting||n<0)return;
-            e.preventDefault();haptic();
-            next({stars:toggle(s.stars,tag(x,n))});
-            toast(s.stars.includes(tag(x,n))?"Removed from Saved":"Added to Saved");
-          }}
           onContextMenu={e=>{e.preventDefault();clearTimeout(hold.current);context({x,n,name})}}
           onPointerDown={e=>{
             if(e.pointerType==="mouse")return;
@@ -1150,9 +1140,9 @@ export default function Locker() {
     const enlarged = (face && k !== "body" && k!=="ring") !== zoom;
     return (
       <section className={face ? "stage faceSet" : "stage wardrobeSet"} aria-label="Your avatar">
-        {!live.four&&<div className="set15" aria-hidden="true">
+        <div className="set15" aria-hidden="true">
           {face?<PortraitRoom/>:<Runway/>}
-        </div>}
+        </div>
         <div className="line stageTitle">
           {peek||diff.length ? <b><i />{peek ? "Comparing" : "Draft on this device"}</b> : <span/>}
           <div className="row">
@@ -1204,7 +1194,7 @@ export default function Locker() {
           onPointerCancel={() => (drag.current = null)}
         >
           <Art v={peek || v} r={rotation} priority />
-          {!live.four && !face && !enlarged && (
+          {!face && !enlarged && (
             <div aria-hidden="true" className="reflection">
               <Art v={peek || v} r={rotation} />
             </div>
@@ -1286,17 +1276,10 @@ export default function Locker() {
     </Icon>
   );
   function studio() {
-    const shades=live.four&&!face&&v[k]>0?choicesFor(live.gender,live.version,k,v[k]).slice(0,7):[];
     return (
-      <div className="edit" data-tools={filtersOpen} data-part={tab}>
-        {live.four&&<div className="vBrowseHead vRow">
-          <button aria-label="Back to Studio" onClick={()=>go("Home")}><ChevronLeft/></button>
-          <h1>{face?"Face":title(tab)}</h1>
-          <button aria-label="Search and filters" aria-expanded={filtersOpen} onClick={()=>setFiltersOpen(!filtersOpen)}><Settings2/></button>
-          <button onClick={()=>go(face?"Wardrobe":"Face studio")}>{face?"Clothes":"Face"}</button>
-        </div>}
+      <div className="edit">
         {stage()}
-        {!live.four&&mini && !tone(k) && (
+        {mini && !tone(k) && (
           <button
             className="floatPreview"
             aria-label="Return to avatar"
@@ -1307,13 +1290,6 @@ export default function Locker() {
             </span>
           </button>
         )}
-        {live.four&&<div className="vPick">
-          <b>{face?title(tab):v[k]>=0?itemName(k,v[k]):"Choose a piece"}</b>
-          {!!shades.length&&<div>{shades.map(({values,primary},i)=><button aria-label={"Wear "+hex(primary)} key={i}
-            aria-pressed={Object.entries(values).every(([slot,n])=>v[slot]===n)} style={{background:hex(primary)}}
-            onClick={()=>apply(paint(v,k,values,locks))}/>)}</div>}
-          <button onClick={()=>go("Home")}>Keep edits <Check size={16}/></button>
-        </div>}
         <section className="panel">
           <div className="line">
             <div>
@@ -1351,7 +1327,7 @@ export default function Locker() {
             </div>
           </div>
           <div className="rail">
-            <Switcher withIcons items={tabs} value={tab} on={slot=>{select(slot);if(live.four)window.scrollTo(0,0)}} />
+            <Switcher withIcons items={tabs} value={tab} on={select} />
           </div>
           {face&&!!portraits.length&&<div className="tools31">
             <button aria-pressed={!!peek} onClick={()=>T(peek?null:portraitFit(v,live.current))}>{peek?"See edits":"See original face"}</button>
@@ -1611,15 +1587,7 @@ export default function Locker() {
     };
     const list = groups[focus];
     return (
-      <section className="book workspace" data-manage={manage}>
-        {live.four&&<><div className="vRow vBookTitle"><h1>Saved</h1>
-          <button aria-pressed={manage} onClick={()=>setManage(!manage)}>{manage?"Done":"Manage"}</button>
-          <button aria-label="Save look" onClick={()=>show("Save look")}><Plus/></button></div>
-          <div className="vSections">{["Saved","Favourites","History"].map((x,i)=><button key={x} aria-pressed={x===focus} onClick={()=>{J(x);L(20)}}>{["Looks","Pieces","History"][i]}</button>)}</div>
-          {focus==="Saved"&&!s.saved.length&&!manage&&<div className="vEmpty"><div><Art v={v} priority/></div>
-             <h2>Your first look</h2><button onClick={()=>show("Save look")}>Save current fit</button></div>}
-          {focus==="Favourites"&&!s.stars.length&&<div className="vEmpty"><Heart/><h2>Your favourite pieces</h2><button onClick={()=>go("Wardrobe")}>Browse clothing</button></div>}
-        </>}
+      <section className="book workspace">
         <div className="line hero34">
           <div>
             <span className="kicker">Personal archive</span>
@@ -1651,7 +1619,7 @@ export default function Locker() {
             </button>
           </div>
         </div>
-        {!live.four&&<div className="runway">
+        <div className="runway">
           <div>
             <small>ON THE RACK</small>
             <h2>{diff.length ? "Your draft" : "Current look"}</h2>
@@ -1670,17 +1638,17 @@ export default function Locker() {
               <Art key={r} r={r} v={v} />
             ))}
           </div>
-        </div>}
-        {!live.four&&<Switcher
+        </div>
+        <Switcher
           items={[...Object.keys(groups), "Favourites"]}
           value={focus}
           on={(x) => {
             J(x);
             L(20);
           }}
-        />}
+        />
         {focus==="History"&&<p>Session edits, device drafts and account backups.</p>}
-        {focus==="Saved"?<Library {...{s,bin,Art,pin,pins:p.pins,dna,itemName,toast}} update={rows=>{putBin(rows.filter(l=>l.bin));next({saved:rows.filter(l=>!l.bin)})}} apply={l=>{apply(resolveLook(v,l.v));go(live.four?"Home":"Wardrobe")}} compare={l=>{T(l.v);show("Compare looks")}}/>:list ? (
+        {focus==="Saved"?<Library {...{s,bin,Art,pin,pins:p.pins,dna,itemName,toast}} update={rows=>{putBin(rows.filter(l=>l.bin));next({saved:rows.filter(l=>!l.bin)})}} apply={l=>{apply(resolveLook(v,l.v));go("Wardrobe")}} compare={l=>{T(l.v);show("Compare looks")}}/>:list ? (
           <div className="grid gallery">
             {list.map((look, i) => (
               <article
@@ -1768,10 +1736,6 @@ export default function Locker() {
       );
     }
     switch (dialog) {
-      case "My Locker":
-        return <AccountMenu {...{go,show,close}} sync={sync.status}/>;
-      case "Mix a fit":
-        return <Variations {...{v,all,locks,title,apply,close,Art,go}}/>;
       case "Member pass":
         return <Pass {...{ s, p, update, Art }} />;
       case "Backup centre":
@@ -2331,10 +2295,6 @@ export default function Locker() {
   }
   return (
     <>
-      {live.four?<FourBar {...{pg,go,show}} count={diff.length}>
-        <Spotlight {...{pages,go,all,title,inspect,apply,show}} name={itemName} looks={s.saved} target={setTarget} settings={tab=>{setSettings(tab);go("Settings")}}/>
-        <Alerts announce={announce} go={go} select={setTarget} sync={sync} page={pg} busy={busy} message={message} draft={diff.length} review={()=>show("Review changes")}/>
-      </FourBar>:<>
       {shortcuts()}
       <header className="top">
         <div className="dock">
@@ -2384,7 +2344,7 @@ export default function Locker() {
             </button>
           </div>
         </div>
-      </header></>}
+      </header>
       {menu&&<Modal name={menu.name.replace(new RegExp(" #"+menu.n+"$"),"")} close={()=>context(null)}>
         <div className="quick34">
           <span className="shot">{menu.n<0?<X/>:<Art v={change(v,menu.x,menu.n)} k={group(menu.x,menu.n)==="dress"?"":menu.x} priority/>}</span>
@@ -2401,7 +2361,7 @@ export default function Locker() {
       </Modal>}
       <main className="shell" data-view={routes[pg]} key={pg} onTouchStart={e=>{
         e.currentTarget.ontouchend=null;
-        if(live.four||pg===6||(window.visualViewport?.scale??1)>1.01||e.touches.length!==1||e.target.closest("button,input,select,textarea,a,dialog,.rail,.feed24,.reel12,.stage,.cx,.friends24,.row"))return;
+        if(pg===6||(window.visualViewport?.scale??1)>1.01||e.touches.length!==1||e.target.closest("button,input,select,textarea,a,dialog,.rail,.feed24,.reel12,.stage,.cx,.friends24,.row"))return;
         const {clientX:x,clientY:y}=e.touches[0],node=e.currentTarget;
         for(let el=e.target;el&&el!==node;el=el.parentElement)if(el.scrollWidth>el.clientWidth+5&&["auto","scroll"].includes(getComputedStyle(el).overflowX))return;
         node.ontouchend=ev=>{
@@ -2424,9 +2384,6 @@ export default function Locker() {
           <p key={n}>{n}</p>
         ))}
         {pg===6?<Settings key={settingsTab} initial={settingsTab} {...{s,show,go,sync,next,toast,setTarget}}/>:pg === 5 ? (
-          live.four?<Canvas {...{v,s,go,apply,show,Art,title,spin,rotation,broadcast}} pins={p.pins}
-            undo={back.length?()=>{A([v,...ahead]);next({v:back[0]});U(back.slice(1));T(null)}:null}
-            redo={ahead.length?()=>{U([v,...back]);next({v:ahead[0]});A(ahead.slice(1));T(null)}:null}/>:
           <ClubHome {...{ broadcast,all,s, go, apply, p, show,inspect,setTarget }} />
         ) : pg < 2 ? (
           studio()

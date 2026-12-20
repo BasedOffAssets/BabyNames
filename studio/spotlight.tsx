@@ -32,7 +32,7 @@ function Finder({pages,go,close,all,name,title,looks,inspect,apply,target,settin
  },[q]);
  const rows:any[]=[];
  function add(kind,text,fn,terms=""){if((text+" "+terms).toLowerCase().includes(q))rows.push({kind,text,fn})}
- for(const p of pages)add("Go to",live.four?({Home:"Studio",Wardrobe:"Browse",Looks:"Saved",Friends:"Connect"}[p]||p):p==="Friends"?"Connect":p,()=>go(p),p+" "+(p==="Wardrobe"?"fits clothing":p==="Looks"?"saved outfits":""));
+ for(const p of pages)add("Go to",p==="Friends"?"Connect":p,()=>go(p),p+" "+(p==="Wardrobe"?"fits clothing":p==="Looks"?"saved outfits":""));
  for(const p of ["Account","Security","Privacy","Notifications","Storage","Performance","Accessibility","Data"])
    add("Settings",p,()=>settings(p),({Security:"password passkey login authenticator",Data:"backup restore",Performance:"memory",Accessibility:"motion contrast"})[p]);
  if(live.isAdmin)add("Administration","ID tester",()=>location.assign("/security/tester"),"sessions history discoveries");

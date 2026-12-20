@@ -28,7 +28,6 @@ const sha = (s) => crypto.createHash("sha256").update(s).digest();
 const same = (a, b) => crypto.timingSafeEqual(sha(a), sha(b));
 const archive = require("./archive");
 const studio = require("./private-studio");
-const edition = require("./edition");
 const notices=require("./notices");
 const {decorate,banner}=require("./portrait");
 const artCSS=fs.readFileSync(path.join(__dirname,"../studio/portrait.css"),"utf8");
@@ -912,7 +911,6 @@ function startWeb({ password, port, state, persist, store }) {
   }
 
   const send = (res, status, html, extra = {}) => {
-    html=edition.style(res.req,html);
     const auth = sessions.get(sessionId(res.req));
     if (
       auth && (auth.account || "main") === profiles.id() && validSession(auth) &&
@@ -1038,13 +1036,10 @@ function startWeb({ password, port, state, persist, store }) {
   const access = enrol.create({
     decorateShortcut:(id,html)=>decorate(html,appearance(id)), 
     locked, accounts, send, issue, readForm, session, previewUrl, esc, vault, resetSessions,
-    render: (action,title,body,message,req) => edition.active(req)
-      ? edition.login(req,{action,title:esc(title),body,message:esc(message),script:uiScript,fonts:gateFonts+artCSS,links:notices.links})
-      : loginForm(message,{action,title,body}),
+    render: (action,title,body,message) => loginForm(message,{action,title,body}),
   });
   async function handle(req, res) {
     const path = req.url.split("?")[0];
-    if(edition.route(req,res,path,send))return;
     const reply = (status, data) =>
       send(res, status, JSON.stringify(data), {
         "Content-Type": "application/json",
@@ -1113,7 +1108,6 @@ function startWeb({ password, port, state, persist, store }) {
       portraits.set(session(req),preview);
       if(profiles.id()!=="main")roster.set(accounts.get(),{until:Date.now()+120000,url:Promise.resolve(preview)});
       const view = studio.studioState(avatar, store, revision);
-      if(edition.active(req))view.four=true;
       try{
         Object.assign(view,tester.firstPage(view.style));
         catalogueStyles.set(session(req),view.style);
@@ -1123,7 +1117,7 @@ function startWeb({ password, port, state, persist, store }) {
         // Avoid consuming pending save confirmations and alerts from the studio.
         const {style,gender,version,current,fixed,extra,catalog,itemFinds,findCursors,foundAt,recoveredShirts}=view;
         return send(res,200,studio.html({
-          four:view.four,testerWorkspace:true,isAdmin:true,profileName:accounts.get().name,
+          testerWorkspace:true,isAdmin:true,profileName:accounts.get().name,
           scanKeys:tester.keys(style),style,gender,version,current,fixed,extra,catalog,itemFinds,findCursors,foundAt,recoveredShirts,
         }),{"Content-Security-Policy":studio.csp,"Referrer-Policy":"no-referrer"});
       }

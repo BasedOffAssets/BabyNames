@@ -906,3 +906,11 @@ body dialog.finder26[open]{max-height:90dvh}
  #studio-root .indexModes{gap:4px}
  #studio-root .indexModes :is(button,label){font-size:12px}
 }
+
+/* One focus ring around each combined search field. */
+#studio-root .shell :is(label.search,.library19 .bar19 label,.cxSearch):focus-within{
+ outline:2px solid var(--locker-action,#ffeb28);outline-offset:1px
+}
+#studio-root .shell :is(label.search,.library19 .bar19 label,.cxSearch) input[type=search]{
+ min-width:0;outline:none;box-shadow:none;border:0;background:transparent;font-size:16px
+}

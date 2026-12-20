@@ -576,7 +576,7 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
           : tab === 2
             ? p.state === "group"
             : p.unread || p.state === "incoming") &&
-      p.name.toLowerCase().includes(search.toLowerCase().replace(/^@/, "")),
+      p.name.toLowerCase().includes(search.trim().toLowerCase().replace(/^@/, "")),
   );
   const badge = (p) =>
     p.icon ? <span className="groupIcon">{p.icon}</span> : <Badge name={p.name} thread={p.thread} />;
@@ -744,6 +744,8 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
             <div className="cxSearch">
               <Search />
               <input
+                type="search"
+                aria-label={"Search "+tabs[tab].toLowerCase()}
                 placeholder={"Search " + tabs[tab].toLowerCase()}
                 value={search}
                 onChange={(e) => find(e.target.value)}
@@ -770,11 +772,16 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
               </button>
             )}
             {offline && <p>Offline · Reconnecting…</p>}
-            {!list.length && (
+            {!list.length && tab===0 && folder!=="All" && !search.trim() ? (
+              <div className="cxBlank">
+                <h3>{folder==="Unread"?"No unread chats":folder==="Groups"?"No group chats":"No saved drafts"}</h3>
+                <button onClick={()=>folderPick("All")}>All chats</button>
+              </div>
+            ) : !list.length && (
               <div className="cxBlank">
                 <MessagesSquare />
                 <h3>
-                  {search
+                  {search.trim()
                     ? "No matches"
                     : tab === 3
                       ? "All caught up"
@@ -783,7 +790,7 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
                         : "Find your people"}
                 </h3>
                 <p>
-                  {search
+                  {search.trim()
                     ? "Try a different handle."
                     : tab === 3
                       ? "Requests and unread chats appear here."
@@ -791,11 +798,7 @@ function Inbox({ current, looks, preview, target, saveLook }: any) {
                         ? "Invite friends to a private group."
                         : "Add a friend by their exact Locker username."}
                 </p>
-                {tab !== 3 && tab !== 2 && !search && (
-                  <button className="gold" onClick={() => modal({ title:"Add a friend" })}>
-                    Add a friend
-                  </button>
-                )}
+
               </div>
             )}
             {list.map((p) =>

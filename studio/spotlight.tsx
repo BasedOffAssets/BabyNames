@@ -19,7 +19,7 @@ export function Spotlight(props){
  return <><button aria-label="Search Locker" title="Search Locker (Ctrl / ⌘ K)" className="spotButton26" onClick={()=>set(true)}><Search size={18}/></button>
  {open&&createPortal(<Finder {...props} close={()=>set(false)}/>,document.body)}</>
 }
-function Finder({pages,go,close,all,name,title,looks,inspect,apply,target,settings,show,searchIndex,partial}){
+function Finder({pages,go,close,all,name,title,looks,inspect,previewLook,target,settings,show,searchIndex,partial}){
  const ref=useRef<HTMLDialogElement>(null);
  const [query,type]=useState(""),[remote,results]=useState<any[]>([]),[offline,fail]=useState(false);
  const idOnly=query.trim().startsWith("#"),people=query.trim().startsWith("@");
@@ -39,14 +39,14 @@ function Finder({pages,go,close,all,name,title,looks,inspect,apply,target,settin
  if(!idOnly&&!people){
  for(const p of pages)add("Go to",p==="Friends"?"Connect":p,()=>go(p),p+" "+(p==="Wardrobe"?"fits clothing":p==="Looks"?"saved outfits":""));
  for(const p of ["Account","Security","Privacy","Notifications","Storage","Performance","Accessibility","Data"])
-   add("Settings",p,()=>settings(p),({Security:"password passkey login authenticator",Data:"backup restore",Performance:"memory",Accessibility:"motion contrast"})[p]);
+   add("Settings",p,()=>settings(p),({Security:"password login authenticator"+(live.isAdmin?" passkey":""),Data:"backup restore",Performance:"memory",Accessibility:"motion contrast"})[p]);
  if(live.isAdmin)add("Administration","ID tester",()=>location.assign("/security/tester"),"sessions history discoveries");
  if(!live.controls?.linked&&!live.controls?.chat)for(const panel of ["Feed","My profile","Add a friend"])add("Connect",panel,()=>{target({panel});go("Friends")});
  for(const p of ["Member pass"])add("Open",p,()=>show(p));
  }
  const exact=/^\d{1,10}$/.test(q)?Number(q):-1;
  const matches:any[]=[];
- if(q&&!people){
+ if(q&&!people&&(!idOnly||exact>=0)){
    let labels={};try{labels=JSON.parse(localStorage.getItem("locker19."+storageStyle+".labels")||"{}")}catch{}
    if(exact>=0)for(const [k,ids] of Object.entries(all) as any){
      if(k.includes("_tone")||!ids.includes(exact))continue;
@@ -55,7 +55,7 @@ function Finder({pages,go,close,all,name,title,looks,inspect,apply,target,settin
    }
    rows.unshift(...matches);
    if(!idOnly){
-   for(const l of looks.filter(l=>l.name.toLowerCase().includes(q)).slice(0,8))add("Preview look",l.name,()=>{go("Wardrobe");apply(resolveLook(live.current,l.v))});
+   for(const l of looks.filter(l=>l.name.toLowerCase().includes(q)).slice(0,8))add("Preview look",l.name,()=>previewLook(l));
    let left=36;
    outer:for(const [k,ids] of Object.entries(all) as any){
      if(k.includes("_tone"))continue;
@@ -87,7 +87,7 @@ function Finder({pages,go,close,all,name,title,looks,inspect,apply,target,settin
   <section onKeyDown={e=>move(e)}><header><Search/><input type="search" aria-label="Search everything" placeholder="Search Locker…" maxLength={80} value={query} onChange={e=>type(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.nativeEvent.isComposing){
      e.preventDefault();
      if(matches.length>1)move(e,true);
-     else choose(rows.find(r=>r.fn));
+     else if(q)choose(rows.find(r=>r.fn));
    }}}/><button aria-label="Close search" onClick={close}><X/></button></header>
    {lookup&&offline&&<p>Connect search unavailable.</p>}
    {!rows.length&&!offline&&<p>{people?(!allowed?"Connect search unavailable.":!q?"Enter a name after @.":done===lookup?"No matching contacts.":"Searching contacts…"):"Enter an item number after #."}</p>}

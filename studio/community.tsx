@@ -1,3 +1,4 @@
+import {CatalogueEnd} from "./catalogue-end";
 import {ProfileName} from "./portrait";
 import React,{useState,useEffect,useRef} from "react";
 import {live,csrf} from "./account";
@@ -130,10 +131,9 @@ export function Feed({box,looks,current,preview,clothes,back,Badge}){
    </aside>
    <div>
     <div className="tabs36">{["All","Following","Mine"].map(s=><button key={s} aria-pressed={scope===s} onClick={()=>pick(s)}>{s}</button>)}</div>
-    {!data.posts&&!error?<p role="status">Loading posts…</p>:!rows.length&&!error&&<div className="empty36"><img alt="Your private preview" src={src(current)}/><p>Private example · Nothing posted</p>
-    <button onClick={()=>{form.current?.scrollIntoView({block:"center"});form.current?.querySelector("textarea")?.focus()}}>Create a post</button><h3>{scope==="Following"?"Follow a collection from a friend’s chat details.":"No outfits here yet."}</h3></div>}
+    {!data.posts&&!error?<p role="status">Loading posts…</p>:!rows.length&&!error&&<p className="empty">{scope==="Following"?"Follow a collection from a friend’s chat details.":scope==="Mine"?"You haven’t posted an outfit yet.":"No outfits here yet."}</p>}
     {rows.slice(0,limit).map(p=><OutfitPost key={p.id} {...{p,current,people,Badge,send,busy,preview}} share={draft=>{repost(draft?{...p,remix:true,fit:clothes(draft)}:p);setAudience("only");form.current?.scrollIntoView({block:"center"})}}/>)}
-    {rows.length>limit&&<button onClick={()=>more(n=>n+10)}>Show more</button>}
+    {rows.length>limit&&<CatalogueEnd key={limit} exact="" loading={false} failed={false} advance={()=>more(n=>n+10)}/>}
    </div>
   </div>
  </section>

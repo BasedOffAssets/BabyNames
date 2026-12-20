@@ -603,6 +603,7 @@ export default function Locker() {
     try{
       async function post(data){
         const response=await fetch("/studio/discoveries",{method:"POST",redirect:"error",
+          signal:typeof AbortSignal.timeout==="function"?AbortSignal.timeout(20000):undefined,
           body:new URLSearchParams({_csrf:csrf,style:live.style,...data})});
         if(!response.ok)throw Error();
         return response.json();
@@ -833,20 +834,22 @@ export default function Locker() {
     if(j!==pg)haptic();
     P(j);
     select(x || previous?.category || (j === 1 ? "pupil_tone" : "hat"));
-    if(previous&&j<=2){F(previous.filter);Q(previous.q);L(previous.limit)}
+    if(previous&&j<=2){
+      const f=previous.filter;
+      const stale=f.startsWith("› ")&&!Object.hasOwn(s.folders,f.slice(2))||f==="Imported"&&!linked.rows.length;
+      F(stale?"All":f);Q(previous.q);L(previous.limit)
+    }
     Z(false);
     R(0);
     if (readPage() !== j) window.history.pushState(null, "", "#" + routes[j]);
     const top=previous?.top||0;
     requestAnimationFrame(()=>window.scrollTo({top,behavior:"instant"}));
   }
+  // Browser Back and Forward must restore the same state as the page buttons.
+  const navigateFromHash=useRef(go);
+  useLayoutEffect(()=>{navigateFromHash.current=go});
   useEffect(() => {
-    const fn = () => {
-      P(readPage());
-      select(readPage() === 1 ? "pupil_tone" : "hat");
-      R(0);
-      Z(false);
-    };
+    const fn = () => navigateFromHash.current(pages[readPage()]);
     window.addEventListener("hashchange", fn);
     try{localStorage.removeItem("locker.chat.default."+storageStyle)}catch{}
     if (live.saved) toast("Bitmoji returned the requested items");
@@ -1003,13 +1006,15 @@ export default function Locker() {
     const selected=filter==="Favourites"?new Set(s.stars):
       filter.startsWith("› ")?new Set(s.folders[filter.slice(2)]):null;
     const ordered=appended.current.size&&!recent?[...source].sort((a,b)=>(appended.current.get(tag(k,a))||0)-(appended.current.get(tag(k,b))||0)):source;
+    const exactItem=!tone(k)&&/^#\d+$/.test(q.trim())?Number(queryText):null;
     const results=ordered.filter(n=>{
       if(bag&&!bag.has(n))return false;
       if(tab==="dress"?!isDress(n):group(k,n)==="dress")return false;
       if(selected&&!selected.has(tag(k,n)))return false;
       if(filter==="Worn"&&!worn.has(tag(k,n)))return false;
-      if(filter==="Imported"&&!isIndexed(k,n))return false;
+      if(filter==="Imported"&&!linked.tags.has(tag(k,n)))return false;
       if(filter==="With swatches"&&!choicesFor(live.gender,live.version,k,n).length)return false;
+      if(exactItem!==null)return n===exactItem;
       return !queryText||[localLabels[tag(k,n)],itemName(k,n),label(k,n),title(k),n,archived.get(tag(k,n)),tone(k)?hex(n):""]
         .join(" ").toLowerCase().includes(queryText);
     });
@@ -1026,7 +1031,7 @@ export default function Locker() {
       }
     }
     return results.sort((a,b)=>(rank.get(a)??Infinity)-(rank.get(b)??Infinity));
-  },[face,localLabels,sort,removed,k,tab,filter,queryText,all,linked,worn,discoveries,piercing,s.recent,s.stars,s.folders]);
+  },[face,localLabels,sort,removed,k,tab,filter,q,queryText,all,linked,worn,discoveries,piercing,s.recent,s.stars,s.folders]);
   const fav = (x: string, n: number) => (
     <Icon
       className="heart"
@@ -1090,6 +1095,7 @@ export default function Locker() {
       <Search size={17} />
       <input
         type="search"
+        aria-label="Search name or ID"
         placeholder="Search name or ID"
         value={q}
         onChange={(e) => {
@@ -1130,19 +1136,8 @@ export default function Locker() {
     return <CatalogueEnd key={request+":"+queryText} exact="" delay={queryText?500:0} loading={loadingPage} failed={failedPage===request}
       advance={()=>browse({category,before},request)}/>;
   }
-  const more = (count: number) => (
-    <>
-      {!count ? (
-        <p className="empty">
-          No matches. Try another filter or enter an ID in Code index.
-        </p>
-      ) : limit < count ? (
-        <button className="wide" onClick={() => L(limit + (pg<=1&&limit>=68?96:24))}>
-          Show more · {count - limit} left
-        </button>
-      ) : null}
-    </>
-  );
+  const more = (count:number) => limit<count ?
+    <CatalogueEnd key={"next"+limit} exact="" loading={false} failed={false} advance={()=>L(n=>n+32)}/> : null;
   const stage = () => {
     const enlarged = (face && k !== "body" && k!=="ring") !== zoom;
     return (
@@ -1398,11 +1393,11 @@ export default function Locker() {
                 "All",
                 "Favourites",
                 "Worn",
-                ...(!face&&removed.length?["Removed"]:[]),
+                ...(!face&&removed.some(t=>t.startsWith(k+":"))?["Removed"]:[]),
                 ...(!face ? ["With swatches"] : []),
                 "Recent",
-                "Imported",
-                ...Object.keys(s.folders).map((n) => "› " + n),
+                ...(linked.rows.length?["Imported"]:[]),
+                ...Object.keys(s.folders).filter(n=>n!==linkFolder).map((n) => "› " + n),
               ].map((x) => (
                 <option key={x} value={x}>
                   {x === "All" ? "All items" : x}
@@ -1415,7 +1410,7 @@ export default function Locker() {
               {["Default","Newest","Colour","Recently worn"].map(x=><option key={x} value={x}>{x==="Default"?"Sort":x}</option>)}
             </select>
             <button onClick={()=>pick(chosen?null:[])}>{chosen?"Cancel":"Select items"}</button>
-            {!!chosen?.length&&<button onClick={()=>{
+            {!!chosen?.length&&chosen.some(t=>!s.stars.includes(t))&&<button onClick={()=>{
               next({stars:Array.from(new Set([...chosen,...s.stars]))});pick(null);toast("Favourites updated")
             }}><Heart size={15}/> Favourite {chosen.length}</button>}
             {!!chosen?.length&&chosen.every(t=>s.stars.includes(t))&&<button onClick={()=>{
@@ -1626,9 +1621,8 @@ export default function Locker() {
             </button>
           </div>
         </div>
-        <div className="runway">
+        {focus==="Saved"&&<div className="runway">
           <div>
-            <small>ON THE RACK</small>
             <h2>{diff.length ? "Your draft" : "Current look"}</h2>
             <div className="row">
               <button onClick={() => go("Wardrobe")}>
@@ -1645,7 +1639,7 @@ export default function Locker() {
               <Art key={r} r={r} v={v} />
             ))}
           </div>
-        </div>
+        </div>}
         <Switcher
           items={[...Object.keys(groups), "Favourites"]}
           value={focus}
@@ -1654,8 +1648,8 @@ export default function Locker() {
             L(20);
           }}
         />
-        {focus==="History"&&<p>Session edits, device drafts and account backups.</p>}
-        {focus==="Saved"?<Library {...{s,bin,Art,pin,pins:p.pins,dna,itemName,toast}} update={rows=>{putBin(rows.filter(l=>l.bin));next({saved:rows.filter(l=>!l.bin)})}} apply={l=>{apply(resolveLook(v,l.v));go("Wardrobe")}} compare={l=>{T(l.v);show("Compare looks")}}/>:list ? (
+
+        {focus==="Saved"?<Library {...{s,bin,Art,pin,pins:p.pins,dna,itemName,toast}} update={rows=>{putBin(rows.filter(l=>l.bin));next({saved:rows.filter(l=>!l.bin)})}} apply={l=>{if(apply(resolveLook(v,l.v))!==false)go("Wardrobe")}} compare={l=>{T(l.v);show("Compare looks")}}/>:list ? (
           <div className="grid gallery">
             {list.map((look, i) => (
               <article
@@ -1689,14 +1683,14 @@ export default function Locker() {
           </div>
         )}
         {!list && more(s.stars.length)}
-        {focus!=="Saved"&&list && !list.length && (
+        {((focus==="History"&&!list.length)||(focus==="Favourites"&&!s.stars.length)) && (
           <div className="blank">
             <FolderHeart />
             <h3>
               No{" "}
               {focus === "History"
                 ? "edits yet"
-                  : "saved looks yet"}
+                  : "favourite items yet"}
             </h3>
             <button onClick={() => go("Wardrobe")}>Open Wardrobe <ArrowRight /></button>
           </div>
@@ -1980,7 +1974,7 @@ export default function Locker() {
                     <div className="shot">
                       <Art v={f} />
                     </div>
-                    <p>{i ? (focus==="History"?"History preview":"Saved look") : "Draft"}</p>
+                    <p>{i ? (pg===3&&focus==="History"?"History preview":"Saved look") : "Draft"}</p>
                   </div>
                 ))}
               </div>
@@ -2330,7 +2324,7 @@ export default function Locker() {
             <Spotlight partial={!!Object.keys(cursors).length} searchIndex={text=>{
               resetIndex(x=>x+1);go("Code index","hat");Q(text);F("All");L(20);
               requestAnimationFrame(()=>document.getElementById("indexFilters")?.scrollIntoView({block:"start"}));
-            }} {...{pages,go,all,title,inspect,apply,show}} name={itemName} looks={s.saved} target={setTarget} settings={tab=>{setSettings(tab);go("Settings")}}/>
+            }} previewLook={l=>{T(resolveLook(v,l.v));show("Compare looks")}} {...{pages,go,all,title,inspect,show}} name={itemName} looks={s.saved} target={setTarget} settings={tab=>{setSettings(tab);go("Settings")}}/>
             <Alerts announce={announce} go={go} select={setTarget} sync={sync} page={pg} busy={busy} message={message} draft={diff.length} review={()=>show("Review changes")}/>
             <Icon
               name="Studio settings"

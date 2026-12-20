@@ -112,6 +112,8 @@ export function Library({ s, bin, update, apply, compare, Art, pin, pins, dna, i
     [sharing, ask] = useState(false),
     [shared, show] = useState("");
   const list = trash ? bin : s.saved;
+  const searchTerm=term.trim().toLowerCase();
+  const itemId=/^#\d+$/.test(searchTerm)?Number(searchTerm.slice(1)):null;
   const folders = Array.from(
     new Set<string>(
       s.saved.flatMap((l) => {
@@ -124,8 +126,9 @@ export function Library({ s, bin, update, apply, compare, Art, pin, pins, dna, i
     (l) =>
       (!folder || l.folder === folder || l.folder?.startsWith(folder + "/")) &&
       (!fav || l.star) &&
-      (!term ||
-        [
+      (!searchTerm || (itemId!==null
+        ? Object.entries(l.v).some(([k,n])=>!k.includes("_tone")&&n===itemId)
+        : [
           l.name,
           l.folder,
           l.tags,
@@ -134,7 +137,7 @@ export function Library({ s, bin, update, apply, compare, Art, pin, pins, dna, i
         ]
           .join(" ")
           .toLowerCase()
-          .includes(term.toLowerCase().replace(/^#/, ""))),
+          .includes(searchTerm))),
   );
   const drag = useRef<any>();
   const clear = () => {
@@ -156,7 +159,8 @@ export function Library({ s, bin, update, apply, compare, Art, pin, pins, dna, i
       update(data.looks);
       close();
       if (["duplicate", "restore", "organise"].includes(op)) clear();
-      if (op === "restore") recycle(false);
+      if (op === "restore"||op==="purge"&&bin.length===1) recycle(false);
+      if((op==="bin"||op==="purge")&&results.length===1)clear();
       if (op !== "move") toast(op === "bin" ? "Moved to Bin" : op === "purge" ? "Deleted" : "Archive updated");
     } catch (e) {
       if (editing) fail(e.message);
@@ -243,6 +247,8 @@ export function Library({ s, bin, update, apply, compare, Art, pin, pins, dna, i
         .then((r) => show(r.profile?.collection?.title || ""))
         .catch(() => {});
   }, []);
+  if(!s.saved.length&&!bin.length&&!shared&&!sharing)
+    return <p className="empty">Save your first look above to start a collection.</p>;
   return (
     <div className="library19 u19">
       <div className="shelf19">
@@ -256,7 +262,7 @@ export function Library({ s, bin, update, apply, compare, Art, pin, pins, dna, i
           <Archive />
           All looks <b>{s.saved.length}</b>
         </button>
-        <button
+        {!!s.saved.length&&<button
           aria-pressed={fav}
           onClick={() => {
             recycle(false);
@@ -265,8 +271,8 @@ export function Library({ s, bin, update, apply, compare, Art, pin, pins, dna, i
           }}
         >
           <Star />
-          Favourites
-        </button>
+          Favourite looks
+        </button>}
         {folders.map((f) => {
           const group = s.saved.filter((l) => l.folder === f || l.folder?.startsWith(f + "/")),
             cover = group.find((l) => l.cover) || group[0];
@@ -287,7 +293,7 @@ export function Library({ s, bin, update, apply, compare, Art, pin, pins, dna, i
             </button>
           );
         })}
-        <button
+        {(trash||!!bin.length)&&<button
           aria-pressed={trash}
           onClick={() => {
             clear();
@@ -296,7 +302,7 @@ export function Library({ s, bin, update, apply, compare, Art, pin, pins, dna, i
         >
           <Trash2 />
           Bin · {bin.length}
-        </button>
+        </button>}
       </div>
       <div className="bar19">
         <label>
@@ -309,23 +315,23 @@ export function Library({ s, bin, update, apply, compare, Art, pin, pins, dna, i
             onChange={(e) => search(e.target.value)}
           />
         </label>
-        <button onClick={() => view(layout === "Grid" ? "List" : "Grid")}>
+        {results.length>0&&<button onClick={() => view(layout === "Grid" ? "List" : "Grid")}>
           {layout === "Grid" ? <List /> : <LayoutGrid />}
           {layout === "Grid" ? "List" : "Grid"}
-        </button>
-        {!trash && !live.controls?.linked && !live.controls?.chat && (
+        </button>}
+        {!trash && (!!results.length||!!shared) && !live.controls?.linked && !live.controls?.chat && (
           <button onClick={() => ask(true)}>
             <Users />
             {shared ? "Manage sharing" : "Share collection"}
           </button>
         )}
       </div>
-      <p>
+      {(trash||folder||fav||searchTerm)&&<p>
         {trash
           ? "Bin items count towards your 24 saved slots until permanently deleted."
           : results.length +
             (results.length === 1 ? " look" : " looks")}
-      </p>
+      </p>}
       <div className={"looks19 " + layout}>
         {results.map((l, i) => (
           <article
@@ -397,7 +403,7 @@ export function Library({ s, bin, update, apply, compare, Art, pin, pins, dna, i
       </div>
       {!results.length && (
         <p className="empty">
-          {trash
+          {searchTerm ? "No matching looks." : trash
             ? "Nothing in the bin."
             : s.saved.length
               ? "No matching looks."
@@ -556,7 +562,20 @@ export function Settings({ s, show, go, sync, next, toast, setTarget, initial })
   const symbols=[UserRound,Shield,LockKeyhole,Bell,Database,Gauge,Contrast,Archive];
   const summaries=["Your identity and linked profiles","Sign-in methods and active devices","Who can find you and see your looks","How Connect gets your attention","Local files and recent activity","Rendering effects and layer locks","Text size and contrast","Backups and transfers"];
   const CurrentIcon=symbols[sections.indexOf(tab)]||Settings2;
-  const results=sections.filter((name,i)=>[name,["username linked profile admin sign out disconnect account avatar","password devices passkey recovery MFA authenticator","visibility friends","messages alerts sound","cache","memory motion","contrast text","backup restore export"][i]].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
+  const canConnect=!live.controls?.linked&&!live.controls?.chat;
+  const keywords=[
+    "username linked profile sign out disconnect account avatar "+(live.isAdmin?"admin id tester dashboard":""),
+    "password devices recovery mfa authenticator sessions trusted two-factor history "+(live.isAdmin?"passkey":""),
+    "visibility friends blocked requests","messages alerts push sound do not disturb","cache recent items searches sync favourites",
+    "memory motion layer locks lightweight","contrast text size","backup restore export collection"
+  ];
+  const term=query.trim().toLowerCase();
+  const results=sections.filter((name,i)=>[name,summaries[i],keywords[i]].join(" ").toLowerCase().includes(term));
+  const shortcuts=[
+    ["Recovery, username and password","/security#section01"],["Device sessions and sign out","/security#section03"],
+    ["Backup and restore","/security#section05"],["Disconnect or link an avatar","/connection"],
+    ...(live.isAdmin?[["ID tester","/security/tester"]]:[])
+  ].filter(([label])=>label.toLowerCase().includes(term));
   function update(k, v) {
     const d = { ...options, [k]: v };
     display(d);
@@ -586,20 +605,27 @@ export function Settings({ s, show, go, sync, next, toast, setTarget, initial })
     setTarget({ id: "", panel: title, at: Date.now() });
     go("Friends");
   };
-  let bytes = 0;
-  try {
-    for (const k of Object.keys(localStorage))
-      if (k.startsWith(base) || k.startsWith("locker2.studio.settings." + storageStyle))
-        bytes += 2 * (k.length + localStorage.getItem(k).length);
-  } catch {}
+  let bytes=0,hasCache=false,hasRecent=false;
+  if(tab==="Storage")try{
+    const owner=localStorage.getItem("locker.offline.owner")==="locker.editions.1."+storageStyle;
+    const prefix="locker2.studio.settings."+storageStyle;
+    hasRecent=read("recentSearch",[]).length>0;
+    for(const k of Object.keys(localStorage)){
+      if(owner&&k.startsWith("locker.offline.thumb."))hasCache=true;
+      if(k.startsWith(base)||k===prefix||k.startsWith(prefix+"."))bytes+=2*(k.length+(localStorage.getItem(k)||"").length);
+    }
+  }catch{}
   return (
     <section className="workspace u19 settings19">
       <div className="heading33 hero34">
         <div><small className="kicker">Studio preferences</small><h1>Settings</h1></div>
         <label><Search/><input type="search" className="search22" placeholder="Search settings" aria-label="Find settings" value={query} onChange={e=>search(e.target.value)}/></label>
       </div>
-      {query.trim()&&<div className="tools22">{results.length===0&&<small>No matching settings</small>}{results.map(name=><button key={name} onClick={()=>{pick(name);search("")}}>{name} ↗</button>)}</div>}
-      {query.trim()&&<div className="tools22">{[["Recovery, username and password","/security#section01"],["Device sessions and sign out","/security#section03"],["Backup and restore","/security#section05"],["Disconnect or link an avatar","/connection"]].filter(([task])=>task.toLowerCase().includes(query.trim().toLowerCase())).map(([task,path])=><a key={path} href={path}>{task} ↗</a>)}</div>}
+      {term&&<div className="tools22">
+        {!results.length&&!shortcuts.length&&<small role="status">No matching settings</small>}
+        {results.map(name=><button key={name} onClick={()=>{pick(name);search("")}}>{name} ↗</button>)}
+        {shortcuts.map(([task,path])=><a key={path} href={path}>{task} ↗</a>)}
+      </div>}
       <div className="columns19">
         <aside>
           <div className="pass19 art28">
@@ -626,16 +652,16 @@ export function Settings({ s, show, go, sync, next, toast, setTarget, initial })
               <p>Sign out ends this session and leaves device drafts here. Disconnect removes avatar access. Deleting a profile removes its Locker data.</p>
               {link("/security#section01", "Username & recovery", "Update your Locker handle or password")}
               {link("/connection", "Manage connections", "Manage linked avatars and login details")}
-              {!live.profile &&
+              {live.isAdmin &&
                 link(
                   "/security/admin",
                   "Administrator dashboard",
                   "Live service measurements and member controls",
                 )}
               {live.isAdmin&&link("/security/tester","ID tester","View progress or resume testing")}
-              <button onClick={() => connect("My profile")}>
+              {canConnect&&<button onClick={() => connect("My profile")}>
                 My Connect profile <ArrowUpRight />
-              </button>
+              </button>}
               <form method="post" action="/logout">
                 <input type="hidden" name="_csrf" value={csrf} />
                 <button>Sign out</button>
@@ -645,28 +671,28 @@ export function Settings({ s, show, go, sync, next, toast, setTarget, initial })
           {tab === "Security" && (
             <>
               {link("/security#section02", "Two-factor sign-in", "Authenticator and recovery codes")}
-              {!live.profile && link("/security#sectionPK", "Passkeys", "Manage passkeys on supported devices")}
+              {live.isAdmin && link("/security#sectionPK", "Passkeys", "Manage passkeys on supported devices")}
               {link("/security#section03", "Trusted devices", "Review and revoke sessions")}
               {link("/security#section04", "Security history", "Review recent activity")}
             </>
           )}
           {tab === "Privacy" && (
             <>
-              <button onClick={() => connect("Add a friend")}>
+              {canConnect&&<button onClick={() => connect("Add a friend")}>
                 Requests & blocked accounts <ArrowUpRight />
-              </button>
-              <button onClick={() => connect("My profile")}>
+              </button>}
+              {canConnect&&<button onClick={() => connect("My profile")}>
                 Profile visibility & featured looks <ArrowUpRight />
-              </button>
+              </button>}
               {link("/privacy", "Privacy notice", "Review storage and retention")}
             </>
           )}
           {tab === "Notifications" && (
             <>
-              <button onClick={() => connect("Preferences")}>
+              {canConnect&&<button onClick={() => connect("Preferences")}>
                 Push, sound, previews & Do Not Disturb <ArrowUpRight />
-              </button>
-              <p>Mute individual conversations from Chat details.</p>
+              </button>}
+              <p>{canConnect?"Mute individual conversations from Chat details.":"Connect is unavailable for this profile."}</p>
             </>
           )}
           {tab === "Storage" && (
@@ -675,33 +701,32 @@ export function Settings({ s, show, go, sync, next, toast, setTarget, initial })
               {!!(s.saved.length||s.stars.length||s.recent.length)&&<p>
                 {[[s.saved.length,"saved looks"],[s.stars.length,"favourite items"],[s.recent.length,"recent items"]].filter(([n])=>n).map(row=>row.join(" ")).join(" · ")}
               </p>}
-              <button
+              {(hasRecent||!!s.recent.length)&&<button
                 onClick={() => {
-                  next({ recent: [] });
                   try {
                     localStorage.removeItem(base + "recentSearch");
-                    refresh(space + 1);
-                  } catch {}
+                    next({recent:[]});refresh(space+1);
+                  } catch {return toast("Storage unavailable")}
                   toast("Recent items and searches cleared");
                 }}
               >
                 Clear recent items & searches
-              </button>
-              <button
+              </button>}
+              {hasCache&&<button
                 onClick={() => {
                   try {
                     if (localStorage.getItem("locker.offline.owner") === "locker.editions.1." + storageStyle) {
                       for (const key of Object.keys(localStorage))
                         if (key.startsWith("locker.offline.thumb.")) localStorage.removeItem(key);
                     }
-                    toast("Preview cache cleared");
+                    refresh(space+1);toast("Preview cache cleared");
                   } catch {
                     toast("Storage unavailable");
                   }
                 }}
               >
                 Clear cached thumbnails
-              </button>
+              </button>}
               <button onClick={() => sync.again()}>Sync favourites</button>
             </>
           )}
@@ -709,9 +734,9 @@ export function Settings({ s, show, go, sync, next, toast, setTarget, initial })
             <>
               <PerformancePanel/>
               {check("lite", "Lightweight mode", "Hide decorative side artwork and reduce rendering effects")}
-              <button disabled={!s.locks.length} onClick={() => next({ locks: [] })}>
+              {!!s.locks.length&&<button onClick={() => next({ locks: [] })}>
                 Unlock all layers · {s.locks.length}
-              </button>
+              </button>}
             </>
           )}
           {tab === "Accessibility" && (
@@ -792,8 +817,10 @@ export function Explorer({
   const unavailable = (r) => (live as any).recentMisses?.[key(r)] > Date.now();
   const [variant, selectVariant] = useState<any>();
   const stamp=r=>live.foundAt?.[key(r)]|| (r.k==="top"?live.foundAt?.["dress:"+r.id]:0)||0;
-  const list = [...unique.values()].filter(r=>
-    (!q.trim()||[itemName(r.k,r.id),pieceName(r.k,r.id),slotName(r.k),r.k,r.id,labels[key(r)],community.labels?.[key(r)],notes[key(r)]].join(" ").toLowerCase().includes(q.trim().toLowerCase().replace(/^#/,"")))
+  const needle=q.trim().toLowerCase();
+  const exactId=/^#\d+$/.test(needle)?Number(needle.slice(1)):null;
+  const list = [...unique.values()].filter(r=>exactId!==null?r.id===exactId:
+    (!needle||[itemName(r.k,r.id),pieceName(r.k,r.id),slotName(r.k),r.k,r.id,labels[key(r)],community.labels?.[key(r)],notes[key(r)]].join(" ").toLowerCase().includes(needle.replace(/^#/,"")))
   ).filter(
     (r) =>
       mode === "All" || mode==="Category" ||
@@ -815,13 +842,16 @@ export function Explorer({
     if (!store(pin ? "savedSearch" : "recentSearch", result)) toast("Device storage unavailable");
     (pin ? save : remember)(result);
   }
+  const recentTimer=useRef(0);
   useEffect(() => {
     if (!q.trim()) return;
-    const t = setTimeout(() => record(false), 950);
-    return () => clearTimeout(t);
+    recentTimer.current=window.setTimeout(() => record(false),950);
+    return () => clearTimeout(recentTimer.current);
   }, [q]);
   const act = (r) => {
     const k = key(r);
+    if(picked.length>=25&&!picked.includes(k))return toast("Choose up to 25 items at a time.");
+    if(mode==="Selected"&&picked.length===1&&picked.includes(k))setMode("All");
     pick(picked.includes(k) ? picked.filter((x) => x !== k) : [...picked, k].slice(-25));
   };
   const row = (k) => {
@@ -841,6 +871,7 @@ export function Explorer({
       return toast("Choose another folder name.");
     next({ folders: { ...s.folders, [n]: [...new Set([...(s.folders[n] || []), ...picked])] } });
     pick([]);
+    if(mode==="Selected")setMode("All");
     folder("");
     toast("Added to " + n);
   }
@@ -855,7 +886,7 @@ export function Explorer({
           <span>{quickModes.includes(mode)?"More":mode}</span>
           <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.6"/></svg>
           <select aria-label="All index filters" value={mode} onChange={e=>setMode(e.target.value)}>
-            {[...quickModes,"Category","Found",...(Object.keys((live as any).recentMisses||{}).length?["No preview"]:[]),"Colours","Annotated","Selected"].map(x=><option key={x} value={x}>{modeLabel(x)}</option>)}
+            {[...quickModes,"Category","Found",...(Object.keys((live as any).recentMisses||{}).length?["No preview"]:[]),"Colours","Annotated",...(picked.length?["Selected"]:[])].map(x=><option key={x} value={x}>{modeLabel(x)}</option>)}
           </select>
         </label>
       </div>
@@ -881,14 +912,14 @@ export function Explorer({
                 {word}
               </button>
             ))}
-            <button
+            {!!recent.length&&<button
               onClick={() => {
-                remember([]);
-                store("recentSearch", []);
+                clearTimeout(recentTimer.current);
+                if(store("recentSearch", []))remember([]);else toast("Device storage unavailable");
               }}
             >
               Clear history
-            </button>
+            </button>}
           </div>
         </details>
       )}
@@ -923,7 +954,7 @@ export function Explorer({
             <button disabled={picked.length < 2} onClick={() => edit("compare")}>
               Compare
             </button>
-            <button onClick={() => pick([])}>Clear</button>
+            <button onClick={() => {pick([]);if(mode==="Selected")setMode("All")}}>Clear</button>
           </div>
         </div>
       )}

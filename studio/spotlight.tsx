@@ -19,36 +19,44 @@ export function Spotlight(props){
  return <><button aria-label="Search Locker" title="Search Locker (Ctrl / ⌘ K)" className="spotButton26" onClick={()=>set(true)}><Search size={18}/></button>
  {open&&createPortal(<Finder {...props} close={()=>set(false)}/>,document.body)}</>
 }
-function Finder({pages,go,close,all,name,title,looks,inspect,apply,target,settings,show}){
+function Finder({pages,go,close,all,name,title,looks,inspect,apply,target,settings,show,searchIndex,partial}){
  const ref=useRef<HTMLDialogElement>(null);
  const [query,type]=useState(""),[remote,results]=useState<any[]>([]),[offline,fail]=useState(false);
+ const idOnly=query.trim().startsWith("#"),people=query.trim().startsWith("@");
  const q=query.toLowerCase().trim().replace(/^[#@]/,"");
+ const allowed=!live.controls?.linked&&!live.controls?.chat;
+ const lookup=!idOnly&&q&&allowed?(people?"@":"")+q:"";
+ const [done,finish]=useState("");
  useEffect(()=>{const d=ref.current!;d.showModal();d.querySelector("input")?.focus();return()=>d.close()},[]);
  useEffect(()=>{
-   let mounted=true;results([]);fail(false);
-   if(!q||live.controls?.linked||live.controls?.chat)return;
-   const timer=setTimeout(()=>social("lookup",{text:q.slice(0,80)}).then(r=>{if(mounted)results(r.hits)}).catch(()=>{if(mounted)fail(true)}),320);
+   let mounted=true;results(old=>old.length?[]:old);fail(false);finish("");
+   if(!lookup)return;
+   const timer=setTimeout(()=>social("lookup",{text:q.slice(0,80),scope:people?"contacts":"all"}).then(r=>{if(mounted)results(r.hits.map(hit=>({...hit,lookup})))}).catch(()=>{if(mounted)fail(true)}).finally(()=>{if(mounted)finish(lookup)}),320);
    return()=>{mounted=false;clearTimeout(timer)}
- },[q]);
+ },[lookup,people,q]);
  const rows:any[]=[];
  function add(kind,text,fn,terms=""){if((text+" "+terms).toLowerCase().includes(q))rows.push({kind,text,fn})}
+ if(!idOnly&&!people){
  for(const p of pages)add("Go to",p==="Friends"?"Connect":p,()=>go(p),p+" "+(p==="Wardrobe"?"fits clothing":p==="Looks"?"saved outfits":""));
  for(const p of ["Account","Security","Privacy","Notifications","Storage","Performance","Accessibility","Data"])
    add("Settings",p,()=>settings(p),({Security:"password passkey login authenticator",Data:"backup restore",Performance:"memory",Accessibility:"motion contrast"})[p]);
  if(live.isAdmin)add("Administration","ID tester",()=>location.assign("/security/tester"),"sessions history discoveries");
  if(!live.controls?.linked&&!live.controls?.chat)for(const panel of ["Feed","My profile","Add a friend"])add("Connect",panel,()=>{target({panel});go("Friends")});
  for(const p of ["Member pass"])add("Open",p,()=>show(p));
- for(const r of remote)rows.push({kind:"Connect",text:r.title+(r.detail?" · "+r.detail:""),fn:()=>{target({id:r.thread,query:r.detail?q:""});go("Friends")}});
- if(q){
-   for(const l of looks.filter(l=>l.name.toLowerCase().includes(q)).slice(0,8))add("Preview look",l.name,()=>{go("Wardrobe");apply(resolveLook(live.current,l.v))});
+ }
+ const exact=/^\d{1,10}$/.test(q)?Number(q):-1;
+ const matches:any[]=[];
+ if(q&&!people){
    let labels={};try{labels=JSON.parse(localStorage.getItem("locker19."+storageStyle+".labels")||"{}")}catch{}
-   let left=36;
-   const exact=/^\d+$/.test(q)?Number(q):-1;
    if(exact>=0)for(const [k,ids] of Object.entries(all) as any){
      if(k.includes("_tone")||!ids.includes(exact))continue;
      const label=labels?.[k+":"+exact]||name(k,exact);
-     add(live.itemFinds?.[k]?.includes(exact)||k==="top"&&live.itemFinds?.dress?.includes(exact)?"Discovery":"Item",title(k)+" · "+label+" #"+exact,()=>inspect(k,exact),q);
+     matches.push({kind:"Exact ID",text:title(k)+" · #"+exact+" · "+label,fn:()=>inspect(k,exact)});
    }
+   rows.unshift(...matches);
+   if(!idOnly){
+   for(const l of looks.filter(l=>l.name.toLowerCase().includes(q)).slice(0,8))add("Preview look",l.name,()=>{go("Wardrobe");apply(resolveLook(live.current,l.v))});
+   let left=36;
    outer:for(const [k,ids] of Object.entries(all) as any){
      if(k.includes("_tone"))continue;
      for(const n of ids){
@@ -60,12 +68,31 @@ function Finder({pages,go,close,all,name,title,looks,inspect,apply,target,settin
      }
    }
  }
+   if(!rows.length)rows.push({kind:"Items",text:partial?"No matches in loaded items":"No local matches",info:true});
+   rows.push({kind:"Catalogue",text:"Search Code index for “"+q+"”",fn:()=>searchIndex(q)});
+ }
+ // Append asynchronous matches so they never displace the active local choice.
+ for(const r of remote)if(lookup&&r.lookup===lookup)rows.push({kind:"Connect",text:r.title+(r.detail?" · "+r.detail:""),fn:()=>{target({id:r.thread,query:r.detail?q:""});go("Friends")}});
+ const move=(e,first=false)=>{
+   if(e.nativeEvent.isComposing)return;
+   if(!first&&e.key!=="ArrowDown"&&e.key!=="ArrowUp")return;
+   const buttons=Array.from(ref.current!.querySelectorAll<HTMLButtonElement>("section>button"));
+   const i=first?0:buttons.indexOf(e.target)+(e.key==="ArrowDown"?1:-1);
+   e.preventDefault();
+   if(i<0)ref.current?.querySelector("input")?.focus();
+   else buttons[i]?.focus();
+ };
  const choose=r=>{if(r){close();r.fn()}};
  return <dialog className="finder26" aria-label="Spotlight" ref={ref} onCancel={close} onClick={e=>{if(e.target===ref.current)close()}}>
-  <section><header><Search/><input type="search" aria-label="Search everything" placeholder="Search Locker…" maxLength={80} value={query} onChange={e=>type(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")choose(rows[0])}}/><button aria-label="Close search" onClick={close}><X/></button></header>
-   {offline&&<p>Connect search unavailable.</p>}
-   {!rows.length&&<p>No matches for “{query}”</p>}
-   {rows.map((r,i)=><Fragment key={i}>
+  <section onKeyDown={e=>move(e)}><header><Search/><input type="search" aria-label="Search everything" placeholder="Search Locker…" maxLength={80} value={query} onChange={e=>type(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.nativeEvent.isComposing){
+     e.preventDefault();
+     if(matches.length>1)move(e,true);
+     else choose(rows.find(r=>r.fn));
+   }}}/><button aria-label="Close search" onClick={close}><X/></button></header>
+   {lookup&&offline&&<p>Connect search unavailable.</p>}
+   {!rows.length&&!offline&&<p>{people?(!allowed?"Connect search unavailable.":!q?"Enter a name after @.":done===lookup?"No matching contacts.":"Searching contacts…"):"Enter an item number after #."}</p>}
+   {matches.length>1&&<p>Choose a category for this ID.</p>}
+   {rows.map((r,i)=>r.info?<p key={i}>{r.text}</p>:<Fragment key={i}>
      {rows[i-1]?.kind!==r.kind&&<h3>{r.kind}</h3>}
      <button title={r.text} onClick={()=>choose(r)}><span>{r.text}</span><ArrowUpRight size={16}/></button>
    </Fragment>)}

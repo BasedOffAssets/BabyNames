@@ -33,6 +33,7 @@
  function reset(){
    clearTimeout(timer);
    pending=false;
+   form.querySelector(".joinNext").disabled=false;
    const passkey=q("[data-key-login]");if(passkey)passkey.disabled=false;
    cancel.hidden=true;
    label.replaceChildren(...original.cloneNode(true).childNodes);
@@ -44,6 +45,7 @@
    if(pending){e.preventDefault();e.stopImmediatePropagation();return}
    if(e.submitter?.formNoValidate)return;
    pending=true;
+   form.querySelector(".joinNext").disabled=true;
    const passkey=q("[data-key-login]");if(passkey)passkey.disabled=true;
    form.setAttribute("aria-busy","true");
    label.textContent="Signing in…";

@@ -179,7 +179,7 @@ function localState() {
       const draft = JSON.parse(localStorage.getItem(key + ".draft") || "null");
       if (draft && canon(draft.v) !== canon(live.current))
         loaded.history = [
-          { name: "Last device draft", v: clean(draft.v), color: "#ffea22" },
+          { name: "Last device draft", time:draft.time, v: clean(draft.v), color: "#ffea22" },
         ];
     } catch {}
     return hydrate(loaded);
@@ -709,7 +709,7 @@ export default function Locker() {
     obs.observe(node);
     return () => obs.disconnect();
   }, [pg]);
-  const [history, G] = useState<{ text: string; fit: Fit }[]>([]),
+  const [history, G] = useState<{ text: string; time:number; fit: Fit }[]>([]),
     [raw, D] = useState("");
   const timer = useRef(0),
     drag = useRef<number | null>(null),
@@ -815,6 +815,7 @@ export default function Locker() {
   }
   const scroll=useRef(new Map<number,{top:number,category:string,filter:string,q:string,limit:number}>());
   const [broadcast,announce]=useState("");
+  const [indexVersion,resetIndex]=useState(0);
   const [settingsTab,setSettings]=useState("Account");
   const [menu,context]=useState<any>(null);
   const hold=useRef(0);
@@ -864,7 +865,12 @@ export default function Locker() {
         ".folders",
         Object.entries(s.folders).map(([name, ids]) => ({ name, ids })),
       );
-      if (diff.length) save(".draft", { v });
+      if (diff.length) {
+        const previous=localStorage.getItem(key+".draft");
+        let same=false;
+        try{same=!!previous&&canon(JSON.parse(previous).v)===canon(v)}catch{}
+        if(!same)save(".draft",{v,time:Date.now()});
+      }
       else if (back.length)
         localStorage.removeItem(key + ".draft");
     } catch {
@@ -908,6 +914,7 @@ export default function Locker() {
     G(
       [
         {
+          time: Date.now(),
           text: item
             ? itemName(item.split(":")[0], +item.split(":")[1])
             : title(key) +
@@ -1118,7 +1125,7 @@ export default function Locker() {
     // A text filter can leave the sentinel visible across hundreds of pages.
     // Do not walk the entire database for a missing name on every keystroke.
     const category=pending.find(x=>!queryText||[title(x),x,label(x,0)].some(name=>name.toLowerCase().includes(queryText)));
-    if(!category)return count?null:<p className="empty">No matches. Try another name or ID.</p>;
+    if(!category)return count?null:<p className="empty">No matches in loaded items or indexed names. Try an exact ID.</p>;
     const before=String(cursors[category]),request=category+":"+before;
     return <CatalogueEnd key={request+":"+queryText} exact="" delay={queryText?500:0} loading={loadingPage} failed={failedPage===request}
       advance={()=>browse({category,before},request)}/>;
@@ -1572,7 +1579,7 @@ export default function Locker() {
             }}
           />
         </div>
-        <Explorer rows={codeRows} {...{q,Q,F,filter,limit,L,tile,more:catalogueEnd,s,next,toast,itemName,discoveries,inspect}}/>
+        <Explorer key={indexVersion} rows={codeRows} {...{q,Q,F,filter,limit,L,tile,more:catalogueEnd,s,next,toast,itemName,discoveries,inspect}}/>
       </section>
     );
   }
@@ -1580,7 +1587,7 @@ export default function Locker() {
     const groups: Record<string, Look[]> = {
       Saved: s.saved,
       History: [
-        ...history.map((row) => ({ name: row.text, v: row.fit, color: "" })),
+        ...history.map((row) => ({ name: row.text, time:row.time, v: row.fit, color: "" })),
         ...s.history,
         ...live.history,
       ],
@@ -1662,25 +1669,14 @@ export default function Locker() {
                   <b>{look.name}</b>
                   <small>{dna(look.v).slice(0, 4)}</small>
                 </div>
-                <div className="row">
-                  <button
-                    onClick={() => {
-                      apply(resolveLook(v, look.v));
-                      go("Wardrobe");
-                    }}
-                  >
-                    Try look
-                  </button>
-                  <Icon
-                    name="Compare looks"
-                    onClick={() => {
-                      T(look.v);
-                      show("Compare looks");
-                    }}
-                  >
-                    <SplitSquareHorizontal />
-                  </Icon>
-                </div>
+                <small className="historySource">
+                  {i<history.length?"Session edit":i<history.length+s.history.length?"Device draft":"Account backup"}
+                  {look.time&&Number.isFinite(new Date(look.time).getTime())?
+                    " · "+new Date(look.time).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):null}
+                </small>
+                <button onClick={()=>{T(resolveLook(v,look.v));show("Compare looks")}}>
+                  <SplitSquareHorizontal/> Preview
+                </button>
               </article>
             ))}
           </div>
@@ -1864,11 +1860,16 @@ export default function Locker() {
             <strong>{live.profileName||"Connected profile"}</strong>
             {verification&&verification.signature!==canon(v)&&<p>This result concerns your earlier save. Newer edits remain on this device.</p>}
             {verification&&<section className="releaseBox" role="status">
-              <b>{verification.waiting?"Waiting for confirmation":"Some changes differ"}</b>
+              <b>{verification.waiting?"Waiting for Bitmoji":verification.rows.filter(r=>r.matched).length+" of "+verification.rows.length+" changes confirmed"}</b>
               {verification.rows.map(r=><p key={r.field}>{title(r.field)} · {r.matched?"Matched":"Different"}</p>)}
               <details><summary>Details</summary>{verification.rows.map(r=><p key={r.field}>{r.field} · requested {r.wanted}, returned {r.returned??"none"}</p>)}</details>
               <p>Recheck reads the previous save only. Reload to refresh the connected avatar before another save.</p>
-              <button onClick={()=>{close();go("Wardrobe")}}>Edit remaining pieces</button>
+              {!verification.waiting&&Array.from(new Set<string>(verification.rows.filter(r=>!r.matched).map(r=>
+                faces.includes(r.field)?r.field:group(root(r.field),r.wanted)
+              ))).map(field=>{
+                const page=faces.includes(field)?"Face studio":wardrobes.includes(field)||categories.includes(field)?"Wardrobe":"";
+                return page?<button key={field} disabled={busy} onClick={()=>{close();go(page,field)}}>Edit {title(field)}</button>:null;
+              })}
               <button onClick={()=>location.reload()}>Refresh profile and keep device draft</button>
             </section>}
             <div className="compare">
@@ -1979,7 +1980,7 @@ export default function Locker() {
                     <div className="shot">
                       <Art v={f} />
                     </div>
-                    <p>{i ? "Saved look" : "Draft"}</p>
+                    <p>{i ? (focus==="History"?"History preview":"Saved look") : "Draft"}</p>
                   </div>
                 ))}
               </div>
@@ -1987,7 +1988,7 @@ export default function Locker() {
               <button
                 className="wide hot"
                 onClick={() => {
-                  apply(resolveLook(v, peek));
+                  if(apply(resolveLook(v, peek))===false)return;
                   close();
                   go("Wardrobe");
                 }}
@@ -2326,7 +2327,10 @@ export default function Locker() {
             })}
           </nav>
           <div className="row">
-            <Spotlight {...{pages,go,all,title,inspect,apply,show}} name={itemName} looks={s.saved} target={setTarget} settings={tab=>{setSettings(tab);go("Settings")}}/>
+            <Spotlight partial={!!Object.keys(cursors).length} searchIndex={text=>{
+              resetIndex(x=>x+1);go("Code index","hat");Q(text);F("All");L(20);
+              requestAnimationFrame(()=>document.getElementById("indexFilters")?.scrollIntoView({block:"start"}));
+            }} {...{pages,go,all,title,inspect,apply,show}} name={itemName} looks={s.saved} target={setTarget} settings={tab=>{setSettings(tab);go("Settings")}}/>
             <Alerts announce={announce} go={go} select={setTarget} sync={sync} page={pg} busy={busy} message={message} draft={diff.length} review={()=>show("Review changes")}/>
             <Icon
               name="Studio settings"

@@ -19,10 +19,11 @@ function community({op,id,d,handle,pair,get,ok,bad,deny,commit,limit,slow,name,e
  if(op==="lookup"){
    if(!text||text.length>80)return bad();
    const matches=s=>s.toLowerCase().includes(text.toLowerCase().replace(/^@/,""));
+   const contactsOnly=get("scope")==="contacts";
    const hits=[];
-   for(const p of [...pairs,...d.groups.filter(g=>g.users.includes(id))]){
+   for(const p of contactsOnly?pairs:[...pairs,...d.groups.filter(g=>g.users.includes(id))]){
      const title=p.group?p.name:name(peer(p));
-     const m=text.length<2?null:p.messages.findLast(m=>!m.due&&!blocked(m.by)&&matches(m.text||""));
+     const m=contactsOnly||text.length<2?null:p.messages.findLast(m=>!m.due&&!blocked(m.by)&&matches(m.text||""));
      if(matches(title)||m)hits.push({thread:p.id,title,detail:m?.text.slice(0,90)});
      if(hits.length>=12)break;
    }

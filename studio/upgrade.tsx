@@ -632,6 +632,7 @@ export function Settings({ s, show, go, sync, next, toast, setTarget, initial })
                   "Administrator dashboard",
                   "Live service measurements and member controls",
                 )}
+              {live.isAdmin&&link("/security/tester","ID tester","View progress or resume testing")}
               <button onClick={() => connect("My profile")}>
                 My Connect profile <ArrowUpRight />
               </button>
@@ -827,6 +828,7 @@ export function Explorer({
     const [category, n] = k.split(":");
     return { k: category, id: +n };
   };
+  const modeLabel=x=>x==="Newest"?"New finds":x==="Recent"?"Tried":x;
   const quickModes=["All","Newest","Recent"];
   function setMode(value:string){
     choose(value);
@@ -848,12 +850,12 @@ export function Explorer({
       {error&&<p role="alert">{error}</p>}
       {!live.profile&&!!community.pending?.length&&<details><summary>Review corrections · {community.pending.length}</summary>{community.pending.map(p=><div className="tools22" key={p.id}><b>{p.key} → {p.label}</b>{["Approve","Reject"].map(a=><button key={a} disabled={busy} onClick={()=>send("reviewLabel",{proposal:p.id,approve:a==="Approve"?"yes":"no"})}>{a}</button>)}</div>)}</details>}
       <div className="indexModes" role="group" aria-label="Code index filters">
-        {quickModes.map(x=><button key={x} aria-pressed={mode===x} onClick={()=>setMode(x)}>{x}</button>)}
+        {quickModes.map(x=><button key={x} aria-pressed={mode===x} onClick={()=>setMode(x)}>{modeLabel(x)}</button>)}
         <label data-active={!quickModes.includes(mode)}>
           <span>{quickModes.includes(mode)?"More":mode}</span>
           <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.6"/></svg>
           <select aria-label="All index filters" value={mode} onChange={e=>setMode(e.target.value)}>
-            {[...quickModes,"Category","Found",...(Object.keys((live as any).recentMisses||{}).length?["No preview"]:[]),"Colours","Annotated","Selected"].map(x=><option key={x}>{x}</option>)}
+            {[...quickModes,"Category","Found",...(Object.keys((live as any).recentMisses||{}).length?["No preview"]:[]),"Colours","Annotated","Selected"].map(x=><option key={x} value={x}>{modeLabel(x)}</option>)}
           </select>
         </label>
       </div>

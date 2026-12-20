@@ -154,17 +154,27 @@ for(const button of document.querySelectorAll("[data-key-login],[data-key-add]")
    if(add)note.textContent="Passkey setup needs a newer browser with WebAuthn support.";
    continue;
  }
+ let attempt;
+ if(!add){
+   // A password submission supersedes any outstanding device prompt.
+   const cancel=()=>{attempt?.abort();attempt=null;note.textContent=""};
+   form.addEventListener("submit",cancel,true);
+   window.addEventListener("pageshow",()=>{cancel();button.disabled=false});
+ }
  button.onclick=async()=>{
-   if(add&&!form.reportValidity())return;
+   if(button.disabled||attempt||add&&!form.reportValidity())return;
+   const current=attempt=new AbortController();
    button.disabled=true;
    try{
      note.textContent="Waiting for device verification…";
      const body=add?new URLSearchParams(new FormData(form)):new URLSearchParams();
-     const res=await fetch(add?"/security/passkey-start":"/passkey/options",{method:"POST",body,redirect:"error"});
+     const res=await fetch(add?"/security/passkey-start":"/passkey/options",{method:"POST",body,redirect:"error",signal:current.signal});
      if(!res.ok)throw Error();
      const {ticket,options}=await res.json();
+     if(current.signal.aborted)return;
      const result=add?await navigator.credentials.create({publicKey:PublicKeyCredential.parseCreationOptionsFromJSON(options)}):
-       await navigator.credentials.get({publicKey:PublicKeyCredential.parseRequestOptionsFromJSON(options)});
+       await navigator.credentials.get({publicKey:PublicKeyCredential.parseRequestOptionsFromJSON(options),signal:current.signal});
+     if(current.signal.aborted)return;
      const post=document.createElement("form");
      post.action=add?"/passkey/finish":"/passkey/login";post.method="post";
      const fields={credential:JSON.stringify(result.toJSON()),ticket};
@@ -173,8 +183,14 @@ for(const button of document.querySelectorAll("[data-key-login],[data-key-add]")
        const input=document.createElement("input");input.type="hidden";input.name=name;input.value=value;post.append(input);
      }
      document.body.append(post);post.submit();
-   }catch{note.textContent=add?"Setup cancelled or details invalid. Check your password and use a fresh verification code.":"Passkey unavailable. Try again or use your password."}
-   finally{button.disabled=false}
+   }catch{
+     if(current.signal.aborted)return;
+     if(!add){
+       const name=form.querySelector("input[name=username]:not([type=hidden])");
+       (name&&!name.value?name:form.querySelector("input[name=password]"))?.focus();
+     }
+     note.textContent=add?"Setup cancelled or details invalid. Check your password and use a fresh verification code.":"Passkey unavailable. Try again or use your password."}
+   finally{if(attempt===current){attempt=null;button.disabled=false}}
  };
  if(add)form.onsubmit=e=>{e.preventDefault();button.click()};
 }

@@ -369,6 +369,8 @@ test("Only approved corrections become public. Profiles, collections and search 
  run("jess","send",{thread,text:"turquoise"});
  assert.equal(run("main","lookup",{text:"turquoise"}).hits.length,0);
  assert.equal(run("lou","lookup",{text:"turquoise"}).hits[0].thread,thread);
+ assert.equal(run("lou","lookup",{text:"turquoise",scope:"contacts"}).hits.length,0);
+ assert.equal(run("lou","lookup",{text:"jess",scope:"contacts"}).hits[0].thread,thread);
  assert.equal(run("lou","badge",{thread,text:"Creator"}).status,403);
  run("jess","profile",{scene:"Alpine",frame:"Frost",visible:"yes",fits:'[{"hat":4}]'});
  run("jess","showcase",{title:"Best",fits:'[{"hat":4}]'});

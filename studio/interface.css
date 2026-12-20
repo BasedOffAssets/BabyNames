@@ -890,3 +890,19 @@ body dialog.finder26 section>button svg{color:#99999f}
 @media(max-width:359px){
  #studio-root .club .pitLinks button{padding:0 8px;font-size:13px;gap:6px}
 }
+
+/* Keep category and item number readable even with large text. */
+body dialog.finder26 section>button span{white-space:normal;overflow-wrap:anywhere;padding-block:10px;text-align:left}
+body dialog.finder26 section>button:focus-visible{outline:2px solid #fffc00;outline-offset:-3px}
+body dialog.finder26 section>button{scroll-margin-top:84px}
+body dialog.finder26[open]{max-height:90dvh}
+#studio-root #indexFilters{scroll-margin-top:100px}
+#studio-root .historySource{display:block;line-height:1.5;color:#c0c0c6;margin:6px 0 10px}
+@media(max-width:820px){
+ #studio-root .club .pitLinks{grid-template-columns:repeat(auto-fit,minmax(min(100%,max(8rem,45%)),1fr))}
+ #studio-root .club .pitLinks button{white-space:normal;overflow-wrap:normal;padding-block:10px}
+}
+@media(max-width:359px){
+ #studio-root .indexModes{gap:4px}
+ #studio-root .indexModes :is(button,label){font-size:12px}
+}

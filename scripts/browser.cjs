@@ -59,7 +59,79 @@ let h=Object.fromEntries(res.headers);delete h['content-encoding'];delete h['con
 const assert=require("node:assert/strict")
 const navigate=async(p,name)=>p.goto(origin+'/studio?test='+Math.random()+'#'+name,{waitUntil:'domcontentloaded'})
 const button=(p,name)=>p.getByRole('button',{name,exact:true})
-if(prefix==="insights"){
+if(prefix==="polish"){
+ for(const w of [320,390,430]){
+  const p=await page(w)
+  p.setDefaultTimeout(15000)
+  await navigate(p,"home")
+  await p.waitForSelector(".pitLinks button")
+  assert.ok(await p.locator(".pitLinks button").evaluateAll(bs=>bs.every(b=>b.scrollWidth<=b.clientWidth+1)))
+  await button(p,"Search Locker").click()
+  const input=p.locator(".finder26 input")
+  await input.fill("#2869")
+  await p.locator(".finder26 section>button").first().filter({hasText:"#2869"}).waitFor()
+  assert.match(await p.locator(".finder26 h3").first().innerText(),/exact id/i)
+  await input.press("ArrowDown")
+  assert.equal(await p.locator(".finder26 section>button:focus").count(),1)
+  await p.keyboard.press("ArrowUp")
+  await input.fill("#987654321")
+  await input.press("Enter")
+  await p.waitForSelector(".indexModes")
+  assert.equal(await p.locator("#indexFilters input").inputValue(),"987654321")
+  assert.ok(await p.locator(".indexModes").evaluate(b=>b.scrollWidth<=b.clientWidth+1))
+  await button(p,"Reset filters").click()
+  await button(p,"New finds").click()
+  await button(p,"Tried").click()
+  await navigate(p,"settings")
+  await p.locator('a[href="/security/tester"]').first().waitFor()
+  console.log(w,"tools, exact search, keyboard, index filters and tester passed")
+  if(w===390){
+    await navigate(p,"wardrobe")
+    await p.locator(".edit .grid button[aria-label^='Try ']").nth(2).click()
+    await p.locator(".review:enabled").first().click()
+    const rows=[{field:"top",matched:true},{field:"hat",matched:false}]
+    let writes=0
+    await p.route("**/studio/apply",r=>{writes++;return r.fulfill({status:409,json:{verification:{id:"test",rows:[],waiting:true}}})})
+    await p.route("**/studio/recheck",r=>r.fulfill({json:{ok:false,rows}}))
+    await button(p,"Apply to Bitmoji").click()
+    await p.getByText("Waiting for Bitmoji",{exact:true}).waitFor()
+    await button(p,"Recheck").click()
+    await p.getByText("1 of 2 changes confirmed").waitFor()
+    await p.locator(".releaseBox button").filter({hasText:/Edit Hat/i}).click()
+    assert.equal(writes,1)
+    console.log("pending, partial and edit recovery passed")
+  }
+  await p.close()
+ }
+}else if(prefix==="timings"){
+ const p=await page(390)
+ p.setDefaultTimeout(15000)
+ await navigate(p,'wardrobe')
+ await p.waitForSelector('.edit .grid button')
+ const timings=[],scrolls=[]
+ let remote=0
+ p.on("request",r=>{if(r.postData()?.includes("lookup"))remote++})
+ for(let i=0;i<10;i++){
+  scrolls.push(await p.evaluate(async()=>{
+   const start=performance.now()
+   for(let step=0;step<14;step++){
+    window.scrollTo(0,step<13?step*320:0)
+    await new Promise(resolve=>requestAnimationFrame(()=>resolve()))
+   }
+   return Math.round(performance.now()-start)
+  }))
+  await button(p,"Search Locker").click()
+  const start=Date.now()
+  await p.locator(".finder26 input").fill("#2869")
+  await p.locator(".finder26 button").filter({hasText:"#2869"}).first().waitFor()
+  timings.push(Date.now()-start)
+  await p.waitForTimeout(450)
+  await button(p,"Close search").click()
+ }
+ const median=a=>(a.sort((x,y)=>x-y)[4]+a[5])/2
+ console.log({remote,search:median(timings),scroll:median(scrolls)})
+ await p.close()
+}else if(prefix==="insights"){
  const p=await page(320)
  let count=0
  await p.route("**/studio/scan-job",async route=>{
@@ -614,7 +686,8 @@ if(prefix==="insights"){
   assert.equal(await p.locator(".releaseBox").count(),0)
   await navigate(p,"looks")
   await button(p.locator(".book"),"History").click()
-  await button(p.locator(".gallery article").filter({hasText:"Last device draft"}),"Try look").click()
+  await button(p.locator(".gallery article").filter({hasText:"Last device draft"}),"Preview").click()
+  await button(p,"Try this look").click()
   assert.equal(await draft(),prev)
   assert.equal(await button(p,"Hold for original").count(),0)
   await button(p,"Inspect").click()
@@ -639,6 +712,7 @@ if(prefix==="insights"){
   await p.close()
  }
  const p=await page(390,true)
+ p.setDefaultTimeout(15000)
  await p.goto(origin+'/signin?switch=1')
  assert.equal(await p.locator(".posterPause").count(),0)
  await p.evaluate(()=>{navigator.credentials.get=async()=>{throw new DOMException("Cancelled","NotAllowedError")}})

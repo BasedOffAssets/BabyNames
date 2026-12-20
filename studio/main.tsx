@@ -3,6 +3,12 @@ import "../src/tap.js";
 import Locker from "./three";
 import {live} from "./account";
 import TesterWorkspace from "./tester-workspace";
+if(live.four){
+  try{
+    const shade=localStorage.getItem("locker4.shade");
+    document.documentElement.dataset.shade=shade==="dark"||shade==="light"?shade:matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light";
+  }catch{}
+}
 createRoot(document.getElementById("studio-root")!).render(live.testerWorkspace && live.isAdmin ? <TesterWorkspace/> : <Locker />);
 window.addEventListener("pagehide",event=>{
   if(event.persisted)document.getElementById("studio-root")!.hidden=true;

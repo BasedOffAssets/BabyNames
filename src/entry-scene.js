@@ -1,6 +1,7 @@
 
 (() => {
   const q = (s) => document.querySelector(s);
+  if(document.body.classList.contains("edition4"))return;
   const time = q("time"),
     fmt = new Intl.DateTimeFormat(undefined, {
       hour: "2-digit",
@@ -16,7 +17,7 @@
  if(!form||!deck||!(form.getAttribute("action")||"").includes("/signin"))return;
  const profile=q(".profileChoices [aria-current]");
  const label=q(".signal");
- if(profile){
+ if(profile&&!document.body.classList.contains("edition4")){
   label.textContent="Welcome back, @"+profile.querySelector("b").textContent;
 
  }
@@ -54,4 +55,33 @@
      cancel.hidden=false;
    },6000);
  },true);
+})();
+
+;(()=>{
+ if(!document.body.classList.contains("edition4"))return;
+ const form=document.querySelector(".joinForm"),intro=document.querySelector(".intro");
+ if(intro){
+   document.activeElement?.blur();
+   form.hidden=true;
+   intro.hidden=false;
+   intro.querySelector("[data-enter]").onclick=()=>{
+     intro.hidden=true;form.hidden=false;
+     form.querySelector("input[name=username]")?.focus();
+   };
+ }
+ const profile=form.querySelector(".profileChoices [aria-current]");
+ if(profile){
+   form.querySelector("h1").textContent="Welcome back";
+   const pass=form.querySelector("[data-key-login]");
+   if(!pass||pass.hidden||form.querySelector(".notice"))return;
+   const password=document.createElement("button");
+   password.type="button";password.textContent="Use password";password.className="passwordChoice";
+   const note=pass.nextElementSibling;
+   profile.parentNode.after(pass,note,password);
+   form.classList.add("keyFirst");
+   password.onclick=()=>{
+     form.classList.remove("keyFirst");password.remove();
+     form.querySelector("#join-password").focus();
+   };
+ }
 })();
